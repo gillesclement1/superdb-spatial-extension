@@ -23,7 +23,7 @@ fn _ga_rfc(gcoords, gctype): (
   gctype == "Polygon" ? _ga_poly(gcoords) : gctype == "MultiPolygon" ? [unnest gcoords | values _ga_poly(this)] : gcoords
 )
 -- grfc: true rewinds polygons to RFC 7946 (GDAL does not orient GeoArrow polygons,
--- whatever POLYGON_ORIENTATION says); our libraries do not need it (geo-aire.spq orients its edges itself, geo-valid
+-- whatever POLYGON_ORIENTATION says); our libraries do not need it (geo-area.spq orients its edges itself, geo-valid
 -- takes any winding, st_area sums |ring|), only a byte-for-byte equality with GeoJSONSeq does.
 fn geo_from_geoarrow(gav, gatype, gadig, grfc): ( _ga_fix(_ga_raw(gav, gatype, gadig), gatype, grfc) )
 fn _ga_fix(gfr, gft, gfo): ( gfr is null ? null : {type:gft, coordinates:gfo ? _ga_rfc(gfr, gft) : gfr} )

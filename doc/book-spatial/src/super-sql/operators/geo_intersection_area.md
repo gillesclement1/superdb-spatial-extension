@@ -19,7 +19,7 @@ geo_area_shares        output: {a: int64, b: int64, m2: float64, pa: float64, pb
 geo_length_in          output: {a: int64, b: int64, m: float64}
 ```
 
-Library: `geo.spq`, `geo-rel.spq`, `geo-aire.spq`.  PostGIS equivalents:
+Library: `geo.spq`, `geo-rel.spq`, `geo-area.spq`.  PostGIS equivalents:
 `ST_Area(ST_Intersection(a, b)::geography)`, `ST_Length(ST_Intersection(line, polygon)::geography)`.
 
 ## Description
@@ -74,7 +74,7 @@ Layer `rd`: a road that crosses both squares.
 ```
 
 ```mdtest-command dir=lib
-I="-I geo.spq -I geo-rel.spq -I geo-aire.spq"
+I="-I geo.spq -I geo-rel.spq -I geo-area.spq"
 super db init -q ~/lake
 super db attach -q ~/lake
 for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo_across" "fid regions" "fid zones" "fid rd"; do
@@ -102,7 +102,7 @@ Zone 1 is cut in two halves by the shared side; zone 2 lies entirely inside West
 <a id="geo_area_shares"></a>The shares, for an area-weighted interpolation (pipe syntax):
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-aire.spq -s -c "
+super db -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
   geo_area_shares 'zones', 'regions'
   | values {a, b, pa:round(pa * 1000.0) / 1000.0, pb:round(pb * 1000.0) / 1000.0}
   | sort a, b"
@@ -118,7 +118,7 @@ super db -I geo.spq -I geo-rel.spq -I geo-aire.spq -s -c "
 <a id="geo_length_in"></a>The length of the road in each region, in SQL:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-aire.spq -s -c "
+super db -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
   SELECT b AS region, round(m) AS metres
   FROM (geo_length_in 'rd', 'regions')
   ORDER BY region"

@@ -16,7 +16,7 @@ input:  {layer: string, fid: int64, geometry: MultiPolygon}   (MultiLineString f
 output: none (rows loaded into tables of the current database)
 ```
 
-Library: `geo-rel.spq` (`geo_prepare`, `geo_prepare_locate`), `geo-aire.spq` (`geo_prepare_area`,
+Library: `geo-rel.spq` (`geo_prepare`, `geo_prepare_locate`), `geo-area.spq` (`geo_prepare_area`,
 `geo_prepare_lines`, which also need `geo.spq` and `geo-rel.spq`), `geo-valid.spq` (`geo_prepare_valid`, see
 [geo_validate](geo_validate.md)).  PostGIS equivalent: `CREATE INDEX … USING GIST (geom)`.
 

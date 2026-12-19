@@ -17,7 +17,7 @@ set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
-I="-I $P/geo.spq -I $P/geo-rel.spq -I $P/geo-aire.spq -I $P/geo-build.spq -I $P/geo-overlay.spq"
+I="-I $P/geo.spq -I $P/geo-rel.spq -I $P/geo-area.spq -I $P/geo-build.spq -I $P/geo-overlay.spq"
 [ $# -eq 4 ] || { echo "usage: geo-overlay.sh intersection|difference|union|symdifference A B OUTPUT" >&2; exit 2; }
 OP=$1 A=$2 B=$3 O=$4
 case $OP in intersection|difference|union|symdifference) ;; *) echo "geo-overlay: unknown operation $OP" >&2; exit 2 ;; esac

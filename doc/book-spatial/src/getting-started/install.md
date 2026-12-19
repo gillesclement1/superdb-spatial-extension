@@ -25,8 +25,8 @@ the `-I` option of `super`, by path.
 |---|---|---|
 | `geo.spq` | geodesy on the WGS 84 ellipsoid: distance, area, point on surface, bounding box, grid join | |
 | `geo-rel.spq` | database tables of edges and bands; point in polygon (`geo_locate`), polygon relations (`geo_relate`) | |
-| `geo-aire.spq` | oriented edges and crossings; area of intersections, length in a polygon | `geo.spq`, `geo-rel.spq` |
-| `geo-de9im.spq` | the DE-9IM matrix of polygon pairs, and the predicates derived from it | `geo.spq`, `geo-rel.spq`, `geo-aire.spq` |
+| `geo-area.spq` | oriented edges and crossings; area of intersections, length in a polygon | `geo.spq`, `geo-rel.spq` |
+| `geo-de9im.spq` | the DE-9IM matrix of polygon pairs, and the predicates derived from it | `geo.spq`, `geo-rel.spq`, `geo-area.spq` |
 | `geo-valid.spq` | validity of polygons, with the reason | `geo-rel.spq` |
 | `geo-simplify.spq` | Douglas-Peucker simplification of lines and polygon layers | `geo.spq`, `geo-rel.spq` (polygons) |
 | `st.spq` | scalar functions with PostGIS names (`st_area`, `st_contains`, …) | `geo.spq`, `geo-rel.spq` |

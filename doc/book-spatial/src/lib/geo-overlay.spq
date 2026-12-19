@@ -1,4 +1,4 @@
--- Polygon overlay in SuperSQL only (needs geo.spq, geo-rel.spq, geo-aire.spq, geo-build.spq): intersection,
+-- Polygon overlay in SuperSQL only (needs geo.spq, geo-rel.spq, geo-area.spq, geo-build.spq): intersection,
 -- difference, union and symmetric difference of two layers A and B, built as polygons (PostGIS ST_Intersection,
 -- ST_Difference, ST_Union, ST_SymDifference), with no native function.
 --

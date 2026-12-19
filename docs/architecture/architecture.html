@@ -60,9 +60,9 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
   </div>
   <div class="mcp"><span>⇅</span>operators read the prepared tables · pairs come from shared cells, never a cross join</div>
   <div class="two">
-   <div class="card ana"><h2>Area and crossings — geo-aire.spq</h2><div class="k">needs geo.spq, geo-rel.spq · tables geo_aedges, geo_acells, geo_across</div>
+   <div class="card ana"><h2>Area and crossings — geo-area.spq</h2><div class="k">needs geo.spq, geo-rel.spq · tables geo_aedges, geo_acells, geo_across</div>
     <div class="chips"><span class="chip"><code>geo_prepare_area</code>, <code>geo_prepare_lines</code></span><span class="chip"><code>geo_crossings</code></span><span class="chip"><code>geo_intersection_area</code>, <code>geo_area_shares</code></span><span class="chip"><code>geo_length_in</code></span></div></div>
-   <div class="card ana"><h2>DE-9IM — geo-de9im.spq</h2><div class="k">needs geo-aire.spq's prepared tables · ST_Relate of polygon pairs</div>
+   <div class="card ana"><h2>DE-9IM — geo-de9im.spq</h2><div class="k">needs geo-area.spq's prepared tables · ST_Relate of polygon pairs</div>
     <div class="chips"><span class="chip"><code>geo9_contacts</code></span><span class="chip"><code>geo_de9im</code>, <code>geo_de9im_staged</code> (less memory)</span><span class="chip"><code>geo9_*</code> predicates: touches, overlaps, covers…</span></div></div>
   </div>
   <div class="two">
@@ -74,7 +74,7 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
   <div class="two">
    <div class="card con"><h2>Build — geo-build.spq</h2><div class="k">polygons from oriented segments · ST_BuildArea, ST_Polygonize</div>
     <div class="chips"><span class="chip">rings by pointer doubling: <code>geo_build_lab_round</code>, <code>geo_build_rank_round</code></span><span class="chip">holes to their shell: <code>geo_build_polygons</code></span><span class="chip">recursive variant: <code>geo-build-rec.spq</code> (needs <code>get()</code>)</span></div></div>
-   <div class="card con"><h2>Overlay — geo-overlay.spq</h2><div class="k">needs geo-aire.spq, geo-build.spq · ST_Intersection, ST_Difference, ST_Union, ST_SymDifference</div>
+   <div class="card con"><h2>Overlay — geo-overlay.spq</h2><div class="k">needs geo-area.spq, geo-build.spq · ST_Intersection, ST_Difference, ST_Union, ST_SymDifference</div>
     <div class="chips"><span class="chip">snap rounding: <code>geo_overlay_hot</code>, <code>geo_overlay_pieces</code></span><span class="chip">classification by sides: <code>geo_overlay_sides</code>, <code>geo_overlay_classify</code></span><span class="chip">boundaries: <code>geo_overlay_intersection</code> …</span></div></div>
   </div>
   <div class="two">

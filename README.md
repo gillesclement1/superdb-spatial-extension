@@ -65,13 +65,13 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 |---|---|---|
 | `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | |
 | `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | |
-| `geo-aire.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo.spq`, `geo-rel.spq` |
-| `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo.spq`, `geo-rel.spq`, `geo-aire.spq` |
+| `geo-area.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo.spq`, `geo-rel.spq` |
+| `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo.spq`, `geo-rel.spq`, `geo-area.spq` |
 | `geo-valid.spq` | OGC validity (`ST_IsValid`, with the reason), simplicity | `geo-rel.spq` |
 | `geo-simplify.spq` | Douglas-Peucker by rounds; polygon layers whose shared boundaries are simplified once, with local repair | `geo.spq`, `geo-rel.spq` (polygons) |
 | `geo-build.spq` | Polygons from oriented segments: rings by pointer doubling, holes given to their shell | `geo.spq`, `geo-rel.spq` |
 | `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query (needs a SuperDB build with `get()`) | `geo-build.spq` |
-| `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-aire.spq`, `geo-build.spq` |
+| `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-build.spq` |
 | `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
 | `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo.spq`, `geo-rel.spq` |
 | `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | |

@@ -15,7 +15,7 @@ output:      intersection    {a: int64, b: int64, geometry: MultiPolygon}   a âˆ
              symdifference   {geometry: MultiPolygon}                       (union of A) xor (union of B)
 ```
 
-Library: `geo-overlay.spq` (with `geo.spq`, `geo-rel.spq`, `geo-aire.spq` and `geo-build.spq`), and the driver
+Library: `geo-overlay.spq` (with `geo.spq`, `geo-rel.spq`, `geo-area.spq` and `geo-build.spq`), and the driver
 `scripts/geo-overlay.sh`, which runs its steps on a throwaway database, then [geo_build](geo_build.md) for the
 rings.  Equivalents: PostGIS `ST_Intersection`, `ST_Difference`, `ST_Union` (and its aggregate), `ST_SymDifference`.
 

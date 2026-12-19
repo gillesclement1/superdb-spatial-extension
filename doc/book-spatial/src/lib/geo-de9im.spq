@@ -1,5 +1,5 @@
 -- DE-9IM matrix of polygon × polygon pairs (ST_Relate), in SuperSQL only (needs geo.spq, geo-rel.spq and
--- geo-aire.spq, whose geo_prepare_area fills the tables: geo_acells, geo_aedges, geo_bands, geo_boxes).
+-- geo-area.spq, whose geo_prepare_area fills the tables: geo_acells, geo_aedges, geo_bands, geo_boxes).
 --
 -- No perturbation here: every test is exact in int64 on the coordinates rounded to 1e-7 degree.
 -- * A proper crossing of the boundaries (an edge of a crossing an edge of b at a point inside both) fixes everything

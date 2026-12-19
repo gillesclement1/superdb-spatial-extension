@@ -18,7 +18,7 @@ geo_de9im <la>, <lb>
 output of geo_de9im_staged and geo_de9im: {a: int64, b: int64, im: string}
 ```
 
-Library: `geo.spq`, `geo-rel.spq`, `geo-aire.spq`, `geo-de9im.spq`.
+Library: `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-de9im.spq`.
 PostGIS equivalents: `ST_Relate(geomA, geomB)`, and `ST_Intersects`,
 `ST_Disjoint`, `ST_Touches`, `ST_Overlaps`, `ST_Equals`, `ST_Within`,
 `ST_Contains`, `ST_Covers`, `ST_CoveredBy`, `ST_ContainsProperly`.
@@ -100,7 +100,7 @@ One square a, and five polygons b:
 The stages, with the layers loaded as tables `la` and `lb`:
 
 ```mdtest-command dir=lib
-I="-I geo.spq -I geo-rel.spq -I geo-aire.spq -I geo-de9im.spq"
+I="-I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
 super db init -q ~/lake9
 super db attach -q ~/lake9
 for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" \
@@ -132,7 +132,7 @@ These are the matrices that PostGIS returns with `ST_Relate(a, b)`.
 The same matrices in one query, with `geo_de9im`:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-aire.spq -I geo-de9im.spq -s -c "geo_de9im 'la', 'lb' | sort b"
+super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "geo_de9im 'la', 'lb' | sort b"
 ```
 ```mdtest-output
 {a:1,b:1,im:"212101212"}
@@ -147,7 +147,7 @@ super db -I geo.spq -I geo-rel.spq -I geo-aire.spq -I geo-de9im.spq -s -c "geo_d
 Pipe syntax: the predicates from the matrices.
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-aire.spq -I geo-de9im.spq -s -c "
+super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
   geo_de9im_staged 'la', 'lb'
   | sort b
   | values {b, touches:geo9_touches(im), overlaps:geo9_overlaps(im),
@@ -167,7 +167,7 @@ SQL: the pairs where a contains b.  As in PostGIS, a polygon contains an
 equal polygon.
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-aire.spq -I geo-de9im.spq -s -c "
+super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
   SELECT a, b, im
   FROM (geo_de9im_staged 'la', 'lb')
   WHERE geo9_contains(im)

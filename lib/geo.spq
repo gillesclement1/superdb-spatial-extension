@@ -4,7 +4,7 @@
 -- ellipsoid), never projected.
 -- No native function is used (the library runs on any SuperDB build): in SuperSQL, the bounding box (geo_bbox),
 -- the geodesic distance (geo_point_distance), the point on surface (geo_point_on_surface) and the area (geo_area)
--- here, the point in polygon in geo-rel.spq and the area of intersections in geo-aire.spq.
+-- here, the point in polygon in geo-rel.spq and the area of intersections in geo-area.spq.
 
 -- Polygon as a MultiPolygon, MultiPolygon rebuilt as is, null kept: one geometry type per table avoids the cost of
 -- fused types (Polygon and MultiPolygon mixed).
