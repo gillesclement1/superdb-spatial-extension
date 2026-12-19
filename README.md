@@ -2,6 +2,8 @@
 
 A spatial extension for [SuperDB](https://superdb.org), written entirely in SuperSQL.
 
+**Documentation: [the SuperDB Spatial Extension book](https://gillesclement1.github.io/superdb-spatial-extension/)**
+
 The extension adds geometric operations comparable to part of PostGIS: geodesic areas and distances on the
 WGS 84 ellipsoid, exact point in polygon, relations and DE-9IM matrices of polygon layers, areas of intersection,
 validity, simplification, rasterization, polygon overlay (intersection, difference, union, symmetric difference),
