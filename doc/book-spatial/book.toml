@@ -8,13 +8,5 @@ title = "SuperDB Spatial Extension"
 enable = true
 
 [output.html]
-# The look of the SuperDB book: its styles and its copy button.  The playground script (super-example.bundle.js)
-# is left out while the book has no mdtest-spq blocks: it would load /super.wasm, which is not served, on every
-# page.  Add it back with the first executable example, and a WebAssembly build that includes the library.
-additional-css = ["super-example/super-example.css", "copy-button/copy-button.css", "admonitions/admonitions.css"]
-additional-js = ["copy-button/copy-button.js"]
 no-section-label = true
 
-[output.html.playground]
-# Suppress mdBook's copy button since we add our own.
-copyable = false

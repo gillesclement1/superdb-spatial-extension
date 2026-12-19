@@ -137,6 +137,5 @@ sh validation/overlay/validate.sh validation/overlay/sample/a.json validation/ov
 
 ## Licence
 
-BSD 3-Clause, see [LICENSE](LICENSE). The book's styles and copy button (`doc/book-spatial/admonitions`,
-`copy-button`, `super-example`) come from the SuperDB book (BSD 3-Clause). This
-extension is an independent project; it is not part of SuperDB.
+BSD 3-Clause, see [LICENSE](LICENSE). This extension is an independent project; it is not part of SuperDB, which
+has its own licence (SuperDB Source Available License).
