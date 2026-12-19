@@ -1,0 +1,208 @@
+# geo_simplify
+
+Douglas-Peucker simplification of lines, and of polygon layers whose shared boundaries stay shared
+
+## Synopsis
+
+```
+geo_dp_start
+geo_dp_round <tol>, <metres>
+geo_dp_vertices
+geo_dp_degrees
+geo_dp_chains
+geo_dp_kept_points
+geo_dp_rebuild
+geo_dp_segments
+geo_dp_cells <offs>
+geo_dp_conflicts
+geo_dp_loops
+geo_dp_swallow <offs>
+```
+```
+geo_dp_start   input:  {c: int64, fr: int64, coordinates: [[float64, float64]]}   (a chain)
+               output: state rows {c, k, u, v, s, e, su, sv, eu, ev, fr, keep, drop}
+geo_dp_round   input:  state rows with keep and drop false
+               output: the next state rows, the newly kept vertices (keep), the dropped ones (drop)
+```
+
+Library: `geo-simplify.spq` (the polygon operators also need `geo.spq` and `geo-rel.spq`).  PostGIS
+equivalents: `ST_Simplify(geom, tolerance)` for lines, `ST_SimplifyPreserveTopology` and
+`ST_CoverageSimplify` for polygon layers.
+
+## Description
+
+### Lines: rounds instead of recursion
+
+Douglas-Peucker keeps the two ends of a line, then the vertex farthest from the segment between them if it is
+farther than the tolerance, and starts again on each half.  SuperSQL functions may be recursive, but only over
+values: a whole layer would have to sit in one array, which is slow at this scale.  So each level of the
+recursion is a *round*, one query on a state table:
+- `geo_dp_start` turns each chain `{c, fr, coordinates}` into one row per vertex, with the segment `[s, e]` it lies
+  inside (the whole chain at first); the two ends come out with `keep` true;
+- `geo_dp_round <tol>, <metres>` measures each vertex's distance to its segment (the formula and order of GEOS
+  `Distance::pointToSegment`), takes for each segment the farthest vertex (the first one on ties, as GEOS), and
+  splits the segment there when the distance exceeds `<tol>` (or when `fr`, the number of forced splits left, is
+  positive).  Otherwise it drops the segment's vertices (`drop` true, with the segment that replaces them).
+
+The rounds stop when a round has no input left ("empty transaction"): as many rounds as the depth of GEOS's
+recursion.  The kept vertices are the `keep` rows of all the rounds.  `<tol>` is in degrees, or in metres when
+`<metres>` is true (the distance is then measured in a local frame scaled by the WGS 84 radii of curvature at the
+vertex).  The kept vertices are those of GDAL's `ST_Simplify` (GEOS).
+
+### Polygon layers: each shared boundary simplified once
+
+Simplifying each polygon on its own opens gaps and overlaps between neighbours.  Here the layer is cut into
+*chains*, simplified once each:
+- `geo_dp_vertices` lists the vertices of every ring on the 1e-7 degree grid (repeated vertices dropped);
+- `geo_dp_degrees` counts the distinct neighbours of each point over the whole layer: a point with other than 2
+  neighbours is a *node* (where three polygons meet, or where a shared boundary ends);
+- `geo_dp_chains` cuts the rings at the nodes, and keeps each chain once, in a canonical direction; a ring without
+  nodes is one closed chain.  Forced splits (`fr`) keep small rings from collapsing;
+- the chains go through the rounds;
+- `geo_dp_kept_points` gives the points kept by their chain (the nodes always are), and `geo_dp_rebuild` filters
+  the vertices of every polygon to those points, so two neighbours keep exactly the same vertices on their shared
+  boundary.
+
+Simplified segments can still cross one another, or swallow a small ring.  The repair operators find them:
+- `geo_dp_segments` and `geo_dp_cells <offs>` put every simplified segment in square cells, and
+  `geo_dp_conflicts` gives the segments that cross or touch another one elsewhere than at a shared end (exact
+  `int64` orientation tests, a self join of the table `geo_dp_cel`);
+- `geo_dp_loops` and `geo_dp_swallow <offs>` give the segments whose dropped part, closed by the segment, encloses
+  the start of another chain.
+
+The vertices dropped by those segments go back to the rounds with one forced split and the tolerance divided by 4,
+up to five times; then the segments are kept whole.  `<offs>` is the array `[0, 1, …, 4095]`.  A shell
+script runs the whole recipe: the tables, the rounds, the repair loop and the rebuild.
+
+Differences from PostGIS:
+- the rounds are queries driven by a shell loop, not one function call;
+- coordinates must be `float64`: with integer coordinates (a GeoJSON file where a coordinate is written `4`
+  instead of `4.0`), the distance formula divides integers and the result is wrong.  Cast them first, or write
+  them as decimals;
+- the polygon version is closest to `ST_CoverageSimplify` (shared boundaries simplified once), with the
+  Douglas-Peucker criterion; on a real coverage of polygons, it leaves no invalid polygon and no gap between
+  neighbours.
+
+## Examples
+
+---
+
+A line of ten vertices, simplified with a tolerance of 0.5:
+
+```mdtest-input line.json
+{"c":1,"fr":0,"coordinates":[[0.0,0.0],[1.0,0.1],[2.0,-0.1],[3.0,5.0],[4.0,6.0],[5.0,7.0],[6.0,8.1],[7.0,9.0],[8.0,9.0],[9.0,9.0]]}
+```
+
+```mdtest-command dir=lib
+super db init -q ~/lake
+super db attach -q ~/lake
+super db create -q -orderby c st0
+super -I geo-simplify.spq -o ~/st0.bsup -c "geo_dp_start" ~/line.json
+super db load -q -use st0 ~/st0.bsup
+r=0
+while :; do
+  n=$((r + 1))
+  super db create -q -orderby c st$n
+  super db -I geo-simplify.spq -o /dev/null -c "
+    from st$r | where not keep and not drop | geo_dp_round 0.5, false | load st$n" 2>/dev/null || break
+  r=$n
+done
+echo "rounds: $r"
+super db -s -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done)
+  | values {k, u, v} | sort k"
+```
+```mdtest-output
+rounds: 4
+{k:0,u:0.,v:0.}
+{k:2,u:2.,v:-0.1}
+{k:3,u:3.,v:5.}
+{k:7,u:7.,v:9.}
+{k:9,u:9.,v:9.}
+```
+
+The collinear vertices 4, 5 and 6 (within 0.07 of the line) and vertices 1 and 8 are dropped.
+
+---
+
+Two polygons sharing a wavy boundary, simplified with a tolerance of 0.1:
+
+```mdtest-input two.json
+{"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[0.0,0.0],[1.0,0.02],[2.0,-0.02],[3.0,0.01],[4.0,0.0],[4.0,4.0],[2.0,4.05],[0.0,4.0],[0.0,0.0]]]]}}
+{"fid":2,"geometry":{"type":"MultiPolygon","coordinates":[[[[0.0,0.0],[0.0,-4.0],[4.0,-4.0],[4.0,0.0],[3.0,0.01],[2.0,-0.02],[1.0,0.02],[0.0,0.0]]]]}}
+```
+
+The chains: the shared boundary (from node (0, 0) to node (4, 0)), and the rest of each ring.
+
+```mdtest-command dir=lib
+I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
+super db init -q ~/lakep
+super db attach -q ~/lakep
+for t in "fid geo_dp_v" "fid geo_dp_deg" "fid geo_dp_ch" "c geo_dp_keep" "fid geo_dp_pts" "c geo_dp_drop" \
+         "c geo_dp_lp" "key geo_dp_cel" "c st0"; do
+  super db create -q -orderby $t
+done
+super $I -o ~/v.bsup -c "values {fid, geometry} | geo_dp_vertices" ~/two.json
+super db load -q -use geo_dp_v ~/v.bsup
+super db $I -o /dev/null -c "from geo_dp_v | geo_dp_degrees | load geo_dp_deg"
+super db $I -o /dev/null -c "
+  fork (from geo_dp_v) (from geo_dp_deg)
+  | join as {V, D} on V.X = D.X and V.Y = D.Y
+  | values {...V, node:D.deg != 2}
+  | geo_dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
+super db -s -c "from geo_dp_ch | values {fr, chain:[unnest ch | values [x, y]]} | sort chain"
+```
+```mdtest-output
+{fr:1,chain:[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.]]}
+{fr:1,chain:[[0.,0.],[0.,4.],[2.,4.05],[4.,4.],[4.,0.]]}
+{fr:1,chain:[[0.,0.],[1.,0.02],[2.,-0.02],[3.,0.01],[4.,0.]]}
+```
+
+The rounds on the chains, then the rebuilt polygons:
+
+```mdtest-command dir=lib
+I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
+super db $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | geo_dp_start | load st0"
+r=0
+while :; do
+  n=$((r + 1))
+  super db create -q -orderby c st$n
+  super db $I -o /dev/null -c "from st$r | where not keep and not drop | geo_dp_round 0.1, false | load st$n" 2>/dev/null || break
+  r=$n
+done
+super db -o /dev/null -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done) | values {c, k} | load geo_dp_keep"
+super db -o /dev/null -c "fork $(for i in $(seq 1 $r); do printf '(from st%d | where drop) ' $i; done)
+  | values {c, s, e, k, u, v, su, sv, eu, ev} | load geo_dp_drop"
+super db $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pts"
+super db $I -s -c "geo_dp_rebuild | sort fid"
+```
+```mdtest-output
+{fid:1,geometry:{type:"MultiPolygon",coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}}
+{fid:2,geometry:{type:"MultiPolygon",coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}}
+```
+
+Both polygons keep the same vertex (1, 0.02) on their shared boundary: no gap, no overlap.  It is kept by a
+forced split (`fr` 1: the boundary is a chain between two nodes), as is (2, 4.05) on the north side.
+
+---
+
+The repair checks on the result: no segment crosses another, none swallows a ring.
+
+```mdtest-command dir=lib
+I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
+OFFS="[$(seq -s, -f %.0f 0 4095 | sed 's/,$//')]"
+super db $I -o /dev/null -c "geo_dp_segments | geo_dp_cells $OFFS | load geo_dp_cel"
+super db $I -o /dev/null -c "geo_dp_loops | load geo_dp_lp"
+echo "crossings: $(super db $I -f line -c 'geo_dp_conflicts | aggregate count()')"
+echo "swallowed: $(super db $I -f line -c "geo_dp_swallow $OFFS | aggregate count()")"
+```
+```mdtest-output
+crossings: 0
+swallowed: 0
+```
+
+## See also
+
+- PostGIS [ST_Simplify](https://postgis.net/docs/ST_Simplify.html),
+  [ST_CoverageSimplify](https://postgis.net/docs/ST_CoverageSimplify.html)
+- D. Douglas, T. Peucker, *Algorithms for the reduction of the number of points required to represent a digitized
+  line or its caricature*, The Canadian Cartographer 10 (1973)

@@ -1,0 +1,167 @@
+# st_* measures
+
+areas, lengths and distances in metres, on the WGS 84 ellipsoid
+
+Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the
+`lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
+lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
+
+Measures are geodesic, in metres, like PostGIS on the `geography` type (`ST_Area(g::geography)`), never in the
+plane of the coordinates and never in degrees.  Areas follow Karney's algorithm (as GeographicLib), lengths and
+point-to-point distances Vincenty's inverse formula: on real data they agree with GeographicLib within 1e-7 (areas)
+and 1e-6 m (lengths).
+
+`st_distance` is a scalar: it handles a point against another point, a line or a polygon, in time linear in the
+number of edges.  For every point of a layer against every polygon of another, use the operators
+([geo_point_distance](../operators/geo_measures.md#geo_point_distance)).
+
+| Function | Returns |
+|---|---|
+| [`st_area`](#st_area) | float64 |
+| [`st_length`](#st_length) | float64 |
+| [`st_perimeter`](#st_perimeter) | float64 |
+| [`st_distance`](#st_distance) | float64 |
+| [`st_distancespheroid`](#st_distancespheroid) | float64 |
+| [`st_dwithin`](#st_dwithin) | bool |
+
+## st_area
+
+```
+st_area(g geometry) -> float64
+```
+
+PostGIS: `ST_Area(geog)`.
+
+The area of a polygon or multipolygon in m², holes subtracted; 0 for points and lines.  The winding of the rings does not matter.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})]"
+```
+```mdtest-output
+[8.478617970122528e+07,7.122038773715973e+07]
+```
+
+## st_length
+
+```
+st_length(g geometry) -> float64
+```
+
+PostGIS: `ST_Length(geog)`.
+
+The geodesic length of a line or multiline in metres; 0 for points and polygons (as PostGIS on `geography`).
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_length({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+```
+```mdtest-output
+13483.505248308018
+```
+
+## st_perimeter
+
+```
+st_perimeter(g geometry) -> float64
+```
+
+PostGIS: `ST_Perimeter(geog)`.
+
+The length of the rings of a polygon or multipolygon in metres, holes included; 0 for other types.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_perimeter({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
+```
+```mdtest-output
+37487.29453661264
+```
+
+## st_distance
+
+```
+st_distance(a geometry, b geometry) -> float64
+```
+
+PostGIS: `ST_Distance(geog, geog)`.
+
+The distance in metres between a point and another point (geodesic), a line, or a polygon (0 inside).  For a line or a polygon, the nearest point of the edges is found in a local frame scaled by the ellipsoid's radii of curvature, then the geodesic to it is measured.  Two lines or two polygons give an error.
+
+Difference from PostGIS: an edge is the straight segment between its ends in longitude and latitude (PostGIS `geography`: a geodesic).  On ordinary edges the distances agree within 0.03 %; on very long edges in the north (tens of kilometres), the gap reaches 0.8 %.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_distance(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_distance(st_point(-71.25, 46.95), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
+```
+```mdtest-output
+[13481.54151419765,5558.4689215959315]
+```
+
+## st_distancespheroid
+
+```
+st_distancespheroid(a geometry, b geometry) -> float64
+```
+
+PostGIS: `ST_DistanceSpheroid(geom, geom)`.
+
+The same as `st_distance`: every distance is already on the ellipsoid.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_distancespheroid(st_point(-71.2, 46.8), st_point(-71.3, 46.9))"
+```
+```mdtest-output
+13481.54151419765
+```
+
+## st_dwithin
+
+```
+st_dwithin(a geometry, b geometry, d number) -> bool
+```
+
+PostGIS: `ST_DWithin(geog, geog, d)`.
+
+True when `st_distance(a, b) <= d` metres.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dwithin(st_point(-71.2, 46.8), st_point(-71.3, 46.9), 15000)"
+```
+```mdtest-output
+true
+```
+
+## In SQL
+
+The same functions in a SQL query, on this file:
+
+```mdtest-input places.json
+{"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{"id":2,"name":"road","g":{"type":"LineString","coordinates":[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}}
+{"id":3,"name":"stop","g":{"type":"Point","coordinates":[-71.25,46.85]}}
+```
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT id, round(st_area(g)) AS m2, round(st_length(g)) AS m FROM '$HOME/places.json' ORDER BY id"
+```
+```mdtest-output
+{id:1,m2:84786180.,m:0.}
+{id:2,m2:0.,m:13484.}
+{id:3,m2:0.,m:0.}
+```
+
+## See also
+
+- [geo_area](../operators/geo_area.md), the area of a whole layer
+- [st_azimuth, st_project](st_azimuth.md)
+- PostGIS [Measurement Functions](https://postgis.net/docs/reference.html#Measurement_Functions)

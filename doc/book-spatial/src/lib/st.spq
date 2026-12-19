@@ -1,0 +1,413 @@
+-- PostGIS-style scalar functions (st_*) over GeoJSON geometries, in SuperSQL only.  Needs geo.spq (geodesics,
+-- edge areas) and geo-rel.spq (_geo_int, _geo_orient, _geo_inbox).
+--
+-- Decisions:
+-- - lower-case names only (SuperSQL user functions are case sensitive; the documentation writes ST_Area);
+-- - measures in metres on the WGS 84 ellipsoid, as PostGIS's geography type (st_area = ST_Area(g::geography)); no
+--   variant in degrees;
+-- - scalar functions only where they cost what a scalar should: one geometry, or a point against a geometry (linear
+--   in edges).  Polygon x polygon relations, validity, intersections and simplification stay table operators
+--   (geo_de9im_staged, geo_validate, geo_intersection_area, geo_simplify): here they return an error that says so;
+-- - one SRID (4326): st_setsrid does nothing, st_srid returns 4326.
+-- Predicates are exact on the 1e-7 degree grid (int64), planar in longitude/latitude, as PostGIS on geometry 4326.
+-- Not here: text input (WKT), WKB, PROJ transforms, constructions (buffer, union...).  Text output: st_astext,
+-- st_asgeojson.
+--
+-- Every function has parameter names of its own: with SuperDB 31f635063, two functions whose parameters have the
+-- same name, each called on the same argument in one query, can get each other's result.
+
+-- ---------------------------------------------------------------- internals
+
+-- every position of a geometry, as [x, y, ...]
+fn _st_pts(gp): (
+  gp.type == "Point" ? [gp.coordinates]
+    : gp.type == "MultiPoint" or gp.type == "LineString" ? gp.coordinates
+    : gp.type == "MultiLineString" or gp.type == "Polygon" ? [unnest gp.coordinates | unnest this]
+    : gp.type == "MultiPolygon" ? [unnest gp.coordinates | unnest this | unnest this]
+    : error({message:"st: unsupported geometry type", on:gp})
+)
+-- the lines of a linear geometry, or the rings of a polygonal one, each an array of positions
+fn _st_lines(gl): (
+  gl.type == "LineString" ? [gl.coordinates]
+    : gl.type == "MultiLineString" or gl.type == "Polygon" ? gl.coordinates
+    : gl.type == "MultiPolygon" ? [unnest gl.coordinates | unnest this]
+    : []
+)
+-- the polygons of a polygonal geometry, each an array of rings (outer first)
+fn _st_polys(gq): ( gq.type == "Polygon" ? [gq.coordinates] : gq.type == "MultiPolygon" ? gq.coordinates : [] )
+fn _st_is_point(g1): ( g1.type == "Point" )
+fn _st_is_area(g2): ( g2.type == "Polygon" or g2.type == "MultiPolygon" )
+fn _st_is_line(g3): ( g3.type == "LineString" or g3.type == "MultiLineString" )
+
+-- location of a point in a polygonal geometry: 0 outside, 1 inside, 2 on the boundary (exact, int64, even-odd over
+-- all rings: valid polygons)
+fn _st_locate(gk, lx, ly): (
+  [unnest [{X:_geo_int(lx), Y:_geo_int(ly), rs:_st_lines(gk)}]
+   | unnest r:=rs with X, Y
+   | values {X, Y, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
+   | unnest i:=idx with X, Y, r
+   | values {X, Y, ax:_geo_int(r[i][0]), ay:_geo_int(r[i][1]), bx:_geo_int(r[i + 1][0]), by:_geo_int(r[i + 1][1])}
+   | values {X, Y, ax, ay, bx, by, o:_geo_orient(ax, ay, bx, by, X, Y)}
+   | values {on:o == 0 and _geo_inbox(X, Y, ax, ay, bx, by), cr:(ay > Y) != (by > Y) and ((o > 0) == (by > ay))}
+   | aggregate on:=or(on), n:=sum(cr ? 1 : 0)
+   | values on ? 2 : n % 2][0]
+)
+-- location of point pt relative to geometry gt (point or polygonal)
+fn _st_loc(gt, pt): (
+  _st_is_area(gt) ? _st_locate(gt, pt.coordinates[0], pt.coordinates[1])
+    : _st_is_point(gt) ? (_geo_int(gt.coordinates[0]) == _geo_int(pt.coordinates[0])
+                          and _geo_int(gt.coordinates[1]) == _geo_int(pt.coordinates[1]) ? 1 : 0)
+    : _st_pair_err()
+)
+fn _st_pair_err(): (
+  error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})
+)
+
+-- distance in metres from a point to the segment (a, b), in a local frame centred on the point scaled by the WGS 84
+-- radii of curvature at its latitude; with the closest point (qx, qy)
+fn _st_seg(sx, sy, sax, say, sbx, sby): (
+  _st_seg2(sx, sy, sax, say, sbx, sby, 1.0 - _GEO_E2 * sin(sy * pi() / 180.0) * sin(sy * pi() / 180.0))
+)
+fn _st_seg2(tx, ty, tax, tay, tbx, tby, w): (
+  _st_seg3(tx, ty, tax, tay, tbx, tby, GEO_A / sqrt(w) * cos(ty * pi() / 180.0) * pi() / 180.0,
+           GEO_A * (1.0 - _GEO_E2) / (w * sqrt(w)) * pi() / 180.0)
+)
+fn _st_seg3(ux, uy, uax, uay, ubx, uby, kx, ky): (
+  _st_seg4(uax, uay, ubx, uby, (uax - ux) * kx, (uay - uy) * ky, (ubx - ux) * kx, (uby - uy) * ky)
+)
+fn _st_seg4(vax, vay, vbx, vby, x1, y1, x2, y2): (
+  _st_seg5(vax, vay, vbx, vby, x1, y1, x2 - x1, y2 - y1, (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))
+)
+fn _st_seg5(wax, way, wbx, wby, wx1, wy1, dx, dy, l2): (
+  _st_seg6(wax, way, wbx, wby, wx1, wy1, dx, dy,
+           l2 == 0.0 ? 0.0 : greatest(0.0, least(1.0, -(wx1 * dx + wy1 * dy) / l2)))
+)
+fn _st_seg6(zax, zay, zbx, zby, zx1, zy1, zdx, zdy, t): (
+  {d:sqrt((zx1 + t * zdx) * (zx1 + t * zdx) + (zy1 + t * zdy) * (zy1 + t * zdy)),
+   qx:zax + t * (zbx - zax), qy:zay + t * (zby - zay)}
+)
+-- distance in metres from a point to the edges of a linear or polygonal geometry: the nearest edge in the local
+-- frame, then the geodesic distance to the closest point on it
+fn _st_dist_edges(ge, ex, ey): (
+  [unnest [{px:ex, py:ey, rs:_st_lines(ge)}]
+   | unnest r:=rs with px, py
+   | values {px, py, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
+   | unnest i:=idx with px, py, r
+   | values {px, py, s:_st_seg(px, py, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])}
+   | sort s.d
+   | head 1
+   | values geo_geodesic(px, py, s.qx, s.qy)::float64][0]
+)
+fn _st_dist_pt(gd, pd): (
+  _st_is_point(gd) ? geo_geodesic(pd.coordinates[0], pd.coordinates[1], gd.coordinates[0], gd.coordinates[1])::float64
+    : _st_is_area(gd) and _st_locate(gd, pd.coordinates[0], pd.coordinates[1]) > 0 ? 0.0
+    : _st_dist_edges(gd, pd.coordinates[0], pd.coordinates[1])
+)
+
+-- ---------------------------------------------------------------- input, constructors, SRID
+
+fn st_geomfromgeojson(json): ( parse_sup(json) )
+fn st_point(x, y): ( {type:"Point", coordinates:[x::float64, y::float64]} )
+fn st_makepoint(mx, my): ( st_point(mx, my) )
+-- as PostGIS: (xmin ymin, xmin ymax, xmax ymax, xmax ymin, xmin ymin)
+fn st_makeenvelope(xmin, ymin, xmax, ymax): (
+  {type:"Polygon", coordinates:[[[xmin::float64, ymin::float64], [xmin::float64, ymax::float64],
+                                 [xmax::float64, ymax::float64], [xmax::float64, ymin::float64],
+                                 [xmin::float64, ymin::float64]]]}
+)
+fn st_makeline(la, lb): ( {type:"LineString", coordinates:[la.coordinates, lb.coordinates]} )
+fn st_makepolygon(ring): ( {type:"Polygon", coordinates:[ring.coordinates]} )
+fn st_multi(gm): (
+  gm.type == "Point" ? {type:"MultiPoint", coordinates:[gm.coordinates]}
+    : gm.type == "LineString" ? {type:"MultiLineString", coordinates:[gm.coordinates]}
+    : gm.type == "Polygon" ? {type:"MultiPolygon", coordinates:[gm.coordinates]}
+    : gm
+)
+fn st_setsrid(gs, srid): ( gs )
+fn st_srid(gsr): ( 4326 )
+
+-- ---------------------------------------------------------------- accessors
+
+fn st_x(gx): ( gx.coordinates[0]::float64 )
+fn st_y(gy): ( gy.coordinates[1]::float64 )
+fn st_geometrytype(gg): ( concat("ST_", gg.type) )
+fn st_dimension(gdim): (
+  gdim.type == "Point" or gdim.type == "MultiPoint" ? 0 : _st_is_line(gdim) ? 1 : _st_is_area(gdim) ? 2
+    : error({message:"st: unsupported geometry type", on:gdim})
+)
+fn st_isempty(gem): ( len(_st_pts(gem)) == 0 )
+fn st_npoints(gnp): ( len(_st_pts(gnp)) )
+fn st_numgeometries(gng): ( gng.type[0:5] == "Multi" ? len(gng.coordinates) : 1 )
+-- n from 1, as PostGIS; a single geometry is its own first part
+fn st_geometryn(gn, n): (
+  gn.type == "MultiPoint" ? {type:"Point", coordinates:gn.coordinates[n - 1]}
+    : gn.type == "MultiLineString" ? {type:"LineString", coordinates:gn.coordinates[n - 1]}
+    : gn.type == "MultiPolygon" ? {type:"Polygon", coordinates:gn.coordinates[n - 1]}
+    : n == 1 ? gn : null
+)
+fn st_exteriorring(ger): ( ger.type == "Polygon" ? {type:"LineString", coordinates:ger.coordinates[0]} : null )
+fn st_numinteriorrings(gnr): ( gnr.type == "Polygon" ? len(gnr.coordinates) - 1 : null )
+fn st_interiorringn(gir, nr): (
+  gir.type == "Polygon" and nr >= 1 and nr < len(gir.coordinates)
+    ? {type:"LineString", coordinates:gir.coordinates[nr]} : null
+)
+-- n from 1, negative from the end (-1 the last point), as PostGIS
+fn st_pointn(gpn, np): (
+  gpn.type != "LineString" ? null
+    : np >= 1 and np <= len(gpn.coordinates) ? {type:"Point", coordinates:gpn.coordinates[np - 1]}
+    : np <= -1 and -np <= len(gpn.coordinates) ? {type:"Point", coordinates:gpn.coordinates[len(gpn.coordinates) + np]}
+    : null
+)
+fn st_startpoint(gsp): ( st_pointn(gsp, 1) )
+fn st_endpoint(gep): ( st_pointn(gep, -1) )
+fn st_isclosed(gic): (
+  _st_is_line(gic) or _st_is_area(gic)
+    ? len([unnest _st_lines(gic)
+           | where this[0][0] != this[len(this) - 1][0] or this[0][1] != this[len(this) - 1][1]]) == 0
+    : true
+)
+
+-- ---------------------------------------------------------------- editors (positions)
+
+fn _st_xy(p1): ( [p1[0], p1[1]] )
+fn _st_yx(p2): ( [p2[1], p2[0]] )
+fn st_force2d(gf): (
+  gf.type == "Point" ? {type:gf.type, coordinates:_st_xy(gf.coordinates)}
+    : gf.type == "MultiPoint" or gf.type == "LineString"
+      ? {type:gf.type, coordinates:[unnest gf.coordinates | values [this[0], this[1]]]}
+    : gf.type == "MultiLineString" or gf.type == "Polygon"
+      ? {type:gf.type, coordinates:[unnest gf.coordinates | values [unnest this | values [this[0], this[1]]]]}
+    : {type:gf.type, coordinates:[unnest gf.coordinates | values [unnest this | values [unnest this | values [this[0], this[1]]]]]}
+)
+fn st_flipcoordinates(gfc): (
+  gfc.type == "Point" ? {type:gfc.type, coordinates:_st_yx(gfc.coordinates)}
+    : gfc.type == "MultiPoint" or gfc.type == "LineString"
+      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [this[1], this[0]]]}
+    : gfc.type == "MultiLineString" or gfc.type == "Polygon"
+      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [this[1], this[0]]]]}
+    : {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [unnest this | values [this[1], this[0]]]]]}
+)
+fn _st_rev(arr): ( [unnest arr | count {p:this, i} | sort -r i | values p] )
+fn st_reverse(grv): (
+  grv.type == "LineString" ? {type:grv.type, coordinates:_st_rev(grv.coordinates)}
+    : grv.type == "MultiLineString" or grv.type == "Polygon"
+      ? {type:grv.type, coordinates:[unnest grv.coordinates | values [unnest this | count {p:this, i} | sort -r i | values p]]}
+    : grv.type == "MultiPolygon"
+      ? {type:grv.type, coordinates:[unnest grv.coordinates
+           | values [unnest this | values [unnest this | count {p:this, i} | sort -r i | values p]]]}
+    : grv
+)
+
+-- ---------------------------------------------------------------- bounding box (degrees)
+
+fn _st_box(gb): (
+  [unnest _st_pts(gb) | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64),
+                                  xmax:=max(this[0]::float64), ymax:=max(this[1]::float64)][0]
+)
+fn st_xmin(g4): ( _st_box(g4).xmin )
+fn st_ymin(g5): ( _st_box(g5).ymin )
+fn st_xmax(g6): ( _st_box(g6).xmax )
+fn st_ymax(g7): ( _st_box(g7).ymax )
+fn _st_env(bx): ( st_makeenvelope(bx.xmin, bx.ymin, bx.xmax, bx.ymax) )
+fn st_envelope(genv): ( genv.type == "Point" ? genv : _st_env(_st_box(genv)) )
+-- the box grown by d degrees on each side (geometry semantics: degrees, not metres)
+fn st_expand(gexp, d): ( _st_expand(_st_box(gexp), d) )
+fn _st_expand(bb, dd): ( st_makeenvelope(bb.xmin - dd, bb.ymin - dd, bb.xmax + dd, bb.ymax + dd) )
+
+-- ---------------------------------------------------------------- measures (metres, WGS 84: geography semantics)
+
+-- m²: each ring |sum of S12| (Karney; the authalic sphere for edges under 0.01 degree), holes subtracted
+fn st_area(garea): (
+  _st_is_area(garea)
+    ? coalesce([unnest [unnest _st_polys(garea) | unnest [unnest this | count {r:this, j}]]
+         | count {s:this.j == 1 ? 1.0 : -1.0, r:this.r, rid}
+         | values {s, rid, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
+         | unnest i:=idx with s, rid, r
+         | values {s, rid, x1:r[i][0]::float64, y1:r[i][1]::float64, x2:r[i + 1][0]::float64, y2:r[i + 1][1]::float64}
+         | values {s, rid, a:abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01 ? geo_edge_area_short(x1, y1, x2, y2)
+                               : geo_edge_area(x1, y1, x2, y2)::float64}
+         | aggregate t:=sum(a), s:=max(s) by rid
+         | aggregate a:=sum(s * abs(t))
+         | values a][0], 0.0)
+    : 0.0
+)
+-- m along the geodesics between consecutive positions of the lines (or rings)
+fn _st_len(ls): (
+  coalesce([unnest ls
+   | values {r:this, idx:[unnest this[1:] | count {p:this, i} | values i - 1]}
+   | unnest i:=idx with r
+   | values geo_geodesic(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])::float64
+   | aggregate s:=sum(this)
+   | values s][0], 0.0)
+)
+-- as PostGIS on geography: 0 for points and polygons
+fn st_length(glen): ( _st_is_line(glen) ? _st_len(_st_lines(glen)) : 0.0 )
+fn st_perimeter(gper): ( _st_is_area(gper) ? _st_len(_st_lines(gper)) : 0.0 )
+-- m: point x point (geodesic), point x line or polygon (0 inside; else to the nearest edge); others: error
+fn st_distance(da, db): (
+  _st_is_point(db) ? _st_dist_pt(da, db) : _st_is_point(da) ? _st_dist_pt(db, da) : _st_pair_err()
+)
+fn st_distancespheroid(dsa, dsb): ( st_distance(dsa, dsb) )
+fn st_dwithin(dwa, dwb, dist): ( st_distance(dwa, dwb) <= dist )
+
+-- radians clockwise from north, in [0, 2 pi), of the geodesic from point aza to point azb at aza (PostGIS on geography;
+-- on geometry PostGIS is planar); null for the same point.  Vincenty's inverse, ten steps, as geo_geodesic.
+fn st_azimuth(aza, azb): (
+  _st_is_point(aza) and _st_is_point(azb)
+    ? _st_az(aza.coordinates[0]::float64, aza.coordinates[1]::float64, azb.coordinates[0]::float64, azb.coordinates[1]::float64)
+    : error({message:"st_azimuth: two points expected", on:{a:aza, b:azb}})
+)
+fn _st_az(azx1, azy1, azx2, azy2): (
+  azx1 == azx2 and azy1 == azy2 ? null
+    : _st_az2(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
+        _geo_v_step(_geo_v_step(_geo_v_start(azx1, azy1, azx2, azy2))))))))))))
+)
+fn _st_az2(azs): ( _st_az3(atan2(azs.cU2 * sin(azs.lam), azs.cU1 * azs.sU2 - azs.sU1 * azs.cU2 * cos(azs.lam))) )
+fn _st_az3(azr): ( azr < 0.0 ? azr + 2.0 * pi() : azr )
+
+-- the point at pdist metres from point gpr along the geodesic that leaves it at azimuth paz (radians clockwise from
+-- north), as PostGIS on geography.  Vincenty's direct formula, ten steps unrolled; longitude brought into [-180, 180].
+fn st_project(gpr, pdist, paz): (
+  _st_is_point(gpr)
+    ? _st_pj(gpr.coordinates[0]::float64, gpr.coordinates[1]::float64, pdist::float64, paz::float64)
+    : error({message:"st_project: a point expected", on:gpr})
+)
+fn _st_pj(pjx, pjy, pjs, pja): ( _st_pj2(pjx, pjs, pja, atan((1.0 - GEO_F) * tan(pjy * pi() / 180.0))) )
+fn _st_pj2(pqx, pqs, pqa, pqu): (
+  _st_pj3({x:pqx, s:pqs, sa:sin(pqa), ca:cos(pqa), sU:sin(pqu), cU:cos(pqu), s1:atan2(tan(pqu), cos(pqa))})
+)
+fn _st_pj3(pjr): ( _st_pj4(pjr, pjr.cU * pjr.sa) )
+fn _st_pj4(pjq, psa): ( _st_pj5(pjq, psa, 1.0 - psa * psa) )
+fn _st_pj5(pjp, psb, pc2): ( _st_pj6(pjp, psb, pc2, pc2 * (GEO_A * GEO_A - GEO_B * GEO_B) / (GEO_B * GEO_B)) )
+fn _st_pj6(pjo, psc, pc3, pu2): (
+  _st_pj7(pjo, psc, pc3, 1.0 + pu2 / 16384.0 * (4096.0 + pu2 * (-768.0 + pu2 * (320.0 - 175.0 * pu2))),
+          pu2 / 1024.0 * (256.0 + pu2 * (-128.0 + pu2 * (74.0 - 47.0 * pu2))))
+)
+fn _st_pj7(pjn, psd, pc4, pA, pB): (
+  _st_pj_end(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(
+    {...pjn, sinA:psd, cos2a:pc4, A:pA, B:pB, s0:pjn.s / (GEO_B * pA), sig:pjn.s / (GEO_B * pA)})))))))))))
+)
+fn _st_pj_it(pjt): ( _st_pj_it2(pjt, cos(2.0 * pjt.s1 + pjt.sig), sin(pjt.sig), cos(pjt.sig)) )
+fn _st_pj_it2(pju, pcm, pss, pcs): (
+  {...pju, sig:pju.s0 + pju.B * pss * (pcm + pju.B / 4.0 * (pcs * (-1.0 + 2.0 * pcm * pcm)
+     - pju.B / 6.0 * pcm * (-3.0 + 4.0 * pss * pss) * (-3.0 + 4.0 * pcm * pcm)))}
+)
+fn _st_pj_end(pje): ( _st_pj_end2(pje, sin(pje.sig), cos(pje.sig), cos(2.0 * pje.s1 + pje.sig)) )
+fn _st_pj_end2(pjf, pes, pec, pem): (
+  _st_pj_end3(pjf, pes, pec, pem,
+    atan2(pjf.sU * pec + pjf.cU * pes * pjf.ca,
+          (1.0 - GEO_F) * sqrt(pjf.sinA * pjf.sinA + pow(pjf.sU * pes - pjf.cU * pec * pjf.ca, 2.0))),
+    atan2(pes * pjf.sa, pjf.cU * pec - pjf.sU * pes * pjf.ca),
+    GEO_F / 16.0 * pjf.cos2a * (4.0 + GEO_F * (4.0 - 3.0 * pjf.cos2a)))
+)
+fn _st_pj_end3(pjg, pfs, pfc, pfm, plat, plam, pC): (
+  st_point(_st_lon180(pjg.x + (plam - (1.0 - pC) * GEO_F * pjg.sinA
+             * (pjg.sig + pC * pfs * (pfm + pC * pfc * (-1.0 + 2.0 * pfm * pfm)))) * 180.0 / pi()),
+           plat * 180.0 / pi())
+)
+fn _st_lon180(lonw): ( lonw > 180.0 ? lonw - 360.0 : lonw < -180.0 ? lonw + 360.0 : lonw )
+
+-- ---------------------------------------------------------------- centroid (planar in longitude/latitude, as GEOS)
+
+-- as PostGIS on geometry (GEOS): the centroid of the highest dimension (area-weighted for polygons, holes
+-- subtracted; length-weighted segment midpoints for lines; mean of the positions for points); a polygon of zero area
+-- falls back to its rings as lines, a line of zero length to its positions; null for an empty geometry.  Each ring
+-- is summed from its first position (cancellation).
+fn st_centroid(gcen): (
+  st_isempty(gcen) ? null
+    : _st_is_area(gcen) ? _st_cen_a(_st_cen_area(gcen), gcen)
+    : _st_is_line(gcen) ? _st_cen_l(_st_cen_line(_st_lines(gcen)), gcen)
+    : _st_cen_p(gcen)
+)
+fn _st_cen_area(gca): (
+  [unnest [unnest _st_polys(gca) | unnest [unnest this | count {r:this, j}]]
+   | count {sh:this.j == 1, r:this.r, rid}
+   | values {sh, rid, r, x0:r[0][0]::float64, y0:r[0][1]::float64, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
+   | unnest i:=idx with sh, rid, r, x0, y0
+   | values {sh, rid, x0, y0, px:r[i][0]::float64 - x0, py:r[i][1]::float64 - y0,
+             qx:r[i + 1][0]::float64 - x0, qy:r[i + 1][1]::float64 - y0}
+   | values {sh, rid, x0, y0, c:px * qy - qx * py, sx:px + qx, sy:py + qy}
+   | aggregate a2:=sum(c), mx:=sum(sx * c), my:=sum(sy * c) by rid, sh, x0, y0
+   | values {w:(sh ? 1.0 : -1.0) * (a2 > 0.0 ? 1.0 : a2 < 0.0 ? -1.0 : 0.0), a:a2 / 2.0,
+             mx:mx / 6.0 + x0 * a2 / 2.0, my:my / 6.0 + y0 * a2 / 2.0}
+   | aggregate A:=sum(w * a), MX:=sum(w * mx), MY:=sum(w * my)][0]
+)
+fn _st_cen_a(rca, gca2): (
+  coalesce(rca.A, 0.0) != 0.0 ? st_point(rca.MX / rca.A, rca.MY / rca.A) : _st_cen_l(_st_cen_line(_st_lines(gca2)), gca2)
+)
+fn _st_cen_line(lsc): (
+  [unnest lsc
+   | values {r:this, idx:[unnest this[1:] | count {p:this, i} | values i - 1]}
+   | unnest i:=idx with r
+   | values {x1:r[i][0]::float64, y1:r[i][1]::float64, x2:r[i + 1][0]::float64, y2:r[i + 1][1]::float64}
+   | values {l:sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)), mx:(x1 + x2) / 2.0, my:(y1 + y2) / 2.0}
+   | aggregate L:=sum(l), MX:=sum(l * mx), MY:=sum(l * my)][0]
+)
+fn _st_cen_l(rcl, gcl2): ( coalesce(rcl.L, 0.0) > 0.0 ? st_point(rcl.MX / rcl.L, rcl.MY / rcl.L) : _st_cen_p(gcl2) )
+fn _st_cen_p(gcp): (
+  _st_cen_p2([unnest _st_pts(gcp) | aggregate n:=count(), X:=sum(this[0]::float64), Y:=sum(this[1]::float64)][0])
+)
+fn _st_cen_p2(rcp): ( st_point(rcp.X / rcp.n::float64, rcp.Y / rcp.n::float64) )
+
+-- ---------------------------------------------------------------- output as text (WKT, GeoJSON)
+
+-- WKT, as PostGIS ST_AsText (no space after commas; MULTIPOINT((x y),(x y)), the ISO form): shortest decimal that reads back the same float64 (PostGIS: 15 significant digits;
+-- identical for coordinates of 7 decimals); "POINT EMPTY" and the like for an empty geometry
+fn _st_w0(wp): ( f'{wp[0]} {wp[1]}' )
+fn _st_w1(wl): ( concat("(", join([unnest wl | values _st_w0(this)], ","), ")") )
+fn _st_w2(wr): ( concat("(", join([unnest wr | values _st_w1(this)], ","), ")") )
+fn _st_w3(wm): ( concat("(", join([unnest wm | values _st_w2(this)], ","), ")") )
+fn st_astext(gwkt): ( _st_wkt(upper(gwkt.type), gwkt.type, gwkt.coordinates) )
+fn _st_wkt(wname, wtype, wc): (
+  wc is null or len(wc) == 0 ? concat(wname, " EMPTY")
+    : wtype == "Point" ? concat(wname, "(", _st_w0(wc), ")")
+    : wtype == "LineString" ? concat(wname, _st_w1(wc))
+    : wtype == "MultiPoint" ? concat(wname, "(", join([unnest wc | values concat("(", _st_w0(this), ")")], ","), ")")
+    : wtype == "Polygon" or wtype == "MultiLineString" ? concat(wname, _st_w2(wc))
+    : wtype == "MultiPolygon" ? concat(wname, _st_w3(wc))
+    : error({message:"st_astext: unsupported geometry type", on:wtype})
+)
+-- GeoJSON text, as PostGIS ST_AsGeoJSON(geom) (9 decimals at most, no spaces); st_asgeojson_digits for another number
+fn st_asgeojson(gjs): ( st_asgeojson_digits(gjs, 9) )
+fn st_asgeojson_digits(gjd, jdig): ( _st_gj(gjd.type, gjd.coordinates, pow(10.0, jdig)) )
+fn _st_jn(jv, jm): ( f'{round(jv::float64 * jm) / jm}' )
+fn _st_j0(jp, jm0): ( concat("[", _st_jn(jp[0], jm0), ",", _st_jn(jp[1], jm0), "]") )
+-- (a subquery cannot see the function's parameters: the multiplier travels with each element)
+fn _st_j1(jl, jm1): ( concat("[", join([unnest [{a:jl, m:jm1}] | unnest p:=a with m | values _st_j0(p, m)], ","), "]") )
+fn _st_j2(jr, jm2): ( concat("[", join([unnest [{a:jr, m:jm2}] | unnest p:=a with m | values _st_j1(p, m)], ","), "]") )
+fn _st_j3(jq, jm3): ( concat("[", join([unnest [{a:jq, m:jm3}] | unnest p:=a with m | values _st_j2(p, m)], ","), "]") )
+fn _st_gj(jtype, jc, jmul): (
+  concat('{"type":"', jtype, '","coordinates":',
+    jc is null or len(jc) == 0 ? "[]"
+      : jtype == "Point" ? _st_j0(jc, jmul)
+      : jtype == "LineString" or jtype == "MultiPoint" ? _st_j1(jc, jmul)
+      : jtype == "Polygon" or jtype == "MultiLineString" ? _st_j2(jc, jmul)
+      : jtype == "MultiPolygon" ? _st_j3(jc, jmul)
+      : error({message:"st_asgeojson: unsupported geometry type", on:jtype}),
+    "}")
+)
+
+-- ---------------------------------------------------------------- predicates (point x point, point x polygon)
+
+fn st_intersects(ia, ib): (
+  _st_is_point(ib) ? _st_loc(ia, ib) > 0 : _st_is_point(ia) ? _st_loc(ib, ia) > 0 : _st_pair_err()
+)
+fn st_disjoint(ja, jb): ( not st_intersects(ja, jb) )
+-- a point on the boundary is not contained (OGC), but it is covered
+fn st_contains(ca, cb): (
+  _st_is_point(cb) ? _st_loc(ca, cb) == 1 : _st_is_point(ca) and _st_is_area(cb) ? false : _st_pair_err()
+)
+fn st_within(wa, wb): ( st_contains(wb, wa) )
+fn st_covers(va, vb): (
+  _st_is_point(vb) ? _st_loc(va, vb) > 0 : _st_is_point(va) and _st_is_area(vb) ? false : _st_pair_err()
+)
+fn st_coveredby(ya, yb): ( st_covers(yb, ya) )
+fn st_containsproperly(pa, pb): ( st_contains(pa, pb) )
+
+-- the DE-9IM matrix im (9 characters) against a pattern (T, F, *, 0, 1, 2), as PostGIS
+fn st_relatematch(im, pattern): (
+  len([unnest [{im, pattern}]
+       | unnest i:=[0,1,2,3,4,5,6,7,8] with im, pattern
+       | values {m:im[i:i + 1], p:pattern[i:i + 1]}
+       | where not (p == "*" or (p == "T" and m != "F") or p == m)]) == 0
+)

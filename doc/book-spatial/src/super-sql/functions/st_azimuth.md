@@ -1,0 +1,62 @@
+# st_azimuth, st_project
+
+directions and destinations on the WGS 84 ellipsoid
+
+Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the
+`lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
+lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
+
+Both functions solve a geodesic problem on the ellipsoid, with Vincenty's formulas in ten unrolled steps, as
+PostGIS does on the `geography` type.  Against GeographicLib (PROJ's `geod`), the azimuths agree within 1e-9
+degree at mid-latitudes and the projected points within 1e-6 m at 250 km.  Nearly antipodal points (about 20,000 km apart)
+are less accurate (3e-4 degree), a known limit of Vincenty's method.
+
+| Function | Returns |
+|---|---|
+| [`st_azimuth`](#st_azimuth) | float64 |
+| [`st_project`](#st_project) | Point |
+
+## st_azimuth
+
+```
+st_azimuth(a Point, b Point) -> float64
+```
+
+PostGIS: `ST_Azimuth(geog, geog)`.
+
+The direction of the geodesic from `a` to `b` at `a`, in radians clockwise from north, in [0, 2π); null when `a` and `b` are the same point.
+
+Difference from PostGIS: PostGIS on `geometry` gives the planar angle; this is the `geography` azimuth.
+
+Example (in degrees):
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azimuth(st_point(-73, 45), st_point(-72, 46)) * 180.0 / pi()"
+```
+```mdtest-output
+34.7604069643036
+```
+
+## st_project
+
+```
+st_project(p Point, d number, azimuth number) -> Point
+```
+
+PostGIS: `ST_Project(geog, distance, azimuth)`.
+
+The point at `d` metres from `p` along the geodesic that leaves it in direction `azimuth` (radians clockwise from north).  The longitude is brought into [-180, 180].
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_project(st_point(-73, 45), 135869.091, 34.7604069643 * pi() / 180.0)"
+```
+```mdtest-output
+{type:"Point",coordinates:[-72.00000000185008,45.99999999819076]}
+```
+
+## See also
+
+- [st_distance](st_measures.md#st_distance)
+- T. Vincenty, *Direct and inverse solutions of geodesics on the ellipsoid*, Survey Review 23 (1975)

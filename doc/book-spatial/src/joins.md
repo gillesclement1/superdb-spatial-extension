@@ -1,0 +1,300 @@
+# Joining on a Spatial Predicate
+
+The most common spatial query joins two layers on a predicate: which
+region holds each point, which zones lie within which region.
+PostGIS writes it as an ordinary join whose condition is a function call,
+and lets the planner use the index.  SuperDB has no planner for that kind
+of condition, so the extension spells out the steps.  This page shows the
+same queries in both.  In the SuperDB book, see the
+[join](https://superdb.org/super-sql/operators/join.html) operator, the SQL
+[JOIN](https://superdb.org/super-sql/sql/join.html), and
+[Join Is Record Composition](https://superdb.org/adm.html#join-is-record-composition).
+
+## What PostGIS Does
+
+```sql
+CREATE INDEX ON regions USING GIST (geom);
+
+SELECT p.pid, m.name
+FROM points AS p
+JOIN regions AS m ON ST_Contains(m.geom, p.geom);
+```
+
+The planner sees `ST_Contains`, which carries a hidden `&&` (the boxes
+overlap) test, and turns the join into:
+1. for each point, a search of the GiST index (an R-tree of the
+   regions' bounding boxes): the candidate regions;
+2. for each candidate, the exact test, `ST_Contains` in GEOS.
+
+The query says *what*; the index and the planner decide *how*.
+
+## What SuperDB Does With the Same Query
+
+The extension has the same predicate as a scalar function,
+[st_contains](super-sql/functions/st_predicates.md), and SuperDB accepts it
+in a join condition.  The examples use two adjacent squares and four points:
+inside West, on the shared side, outside both, inside East.
+
+```mdtest-input regions.json
+{"fid":1,"name":"West","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}
+{"fid":2,"name":"East","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.9],[-71.2,46.8]]]]}}
+```
+```mdtest-input pts.json
+{"pid":1,"lon":-71.25,"lat":46.85}
+{"pid":2,"lon":-71.2,"lat":46.85}
+{"pid":3,"lon":-71.15,"lat":46.95}
+{"pid":4,"lon":-71.12,"lat":46.81}
+```
+
+```mdtest-command dir=lib
+super db init -q ~/lake
+super db attach -q ~/lake
+for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db create -q -orderby $t; done
+super db load -q -use regions ~/regions.json
+super db load -q -use pts ~/pts.json
+super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  SELECT p.pid AS pid, m.name AS name
+  FROM pts AS p JOIN regions AS m
+    ON st_contains(m.geometry, st_point(p.lon, p.lat))
+  ORDER BY pid"
+```
+```mdtest-output
+{pid:1,name:"West"}
+{pid:4,name:"East"}
+```
+
+The result is right (point 2, on the boundary, is not *contained*, as in
+PostGIS), but the way it is computed is not the same.  A join whose
+condition is not an equality runs as a **nested loop**: every point is
+tested against every region, and each test reads all the edges of the
+polygon.  There is no index for the planner to find.
+
+### First Improvement: the Boxes in the Condition
+
+The hidden `&&` of PostGIS can be written out.  With the boxes computed
+once per region, most pairs are rejected by four comparisons, and the
+exact test only needs to run on the candidates.  There are two ways to
+write it.
+
+**As in PostGIS: `AND`.**  The form a PostGIS user writes, in SQL:
+
+```mdtest-command dir=lib
+super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  SELECT p.pid AS pid, m.name AS name
+  FROM pts AS p
+  JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
+               st_ymin(geometry) AS y0, st_ymax(geometry) AS y1 FROM regions) AS m
+    ON p.lon >= m.x0 AND p.lon <= m.x1 AND p.lat >= m.y0 AND p.lat <= m.y1
+       AND st_intersects(m.geometry, st_point(p.lon, p.lat))
+  ORDER BY pid, name"
+```
+```mdtest-output
+{pid:1,name:"West"}
+{pid:2,name:"East"}
+{pid:2,name:"West"}
+{pid:4,name:"East"}
+```
+
+and in pipe syntax:
+
+```mdtest-command dir=lib
+super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from pts
+  | join (from regions | values {name, geometry,
+                             x0:st_xmin(geometry), x1:st_xmax(geometry),
+                             y0:st_ymin(geometry), y1:st_ymax(geometry)}) as {P, M}
+    on P.lon >= M.x0 and P.lon <= M.x1 and P.lat >= M.y0 and P.lat <= M.y1
+       and st_intersects(M.geometry, st_point(P.lon, P.lat))
+  | values {pid:P.pid, name:M.name}
+  | sort pid, name"
+```
+```mdtest-output
+{pid:1,name:"West"}
+{pid:2,name:"East"}
+{pid:2,name:"West"}
+{pid:4,name:"East"}
+```
+
+(`st_intersects` keeps point 2, on the boundary of both squares.)  The
+result is right, but in the current SuperDB the
+[`and`](https://superdb.org/super-sql/expressions/logic.html) does **not**
+short-circuit: SuperDB evaluates an expression on a whole vector of rows at
+once, and the vector `and` evaluates both of its sides on every row.  The
+exact test therefore still runs on every pair, those rejected by the boxes
+included.  A change has been proposed to the SuperDB team so that `and`
+evaluates its right side only where its left side is not already false;
+with it, this form does the same work as the next one (see
+[Which Form to Use](#which-form-to-use)).
+
+**Today: a conditional.**  A
+[conditional](https://superdb.org/super-sql/expressions/conditional.html)
+evaluates each branch only on the rows that take it, so the exact test only runs where the boxes meet.
+In SQL, with `CASE`:
+
+```mdtest-command dir=lib
+super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  SELECT p.pid AS pid, m.name AS name
+  FROM pts AS p
+  JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
+               st_ymin(geometry) AS y0, st_ymax(geometry) AS y1 FROM regions) AS m
+    ON CASE WHEN p.lon >= m.x0 AND p.lon <= m.x1 AND p.lat >= m.y0 AND p.lat <= m.y1
+            THEN st_intersects(m.geometry, st_point(p.lon, p.lat)) ELSE false END
+  ORDER BY pid, name"
+```
+```mdtest-output
+{pid:1,name:"West"}
+{pid:2,name:"East"}
+{pid:2,name:"West"}
+{pid:4,name:"East"}
+```
+
+and in pipe syntax, with `? :`:
+
+```mdtest-command dir=lib
+super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from pts
+  | join (from regions | values {name, geometry,
+                             x0:st_xmin(geometry), x1:st_xmax(geometry),
+                             y0:st_ymin(geometry), y1:st_ymax(geometry)}) as {P, M}
+    on (P.lon >= M.x0 and P.lon <= M.x1 and P.lat >= M.y0 and P.lat <= M.y1)
+       ? st_intersects(M.geometry, st_point(P.lon, P.lat)) : false
+  | values {pid:P.pid, name:M.name}
+  | sort pid, name"
+```
+```mdtest-output
+{pid:1,name:"West"}
+{pid:2,name:"East"}
+{pid:2,name:"West"}
+{pid:4,name:"East"}
+```
+
+Both forms are still nested loops: the box test is cheap, but it is made
+for every pair.  The same holds for `where`: a cheap filter in one `where`
+followed by the expensive one in a second `where` tests only the rows that
+pass the first.
+
+### The SuperDB Way: an Index Made of Tables, a Join on Equal Keys
+
+A join on *equal keys* is what SuperDB runs well: a hash join over whole
+columns.  The extension therefore turns the spatial index into tables, and
+the predicate into joins on keys:
+1. **prepare** the polygons once,
+   [geo_prepare_locate](super-sql/operators/geo_locate.md): their boxes get
+   keys in a multilevel grid (table `geo_boxes`), and their edges are cut
+   into horizontal bands (table `geo_bands`).  This is the
+   `CREATE INDEX … USING GIST`;
+2. **locate** the points, [geo_locate](super-sql/operators/geo_locate.md):
+   each point meets the boxes of its grid cells (the R-tree search), then
+   the edges of the candidate polygons in its band (the exact test, a
+   crossing count in integers).  It outputs `{pid, fid, loc}`, `loc` 1 inside
+   and 2 on the boundary;
+3. **join** the result with the rest of the table on `fid`, an ordinary
+   equality join.
+
+```mdtest-command dir=lib
+super db -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+super db -I geo-rel.spq -s -c "
+  SELECT p.pid AS pid, m.name AS name
+  FROM (FROM pts | geo_locate 'regions') AS p
+  JOIN regions AS m ON p.fid = m.fid
+  WHERE p.loc = 1
+  ORDER BY pid"
+```
+```mdtest-output
+{pid:1,name:"West"}
+{pid:4,name:"East"}
+```
+
+The spatial step yields keys (`pid`, `fid`), and everything else about the
+points and the regions come back by joins on those keys: the
+geometry never travels with the attributes.
+
+### Which Form to Use
+
+The forms differ in how much work they do, not in their result.  The
+scalar predicate in `ON`, with or without the boxes, is a nested loop: its
+work grows with the product of the two inputs, which suits a few hundred
+points and a few polygons.  The box test spares most exact tests, but only
+when it is written as a conditional (or with the proposed short-circuit
+`and`), and it is still made for every pair.  `st_contains` itself is
+written in SuperSQL and reads all the edges of its polygon at every call.
+Prepare and locate grows with the size of the inputs, not with their
+product: for layers, prepare and locate.
+
+## Polygons Against Polygons
+
+PostGIS, the zones that lie within a region:
+
+```sql
+SELECT z.fid, m.name
+FROM zones AS z
+JOIN regions AS m ON ST_Within(z.geom, m.geom);
+```
+
+The extension has no scalar predicate for two polygons (`st_within` of two
+polygons returns an error that points to the operators): a polygon pair can
+cost as much as all the edges of both.  The steps are the same as for
+points:
+1. **prepare** both layers, [geo_prepare](super-sql/operators/geo_prepare.md);
+2. **candidates**: the pairs whose boxes meet, a join on the table
+   `geo_boxes` (a box join; the grid keys of `geo_prepare` do the same for
+   large layers);
+3. **predicate**: [geo_relate](super-sql/operators/geo_relate.md) turns the
+   pairs `{a, b}` into `{a, b, intersects, within}`, from the contacts of
+   their edges ([geo_contacts](super-sql/operators/geo_relate.md), computed
+   once for the two layers);
+4. **join** with the attributes on the keys.
+
+Layer `zones`: a rectangle across both squares (1), a small square inside West
+(2), a square far away (3).
+
+```mdtest-input zones.json
+{"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.25,46.82],[-71.15,46.82],[-71.15,46.88],[-71.25,46.88],[-71.25,46.82]]]]}}
+{"fid":2,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.28,46.82],[-71.26,46.82],[-71.26,46.84],[-71.28,46.84],[-71.28,46.82]]]]}}
+{"fid":3,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.0,46.8],[-70.9,46.8],[-70.9,46.9],[-71.0,46.9],[-71.0,46.8]]]]}}
+```
+
+```mdtest-command dir=lib
+super db init -q ~/lake2
+super db attach -q ~/lake2
+for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" \
+         "fid regions" "fid zones"; do
+  super db create -q -orderby $t
+done
+super db load -q -use regions ~/regions.json
+super db load -q -use zones ~/zones.json
+for l in regions zones; do
+  super db -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
+done
+super db -I geo-rel.spq -o /dev/null -c "geo_contacts 'zones', 'regions' | load geo_contacts"
+super db -I geo-rel.spq -s -c "
+  SELECT z.fid AS a, m.fid AS b
+  FROM geo_boxes AS z JOIN geo_boxes AS m
+    ON z.x0 <= m.x1 AND z.x1 >= m.x0 AND z.y0 <= m.y1 AND z.y1 >= m.y0
+  WHERE z.layer = 'zones' AND m.layer = 'regions'
+  | geo_relate 'zones', 'regions'
+  | where within
+  | fork (pass) (from regions)
+  | join as {R, M} on R.b = M.fid
+  | values {zone:R.a, region:M.name}"
+```
+```mdtest-output
+{zone:2,region:"West"}
+```
+
+Zone 1 intersects both squares but lies within neither; zone 3 has no
+candidate.  For the other predicates (`ST_Touches`, `ST_Overlaps`, the full
+`ST_Relate` matrix), replace step 3 with
+[geo_de9im_staged](super-sql/operators/geo_de9im.md); for the area of the
+intersections (`ST_Area(ST_Intersection(…))`), with
+[geo_intersection_area](super-sql/operators/geo_intersection_area.md).
+
+## Side by Side
+
+| | PostGIS | Extension |
+|---|---|---|
+| Index | `CREATE INDEX … USING GIST`, kept up to date | prepare operators: ordinary tables, built again after a change |
+| Candidates | R-tree search, chosen by the planner | join on grid keys or on boxes, written in the query |
+| Exact test | GEOS, floating point | operators on integers (1e-7 degree), exact |
+| Attributes | in the same row as the geometry | joined back on `fid` / `pid` |
+| Predicate in `ON` | uses the index | nested loop: small inputs only |

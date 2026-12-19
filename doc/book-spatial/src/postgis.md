@@ -1,0 +1,135 @@
+# Differences with PostGIS
+
+PostGIS is the reference for spatial SQL, and the extension follows its
+names wherever it can.  The differences come from the
+[algebraic data model](adm.md) (in the SuperDB book:
+[The Algebraic Data Model](https://superdb.org/adm.html)) and from
+SuperDB's vector engine.
+
+## In Short
+
+**Geometries are values, not a geometry type.**  A geometry is a GeoJSON
+geometry read as a SuperDB record, for instance
+`{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}`.
+Coordinates are longitude and latitude in degrees (WGS 84; NAD83 is close
+enough at the scale of a town).  There is no SRID and no
+projection: `st_setsrid` does nothing and `st_srid` returns 4326.
+
+**Many operations are operators on rows, not scalar functions.**  PostGIS
+writes `ST_Area(geom)` for one value.  Here, an operator such as
+[`geo_area`](super-sql/operators/geo_area.md) turns a stream of rows
+`{pid, geometry}` into rows `{pid, a}`: a user-defined
+[operator](https://superdb.org/super-sql/declarations/operators.html) in
+a SuperSQL [pipeline](https://superdb.org/super-sql/queries.html), next to
+the built-in [operators](https://superdb.org/super-sql/operators/intro.html).  Work that PostGIS does with a GiST
+index (finding which polygon holds a point, which pairs of polygons touch)
+is done with joins on grid keys, so every row of every polygon is handled
+in bulk by the vector engine.
+
+**Some operations need a database.**  Predicates between layers first
+*prepare* each layer into tables of a
+[SuperDB database](https://superdb.org/database/intro.html): edges,
+multilevel bands, boxes.  This is the equivalent of building an index,
+done once per layer (see
+[Prepared Tables as a Spatial Index](#prepared-tables-as-a-spatial-index)).
+Later queries read these tables.
+
+**Predicates are exact.**  Coordinates are rounded to a grid of 1e-7 degree
+(about 1 cm), as integers.  Every orientation test is then computed exactly
+in `int64`, so a point that lies on a boundary is reported as such.
+PostGIS computes in binary floating point.  Its results can differ when a
+vertex sits exactly on an edge in decimal but not in binary.
+
+**Measurements are geodesic.**  Areas, lengths and distances are computed
+on the WGS 84 ellipsoid, like PostGIS's `geography` type, not in the plane
+of the coordinates, and always in metres.  Predicates are planar in
+longitude and latitude, like PostGIS on `geometry` with SRID 4326.
+
+## Prepared Tables as a Spatial Index
+
+In PostGIS, `CREATE INDEX … USING GIST (geom)` builds an R-tree of the
+bounding boxes, and the planner uses it by itself when a query tests
+`ST_Intersects` or `ST_Contains`.  The preparation operators of the
+extension ([geo_prepare](super-sql/operators/geo_prepare.md),
+`geo_prepare_locate`, `geo_prepare_area`, `geo_prepare_valid`) play the same
+part, in another way:
+- **a grid instead of a tree.**  Boxes, edges and bands are given keys in a
+  multilevel grid, and the operators find candidates by joins on equal keys,
+  which SuperDB runs as hash joins on whole columns;
+- **the geometry is already decomposed.**  Each polygon is stored as its
+  edges, cut into cells and bands, with integer coordinates: the later tests
+  read no geometry and parse nothing;
+- **nothing is maintained automatically.**  The tables are ordinary tables,
+  built by a query: after a layer changes, prepare it again.  And nothing is
+  implicit: the query calls the operator that reads them
+  (`geo_locate 'regions'`), where PostGIS would choose the index for a plain
+  `JOIN … ON ST_Contains(…)`.
+
+## Scalar Functions with PostGIS Names
+
+The [functions](super-sql/functions/intro.md) of `st.spq` are named after
+PostGIS: constructors, accessors, editors, bounding box, measures, azimuth
+and projection, centroid, predicates, output as text.  Decisions:
+- **lower case only** (`st_area`, not `ST_Area`): SuperSQL user functions
+  are case sensitive;
+- **measures in metres**, as PostGIS on `geography`: `st_area`,
+  `st_length`, `st_perimeter`, `st_distance` work on the WGS 84 ellipsoid,
+  with no variant in degrees;
+- **scalars only where a scalar is cheap**: one geometry, or a point
+  against a geometry (linear in its edges).  Polygon × polygon relations,
+  validity, intersections and simplification stay
+  [operators](super-sql/operators/intro.md) on tables; the scalar predicates
+  give an error that points to them.
+
+A scalar predicate works in a native join:
+
+```
+from points | join (from regions) as {P, M} on st_within(P.p, M.g) | aggregate n:=count() by code:M.code
+```
+
+but SuperDB runs a join whose condition is not an equality as a nested
+loop: every point is tested against every polygon, and each test reads all
+the polygon's edges.  Testing the bounding boxes first leaves the exact test
+to the candidate pairs only, but only if it is written as a conditional
+(`<boxes> ? st_within(…) : false`, with the boxes from
+[geo_bbox](super-sql/functions/geo_geometry.md#geo_bbox)): the vector `and`
+evaluates both of its sides on every row.  For whole layers,
+[geo_locate](super-sql/operators/geo_locate.md) joins on grid keys instead.
+[Joining on a Spatial Predicate](joins.md) shows the same queries in
+PostGIS and in SuperDB, step by step.
+
+## Correspondence
+
+| PostGIS | Extension |
+|---|---|
+| `CREATE INDEX … USING GIST` | [geo_prepare, geo_prepare_locate, geo_prepare_area, geo_prepare_lines, geo_prepare_valid](super-sql/operators/geo_prepare.md) |
+| `ST_Intersects`, `ST_Contains` (point, polygon), on whole layers | [geo_locate](super-sql/operators/geo_locate.md) |
+| `ST_Intersects`, `ST_Within` (polygon, polygon) | [geo_contacts, geo_relate](super-sql/operators/geo_relate.md) |
+| `ST_Relate`, `ST_Touches`, `ST_Overlaps`, … (polygon, polygon) | [geo_de9im_staged, geo_de9im](super-sql/operators/geo_de9im.md), [geo9_*](super-sql/functions/geo9_predicates.md) |
+| `ST_Area(ST_Intersection(…))`, `ST_Length(ST_Intersection(…))` | [geo_crossings, geo_intersection_area, geo_area_shares, geo_length_in](super-sql/operators/geo_intersection_area.md) |
+| `ST_Area(geography)`, on whole layers | [geo_area](super-sql/operators/geo_area.md) |
+| `ST_IsValid`, `ST_IsValidReason`, `ST_IsSimple` | [geo_prepare_valid, geo_valid_pairs, geo_validate](super-sql/operators/geo_validate.md) |
+| `ST_Simplify`, `ST_SimplifyPreserveTopology`, `ST_CoverageSimplify` | [geo_dp_*](super-sql/operators/geo_simplify.md) |
+| `ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference` (polygon layers, as geometries) | [geo_overlay](super-sql/multi-step/geo_overlay.md) (multi-step) |
+| `ST_BuildArea`, `ST_Polygonize` | [geo_build](super-sql/multi-step/geo_build.md) (multi-step) |
+| `ST_PointOnSurface` | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md) |
+| `ST_Distance(geography)`, points to polygons | [geo_edge_rows, geo_near_boxes, geo_point_distance](super-sql/operators/geo_measures.md) |
+| `ST_Distance(geography)`, two points; the internals of `ST_Area(geography)` | [geo_geodesic, geo_edge_area](super-sql/functions/geo_geodesy.md) |
+| `ST_Multi`, `Box2D` | [geo_to_multipolygon, geo_bbox](super-sql/functions/geo_geometry.md), [geo_polygons](super-sql/operators/geo_utilities.md) |
+| `shp2pgsql`, `ogr2ogr` (loading) | [geo_from_geoarrow](super-sql/functions/geo_from_geoarrow.md), [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md) |
+| `ST_GeomFromGeoJSON`, `ST_Point`, `ST_MakeEnvelope`, … | [constructors](super-sql/functions/st_constructors.md) |
+| `ST_X`, `ST_GeometryType`, `ST_NPoints`, … | [accessors](super-sql/functions/st_accessors.md) |
+| `ST_Force2D`, `ST_FlipCoordinates`, `ST_Reverse` | [editors](super-sql/functions/st_editors.md) |
+| `ST_XMin`, `ST_Envelope`, `ST_Expand`, … | [bounding box](super-sql/functions/st_bbox.md) |
+| `ST_Area`, `ST_Length`, `ST_Distance`, `ST_DWithin`, … | [measures](super-sql/functions/st_measures.md) |
+| `ST_Azimuth`, `ST_Project` | [azimuth and projection](super-sql/functions/st_azimuth.md) |
+| `ST_Centroid` | [centroid](super-sql/functions/st_centroid.md) |
+| `ST_Intersects`, `ST_Contains`, `ST_Covers`, … (one geometry, or a point) | [predicates](super-sql/functions/st_predicates.md) |
+| `ST_AsText`, `ST_AsGeoJSON` | [output as text](super-sql/functions/st_output.md) |
+
+## Not Available
+
+Text and binary input (`ST_GeomFromText`, WKB), projections
+(`ST_Transform`), and constructions that build a new geometry from others
+other than the polygon overlay (`ST_Buffer`, and `ST_Union` or `ST_Intersection` as scalars on two geometries:
+the [multi-step operations](super-sql/multi-step/intro.md) work on whole layers).

@@ -1,0 +1,51 @@
+-- Rasterization by scanlines, in SuperSQL only (needs geo.spq and geo-rel.spq for GEO_SEQ).
+--
+-- A grid of cells in planar coordinates (a projected CRS, in metres): the cell of column c
+-- and row r has its centre at x = X0 + c W + (OFF when r is odd), y = Y0 + r H.  OFF 0 and H W give square cells;
+-- OFF W/2 and H W √3/2 pointy-top hexagons.  A cell belongs to a polygon when its centre
+-- is inside, as gdal_rasterize does (pixel centres): a centre on an edge goes to one side only (rows: [ymin, ymax);
+-- columns: [xa, xb)), so polygons that tile the plane give each cell once.
+--
+-- Each edge gives its crossing with every row whose centre line it spans (no point-in-polygon test at all); per
+-- polygon and row, the crossings sorted by x, taken two by two (even-odd: holes come out by themselves), are spans of
+-- cells.  The cost is in the edges and rows, not in the cells: far less than testing each centre with geo_locate.
+--
+-- Use: rows {id, geometry (Polygon or MultiPolygon, planar coordinates)} | geo_scan X0, Y0, W, H, OFF, NC, NR
+--   -> runs {id, r, c, n}: cells c to c + n - 1 of row r, clipped to columns [0, NC) and rows [0, NR).
+-- Where polygons overlap, a cell gets a run from each; to burn as GDAL does (the last feature wins), sort by id.
+
+-- polygons -> their edges that are not horizontal {id, x1, y1, x2, y2}
+op _geo_scan_edges: (
+  values {id, polys:geo_to_multipolygon(geometry).coordinates}
+  | unnest p:=polys with id
+  | unnest ring:=p with id
+  | values {id, ring, idx:len(ring) < 2 ? [] : [unnest ring[1:] | count {v:this, i} | values i - 1]}
+  | unnest i:=idx with id, ring
+  | values {id, x1:ring[i][0]::float64, y1:ring[i][1]::float64, x2:ring[i + 1][0]::float64, y2:ring[i + 1][1]::float64}
+  | where y1 != y2
+)
+
+-- edges -> crossings {id, r, x}: the rows whose centre line y is in [min y, max y), within [0, NR), by blocks of 2048
+op _geo_scan_crossings Y0, H, NR: (
+  values {...this, ra:greatest(0, ceil((least(y1, y2) - Y0) / H)::int64),
+                   rb:least(NR - 1, ceil((greatest(y1, y2) - Y0) / H)::int64 - 1)}
+  | where rb >= ra
+  | values {...this, nr:rb - ra + 1}
+  | unnest b:=GEO_SEQ[0:(nr + 2047) / 2048] with id, x1, y1, x2, y2, ra, nr
+  | values {id, x1, y1, x2, y2, ra:ra + b * 2048, m:nr - b * 2048 < 2048 ? nr - b * 2048 : 2048}
+  | unnest d:=GEO_SEQ[0:m] with id, x1, y1, x2, y2, ra
+  | values {id, r:ra + d, x:x1 + (Y0 + (ra + d)::float64 * H - y1) * (x2 - x1) / (y2 - y1)}
+)
+
+op geo_scan X0, Y0, W, H, OFF, NC, NR: (
+  _geo_scan_edges
+  | _geo_scan_crossings Y0, H, NR
+  | aggregate xs:=collect(x) by id, r
+  | values {id, r, xs:[unnest xs | sort this | count {x:this, k}]}
+  | unnest e:=xs with id, r
+  | aggregate xa:=min(e.x), xb:=max(e.x) by id, r, sp:=(e.k - 1) / 2
+  | values {id, r, off:r % 2 == 1 ? OFF : 0.0, xa, xb}
+  | values {id, r, ca:greatest(0, ceil((xa - off - X0) / W)::int64), cb:least(NC - 1, ceil((xb - off - X0) / W)::int64 - 1)}
+  | where cb >= ca
+  | values {id, r, c:ca, n:cb - ca + 1}
+)

@@ -1,0 +1,29 @@
+-- Steps 2-4 of geo-build.spq (labels, ranks, rings) as one recursive query, for SuperDB builds with get()
+-- (tables as key-value stores, #7816).  From geo_bnode (step 1, geo_build_succ), each segment walks its ring
+-- along nxt with get(geo_bnode, sid) until it meets a segment of smaller key (it is not the ring's leader) or
+-- comes back to itself (the leader).  The key is the sid scrambled by a multiplication modulo 2^32 (a
+-- bijection): the sids themselves follow the coordinates, which makes the walks much longer.  Each
+-- leader then walks its ring once more, collecting the starts, and the ring is turned to begin at its smallest
+-- sid, its label: same output as geo_build_rings, {g, lab, ring (int64 points, closed, from the label's start),
+-- a2}.  A ring may have at most 10 000 segments (SuperDB's stack depth: the call then returns an error).
+
+fn _geo_build_key(s): ((s * 2654435761) % 4294967296)
+fn _geo_build_lead(s, p): (
+  p == s ? true : _geo_build_key(p) < _geo_build_key(s) ? false : _geo_build_lead(s, get(geo_bnode, p).nxt)
+)
+fn _geo_build_walk(s, p, acc): (p == s ? acc : _geo_build_step(s, get(geo_bnode, p), acc))
+fn _geo_build_step(s, n, acc): (_geo_build_walk(s, n.nxt, [...acc, {sid:n.sid, x:n.x, y:n.y}]))
+
+op geo_build_rings_rec: (
+  from geo_bnode
+  | where _geo_build_lead(sid, nxt)
+  | values {g, pts:_geo_build_walk(sid, nxt, [{sid, x, y}])}
+  | values {g, pts, i:(unnest pts | count {sid, i} | sort sid | head 1 | values i - 1)}
+  | values {g, pts:[...pts[i:], ...pts[:i]]}
+  | values {g, lab:pts[0].sid, ax:pts[0].x, ay:pts[0].y, pts:[unnest pts | values [x, y]]}
+  | values {g, lab, pts, a2:(unnest e:=[...pts[1:], pts[0]] with ax, ay, pts
+      | count {e, ax, ay, pts, i}
+      | values ((pts[i - 1][0] - ax) * (e[1] - ay) - (e[0] - ax) * (pts[i - 1][1] - ay))::float64
+      | aggregate a:=sum(this) | values a)}
+  | values {g, lab, a2, ring:[...pts, pts[0]]}
+)

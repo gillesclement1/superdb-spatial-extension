@@ -1,0 +1,44 @@
+# Functions
+
+The library declares scalar SuperSQL
+[functions](https://superdb.org/super-sql/declarations/functions.html):
+the `st_*` functions, named after PostGIS, and a few `geo_*` helpers.  A
+function handles one value at a time, so it fits anywhere an expression
+does: `values`, `where`, `SELECT`, a join condition.  Work across whole
+layers is better done with the [operators](../operators/intro.md).
+
+The `st_*` functions need `geo.spq`, `geo-rel.spq` and `st.spq`, included in
+this order.  Measures are in metres on the WGS 84 ellipsoid; predicates are
+exact on the 1e-7 degree grid.
+
+## st_* Functions
+
+| Category | Functions |
+|---|---|
+| [Constructors](st_constructors.md) | `st_geomfromgeojson`, `st_point`, `st_makepoint`, `st_makeenvelope`, `st_makeline`, `st_makepolygon`, `st_multi`, `st_setsrid`, `st_srid` |
+| [Accessors](st_accessors.md) | `st_x`, `st_y`, `st_geometrytype`, `st_dimension`, `st_isempty`, `st_npoints`, `st_numgeometries`, `st_geometryn`, `st_exteriorring`, `st_numinteriorrings`, `st_interiorringn`, `st_pointn`, `st_startpoint`, `st_endpoint`, `st_isclosed` |
+| [Editors](st_editors.md) | `st_force2d`, `st_flipcoordinates`, `st_reverse` |
+| [Bounding Box](st_bbox.md) | `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` |
+| [Measures](st_measures.md) | `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin` |
+| [Azimuth and Projection](st_azimuth.md) | `st_azimuth`, `st_project` |
+| [Centroid](st_centroid.md) | `st_centroid` |
+| [Predicates](st_predicates.md) | `st_intersects`, `st_disjoint`, `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_containsproperly`, `st_relatematch` |
+| [Output as Text](st_output.md) | `st_astext`, `st_asgeojson`, `st_asgeojson_digits` |
+
+## geo_* Functions
+
+Scalar helpers of the library, used on their own or with the [operators](../operators/intro.md).
+
+| Category | Functions | Library |
+|---|---|---|
+| [Geodesy](geo_geodesy.md) | `geo_geodesic`, `geo_edge_area`, `geo_edge_area_short` | `geo.spq` |
+| [Polygon Helpers](geo_geometry.md) | `geo_to_multipolygon`, `geo_bbox` | `geo.spq` |
+| [DE-9IM Predicates](geo9_predicates.md) | `geo9_intersects`, `geo9_disjoint`, `geo9_touches`, `geo9_overlaps`, `geo9_equals`, `geo9_within`, `geo9_contains`, `geo9_covers`, `geo9_coveredby`, `geo9_containsproperly` | `geo-de9im.spq` |
+| [geo_from_geoarrow](geo_from_geoarrow.md) | `geo_from_geoarrow` | `geoarrow.spq` |
+
+## Aggregate Functions
+
+None yet: SuperSQL has no declaration for user aggregates.  Use SuperSQL's
+own [aggregate functions](https://superdb.org/super-sql/aggregates/intro.html)
+over the values the functions return, for instance the extent of a layer as
+`min` and `max` of its boxes from `geo_bbox`.

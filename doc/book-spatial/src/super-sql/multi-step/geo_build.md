@@ -1,0 +1,108 @@
+# geo_build
+
+Polygons from oriented segments: rings by pointer doubling, then holes given to their shell
+
+## Synopsis
+
+```
+sh scripts/geo-build.sh [-dissolve] SEGMENTS OUTPUT
+sh scripts/geo-build.sh -polygons POLYGONS OUTPUT
+```
+```
+input SEGMENTS:  {g: any, x1: int64, y1: int64, x2: int64, y2: int64}   (1e-7 degree grid, interior on the left)
+input POLYGONS:  {g: any, geometry: Polygon | MultiPolygon}              (degrees)
+output:          {g, geometry: MultiPolygon}                             (degrees, one per g)
+```
+
+Library: `geo-build.spq` (with `geo.spq` and `geo-rel.spq`), and the driver `scripts/geo-build.sh`, which runs its
+steps on a throwaway database.  It is the last stage of [geo_overlay](geo_overlay.md); there is no single PostGIS
+equivalent (`ST_Polygonize`, `ST_BuildArea` and `ST_MakePolygon` come closest).
+
+## Description
+
+The segments are the boundary of the result, each one with the interior on its left: shells counterclockwise, holes
+clockwise.  `g` names the result each segment belongs to; each `g` gives one MultiPolygon.  With `-dissolve`, a
+segment and its exact reverse in the same `g` cancel out first: the common side of two neighbours disappears, and
+the union of a coverage comes out.  With `-polygons`, the segments are those of the polygons themselves (a round
+trip, for tests).
+
+Following a ring point by point would be a loop; here each step is a query over all the segments at once:
+
+1. **successor**: at the end of each segment, the next one starts.  Where several start at the same point (two rings
+   meeting at a vertex), the one that turns most to the left is taken, so that each ring keeps its own interior;
+2. **label**: every segment takes the smallest label of its successor and jumps to the successor's successor
+   (*pointer doubling*), until nothing changes: each segment then knows the smallest id of its ring, after about
+   log₂ of the ring's length rounds (20 for a million segments);
+3. **rank**: each ring is cut before its label, and the distance to the cut is summed by the same jumps;
+4. **rings**: the points in rank order; the signed area (exact in integers) tells shells from holes;
+5. **holes**: each hole goes to the smallest shell of the same `g` that holds one of its points
+   ([geo_locate](../operators/geo_locate.md)).
+
+| Step | Operator | Table |
+|---|---|---|
+| segments, ids | `geo_build_cancel` (with `-dissolve`), `geo_build_segments` (with `-polygons`) | `geo_bseg` |
+| successor | `geo_build_succ` | `geo_bnode` |
+| one round of labels, until no change | `geo_build_lab_round` | `geo_bnode`, replaced |
+| cut, then one round of ranks, until no change | `geo_build_cut`, `geo_build_rank_round` | `geo_bnode`, replaced |
+| rings | `geo_build_rings` | `geo_brings` |
+| holes to shells | `geo_prepare_locate`, `geo_locate` | `geo_bholes` |
+| polygons | `geo_build_polygons` | (output) |
+
+A segment with no successor means an open boundary: an error in the segments, reported, not a gap to hide.
+
+Regions dissolved from the boundaries of their member polygons come out valid, with the areas of the reference to
+1e-12.
+
+## Examples
+
+---
+
+Two squares that share a side, in one result `u` (coordinates on the 1e-7 degree grid).  Without `-dissolve`, the
+common side is kept and the two squares stay apart:
+
+```mdtest-input s.json
+{"g":"u","x1":0,"y1":0,"x2":20000,"y2":0}
+{"g":"u","x1":20000,"y1":0,"x2":20000,"y2":20000}
+{"g":"u","x1":20000,"y1":20000,"x2":0,"y2":20000}
+{"g":"u","x1":0,"y1":20000,"x2":0,"y2":0}
+{"g":"u","x1":20000,"y1":0,"x2":40000,"y2":0}
+{"g":"u","x1":40000,"y1":0,"x2":40000,"y2":20000}
+{"g":"u","x1":40000,"y1":20000,"x2":20000,"y2":20000}
+{"g":"u","x1":20000,"y1":20000,"x2":20000,"y2":0}
+```
+
+```mdtest-command dir=lib
+sh ../scripts/geo-build.sh ~/s.json ~/s.bsup 2> /dev/null
+super -s -c "values {g, polygons:len(geometry.coordinates)}" ~/s.bsup
+```
+```mdtest-output
+{g:"u",polygons:2}
+```
+
+---
+
+With `-dissolve`, the side and its reverse cancel out, and one rectangle is left:
+
+```mdtest-command dir=lib
+sh ../scripts/geo-build.sh -dissolve ~/s.json ~/d.bsup 2> /dev/null
+super -s -c "values geometry.coordinates" ~/d.bsup
+```
+```mdtest-output
+[[[[0.,0.],[0.002,0.],[0.004,0.],[0.004,0.002],[0.002,0.002],[0.,0.002],[0.,0.]]]]
+```
+
+---
+
+A round trip: a square with a hole keeps its hole:
+
+```mdtest-input p.json
+{"g":1,"geometry":{"type":"Polygon","coordinates":[[[0,0],[0.004,0],[0.004,0.004],[0,0.004],[0,0]],[[0.001,0.001],[0.001,0.003],[0.003,0.003],[0.003,0.001],[0.001,0.001]]]}}
+```
+
+```mdtest-command dir=lib
+sh ../scripts/geo-build.sh -polygons ~/p.json ~/p.bsup 2> /dev/null
+super -s -c "values {polygons:len(geometry.coordinates), rings:len(geometry.coordinates[0])}" ~/p.bsup
+```
+```mdtest-output
+{polygons:1,rings:2}
+```

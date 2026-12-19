@@ -1,0 +1,278 @@
+-- Douglas-Peucker in SuperSQL, by rounds (no recursive function, no native function).
+--
+-- A chain is a run of vertices {c, k, u, v} (k = 0 .. n-1).  The state is a lake table with one row per vertex
+-- still to decide: the vertex, the segment [s, e] of the recursion it lies inside (s < k < e), the coordinates of
+-- the segment's ends, and fr, the number of forced splits left (to keep small rings from collapsing).  A round
+-- measures each vertex's distance to its segment (GEOS's point-to-segment distance, same formula and order), takes
+-- for each segment the farthest vertex (the first one on ties, as GEOS), and if it is farther than the tolerance
+-- (or fr > 0) keeps it and splits the segment in two; otherwise drops the segment's vertices.  The rounds stop when
+-- no row is left: as many rounds as the depth of GEOS's recursion.  The kept vertices are the chains' ends plus the
+-- splitting vertices.
+
+-- GEOS Distance::pointToSegment
+fn _geo_dp_dist(px, py, ax, ay, bx, by): (
+  ax == bx and ay == by ? sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay))
+  : _geo_dp_dist2(px, py, ax, ay, bx, by, (bx - ax) * (bx - ax) + (by - ay) * (by - ay))
+)
+fn _geo_dp_dist2(px, py, ax, ay, bx, by, len2): (
+  _geo_dp_dist3(px, py, ax, ay, bx, by, len2, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / len2)
+)
+fn _geo_dp_dist3(px, py, ax, ay, bx, by, len2, r): (
+  r <= 0.0 ? sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay))
+  : r >= 1.0 ? sqrt((px - bx) * (px - bx) + (py - by) * (py - by))
+  : abs(((ay - py) * (bx - ax) - (ax - px) * (by - ay)) / len2) * sqrt(len2)
+)
+
+-- the same distance in metres: in a local frame centred on the point, scaled by the WGS 84 radii of curvature at its
+-- latitude (meridian M, prime vertical N cos(lat)), so that the tolerance is in metres anywhere
+const _GEO_DP_A = 6378137.0
+const _GEO_DP_E2 = 0.0066943799901413165
+fn _geo_dp_distm(px, py, ax, ay, bx, by): (
+  _geo_dp_distm2(px, py, ax, ay, bx, by, 1.0 - _GEO_DP_E2 * sin(py * pi() / 180.0) * sin(py * pi() / 180.0))
+)
+fn _geo_dp_distm2(px, py, ax, ay, bx, by, w): (
+  _geo_dp_distm3(px, py, ax, ay, bx, by,
+                 _GEO_DP_A / sqrt(w) * cos(py * pi() / 180.0) * pi() / 180.0,
+                 _GEO_DP_A * (1.0 - _GEO_DP_E2) / (w * sqrt(w)) * pi() / 180.0)
+)
+fn _geo_dp_distm3(px, py, ax, ay, bx, by, kx, ky): (
+  _geo_dp_dist(0.0, 0.0, (ax - px) * kx, (ay - py) * ky, (bx - px) * kx, (by - py) * ky)
+)
+
+-- chains {c, coordinates: [[u, v], ...], fr} -> the first state, and the two ends as kept rows (keep true)
+op geo_dp_start: (
+  values {c, fr, ps:[unnest coordinates | count {p:this, k} | values {k:k - 1, u:p[0], v:p[1]}]}
+  | values {c, fr, n:len(ps), ps}
+  | values {c, fr, n, a:ps[0], b:ps[n - 1], ps}
+  | unnest p:=ps with c, fr, n, a, b
+  | values {c, k:p.k, u:p.u, v:p.v, s:0, e:n - 1, su:a.u, sv:a.v, eu:b.u, ev:b.v, fr,
+            keep:p.k == 0 or p.k == n - 1, drop:false}
+)
+
+-- one round on the state rows (TOL in degrees, or in metres when METRES) (keep and drop false) -> the next state rows, the newly kept vertices (keep true) and
+-- the dropped ones (drop true, with the segment [s, e] that replaces them)
+op geo_dp_round TOL, METRES: (
+  values {...this, d:METRES ? _geo_dp_distm(u, v, su, sv, eu, ev) : _geo_dp_dist(u, v, su, sv, eu, ev)}
+  | fork
+    ( pass )
+    ( aggregate dmax:=max(d) by c, s )
+  | join as {P, M} on P.c = M.c and P.s = M.s
+  | values {...P, dmax:M.dmax}
+  | fork
+    ( pass )
+    ( where d == dmax | aggregate m:=min(k) by c, s )
+  | join as {P, M} on P.c = M.c and P.s = M.s
+  | values {...P, m:M.m}
+  | fork
+    ( pass )
+    ( where k == m | values {c, s, mu:u, mv:v} )
+  | join as {P, M} on P.c = M.c and P.s = M.s
+  | values {P, M, split:P.dmax > TOL or P.fr > 0}
+  | values split
+      ? {c:P.c, k:P.k, u:P.u, v:P.v,
+         s:P.k > P.m ? P.m : P.s, e:P.k < P.m ? P.m : P.e,
+         su:P.k > P.m ? M.mu : P.su, sv:P.k > P.m ? M.mv : P.sv,
+         eu:P.k < P.m ? M.mu : P.eu, ev:P.k < P.m ? M.mv : P.ev,
+         fr:P.fr - 1, keep:P.k == P.m, drop:false}
+      : {c:P.c, k:P.k, u:P.u, v:P.v, s:P.s, e:P.e, su:P.su, sv:P.sv, eu:P.eu, ev:P.ev, fr:P.fr, keep:false, drop:true}
+)
+
+-- ---------------------------------------------------------------- polygons, shared boundaries simplified once
+-- The rings are cut into chains at their nodes: the vertices with other than 2 distinct neighbours over the whole
+-- layer (where three boundaries meet, or where a shared boundary stops).  A chain between two neighbours is the
+-- same run of vertices for both, so it is simplified once, in a canonical direction, and both rings keep the same
+-- vertices: no gap, no overlap.  A ring with no node is one closed chain from its smallest vertex.  Simplifying a
+-- polygon then only filters its vertices: a vertex stays if it is a node or if its chain kept it.
+-- Forced splits keep small rings from collapsing: 2 for a closed chain (or a ring with one node), 1 for the chains
+-- of a ring with two nodes.  Not handled (GEOS's TopologyPreservingSimplifier is): a simplified chain that crosses
+-- another one; geo-valid.spq tells which polygons it makes invalid.
+
+fn _geo_dp_lt(a, b): ( a.X < b.X or (a.X == b.X and a.Y < b.Y) )
+fn _geo_dp_lt2(a, b, c, d): ( _geo_dp_lt(a, c) or (a.X == c.X and a.Y == c.Y and _geo_dp_lt(b, d)) )
+
+-- polygons {fid, geometry (MultiPolygon)} -> vertices {fid, j, h, rid, k, X, Y, x, y, NX, NY}: (X, Y) the vertex on
+-- the 1e-7 grid, (NX, NY) the next one; consecutive repeated vertices dropped
+op geo_dp_vertices: (
+  values {fid, ps:[unnest geometry.coordinates | count {p:this, j}]}
+  | unnest p:=ps with fid
+  | values {fid, j:p.j, rs:[unnest p.p | count {r:this, h}]}
+  | unnest r:=rs with fid, j
+  | values {fid, j, h:r.h, rid:(fid * 16384 + j) * 16384 + r.h, ring:r.r,
+            idx:len(r.r) < 4 ? [] : [unnest r.r[1:] | count {p:this, i} | values i - 1]}
+  | unnest i:=idx with fid, j, h, rid, ring
+  | values {fid, j, h, rid, k:i, X:_geo_int(ring[i][0]), Y:_geo_int(ring[i][1]), x:ring[i][0], y:ring[i][1],
+            NX:_geo_int(ring[i + 1][0]), NY:_geo_int(ring[i + 1][1])}
+  | where X != NX or Y != NY
+)
+
+-- vertices -> {X, Y, deg}: the number of distinct neighbours of each point over the layer
+op geo_dp_degrees: (
+  fork
+    ( values {X, Y, NX, NY} )
+    ( values {X:NX, Y:NY, NX:X, NY:Y} )
+  | distinct this
+  | aggregate deg:=count() by X, Y
+)
+
+-- vertices joined to their degree {..., node} -> chains {key, fr, ch}, one per chain of the layer (ch: the vertices
+-- {X, Y, x, y} from node to node, in the canonical direction: the smaller of (first, second) and (last, last but one))
+op geo_dp_chains: (
+  aggregate vs:=collect({k, X, Y, x, y, node}), nodes:=sum(node ? 1 : 0) by rid
+  | values {nodes, a:[unnest vs | sort k | values {X, Y, x, y, node}]}
+  -- start at the first node, or at the smallest vertex of a ring without node
+  | values {nodes, a, p0:nodes > 0 ? [unnest a | count {v:this, i} | where v.node | head 1 | values i - 1][0]
+                              : [unnest a | count {v:this, i} | sort v.X, v.Y | head 1 | values i - 1][0]}
+  | values {nodes, a:[...a[p0:], ...a[0:p0]]}
+  | values {nodes, a, ps:nodes > 0 ? [unnest a | count {v:this, i} | where v.node | values i - 1] : [0]}
+  | values {fr:nodes <= 1 ? 2 : nodes == 2 ? 1 : 0, a, ends:[...ps[1:], len(a)],
+            q:[unnest ps | count {s:this, i}]}
+  | unnest q:=q with fr, a, ends
+  | values {fr, a, s:q.s, e:ends[q.i - 1]}
+  | values {fr, ch:e == len(a) ? [...a[s:], a[0]] : a[s:e + 1]}
+  | values {fr, ch, n:len(ch)}
+  | values {fr, ch:_geo_dp_lt2(ch[n - 1], ch[n - 2], ch[0], ch[1])
+      ? [unnest ch | count {v:this, i} | sort -r i | values {X:v.X, Y:v.Y, x:v.x, y:v.y}]
+      : [unnest ch | values {X, Y, x, y}]}
+  | aggregate fr:=max(fr), ch:=any(ch) by key:={X0:ch[0].X, Y0:ch[0].Y, X1:ch[1].X, Y1:ch[1].Y}
+)
+
+-- kept vertices {c, k} (see the book, geo_simplify) and chains {c, ch} -> the kept points {X, Y}; the nodes are each chain's ends
+op geo_dp_kept_points: (
+  fork
+    ( from geo_dp_ch | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
+      | unnest p:=ps with c | values {c, k:p.k, X:p.X, Y:p.Y} )
+    ( from geo_dp_keep )
+  | join as {P, K} on P.c = K.c and P.k = K.k
+  | values {X:P.X, Y:P.Y}
+  | distinct this
+)
+
+-- vertices {fid, j, h, rid, k, X, Y, x, y} and the kept points {X, Y} -> {fid, geometry} (MultiPolygon), rings closed
+op geo_dp_rebuild: (
+  fork ( from geo_dp_v ) ( from geo_dp_pts )
+  | join as {V, P} on V.X = P.X and V.Y = P.Y
+  | values {...V}
+  | aggregate vs:=collect({k, x, y}), j:=any(j), h:=any(h), fid:=any(fid) by rid
+  | values {fid, j, h, r:[unnest vs | sort k | values [x, y]]}
+  | values {fid, j, h, r:[...r, r[0]]}
+  | aggregate rs:=collect({h, r}) by fid, j
+  | values {fid, j, p:[unnest rs | sort h | values r]}
+  | aggregate ps:=collect({j, p}) by fid
+  | values {fid, geometry:{type:"MultiPolygon", coordinates:[unnest ps | sort j | values p]}}
+)
+
+-- ---------------------------------------------------------------- crossings between simplified chains
+-- The simplified segments are put in the cells of 2^14 units (about 160 m) they pass through, column by column;
+-- two segments of a cell conflict when they meet (exact orientation tests in int64) without sharing an end.  The
+-- chains of conflicting segments are simplified again with a smaller tolerance (see the book, geo_simplify).
+
+const GEO_DP_CELL = 16384
+
+fn _geo_dp_or(ax, ay, bx, by, cx, cy): ( (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) )
+fn _geo_dp_in(px, py, ax, ay, bx, by): (
+  px >= least(ax, bx) and px <= greatest(ax, bx) and py >= least(ay, by) and py <= greatest(ay, by)
+)
+fn _geo_dp_meet(P, Q): (
+  _geo_dp_meet4(P, Q, _geo_dp_or(P.X1, P.Y1, P.X2, P.Y2, Q.X1, Q.Y1), _geo_dp_or(P.X1, P.Y1, P.X2, P.Y2, Q.X2, Q.Y2),
+                _geo_dp_or(Q.X1, Q.Y1, Q.X2, Q.Y2, P.X1, P.Y1), _geo_dp_or(Q.X1, Q.Y1, Q.X2, Q.Y2, P.X2, P.Y2))
+)
+fn _geo_dp_meet4(P, Q, o1, o2, o3, o4): (
+  ((o1 > 0 and o2 < 0) or (o1 < 0 and o2 > 0)) and ((o3 > 0 and o4 < 0) or (o3 < 0 and o4 > 0))
+  or (o1 == 0 and _geo_dp_in(Q.X1, Q.Y1, P.X1, P.Y1, P.X2, P.Y2))
+  or (o2 == 0 and _geo_dp_in(Q.X2, Q.Y2, P.X1, P.Y1, P.X2, P.Y2))
+  or (o3 == 0 and _geo_dp_in(P.X1, P.Y1, Q.X1, Q.Y1, Q.X2, Q.Y2))
+  or (o4 == 0 and _geo_dp_in(P.X2, P.Y2, Q.X1, Q.Y1, Q.X2, Q.Y2))
+)
+fn _geo_dp_share(P, Q): (
+  (P.X1 == Q.X1 and P.Y1 == Q.Y1) or (P.X1 == Q.X2 and P.Y1 == Q.Y2)
+  or (P.X2 == Q.X1 and P.Y2 == Q.Y1) or (P.X2 == Q.X2 and P.Y2 == Q.Y2)
+)
+
+-- geo_dp_ch and geo_dp_keep -> the simplified segments {c, i, s, X1, Y1, X2, Y2} (s: the first vertex), X1 <= X2
+op geo_dp_segments: (
+  fork
+    ( from geo_dp_ch | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
+      | unnest p:=ps with c | values {c, k:p.k, X:p.X, Y:p.Y} )
+    ( from geo_dp_keep )
+  | join as {P, K} on P.c = K.c and P.k = K.k
+  | values {c:P.c, k:P.k, X:P.X, Y:P.Y}
+  | aggregate vs:=collect({k, X, Y}) by c
+  | values {c, vs:[unnest vs | sort k]}
+  | values {c, vs, idx:[unnest vs[1:] | count {v:this, i} | values i - 1]}
+  | unnest i:=idx with c, vs
+  | values {c, i, a:vs[i], b:vs[i + 1]}
+  | values {c, i, s:a.k, X1:a.X <= b.X ? a.X : b.X, Y1:a.X <= b.X ? a.Y : b.Y, X2:a.X <= b.X ? b.X : a.X,
+            Y2:a.X <= b.X ? b.Y : a.Y}
+)
+
+-- segments -> cells {key, c, i, s, X1, Y1, X2, Y2}: the cells each segment passes through
+op geo_dp_cells OFFS: (
+  values {...this, gx0:floor(X1::float64 / GEO_DP_CELL)::int64, gx1:floor(X2::float64 / GEO_DP_CELL)::int64}
+  | unnest d:=OFFS[0:gx1 - gx0 + 1] with c, i, s, X1, Y1, X2, Y2, gx0, gx1
+  | values {c, i, s, X1, Y1, X2, Y2, gx:gx0 + d,
+            xa:greatest(X1, (gx0 + d) * GEO_DP_CELL)::float64, xb:least(X2, (gx0 + d + 1) * GEO_DP_CELL)::float64}
+  | values {c, i, s, X1, Y1, X2, Y2, gx,
+            ya:X1 == X2 ? Y1::float64 : Y1 + (Y2 - Y1) * (xa - X1) / (X2 - X1),
+            yb:X1 == X2 ? Y2::float64 : Y1 + (Y2 - Y1) * (xb - X1) / (X2 - X1)}
+  | values {c, i, s, X1, Y1, X2, Y2, gx, gy0:floor(least(ya, yb) / GEO_DP_CELL)::int64,
+            gy1:floor(greatest(ya, yb) / GEO_DP_CELL)::int64}
+  | unnest d:=OFFS[0:gy1 - gy0 + 1] with c, i, s, X1, Y1, X2, Y2, gx, gy0, gy1
+  | values {key:gx * 1048576 + gy0 + d, c, i, s, X1, Y1, X2, Y2}
+)
+-- geo_dp_cel (geo_dp_cells loaded in the lake: a self join of two from's builds one side only) -> the segments {c, s}
+op geo_dp_conflicts: (
+  from geo_dp_cel
+  | join (from geo_dp_cel) as {P, Q} on P.key = Q.key
+  | where P.c < Q.c or (P.c == Q.c and P.i < Q.i)
+  | where not _geo_dp_share(P, Q) and _geo_dp_meet(P, Q)
+  | unnest [{c:P.c, s:P.s}, {c:Q.c, s:Q.s}]
+  | distinct this
+)
+
+-- ---------------------------------------------------------------- rings swallowed by a simplified segment
+-- Without crossings, a simplification can still move a segment past a whole ring (an island ends up inside the
+-- mainland, a hole inside another hole, or the island of a neighbour inside a polygon).  The region a segment
+-- sweeps is the loop formed by the original run of vertices it replaces and the segment itself.  One point of each
+-- ring (each chain's first vertex, always kept) is tested against the loops whose box holds it (ray parity); a point
+-- inside a loop puts the loop's chain in conflict.  The chain's own ends are not tested against it.
+
+const GEO_DP_BIG = 1048576
+
+-- the dropped vertices (geo_dp_drop) -> loops {c, s, x0, y0, x1, y1, loop: closed [[u, v], ...]}
+op geo_dp_loops: (
+  from geo_dp_drop
+  | aggregate vs:=collect({k, u, v}), su:=any(su), sv:=any(sv), eu:=any(eu), ev:=any(ev),
+              x0:=min(u), y0:=min(v), x1:=max(u), y1:=max(v) by c, s
+  | values {c, s, x0:least(x0, su, eu), y0:least(y0, sv, ev), x1:greatest(x1, su, eu), y1:greatest(y1, sv, ev),
+            loop:[[su, sv], ...[unnest vs | sort k | values [u, v]], [eu, ev], [su, sv]]}
+)
+
+-- loops (geo_dp_lp) and chains (geo_dp_ch) -> the segments {c, s} that swallow a tested point
+op geo_dp_swallow OFFS: (
+  fork
+    ( from geo_dp_lp
+      | values {c, s, loop, x0, y0, x1, y1, gx0:floor(x0 * 10000000.0 / GEO_DP_BIG)::int64,
+                gx1:floor(x1 * 10000000.0 / GEO_DP_BIG)::int64, gy0:floor(y0 * 10000000.0 / GEO_DP_BIG)::int64,
+                gy1:floor(y1 * 10000000.0 / GEO_DP_BIG)::int64}
+      | unnest d:=OFFS[0:gx1 - gx0 + 1] with c, s, loop, x0, y0, x1, y1, gx0, gy0, gy1
+      | values {c, s, loop, x0, y0, x1, y1, gx:gx0 + d, gy0, gy1}
+      | unnest d:=OFFS[0:gy1 - gy0 + 1] with c, s, loop, x0, y0, x1, y1, gx, gy0
+      | values {key:gx * 1048576 + gy0 + d, c, s, loop, x0, y0, x1, y1} )
+    ( from geo_dp_ch
+      | values {pc:c, px:ch[0].x, py:ch[0].y,
+                key:floor(ch[0].x * 10000000.0 / GEO_DP_BIG)::int64 * 1048576
+                    + floor(ch[0].y * 10000000.0 / GEO_DP_BIG)::int64} )
+  | join as {L, P} on L.key = P.key
+  | where P.px >= L.x0 and P.px <= L.x1 and P.py >= L.y0 and P.py <= L.y1 and P.pc != L.c
+  | values {c:L.c, s:L.s, pc:P.pc, px:P.px, py:P.py, loop:L.loop}
+  -- the point must not be a vertex of the loop's chain run (it is then on the loop)
+  | values {c, s, pc, px, py, loop, idx:[unnest loop[1:] | count {p:this, i} | values i - 1]}
+  | unnest i:=idx with c, s, pc, px, py, loop
+  | values {c, s, pc, px, py, a:loop[i], b:loop[i + 1]}
+  | values {c, s, pc, on:a[0] == px and a[1] == py,
+            x:(a[1] > py) != (b[1] > py) and px < a[0] + (py - a[1]) * (b[0] - a[0]) / (b[1] - a[1])}
+  | aggregate n:=sum(x ? 1 : 0), on:=or(on) by c, s, pc
+  | where n % 2 == 1 and not on
+  | values {c, s}
+  | distinct this
+)

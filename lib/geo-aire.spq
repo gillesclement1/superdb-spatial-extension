@@ -1,0 +1,283 @@
+-- Area of the intersections of two polygon layers, in SuperSQL only (needs geo.spq and geo-rel.spq).
+--
+-- The intersection is never built.  With every ring oriented interior on the left, the boundary of A ∩ B is the
+-- part of A's boundary inside B plus the part of B's boundary inside A, and its area is the absolute value of the
+-- sum of the S12 of those pieces (geo.spq: the area between a piece and the equator).  An edge is cut at its
+-- crossings with the other polygon's boundary; each piece (from the edge's start or the crossing before, to the next
+-- crossing or the edge's end) counts with its own S12 when it is inside: the piece ending at a crossing when the
+-- crossing leaves, the piece ending at the edge's end when that end is inside.
+--
+-- Touching, shared vertices and shared edges are settled by a symbolic perturbation (simulation of simplicity): A
+-- is moved by (e, e^2), e infinitely small.  The area does not change, but no vertex lies on the other layer's
+-- boundary any more: every orientation test is exact in int64 (coordinates in 1e-7 degree, geo-rel.spq) and,
+-- when it is 0, its sign is that of its terms in e then e^2.  A shared edge is then counted once when both
+-- interiors are on the same side, not at all otherwise.
+--
+-- The depth of an edge's end is that of the last crossing before it along its ring (rings sorted by edge,
+-- crossings by position, ties by their perturbed position; crossings alternate between entering and leaving), or of
+-- the ring's last crossing; a ring that does not cross the other polygon has the depth of one of its vertices
+-- (_geo_plocate, perturbed).  Edges are summed by blocks of GEO_AREA_BLOCK; only the blocks a crossing touches are
+-- sorted edge by edge.
+--
+-- Lines work the same way (geo_prepare_lines, geo_length_in): only the pieces of the line count, with their geodesic
+-- length; a line, open, has before its first crossing the depth opposite to where that crossing goes.
+--
+-- Use (see the book, geo_intersection_area): create the tables, geo_prepare_area each polygon layer (batches of fids) or
+-- geo_prepare_lines a line layer, load geo_crossings LA, LB into geo_across, then geo_intersection_area LA, LB,
+-- geo_area_shares LA, LB (with the shares of each polygon, for area-weighted interpolation) or geo_length_in LA, LB.
+-- Tables:
+--   geo_aedges {layer, fid, rid, k, eid, x1, y1, x2, y2, s12}   oriented edges, eid increasing along the ring
+--   geo_acells {key, layer, fid, eid, rid, x1, y1, x2, y2}      2-D cells (geo-rel.spq _geo_cells)
+--   geo_bands, geo_boxes                                         as geo-rel.spq
+--   geo_across {la, lb, side, a, b, rid, k, t, u1, u2, delta, x1, y1, X, Y}   crossings, and pairs in contact (side 2)
+
+-- polygons {layer, fid, geometry (MultiPolygon)} -> oriented edges {layer, fid, rid, k, eid, x1, y1, x2, y2}.  rid is
+-- fid * 2^20 plus the ring's rank in the polygon (shells and holes); the vertices are rounded to 1e-7 degree.  A ring
+-- whose signed area is zero on that grid (collapsed: it goes and comes back along the same vertices, as GDAL's
+-- -makevalid can leave) encloses nothing and is left out: its edges, each covered by its reverse, would otherwise
+-- count as boundary pieces (an area of km² for a sliver of 0.01 m²).
+op _geo_aedges: (
+  values {layer, fid, rs:[unnest geometry.coordinates | unnest [unnest this | count {r:this, j}]]}
+  | values {layer, fid, rs:[unnest rs | count {r:this.r, j:this.j, n}]}
+  | unnest e:=rs with layer, fid
+  | values {layer, fid, rid:fid * 1048576 + e.n, hole:e.j > 1, ring:e.r,
+            idx:len(e.r) < 4 ? [] : [unnest e.r[1:] | count {p:this, i} | values i - 1]}
+  | unnest i:=idx with layer, fid, rid, hole, ring
+  | values {layer, fid, rid, hole, k:i, x0:_geo_int(ring[0][0]), y0:_geo_int(ring[0][1]),
+            x1:_geo_int(ring[i][0]), y1:_geo_int(ring[i][1]), x2:_geo_int(ring[i + 1][0]), y2:_geo_int(ring[i + 1][1])}
+  | where x1 != x2 or y1 != y2
+  | fork
+    ( pass )
+    ( aggregate a2:=sum(((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0))::float64), hole:=any(hole) by rid )
+  | join as {E, R} on E.rid = R.rid
+  | where R.a2 != 0.0
+  | values {layer:E.layer, fid:E.fid, rid:E.rid, fw:(R.a2 > 0.0) != R.hole, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | values {layer, fid, rid, k:fw ? k : -k, x1:fw ? x1 : x2, y1:fw ? y1 : y2, x2:fw ? x2 : x1, y2:fw ? y2 : y1}
+  | values {...this, eid:rid * 4194304 + k + 2097152}
+)
+
+-- S12 of a piece from (x1, y1) to (x2, y2), degrees: geo.spq's, Vincenty from 0.01 degree
+fn _geo_piece_s12(x1, y1, x2, y2): (
+  abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01 ? geo_edge_area_short(x1, y1, x2, y2) : geo_edge_area(x1, y1, x2, y2)::float64
+)
+
+-- polygons {layer, fid, geometry} -> geo_aedges, geo_acells, geo_bands, geo_boxes (by batches of fids, as geo_prepare)
+op geo_prepare_area: (
+  _geo_aedges
+  | fork
+    ( fork
+        ( where abs(x2 - x1) < 100000 and abs(y2 - y1) < 100000
+          | values {...this, s12:geo_edge_area_short(x1 / GEO_SCALE, y1 / GEO_SCALE, x2 / GEO_SCALE, y2 / GEO_SCALE)} )
+        ( where not (abs(x2 - x1) < 100000 and abs(y2 - y1) < 100000)
+          | values {...this, s12:geo_edge_area(x1 / GEO_SCALE, y1 / GEO_SCALE, x2 / GEO_SCALE, y2 / GEO_SCALE)::float64} )
+      | load geo_aedges )
+    ( _geo_cells | load geo_acells )
+    ( _geo_bands | load geo_bands )
+    ( _geo_edge_boxes | load geo_boxes )
+)
+
+-- lines {layer, fid, geometry (MultiLineString: convert a LineString in a query of its own, see the book, geo_intersection_area)}
+-- -> edges {layer, fid, rid, k, eid, x1, y1, x2, y2}, in the order of the line; rid is fid * 2^20 plus the part's rank
+op _geo_ledges: (
+  values {layer, fid, parts:geometry.coordinates}
+  | values {layer, fid, ps:[unnest parts | count {r:this, n}]}
+  | unnest e:=ps with layer, fid
+  | values {layer, fid, rid:fid * 1048576 + e.n, line:e.r,
+            idx:len(e.r) < 2 ? [] : [unnest e.r[1:] | count {p:this, i} | values i - 1]}
+  | unnest i:=idx with layer, fid, rid, line
+  | values {layer, fid, rid, k:i, x1:_geo_int(line[i][0]), y1:_geo_int(line[i][1]),
+            x2:_geo_int(line[i + 1][0]), y2:_geo_int(line[i + 1][1])}
+  | where x1 != x2 or y1 != y2
+  | values {...this, eid:rid * 4194304 + k + 2097152}
+)
+
+-- lines {layer, fid, geometry} -> geo_aedges (s12 the geodesic length of the edge, m) and geo_acells
+op geo_prepare_lines: (
+  _geo_ledges
+  | fork
+    ( values {...this, s12:geo_geodesic(x1 / GEO_SCALE, y1 / GEO_SCALE, x2 / GEO_SCALE, y2 / GEO_SCALE)} | load geo_aedges )
+    ( _geo_cells | load geo_acells )
+)
+
+-- perturbed signs: a point of B against an edge (direction vx, vy) of A, and a point of A against an edge (wx, wy)
+-- of B (A moved by (e, e^2))
+fn _geo_sa(o, vx, vy): ( o != 0 ? _geo_sgn(o) : vy != 0 ? _geo_sgn(vy) : -_geo_sgn(vx) )
+fn _geo_sb(o, wx, wy): ( o != 0 ? _geo_sgn(o) : wy != 0 ? -_geo_sgn(wy) : _geo_sgn(wx) )
+
+-- the crossings of the boundaries of layers LA and LB, perturbed -> one row per crossing and side:
+-- {side, a, b, rid, k, t, u1, u2, delta, x1, y1, X, Y}: side 0 on the edge of A (rid, k = eid), 1 on the edge of B;
+-- t the position along the edge, u1 and u2 its perturbation terms; delta +1 when the edge enters the other polygon;
+-- (x1, y1) the start of the edge, (X, Y) the crossing in degrees
+const GEO_AREA_BLOCK = 16
+
+-- (load them into geo_across {la, lb, side, a, b, rid, k, t, u1, u2, delta, x1, y1, X, Y} before geo_intersection_area)
+op geo_crossings LA, LB: ( _geo_crossings LA, LB | values {la:LA, lb:LB, ...this} )
+
+op _geo_crossings LA, LB: (
+  from geo_acells | where layer == LA
+  | join (from geo_acells | where layer == LB) as {A, B} on A.key = B.key
+  | where _geo_boxes_meet(A, B)
+  -- an edge pair meets in up to as many cells as they share: once each
+  | values {A:{fid:A.fid, rid:A.rid, eid:A.eid, x1:A.x1, y1:A.y1, x2:A.x2, y2:A.y2},
+            B:{fid:B.fid, rid:B.rid, eid:B.eid, x1:B.x1, y1:B.y1, x2:B.x2, y2:B.y2}}
+  | distinct this
+  | values {A, B, vx:A.x2 - A.x1, vy:A.y2 - A.y1, wx:B.x2 - B.x1, wy:B.y2 - B.y1,
+            o1:_geo_orient(A.x1, A.y1, A.x2, A.y2, B.x1, B.y1), o2:_geo_orient(A.x1, A.y1, A.x2, A.y2, B.x2, B.y2),
+            o3:_geo_orient(B.x1, B.y1, B.x2, B.y2, A.x1, A.y1), o4:_geo_orient(B.x1, B.y1, B.x2, B.y2, A.x2, A.y2)}
+  | values {...this, s1:_geo_sa(o1, vx, vy), s2:_geo_sa(o2, vx, vy), s3:_geo_sb(o3, wx, wy), s4:_geo_sb(o4, wx, wy)}
+  | values {...this, x:s1 * s2 < 0 and s3 * s4 < 0,
+            touch:_geo_sgn(o1) * _geo_sgn(o2) <= 0 and _geo_sgn(o3) * _geo_sgn(o4) <= 0}
+  | where x or touch
+  | fork
+    ( where x
+      | values {A, B, vx, vy, wx, wy, s2, s4, c:(vx * wy - vy * wx)::float64,
+                t:o3 == o4 ? 0.0 : o3::float64 / (o3 - o4)::float64, u:o1 == o2 ? 0.0 : o1::float64 / (o1 - o2)::float64}
+      | values {...this, X:(A.x1 + t * vx) / GEO_SCALE, Y:(A.y1 + t * vy) / GEO_SCALE}
+      | fork
+        ( values {side:0, a:A.fid, b:B.fid, rid:A.rid, k:A.eid, t, u1:-wy / c, u2:wx / c, delta:s4, x1:A.x1, y1:A.y1, X, Y} )
+        ( values {side:1, a:A.fid, b:B.fid, rid:B.rid, k:B.eid, t:u, u1:-vy / c, u2:vx / c, delta:s2, x1:B.x1, y1:B.y1, X, Y} ) )
+    -- the pairs whose boundaries meet before the perturbation (side 2): they intersect even with no area in common
+    ( where touch | values {a:A.fid, b:B.fid} | distinct this
+      | values {side:2, a, b, rid:0, k:0, t:0.0, u1:0.0, u2:0.0, delta:0, x1:0, y1:0, X:0.0, Y:0.0} )
+)
+
+-- the edges of layer L whose end lies in the box of a polygon of layer LO -> {fid, o, rid, k, x1, y1, x2, y2, s12}
+op _geo_edges_in L, LO: (
+  from geo_aedges | where layer == L
+  | values {fid, rid, k:eid, x1, y1, x:x2, y:y2, s12}
+  | unnest l:=GEO_SEQ[0:21] with fid, rid, k, x1, y1, x, y, s12
+  | values {fid, rid, k, x1, y1, x, y, s12, cell:_geo_grid_key(l, x, y)}
+  | join (from geo_boxes | where layer == LO | _geo_box_cells) as {P, B} on P.cell = B.cell
+  | where P.x >= B.x0 and P.x <= B.x1 and P.y >= B.y0 and P.y <= B.y1
+  | values {fid:P.fid, o:B.fid, rid:P.rid, k:P.k, x1:P.x1, y1:P.y1, x2:P.x, y2:P.y, s12:P.s12}
+)
+
+-- points {pid, fid, g, X, Y, s} in doubled coordinates, moved by s (e, e^2) -> {pid, fid, g, d}: d 1 when the
+-- moved point is inside polygon fid of layer L (never on its boundary); points with no edge to their right get no row
+op _geo_plocate L: (
+  unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y, s
+  | values {pid, fid, g, X, Y, s, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
+  | join (from geo_bands | where layer == L) as {P, E} on P.key = E.key
+  | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, s:P.s, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | where Y >= 2 * least(y1, y2) and Y <= 2 * greatest(y1, y2) and X <= 2 * greatest(x1, x2) and y1 != y2
+  | values {pid, fid, g, up:y2 > y1,
+            cy:s > 0 ? (2 * y1 > Y) != (2 * y2 > Y) : (2 * y1 >= Y) != (2 * y2 >= Y),
+            det:(x2 - x1) * (Y - 2 * y1) - (y2 - y1) * (X - 2 * x1), sw:-s * _geo_sgn(y2 - y1)}
+  | values {pid, fid, g, c:cy and ((det != 0 ? det > 0 : sw > 0) == up)}
+  | aggregate n:=sum(c ? 1 : 0) by pid, fid, g
+  | values {pid, fid, g, d:n % 2}
+)
+
+-- -> {a, b, m2} for every polygon a of layer LA and b of layer LB whose boxes meet: the area of a ∩ b in m² (pairs
+-- whose boundaries only touch get 0; pairs that do not meet get no row)
+op geo_intersection_area LA, LB: (
+  fork
+    ( _geo_edges_in LA, LB | values {side:0, a:fid, b:o, rid, k, x1, y1, x2, y2, s12} )
+    ( _geo_edges_in LB, LA | values {side:1, a:o, b:fid, rid, k, x1, y1, x2, y2, s12} )
+  | _geo_measure LA, LB, false
+  | values {a, b, m2:abs(s), c:0}
+  -- a pair is kept when it has an area or its boundaries meet
+  | fork
+    ( pass )
+    ( from geo_across | where la == LA and lb == LB and side == 2 | values {a, b, m2:0.0, c:1} )
+  | aggregate m2:=sum(m2), c:=max(c) by a, b
+  | where m2 > 0.0 or c == 1
+  | values {a, b, m2}
+)
+
+-- -> {a, b, m} for every line a of layer LA (geo_prepare_lines) and polygon b of layer LB: the geodesic length in
+-- metres of the part of a inside b, when it is not 0.  A piece of line lying on b's boundary goes to one side only
+-- (the perturbation moves the lines by (e, e^2)), so the lengths of a line in polygons that tile the plane add up to
+-- its length; PostGIS's ST_Intersection keeps it in both.
+op geo_length_in LA, LB: (
+  _geo_edges_in LA, LB | values {side:0, a:fid, b:o, rid, k, x1, y1, x2, y2, s12}
+  | _geo_measure LA, LB, true
+  | where s > 0.0
+  | values {a, b, m:s}
+)
+
+-- edges {side, a, b, rid, k, x1, y1, x2, y2, s12} whose end lies in the other polygon's box (side 0: of a in b, side 1:
+-- of b in a), s12 the edge's measure (S12, or length for lines when LINE) -> {a, b, s}: the sum of the measures of the
+-- pieces inside the other polygon (side 0 only when LINE)
+op _geo_measure LA, LB, LINE: (
+  fork
+    ( from geo_across | where la == LA and lb == LB and side < (LINE ? 1 : 2)
+      | values {side, a, b, rid, k, t, u1, u2, delta, x1, y1, X, Y, e:true, s12:0.0, x2:0, y2:0} )
+    ( values {...this, kb:k / GEO_AREA_BLOCK}
+      | fork
+        -- blocks of GEO_AREA_BLOCK edges that no crossing touches: one row, the sum of their measures, at their last edge
+        ( fork
+            ( aggregate s12:=sum(s12), k:=max(k), x2:=any(x2), y2:=any(y2) by side, a, b, rid, kb
+              | values {side, a, b, rid, kb, k, x2, y2, s12, c:0} )
+            ( from geo_across | where la == LA and lb == LB and side < 2 | values {side, a, b, rid, kb:k / GEO_AREA_BLOCK} | distinct this
+              | values {side, a, b, rid, kb, k:0, x2:0, y2:0, s12:0.0, c:1} )
+          | aggregate s12:=sum(s12), k:=max(k), x2:=max(x2), y2:=max(y2), c:=max(c) by side, a, b, rid, kb
+          | where c == 0
+          | values {side, a, b, rid, k, t:2.0, u1:0.0, u2:0.0, delta:0, x1:0, y1:0, X:0.0, Y:0.0, e:false, s12, x2, y2} )
+        -- the edges of the blocks a crossing touches, one by one
+        ( join (from geo_across | where la == LA and lb == LB and side < 2
+                | values {side, a, b, rid, kb:k / GEO_AREA_BLOCK} | distinct this) as {E, C}
+            on E.side = C.side and E.a = C.a and E.b = C.b and E.rid = C.rid and E.kb = C.kb
+          | values {side:E.side, a:E.a, b:E.b, rid:E.rid, k:E.k, t:2.0, u1:0.0, u2:0.0, delta:0, x1:E.x1, y1:E.y1,
+                    X:0.0, Y:0.0, e:false, s12:E.s12, x2:E.x2, y2:E.y2} ) )
+  | sort side, a, b, rid, k, t, u1, u2
+  | count {...this, r}
+  -- m the rank of a crossing, p the number of crossings before an edge end
+  | fork
+    ( where e | count {...this, m} | values {...this, p:0} )
+    ( where not e | count {...this, ne} | values {...this, m:0, p:r - ne} )
+  | values {side, a, b, rid, k, e, delta, s12, x1, y1, x2, y2, X, Y, r, m, p}
+  -- the crossing just before, when it is on the same edge: the start of the piece
+  | fork
+    ( pass )
+    ( where e | values {rn:r + 1, side, a, b, rid, k, X, Y} )
+  | left join as {W, P} on W.r = P.rn
+  | values {...W, prev:coalesce(P?.side == W.side and P?.a == W.a and P?.b == W.b and P?.rid == W.rid and P?.k == W.k, false),
+            qx:coalesce(P?.X, 0.0), qy:coalesce(P?.Y, 0.0)}
+  | fork
+    ( where e or prev
+      | values {...this, x0:prev ? qx : x1 / GEO_SCALE, y0:prev ? qy : y1 / GEO_SCALE,
+                         xe:e ? X : x2 / GEO_SCALE, ye:e ? Y : y2 / GEO_SCALE}
+      | values {...this, piece:LINE ? geo_geodesic(x0, y0, xe, ye) : _geo_piece_s12(x0, y0, xe, ye)} )
+    ( where not (e or prev) | values {...this, piece:s12} )
+  | fork
+    -- the piece ending at a crossing is inside when the crossing leaves
+    ( where e | values {a, b, v:delta < 0 ? piece : 0.0} )
+    -- the piece ending at an edge end is inside when the depth after the last crossing before it is 1
+    ( fork
+        ( where not e | values {side, a, b, rid, x2, y2, piece, p} )
+        ( where e
+          | aggregate f:=min(m), df:=min(m * 4 + delta + 1) by side, a, b, rid
+          | values {side, a, b, rid, f, df:df % 4 - 1} )
+      | left join as {E, R} on E.side = R.side and E.a = R.a and E.b = R.b and E.rid = R.rid
+      | values {side:E.side, a:E.a, b:E.b, rid:E.rid, x2:E.x2, y2:E.y2, piece:E.piece, p:E.p,
+                f:coalesce(R?.f, 0), df:coalesce(R?.df, 0)}
+      | fork
+        -- chains that cross: the depth after the crossing before (deltas alternate from the first's), or before the
+        -- first crossing the opposite of where it goes (for a ring, the same as after its last)
+        ( where df != 0
+          | values {a, b, v:(p >= f ? ((p - f) % 2 == 0 ? df : -df) : -df) > 0 ? piece : 0.0} )
+        -- chains that do not: all inside or all outside, as one of their vertices (moved like its layer)
+        ( where df == 0
+          | aggregate S:=sum(piece), x:=any(x2), y:=any(y2) by side, a, b, rid
+          | fork
+            ( where side == 0 | values {pid:rid, fid:b, g:{a, b, S}, X:2 * x, Y:2 * y, s:1} | _geo_plocate LB )
+            ( where side == 1 | values {pid:rid, fid:a, g:{a, b, S}, X:2 * x, Y:2 * y, s:-1} | _geo_plocate LA )
+          | values {a:g.a, b:g.b, v:d == 1 ? g.S : 0.0} ) )
+  | aggregate s:=sum(v) by a, b
+)
+
+-- -> {a, b, m2, pa, pb}: geo_intersection_area LA, LB with the shares of a and of b that a ∩ b covers (m2 / area),
+-- for area-weighted interpolation: a value of a goes to b in proportion pa, a value of b to a in proportion pb
+op geo_area_shares LA, LB: (
+  fork
+    ( geo_intersection_area LA, LB )
+    ( from geo_aedges | where layer == LA | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+  | join as {I, A} on I.a = A.fid
+  | values {a:I.a, b:I.b, m2:I.m2, pa:A.area > 0.0 ? I.m2 / A.area : 0.0}
+  | fork
+    ( pass )
+    ( from geo_aedges | where layer == LB | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+  | join as {I, B} on I.b = B.fid
+  | values {a:I.a, b:I.b, m2:I.m2, pa:I.pa, pb:B.area > 0.0 ? I.m2 / B.area : 0.0}
+)

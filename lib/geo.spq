@@ -1,0 +1,335 @@
+-- Spatial helpers of the SuperDB spatial extension, in SuperSQL only (any super build, no native function).
+-- GeoJSON geometries, longitude then latitude (WGS 84 or NAD83: the difference is negligible at the scale of a
+-- town). Point in polygon is planar in longitude/latitude; areas are geodesic (geo_area, m² on the WGS 84
+-- ellipsoid), never projected.
+-- No native function is used (the library runs on any SuperDB build): in SuperSQL, the bounding box (geo_bbox),
+-- the geodesic distance (geo_point_distance), the point on surface (geo_point_on_surface) and the area (geo_area)
+-- here, the point in polygon in geo-rel.spq and the area of intersections in geo-aire.spq.
+
+-- Polygon as a MultiPolygon, MultiPolygon rebuilt as is, null kept: one geometry type per table avoids the cost of
+-- fused types (Polygon and MultiPolygon mixed).
+fn geo_to_multipolygon(g): (
+  g is null ? null
+    : g.type == "Polygon" ? {type:"MultiPolygon", coordinates:[g.coordinates]}
+    : g.type == "MultiPolygon" ? {type:"MultiPolygon", coordinates:g.coordinates}
+    : error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon", on:g})
+)
+
+-- Indexed point-in-polygon join, as a hash join: each polygon box gets the grid level where it fits in a cell (1 to 4
+-- cells there), each point gets its cell at each of the 16 levels; the pairs that share a cell are checked against
+-- the box, then the exact test runs. A point meets a box once: it has one cell per level, the box is at one level.
+-- Grid: origin (-80, 44), cells of 32° at level 0, halved at each level down to level 15 (about 0.001°). Points and
+-- boxes outside the origin's quadrant still work (negative cell indexes).
+-- Usage (see the book, geo_utilities):
+--   from points | geo_point_cells lon, lat
+--   | join (from polygons | geo_box_cells xmin, ymin, xmax, ymax) as {P, C} on P.geo_cell = C.geo_cell
+--   | where P.lon >= C.xmin and P.lon <= C.xmax and P.lat >= C.ymin and P.lat <= C.ymax
+--   | … then the exact test, the geometry fetched by a unique polygon id after the join (lighter).
+
+fn _geo_cell_index(v, origin, level): (
+  floor((v - origin) / (32.0 / pow(2.0, level)))::int64
+)
+
+fn _geo_cell_key(level, cx, cy): (
+  level * 1099511627776 + cx * 1048576 + cy
+)
+
+-- Finest level where a box of width w and height h fits in one cell.
+fn _geo_box_level(w, h): (
+  least(15, greatest(0, floor(log(32.0 / greatest(w, h, 1e-9)) / log(2.0))::int64))
+)
+
+-- Adds geo_cell to each row: one to four rows per box.
+op geo_box_cells xmin, ymin, xmax, ymax: (
+  values {r:this, l:_geo_box_level(xmax - xmin, ymax - ymin), x0:xmin, x1:xmax, y0:ymin, y1:ymax}
+  | values {r, l, cx0:_geo_cell_index(x0, -80.0, l), cx1:_geo_cell_index(x1, -80.0, l),
+            cy0:_geo_cell_index(y0, 44.0, l), cy1:_geo_cell_index(y1, 44.0, l)}
+  | unnest d:=[[0,0],[1,0],[0,1],[1,1]] with r, l, cx0, cx1, cy0, cy1
+  | where cx0 + d[0] <= cx1 and cy0 + d[1] <= cy1
+  | values {...r, geo_cell:_geo_cell_key(l, cx0 + d[0], cy0 + d[1])}
+)
+
+-- Adds geo_cell to each row: sixteen rows per point, one per level.
+op geo_point_cells lon, lat: (
+  values {r:this, x:lon, y:lat}
+  | unnest level:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] with r, x, y
+  | values {...r, geo_cell:_geo_cell_key(level, _geo_cell_index(x, -80.0, level),
+                                                _geo_cell_index(y, 44.0, level))}
+)
+
+-- Bounding box {xmin, ymin, xmax, ymax} of a Polygon or MultiPolygon (null for null), in SuperSQL: the minimum and
+-- maximum of its positions' first two values (an altitude is ignored).
+fn geo_bbox(g): (
+  g is null ? null
+    : g.type == "Polygon" ? _geo_bbox_of([unnest g.coordinates | unnest this])
+    : _geo_bbox_of([unnest g.coordinates | unnest this | unnest this])
+)
+fn _geo_bbox_of(pts): (
+  [unnest pts | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64),
+                          xmax:=max(this[0]::float64), ymax:=max(this[1]::float64)][0]
+)
+
+-- Polygons ready for the join: {fid, ...fields, geometry (MultiPolygon), xmin, ymin, xmax, ymax}, fid unique.
+op geo_polygons: (
+  values {...this, geometry:geo_to_multipolygon(geometry)}
+  | count {...this, fid}
+  | values {...this, ...geo_bbox(geometry)}
+)
+
+-- Geodesic distance in meters on the WGS 84 ellipsoid, in SuperSQL: Vincenty's
+-- inverse formula, ten iterations unrolled (converged far below a millimeter for points closer than about 10 000 km;
+-- GeographicLib agrees within 0.1 mm there).
+const GEO_A = 6378137.0
+const GEO_F = 1.0 / 298.257223563
+const GEO_B = 6356752.314245179
+
+fn geo_geodesic(lon1, lat1, lon2, lat2): (
+  lon1 == lon2 and lat1 == lat2 ? 0.0
+    : _geo_v_len(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
+        _geo_v_step(_geo_v_step(_geo_v_start(lon1, lat1, lon2, lat2))))))))))))
+)
+fn _geo_v_start(lon1, lat1, lon2, lat2): (
+  _geo_v_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - GEO_F) * tan(lat1 * pi() / 180.0)),
+           atan((1.0 - GEO_F) * tan(lat2 * pi() / 180.0)))
+)
+fn _geo_v_u(L, U1, U2): ( {L, sU1:sin(U1), cU1:cos(U1), sU2:sin(U2), cU2:cos(U2), lam:L, sinS:0.0, cosS:1.0, c2sm:0.0, cos2a:1.0} )
+fn _geo_v_step(s): (
+  _geo_v_step2(s, sqrt(pow(s.cU2 * sin(s.lam), 2.0) + pow(s.cU1 * s.sU2 - s.sU1 * s.cU2 * cos(s.lam), 2.0)),
+               s.sU1 * s.sU2 + s.cU1 * s.cU2 * cos(s.lam))
+)
+fn _geo_v_step2(s, sinS, cosS): ( _geo_v_step3(s, sinS, cosS, sinS == 0.0 ? 0.0 : s.cU1 * s.cU2 * sin(s.lam) / sinS) )
+fn _geo_v_step3(s, sinS, cosS, sinA): ( _geo_v_step4(s, sinS, cosS, sinA, 1.0 - sinA * sinA) )
+fn _geo_v_step4(s, sinS, cosS, sinA, cos2a): (
+  _geo_v_step5(s, sinS, cosS, sinA, cos2a, cos2a == 0.0 ? 0.0 : cosS - 2.0 * s.sU1 * s.sU2 / cos2a,
+               GEO_F / 16.0 * cos2a * (4.0 + GEO_F * (4.0 - 3.0 * cos2a)))
+)
+fn _geo_v_step5(s, sinS, cosS, sinA, cos2a, c2sm, C): (
+  {...s, sinS, cosS, cos2a, c2sm,
+   lam:s.L + (1.0 - C) * GEO_F * sinA * (atan2(sinS, cosS) + C * sinS * (c2sm + C * cosS * (-1.0 + 2.0 * c2sm * c2sm)))}
+)
+fn _geo_v_len(s): ( _geo_v_len2(s, s.cos2a * (GEO_A * GEO_A - GEO_B * GEO_B) / (GEO_B * GEO_B)) )
+fn _geo_v_len2(s, u2): (
+  _geo_v_len3(s, 1.0 + u2 / 16384.0 * (4096.0 + u2 * (-768.0 + u2 * (320.0 - 175.0 * u2))),
+              u2 / 1024.0 * (256.0 + u2 * (-128.0 + u2 * (74.0 - 47.0 * u2))))
+)
+fn _geo_v_len3(s, A, B): (
+  GEO_B * A * (atan2(s.sinS, s.cosS) - B * s.sinS * (s.c2sm + B / 4.0 * (s.cosS * (-1.0 + 2.0 * s.c2sm * s.c2sm)
+    - B / 6.0 * s.c2sm * (-3.0 + 4.0 * s.sinS * s.sinS) * (-3.0 + 4.0 * s.c2sm * s.c2sm))))
+)
+
+-- Geodesic area in square metres on the WGS 84 ellipsoid, in SuperSQL: as GeographicLib
+-- (PolygonArea), each edge contributes S12, the area between its geodesic and the
+-- equator (Karney 2013: c² times the azimuth change, plus a series of order 6 in eps), computed from the auxiliary
+-- sphere of geo_geodesic; a ring's area is the absolute value of their sum, a polygon's its shell's less its holes'.
+-- That costs 10 Vincenty steps an edge (about 2.5 µs): it is kept for the edges of 0.01 degree or more. The shorter
+-- ones, nearly all of them, take the same S12 on the authalic sphere (radius c, same area as the ellipsoid, latitude
+-- made authalic), with the great circle in place of the geodesic: under 0.1 m² of difference an edge, one atan2.
+-- For polygons that neither enclose a pole nor cross the antimeridian.
+const _GEO_E2 = 0.0066943799901413165
+const _GEO_EP2 = 0.006739496742276434
+const _GEO_C2 = 40589732499314.76
+const _GEO_E = 0.08181919084262149
+const _GEO_QP = 1.9955310875028376
+const _GEO_C4X = [0.00646020646020646,0.0035037627212872787,0.034742279454780166,-0.01921732223244865,-0.19923321555984239,0.6662190894642603,0.000111000111000111,0.003426620602971002,-0.009510765372597735,-0.01893413691235592,0.0221370239510936,0.0007459207459207459,-0.004142006291321442,-0.00504225176309005,0.007584982177746079,-0.0021565735851450138,-0.001962613370670692,0.0036104265913438913,-0.0009472009472009472,0.0020416649913317735,0.0012916376552740189]
+
+-- S12 of the edge from (lon1, lat1) to (lon2, lat2), in square metres
+fn geo_edge_area(lon1, lat1, lon2, lat2): (
+  lon1 == lon2 and lat1 == lat2 ? 0.0
+    : _geo_s12(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
+        _geo_v_step(_geo_v_step(_geo_v_start(lon1, lat1, lon2, lat2))))))))))))
+)
+-- the azimuths' cosines with 1 - cos(lam) written 2 sin²(lam / 2), which keeps its digits on short edges
+fn _geo_s12(s): (
+  _geo_s12b(s, s.cU2 * sin(s.lam), (s.sU2 * s.cU1 - s.sU1 * s.cU2) + s.sU1 * s.cU2 * 2.0 * pow(sin(s.lam / 2.0), 2.0),
+            s.cU1 * sin(s.lam), (s.sU2 * s.cU1 - s.sU1 * s.cU2) - s.cU1 * s.sU2 * 2.0 * pow(sin(s.lam / 2.0), 2.0))
+)
+fn _geo_s12b(s, sa1, ca1, sa2, ca2): (
+  _geo_s12c(s, sa1 / sqrt(sa1 * sa1 + ca1 * ca1), ca1 / sqrt(sa1 * sa1 + ca1 * ca1),
+            sa2 / sqrt(sa2 * sa2 + ca2 * ca2), ca2 / sqrt(sa2 * sa2 + ca2 * ca2))
+)
+fn _geo_s12c(s, sa1, ca1, sa2, ca2): (
+  _geo_s12d(s, sa1 * s.cU1, sqrt(ca1 * ca1 + pow(sa1 * s.sU1, 2.0)),
+            atan2(s.sU1, ca1 * s.cU1), atan2(s.sU2, ca2 * s.cU2))
+)
+fn _geo_s12d(s, sa0, ca0, sig1, sig2): (
+  (ca0 == 0.0 or sa0 == 0.0 ? 0.0
+     : _geo_s12e(GEO_A * GEO_A * ca0 * sa0 * _GEO_E2, ca0 * ca0 * _GEO_EP2, sig1, sig2))
+  + _GEO_C2 * 2.0 * atan2(sin(s.lam) * (s.sU1 * (1.0 + s.cU2) + s.sU2 * (1.0 + s.cU1)),
+                          (1.0 + cos(s.lam)) * (s.sU1 * s.sU2 + (1.0 + s.cU1) * (1.0 + s.cU2)))
+)
+fn _geo_s12e(A4, k2, sig1, sig2): ( _geo_s12f(A4, k2 / (2.0 * (1.0 + sqrt(1.0 + k2)) + k2), sig1, sig2) )
+fn _geo_s12f(A4, eps, sig1, sig2): ( A4 * (_geo_b4(eps, sig2) - _geo_b4(eps, sig1)) )
+-- sum of C4[l] cos((2l + 1) sig), l = 0..5, C4[l] = eps^l times a polynomial in eps (GeographicLib's c4f)
+fn _geo_b4(eps, sig): (
+  _geo_poly(_GEO_C4X[0:6], eps) * cos(sig)
+  + eps * _geo_poly(_GEO_C4X[6:11], eps) * cos(3.0 * sig)
+  + eps * eps * _geo_poly(_GEO_C4X[11:15], eps) * cos(5.0 * sig)
+  + pow(eps, 3.0) * _geo_poly(_GEO_C4X[15:18], eps) * cos(7.0 * sig)
+  + pow(eps, 4.0) * _geo_poly(_GEO_C4X[18:20], eps) * cos(9.0 * sig)
+  + pow(eps, 5.0) * _GEO_C4X[20] * cos(11.0 * sig)
+)
+-- Horner's rule, p[0] the coefficient of the highest power (at most 6 coefficients)
+fn _geo_poly(p, x): (
+  len(p) == 1 ? p[0] : len(p) == 2 ? p[0] * x + p[1] : len(p) == 3 ? (p[0] * x + p[1]) * x + p[2]
+    : len(p) == 4 ? ((p[0] * x + p[1]) * x + p[2]) * x + p[3]
+    : len(p) == 5 ? (((p[0] * x + p[1]) * x + p[2]) * x + p[3]) * x + p[4]
+    : ((((p[0] * x + p[1]) * x + p[2]) * x + p[3]) * x + p[4]) * x + p[5]
+)
+
+-- S12 of a short edge on the authalic sphere: c² times the excess 2 atan(tan(dlon / 2) (t1 + t2) / (1 + t1 t2)), t the
+-- tangent of half the authalic latitude (q / qp its sine)
+fn geo_edge_area_short(lon1, lat1, lon2, lat2): (
+  _geo_ea(tan((lon2 - lon1) * pi() / 360.0), _geo_auth_t(lat1), _geo_auth_t(lat2))
+)
+fn _geo_ea(h, t1, t2): ( _GEO_C2 * 2.0 * atan2(h * (t1 + t2), 1.0 + t1 * t2) )
+fn _geo_auth_t(lat): ( tan(asin(_geo_auth_q(sin(lat * pi() / 180.0)) / _GEO_QP) / 2.0) )
+fn _geo_auth_q(s): (
+  (1.0 - _GEO_E2) * (s / (1.0 - _GEO_E2 * s * s) - log((1.0 - _GEO_E * s) / (1.0 + _GEO_E * s)) / (2.0 * _GEO_E))
+)
+
+-- Rows {pid, geometry} (Polygon or MultiPolygon) -> {pid, a}: the geodesic area in square metres (geo_edge_area, or
+-- geo_edge_area_short under 0.01 degree). A null or empty geometry gives no row. The edges of a ring are formed by index.
+op geo_area: (
+  values {pid, parts:geometry.type == "Polygon" ? [geometry.coordinates] : geometry.coordinates}
+  | unnest part:=parts with pid
+  | values {pid, rs:[unnest part | count {r:this, j}]}
+  | unnest e:=rs with pid
+  | count {pid, e, rid}
+  | values {pid, rid, sign:e.j == 1 ? 1.0 : -1.0, ring:e.r, idx:len(e.r) < 4 ? [] : [unnest e.r[1:] | count {p:this, i} | values i - 1]}
+  | unnest i:=idx with pid, rid, sign, ring
+  | values {pid, rid, sign, x1:ring[i][0]::float64, y1:ring[i][1]::float64, x2:ring[i + 1][0]::float64, y2:ring[i + 1][1]::float64}
+  | fork
+    ( where abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01 | values {pid, rid, sign, s12:geo_edge_area_short(x1, y1, x2, y2)} )
+    ( where not (abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01)
+      | values {pid, rid, sign, s12:geo_edge_area(x1, y1, x2, y2)::float64} )
+  | aggregate s:=sum(s12), sign:=max(sign) by pid, rid
+  | aggregate a:=sum(sign * abs(s)) by pid
+)
+
+-- Polygons {fid, geometry (MultiPolygon), ymin, ymax} (geo_polygons) -> their edges {fid, cy, x1, y1, x2, y2}, cy the
+-- latitude of the center of the polygon's box (for geo_point_distance).
+op geo_edge_rows: (
+  values {fid, cy:(ymin + ymax) / 2.0, rings:[unnest geometry.coordinates | unnest this]}
+  | unnest ring:=rings with fid, cy
+  | count {fid, cy, ring, rid}
+  | unnest p:=ring with fid, cy, rid
+  | values {fid, cy, rid, x:p[0]::float64, y:p[1]::float64}
+  | count {fid, cy, rid, x, y, k}
+  | fork (pass) (pass)
+  | join as {A, B} on A.k + 1 = B.k
+  | where A.rid == B.rid
+  | values {fid:A.fid, cy:A.cy, x1:A.x, y1:A.y, x2:B.x, y2:B.y}
+)
+
+-- Rows {pid, fid, lon, lat, cy, x1, y1, x2, y2}, a point against every edge of polygon fid (geo_edge_rows) -> {pid,
+-- fid, d}: the distance in meters from the point to the polygon, 0 inside (even-odd rule). Method:
+-- the closest point of the edges is found in a local plane where
+-- longitudes are scaled by the cosine of the latitude halfway between the point and the center of the polygon's box,
+-- then the geodesic from the point to it is measured (geo_geodesic).
+op geo_point_distance: (
+  values {pid, fid, lon, lat, x1, y1, x2, y2, k:greatest(cos((lat + cy) / 2.0 * pi() / 180.0), 1e-6)}
+  | values {...this, dx:(x2 - x1) * k, dy:y2 - y1, ex:(lon - x1) * k, ey:lat - y1}
+  | values {...this, l:dx * dx + dy * dy}
+  | values {...this, t:l > 0.0 ? greatest(0.0, least(1.0, (ex * dx + ey * dy) / l)) : 0.0}
+  | values {pid, fid, lon, lat, k, px:x1 + t * (x2 - x1), py:y1 + t * dy,
+            c:(y2 > lat) != (y1 > lat) and lon < (x1 - x2) * (lat - y2) / (y1 - y2) + x2}
+  | values {pid, fid, lon, lat, px, py, c, d2:pow((px - lon) * k, 2.0) + pow(py - lat, 2.0)}
+  | fork
+    ( pass )
+    ( aggregate best:=min(d2), n:=sum(c ? 1 : 0) by pid, fid )
+  | join as {P, B} on P.pid = B.pid and P.fid = B.fid
+  | where P.d2 == B.best
+  | values {pid:P.pid, fid:P.fid, d:B.n % 2 == 1 ? 0.0 : geo_geodesic(P.lon, P.lat, P.px, P.py)}
+  | aggregate d:=min(d) by pid, fid
+)
+
+-- Rows {pid, lon, lat, fid, xmin, ymin, xmax, ymax}, a point against the box of each polygon -> the rows whose polygon
+-- may be the nearest to the point (before geo_point_distance, to skip the edges of the others). In a plane where
+-- longitudes are scaled by the cosine of the point's latitude: the polygon's boundary touches each side of its box, so
+-- its distance is at most the smallest, over the four sides, of the distance to the farther end of the side (ub); it
+-- is at least the distance to the box (lb). A polygon is kept when lb <= 2 × the smallest ub of the point: the factor
+-- 2 covers the gap between that plane and the geodesic.
+op geo_near_boxes: (
+  values {...this, kk:cos(lat * pi() / 180.0)}
+  | values {...this,
+            lb:sqrt(pow(greatest(0.0, xmin - lon, lon - xmax) * kk, 2.0) + pow(greatest(0.0, ymin - lat, lat - ymax), 2.0)),
+            c00:sqrt(pow((xmin - lon) * kk, 2.0) + pow(ymin - lat, 2.0)), c10:sqrt(pow((xmax - lon) * kk, 2.0) + pow(ymin - lat, 2.0)),
+            c01:sqrt(pow((xmin - lon) * kk, 2.0) + pow(ymax - lat, 2.0)), c11:sqrt(pow((xmax - lon) * kk, 2.0) + pow(ymax - lat, 2.0))}
+  | values {...this, ub:least(greatest(c00, c10), greatest(c01, c11), greatest(c00, c01), greatest(c10, c11))}
+  | fork
+    ( pass )
+    ( aggregate u:=min(ub) by pid )
+  | join as {R, U} on R.pid = U.pid
+  | where R.lb <= 2.0 * U.u
+  | values R
+  | drop kk, lb, c00, c10, c01, c11, ub
+)
+
+-- Rows {pid, geometry} (Polygon or MultiPolygon) -> {pid, x, y}: a point inside each geometry, in SuperSQL,
+-- operation for operation as GEOS InteriorPointArea (what PostGIS returns): for each polygon, the scan line sits halfway between the two vertex ordinates nearest the centre of
+-- its box, and the point is the middle of the widest interior section of that line (a polygon the line does not cross
+-- gives its first vertex, with width 0); for a MultiPolygon, the first polygon with the widest section wins. A null or
+-- empty geometry, or a degenerate one whose polygons all have a single crossing, gives no row. At most 4096 crossings
+-- of the scan line per polygon. The edges of a ring are formed by index (no join on the vertices).
+op geo_point_on_surface: (
+  values {g:pid, parts:geometry.type == "Polygon" ? [geometry.coordinates] : geometry.coordinates}
+  | unnest part:=parts with g
+  | count {g, part, q}
+  | fork
+    ( values {g, q, fx:part[0][0][0]::float64, fy:part[0][0][1]::float64} )
+    ( _geo_pos_sections )
+  | left join as {P, S} on P.q = S.q
+  | values {g:P.g, q:P.q, w:coalesce(ok(S.w), 0.0), x:coalesce(ok(S.x), P.fx), y:coalesce(ok(S.y), P.fy)}
+  | where w >= 0.0
+  | _geo_pos_first_widest
+  | values {pid:g, x, y}
+)
+
+-- rows {g, q, w, ...} -> the first row of each group g with the largest w (the smallest q among them)
+op _geo_pos_first_widest: (
+  fork ( pass ) ( aggregate b:=max(w) by g )
+  | join as {R, B} on R.g = B.g
+  | where R.w == B.b
+  | values R
+  | fork ( pass ) ( aggregate m:=min(q) by g )
+  | join as {R, M} on R.g = M.g and R.q = M.m
+  | values R
+)
+
+-- polygons {g, q, part} -> the widest section of each polygon's scan line {q, w, x, y} (w -1 when the line crosses
+-- the polygon once: no section); polygons the line does not cross give no row
+op _geo_pos_sections: (
+  fork
+    -- the scan line: halfway between the nearest ordinates below (or at) and above the centre of the box
+    ( unnest ring:=part with q
+      | unnest p:=ring with q
+      | values {q, y:p[1]::float64}
+      | fork ( pass ) ( aggregate lo:=min(y), hi:=max(y) by q )
+      | join as {V, B} on V.q = B.q
+      | values {q:V.q, y:V.y, lo:B.lo, hi:B.hi, c:(B.lo + B.hi) / 2.0}
+      | aggregate lo2:=max(y <= c ? y : lo), hi2:=min(y > c ? y : hi) by q
+      | values {q, sy:(hi2 + lo2) / 2.0} )
+    -- the edges (p0, p1) of each ring, by index
+    ( unnest ring:=part with q
+      | values {q, ring, idx:[unnest ring[1:] | count {p:this, i} | values i - 1]}
+      | unnest i:=idx with q, ring
+      | values {q, x0:ring[i][0]::float64, y0:ring[i][1]::float64, x1:ring[i + 1][0]::float64, y1:ring[i + 1][1]::float64} )
+  | join as {S, E} on S.q = E.q
+  | values {q:S.q, sy:S.sy, x0:E.x0, y0:E.y0, x1:E.x1, y1:E.y1}
+  -- the edges that cross the line, as GEOS decides, and where
+  | where not ((y0 > sy and y1 > sy) or (y0 < sy and y1 < sy)) and y0 != y1
+          and not ((y0 == sy and y1 < sy) or (y1 == sy and y0 < sy))
+  | values {q, sy, x:x0 == x1 ? x0 : x0 + (sy - y0) / ((y1 - y0) / (x1 - x0))}
+  -- the widest section between consecutive crossings (the first among equals)
+  | aggregate xs:=collect(x), sy:=max(sy) by q
+  | values {q, sy, xs:[unnest xs | sort this]}
+  | unnest i:=(len(xs) < 2 ? [-1] : _GEO_IDX[0:len(xs) / 2]) with q, sy, xs
+  | values {g:q, q:i, w:i < 0 ? -1.0 : xs[2 * i + 1] - xs[2 * i], x:i < 0 ? 0.0 : (xs[2 * i] + xs[2 * i + 1]) / 2.0, y:sy}
+  | _geo_pos_first_widest
+  | values {q:g, w, x, y}
+)
+
+-- 0..2047, built at compile time and bound once: a literal list of 2,048 integers would be parsed again in
+-- every query that loads this file, and a const is expanded again at each reference
+const _GEO_IDX_C = [unnest [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31] | values {h:this} | unnest l:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63] with h | values h * 64 + l]
+let _GEO_IDX = materialized (values _GEO_IDX_C)

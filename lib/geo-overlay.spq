@@ -1,0 +1,214 @@
+-- Polygon overlay in SuperSQL only (needs geo.spq, geo-rel.spq, geo-aire.spq, geo-build.spq): intersection,
+-- difference, union and symmetric difference of two layers A and B, built as polygons (PostGIS ST_Intersection,
+-- ST_Difference, ST_Union, ST_SymDifference), with no native function.
+--
+-- Why it is hard: a crossing of two edges rarely falls on the 1e-7 degree grid.  Rounding it moves the pieces of
+-- both edges a little; two pieces that should cancel no longer meet, and the rings go wrong.  The fix is snap
+-- rounding (Hobby 1999, as GEOS does): every vertex and every rounded crossing is a hot pixel (the unit square around
+-- a grid point), and every segment that goes through a hot pixel is bent through its centre.  After that, two
+-- segments meet only at shared ends, or coincide.
+--
+-- Then each distinct snapped segment is classified by its sides: for every polygon X near it, r = X on its right
+-- (the midpoint moved by an infinitely small step to the right, _geo_plocate's perturbation) and l = r + net, net =
+-- X's pieces along the segment (+1 same direction, -1 reverse: a spike of no width, which rounding makes of the
+-- slivers left by clipping, gives 0).  A segment is on the boundary of a result when the result differs on its two
+-- sides; it goes in the direction that leaves the result on its left, and geo_build_* turns the segments into rings.
+--
+-- The steps are queries on tables of a lake (like geo_prepare): scripts/geo-overlay.sh runs them, then
+-- scripts/geo-build.sh for the rings.  Pairs come from the cells of geo-rel.spq (never a cross join).
+-- Tables: geo_oseg (sid), geo_ocell (key), geo_ohot (hx), geo_opiece (pid), geo_odseg (did), geo_onet (did),
+-- geo_oside (did), geo_oclass (did), geo_bands (key), geo_boxes (fid).
+--
+-- Checked against GEOS on real layers: valid polygons, areas that agree to a few square metres.
+
+-- 1. segments ------------------------------------------------------------------------------------------------------
+
+-- rows {layer ('a' or 'b'), fid, geometry (Polygon or MultiPolygon, degrees)} -> {l, f, x1, y1, x2, y2, sid}: int64
+-- on the 1e-7 degree grid, interior on the left -> load geo_oseg
+op geo_overlay_segments: (
+  values {g:{l:layer, f:fid}, geometry}
+  | geo_build_segments
+  | values {l:g.l, f:g.f, x1, y1, x2, y2}
+  | count {...this, sid}
+)
+
+-- from geo_oseg -> the cells of each segment -> load geo_ocell
+op geo_overlay_cells: (
+  from geo_oseg
+  | values {layer:l, fid:f, eid:sid, rid:0, x1, y1, x2, y2}
+  | _geo_cells
+)
+
+-- 2. hot pixels {hx, hy}: the ends, and the proper crossings of segments that share a cell -> load geo_ohot ----------
+
+op geo_overlay_hot: (
+  fork
+    ( from geo_oseg | _geo_snap_ends )
+    ( from geo_ocell
+      | join (from geo_ocell) as {A, B} on A.key = B.key
+      | where A.eid < B.eid
+      | values {A:{l:A.layer, f:A.fid, x1:A.x1, y1:A.y1, x2:A.x2, y2:A.y2},
+                B:{l:B.layer, f:B.fid, x1:B.x1, y1:B.y1, x2:B.x2, y2:B.y2}}
+      | _geo_snap_crossings )
+  | distinct this
+)
+
+op _geo_snap_ends: ( fork ( values {hx:x1, hy:y1} ) ( values {hx:x2, hy:y2} ) )
+
+-- pairs {A, B} of segments of two different polygons -> their proper crossing, rounded to the grid (orientations in
+-- float64: exact up to 2^53, segments up to about 9 degrees long on this grid)
+op _geo_snap_crossings: (
+  where A.l != B.l or A.f != B.f
+  | where greatest(least(A.x1, A.x2), least(B.x1, B.x2)) <= least(greatest(A.x1, A.x2), greatest(B.x1, B.x2))
+      and greatest(least(A.y1, A.y2), least(B.y1, B.y2)) <= least(greatest(A.y1, A.y2), greatest(B.y1, B.y2))
+  | values {B, o1:_geo_snap_or(A.x1, A.y1, A.x2, A.y2, B.x1, B.y1), o2:_geo_snap_or(A.x1, A.y1, A.x2, A.y2, B.x2, B.y2),
+               o3:_geo_snap_or(B.x1, B.y1, B.x2, B.y2, A.x1, A.y1), o4:_geo_snap_or(B.x1, B.y1, B.x2, B.y2, A.x2, A.y2)}
+  | where o1 * o2 < 0.0 and o3 * o4 < 0.0
+  | values {t:o1 / (o1 - o2), B}
+  | values {hx:round(B.x1::float64 + t * (B.x2 - B.x1)::float64)::int64,
+            hy:round(B.y1::float64 + t * (B.y2 - B.y1)::float64)::int64}
+)
+fn _geo_snap_or(ax, ay, bx, by, cx, cy): ( (bx - ax)::float64 * (cy - ay)::float64 - (by - ay)::float64 * (cx - ax)::float64 )
+
+-- 3. snapped pieces -> load geo_opiece --------------------------------------------------------------------------------
+
+-- a hot pixel against the segments of its cell (integer ends: a segment that reaches the pixel covers its column, and
+-- the cells have a margin of 2 across) -> {l, f, x1, y1, x2, y2, pid}: each segment cut at the hot pixels it goes
+-- through, in order along it
+op geo_overlay_pieces: (
+  from geo_ohot
+  | values {hx, hy, key:((hx + GEO_OX) / GEO_CS) * 262144 + (hy + GEO_OY) / GEO_CS}
+  | join (from geo_ocell) as {H, C} on H.key = C.key
+  | values {S:{sid:C.eid, l:C.layer, f:C.fid, x1:C.x1, y1:C.y1, x2:C.x2, y2:C.y2}, H:{hx:H.hx, hy:H.hy}}
+  | _geo_snap_through
+  | _geo_snap_pieces
+  | count {...this, pid}
+)
+
+-- pairs {S, H} -> the hot pixels the segment goes through, with t (its position along the segment).  In doubled
+-- coordinates the pixel is the square [2hx - 1, 2hx + 1] x [2hy - 1, 2hy + 1]: the segment goes through it when the
+-- boxes meet and the four corners are not all strictly on one side of the line.
+op _geo_snap_through: (
+  where 2 * H.hx + 1 >= 2 * least(S.x1, S.x2) and 2 * H.hx - 1 <= 2 * greatest(S.x1, S.x2)
+    and 2 * H.hy + 1 >= 2 * least(S.y1, S.y2) and 2 * H.hy - 1 <= 2 * greatest(S.y1, S.y2)
+  | values {S, H, c:[_geo_snap_side(S, 2 * H.hx - 1, 2 * H.hy - 1), _geo_snap_side(S, 2 * H.hx + 1, 2 * H.hy - 1),
+                     _geo_snap_side(S, 2 * H.hx - 1, 2 * H.hy + 1), _geo_snap_side(S, 2 * H.hx + 1, 2 * H.hy + 1)]}
+  | where not (c[0] > 0.0 and c[1] > 0.0 and c[2] > 0.0 and c[3] > 0.0)
+      and not (c[0] < 0.0 and c[1] < 0.0 and c[2] < 0.0 and c[3] < 0.0)
+  | values {S, hx:H.hx, hy:H.hy, t:((H.hx - S.x1) * (S.x2 - S.x1) + (H.hy - S.y1) * (S.y2 - S.y1))::float64}
+)
+fn _geo_snap_side(s, cx, cy): ( _geo_snap_or(2 * s.x1, 2 * s.y1, 2 * s.x2, 2 * s.y2, cx, cy) )
+
+-- the hot pixels of each segment -> its pieces {l, f, x1, y1, x2, y2}, from hot pixel to hot pixel
+op _geo_snap_pieces: (
+  aggregate hs:=collect({t, hx, hy}) by sid:=S.sid, l:=S.l, f:=S.f
+  | values {l, f, pts:[unnest hs | sort t | values [hx, hy]]}
+  | values {l, f, pts, idx:[unnest pts[1:] | count {p:this, i} | values i - 1]}
+  | unnest i:=idx with l, f, pts
+  | values {l, f, x1:pts[i][0], y1:pts[i][1], x2:pts[i + 1][0], y2:pts[i + 1][1]}
+  | where x1 != x2 or y1 != y2
+)
+
+-- 4. classification ----------------------------------------------------------------------------------------------------
+
+-- a piece in canonical direction (lower x, then lower y, first): {l, f, k (+1 same direction, -1 reverse), ax, ay, bx, by}
+op _geo_overlay_canon: (
+  values {l, f, c:x1 < x2 or (x1 == x2 and y1 < y2), x1, y1, x2, y2}
+  | values {l, f, k:c ? 1 : -1, ax:c ? x1 : x2, ay:c ? y1 : y2, bx:c ? x2 : x1, by:c ? y2 : y1}
+)
+
+-- from geo_opiece -> the distinct segments {did, ax, ay, bx, by} -> load geo_odseg
+op geo_overlay_distinct: (
+  from geo_opiece
+  | _geo_overlay_canon
+  | values {ax, ay, bx, by}
+  | distinct this
+  | count {...this, did}
+)
+
+-- from geo_opiece, geo_odseg -> {did, l, f, net}: the net count of each polygon's pieces along each segment -> load
+-- geo_onet
+op geo_overlay_net: (
+  from geo_opiece
+  | _geo_overlay_canon
+  | join (from geo_odseg) as {P, G} on P.ax = G.ax and P.ay = G.ay and P.bx = G.bx and P.by = G.by
+  | aggregate net:=sum(P.k) by did:=G.did, l:=P.l, f:=P.f
+)
+
+-- the pieces as the polygons' edges for _geo_plocate: {layer, fid, x1, y1, x2, y2} | _geo_bands -> load geo_bands,
+-- and | _geo_edge_boxes -> load geo_boxes
+op geo_overlay_edges: ( from geo_opiece | values {layer:l, fid:f, x1, y1, x2, y2} )
+
+-- from geo_odseg, geo_boxes, geo_bands -> {did, l, f, r} for every polygon f of layer L whose box holds the
+-- segment's midpoint: r 1 when f is on the segment's right -> load geo_oside (for each layer)
+op geo_overlay_sides L: (
+  from geo_odseg
+  | values {did, X:ax + bx, Y:ay + by, x:(ax + bx) / 2, y:(ay + by) / 2, s:ay != by ? (by > ay ? 1 : -1) : -1}
+  | unnest lv:=GEO_SEQ[0:21] with did, X, Y, x, y, s
+  | values {did, X, Y, s, cell:_geo_grid_key(lv, x, y)}
+  | join (from geo_boxes | where layer == L | _geo_box_cells) as {P, B} on P.cell = B.cell
+  | where P.X >= 2 * B.x0 and P.X <= 2 * B.x1 and P.Y >= 2 * B.y0 and P.Y <= 2 * B.y1
+  | values {pid:P.did, fid:B.fid, g:0, X:P.X, Y:P.Y, s:P.s}
+  | distinct this
+  | fork
+    ( values {did:pid, f:fid} )
+    ( _geo_plocate L | where d == 1 | values {did:pid, f:fid, r:1} )
+  | aggregate r:=max(coalesce(r, 0)) by did, f
+  | values {did, l:L, f, r}
+)
+
+-- from geo_oside, geo_onet, geo_odseg -> {did, l, f, r, g, ax, ay, bx, by}: r f on the right, g f on the left
+-- -> load geo_oclass
+op geo_overlay_classify: (
+  from geo_oside
+  | left join (from geo_onet) as {C, N} on C.did = N.did and C.l = N.l and C.f = N.f
+  | values {did:C.did, l:C.l, f:C.f, r:C.r, g:C.r + coalesce(N?.net, 0)}
+  | join (from geo_odseg) as {C, G} on C.did = G.did
+  | values {...C, ax:G.ax, ay:G.ay, bx:G.bx, by:G.by}
+)
+
+-- 5. the operations: from geo_oclass -> the result's boundary {g, x1, y1, x2, y2}, interior on the left, for
+-- scripts/geo-build.sh -dissolve (g: one result each) ----------------------------------------------------------
+
+-- a segment with the result on its left goes in canonical direction, on its right reversed
+op _geo_overlay_out: (
+  where gl != dr
+  | values {g, x1:gl ? ax : bx, y1:gl ? ay : by, x2:gl ? bx : ax, y2:gl ? by : ay}
+)
+
+-- a ∩ b for every pair of polygons (a of A, b of B): g {a, b}
+op geo_overlay_intersection: (
+  from geo_oclass
+  | where l == 'a'
+  | join (from geo_oclass | where l == 'b') as {A, B} on A.did = B.did
+  | values {g:{a:A.f, b:B.f}, gl:A.g > 0 and B.g > 0, dr:A.r > 0 and B.r > 0, ax:A.ax, ay:A.ay, bx:A.bx, by:A.by}
+  | _geo_overlay_out
+)
+
+-- a − (union of B) for every polygon a of A: g a
+op geo_overlay_difference: (
+  from geo_oclass
+  | where l == 'a'
+  | left join (from geo_oclass | where l == 'b' | aggregate bl:=or(g > 0), br:=or(r > 0) by did) as {A, B}
+      on A.did = B.did
+  | values {g:A.f, gl:A.g > 0 and not coalesce(B?.bl, false), dr:A.r > 0 and not coalesce(B?.br, false),
+            ax:A.ax, ay:A.ay, bx:A.bx, by:A.by}
+  | _geo_overlay_out
+)
+
+-- the union of all the polygons of A and B (dissolved; B may be empty): g 0
+op geo_overlay_union: (
+  from geo_oclass
+  | aggregate gl:=or(g > 0), dr:=or(r > 0), ax:=any(ax), ay:=any(ay), bx:=any(bx), by:=any(by) by did
+  | values {g:0, gl, dr, ax, ay, bx, by}
+  | _geo_overlay_out
+)
+
+-- (union of A) xor (union of B): g 0
+op geo_overlay_symdifference: (
+  from geo_oclass
+  | aggregate al:=or(l == 'a' and g > 0), ar:=or(l == 'a' and r > 0), bl:=or(l == 'b' and g > 0),
+              br:=or(l == 'b' and r > 0), ax:=any(ax), ay:=any(ay), bx:=any(bx), by:=any(by) by did
+  | values {g:0, gl:al != bl, dr:ar != br, ax, ay, bx, by}
+  | _geo_overlay_out
+)

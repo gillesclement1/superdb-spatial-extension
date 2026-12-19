@@ -1,0 +1,222 @@
+# st_* constructors
+
+build geometries, and the SRID functions
+
+Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the
+`lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
+lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
+
+These functions build GeoJSON geometries from numbers or from other geometries.  There is a single SRID
+(4326, longitude and latitude in degrees): `st_setsrid` returns its input and `st_srid` always returns 4326.
+
+| Function | Returns |
+|---|---|
+| [`st_geomfromgeojson`](#st_geomfromgeojson) | geometry |
+| [`st_point`](#st_point) | Point |
+| [`st_makepoint`](#st_makepoint) | Point |
+| [`st_makeenvelope`](#st_makeenvelope) | Polygon |
+| [`st_makeline`](#st_makeline) | LineString |
+| [`st_makepolygon`](#st_makepolygon) | Polygon |
+| [`st_multi`](#st_multi) | geometry |
+| [`st_setsrid`](#st_setsrid) | geometry |
+| [`st_srid`](#st_srid) | int64 |
+
+## st_geomfromgeojson
+
+```
+st_geomfromgeojson(json string) -> geometry
+```
+
+PostGIS: `ST_GeomFromGeoJSON(text)`.
+
+Parses a GeoJSON geometry given as text.  A GeoJSON file read by `super` needs no parsing: its geometries are already values.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geomfromgeojson('{\"type\":\"Point\",\"coordinates\":[-71.2,46.8]}')"
+```
+```mdtest-output
+{type:"Point",coordinates:[-71.2,46.8]}
+```
+
+## st_point
+
+```
+st_point(x number, y number) -> Point
+```
+
+PostGIS: `ST_Point(x, y)`.
+
+A point at longitude `x` and latitude `y`, as `float64`.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
+```
+```mdtest-output
+{type:"Point",coordinates:[-71.2,46.8]}
+```
+
+## st_makepoint
+
+```
+st_makepoint(x number, y number) -> Point
+```
+
+PostGIS: `ST_MakePoint(x, y)`.
+
+The same as `st_point`.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepoint(-71, 46)"
+```
+```mdtest-output
+{type:"Point",coordinates:[-71.,46.]}
+```
+
+## st_makeenvelope
+
+```
+st_makeenvelope(xmin, ymin, xmax, ymax number) -> Polygon
+```
+
+PostGIS: `ST_MakeEnvelope(xmin, ymin, xmax, ymax)`.
+
+The rectangle with these bounds, its ring in the order of PostGIS: (xmin ymin), (xmin ymax), (xmax ymax), (xmax ymin), (xmin ymin).
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeenvelope(-71.3, 46.8, -71.2, 46.9)"
+```
+```mdtest-output
+{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}
+```
+
+## st_makeline
+
+```
+st_makeline(a Point, b Point) -> LineString
+```
+
+PostGIS: `ST_MakeLine(geom1, geom2)`.
+
+The segment from point `a` to point `b`.
+
+Difference from PostGIS: two points only (PostGIS also takes lines, and an aggregate form).
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeline(st_point(-71.3, 46.8), st_point(-71.2, 46.9))"
+```
+```mdtest-output
+{type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.9]]}
+```
+
+## st_makepolygon
+
+```
+st_makepolygon(ring LineString) -> Polygon
+```
+
+PostGIS: `ST_MakePolygon(linestring)`.
+
+The polygon whose outer ring is the closed line `ring`, without holes.  The ring is not checked: it must be closed.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepolygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]})"
+```
+```mdtest-output
+{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}
+```
+
+## st_multi
+
+```
+st_multi(g geometry) -> geometry
+```
+
+PostGIS: `ST_Multi(geom)`.
+
+The geometry as a collection: a `Point` becomes a `MultiPoint`, a `LineString` a `MultiLineString`, a `Polygon` a `MultiPolygon`; a collection is returned as is.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_multi(st_point(-71.2, 46.8))"
+```
+```mdtest-output
+{type:"MultiPoint",coordinates:[[-71.2,46.8]]}
+```
+
+## st_setsrid
+
+```
+st_setsrid(g geometry, srid int) -> geometry
+```
+
+PostGIS: `ST_SetSRID(geom, srid)`.
+
+Returns `g` unchanged: geometries carry no SRID here.
+
+Difference from PostGIS: the SRID is ignored; there is no projection.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_setsrid(st_point(-71.2, 46.8), 4326)"
+```
+```mdtest-output
+{type:"Point",coordinates:[-71.2,46.8]}
+```
+
+## st_srid
+
+```
+st_srid(g geometry) -> int64
+```
+
+PostGIS: `ST_SRID(geom)`.
+
+Always 4326.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_srid(st_point(-71.2, 46.8))"
+```
+```mdtest-output
+4326
+```
+
+## In SQL
+
+The same functions in a SQL query, on this file:
+
+```mdtest-input places.json
+{"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{"id":2,"name":"road","g":{"type":"LineString","coordinates":[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}}
+{"id":3,"name":"stop","g":{"type":"Point","coordinates":[-71.25,46.85]}}
+```
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT id, st_srid(g) AS srid, st_multi(g).type AS multi FROM '$HOME/places.json' ORDER BY id"
+```
+```mdtest-output
+{id:1,srid:4326,multi:"MultiPolygon"}
+{id:2,srid:4326,multi:"MultiLineString"}
+{id:3,srid:4326,multi:"MultiPoint"}
+```
+
+## See also
+
+- [accessors](st_accessors.md), [output as text](st_output.md)
+- PostGIS [Geometry Constructors](https://postgis.net/docs/reference.html#Geometry_Constructors)

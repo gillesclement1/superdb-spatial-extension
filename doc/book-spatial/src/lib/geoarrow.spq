@@ -1,0 +1,42 @@
+-- GeoArrow (GeoParquet written by GDAL with -lco GEOMETRY_ENCODING=GEOARROW) to GeoJSON geometries, in SuperSQL.
+-- super reads a GeoArrow column as nested arrays of {x, y} records: a point {x, y}, a line or multipoint [{x, y}], a
+-- polygon or multiline [[{x, y}]], a multipolygon [[[{x, y}]]].  The column holds one geometry type (the layer's, set
+-- with ogr2ogr -nlt), given here by its GeoJSON name; null stays null.
+-- digits: decimals kept (7 = 1 cm, as GDAL's GeoJSONSeq in EPSG:4326 and the 1e-7 degree grid of geo-rel.spq);
+-- -1 keeps every digit.
+fn _ga_xy(gpt, gdig): ( gdig < 0 ? [gpt.x, gpt.y] : [round(gpt.x * pow(10.0, gdig)) / pow(10.0, gdig), round(gpt.y * pow(10.0, gdig)) / pow(10.0, gdig)] )
+-- (a subquery cannot see the function's parameters: the digits travel with each element)
+fn _ga_l1(gl1, gd1): ( [unnest [{a:gl1, d:gd1}] | unnest p:=a with d | values _ga_xy(p, d)] )
+fn _ga_l2(gl2, gd2): ( [unnest [{a:gl2, d:gd2}] | unnest p:=a with d | values _ga_l1(p, d)] )
+fn _ga_l3(gl3, gd3): ( [unnest [{a:gl3, d:gd3}] | unnest p:=a with d | values _ga_l2(p, d)] )
+-- RFC 7946 winding, as GDAL's GeoJSON(Seq) writes it: outer rings counter-clockwise, holes clockwise (the shoelace
+-- sum tells the winding; a ring of zero area is left as is)
+fn _ga_shoe(gsr): (
+  coalesce([unnest [{r:gsr}] | values {r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
+            | unnest i:=idx with r
+            | values r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1] | aggregate s:=sum(this) | values s][0], 0.0)
+)
+fn _ga_rev(grv): ( [unnest grv | count {p:this, i} | sort -r i | values p] )
+fn _ga_wind(gwr, gwouter): ( (_ga_shoe(gwr) < 0.0) == gwouter ? _ga_rev(gwr) : gwr )
+fn _ga_poly(gpp): ( [unnest gpp | count {r:this, j} | values _ga_wind(r, j == 1)] )
+fn _ga_rfc(gcoords, gctype): (
+  gctype == "Polygon" ? _ga_poly(gcoords) : gctype == "MultiPolygon" ? [unnest gcoords | values _ga_poly(this)] : gcoords
+)
+-- grfc: true rewinds polygons to RFC 7946 (GDAL does not orient GeoArrow polygons,
+-- whatever POLYGON_ORIENTATION says); our libraries do not need it (geo-aire.spq orients its edges itself, geo-valid
+-- takes any winding, st_area sums |ring|), only a byte-for-byte equality with GeoJSONSeq does.
+fn geo_from_geoarrow(gav, gatype, gadig, grfc): ( _ga_fix(_ga_raw(gav, gatype, gadig), gatype, grfc) )
+fn _ga_fix(gfr, gft, gfo): ( gfr is null ? null : {type:gft, coordinates:gfo ? _ga_rfc(gfr, gft) : gfr} )
+fn _ga_raw(gav, gatype, gadig): (
+  gav is null ? null
+    : gatype == "Point" ? _ga_xy(gav, gadig)
+    : gatype == "LineString" or gatype == "MultiPoint" ? _ga_l1(gav, gadig)
+    : gatype == "Polygon" or gatype == "MultiLineString" ? _ga_l2(gav, gadig)
+    : gatype == "MultiPolygon" ? _ga_l3(gav, gadig)
+    : error({message:"geo_from_geoarrow: unknown type", on:gatype})
+)
+-- every row: its attributes, and geometry as GeoJSON (GDAL's geometry_bbox column dropped)
+op geo_geoarrow_rows gtype, gdigits, grewind: (
+  values {...this, geometry:geo_from_geoarrow(geometry, gtype, gdigits, grewind)}
+  | drop geometry_bbox
+)

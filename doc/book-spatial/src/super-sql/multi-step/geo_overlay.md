@@ -1,0 +1,139 @@
+# geo_overlay
+
+Polygon overlay: the intersection, difference, union and symmetric difference of two layers, built as polygons
+
+## Synopsis
+
+```
+sh scripts/geo-overlay.sh intersection | difference | union | symdifference  A  B  OUTPUT
+```
+```
+input A, B:  {fid: int64, geometry: Polygon | MultiPolygon}   (degrees; B may be -, no layer)
+output:      intersection    {a: int64, b: int64, geometry: MultiPolygon}   a ∩ b, every pair that meets
+             difference      {a: int64, geometry: MultiPolygon}             a − (union of B), every a
+             union           {geometry: MultiPolygon}                       union of A and B, dissolved
+             symdifference   {geometry: MultiPolygon}                       (union of A) xor (union of B)
+```
+
+Library: `geo-overlay.spq` (with `geo.spq`, `geo-rel.spq`, `geo-aire.spq` and `geo-build.spq`), and the driver
+`scripts/geo-overlay.sh`, which runs its steps on a throwaway database, then [geo_build](geo_build.md) for the
+rings.  Equivalents: PostGIS `ST_Intersection`, `ST_Difference`, `ST_Union` (and its aggregate), `ST_SymDifference`.
+
+## Description
+
+The four operations are the same machine with a different last rule.  Everything is SuperSQL: no native function,
+no GEOS, and every step is a query over whole layers (no loop over polygons, no recursive function), so they run on any
+SuperDB build.
+
+**Why it is hard.**  Coordinates are integers on a grid of 1e-7 degree (about 1 cm): this is what makes every test
+exact.  But the point where two edges cross rarely falls on the grid, and rounding it moves both edges a little.
+Two pieces of boundary that should coincide and cancel then miss each other by a centimetre, and the rings go
+wrong.  On real layers, rounding alone gives empty pairs and invalid polygons.
+
+**Snap rounding** (Hobby 1999, what GEOS does).  Every vertex and every rounded crossing is a *hot pixel*, the unit
+square around a grid point.  Every segment that goes through a hot pixel is bent through its centre.  After that, two
+segments meet only at shared ends, or coincide exactly.
+
+**Classification by sides.**  For each distinct snapped segment and each polygon X near it:
+- *right*: X is on the segment's right, decided by moving the midpoint an infinitely small step to the right (the
+  symbolic perturbation of [geo_intersection_area](../operators/geo_intersection_area.md));
+- *left*: right plus the net count of X's own pieces along the segment (+1 in the same direction, −1 reversed).
+
+A spike of no width, which rounding makes of the slivers that clipping leaves behind, gives two opposite pieces: a
+net count of 0, the same on both sides, and the spike disappears.  A segment is on the boundary of a result when the
+result differs on its two sides, for instance `left(a) and left(b) != right(a) and right(b)` for an intersection; it
+goes in the direction that leaves the result on its left.  [geo_build](geo_build.md) turns these segments into
+rings, then polygons with their holes.
+
+**Steps**, each one a query that loads a table:
+
+| Step | Operator | Table |
+|---|---|---|
+| segments of both layers, interior on the left | `geo_overlay_segments` | `geo_oseg` |
+| their cells on the grid of `geo-rel.spq` | `geo_overlay_cells` | `geo_ocell` |
+| hot pixels: the ends, and the crossings of segments sharing a cell | `geo_overlay_hot` | `geo_ohot` |
+| each segment cut at the hot pixels it goes through | `geo_overlay_pieces` | `geo_opiece` |
+| distinct segments, net counts | `geo_overlay_distinct`, `geo_overlay_net` | `geo_odseg`, `geo_onet` |
+| the pieces as edges, for locating points | `geo_overlay_edges \| _geo_bands`, `\| _geo_edge_boxes` | `geo_bands`, `geo_boxes` |
+| the side of each nearby polygon, per layer | `geo_overlay_sides 'a'`, `'b'` | `geo_oside` |
+| both sides of each polygon | `geo_overlay_classify` | `geo_oclass` |
+| the result's boundary | `geo_overlay_intersection`, `_difference`, `_union`, `_symdifference` | (output) |
+
+Pairs come from the grid cells (an equality join), never from a cross join, which would hold every pair of
+polygons in memory at once.
+
+Checked against GEOS on real layers, the four operations give valid polygons whose areas agree with those of GEOS
+to a few square metres over hundreds of square kilometres.  The gaps are slivers of 1e-7 degree that GEOS and
+snap rounding settle differently.
+
+Differences from PostGIS:
+- the result is on the 1e-7 degree grid, and every vertex of the inputs that lies on the result's boundary is kept
+  (a straight boundary may keep the vertices where a neighbour met it);
+- `ST_Intersection` of two polygons that only touch returns their common line or point; here such a pair gets no row
+  (polygons only);
+- `ST_Union` here is the union of everything, as the aggregate `ST_Union(geometry)`; for one union per group, run it
+  per group;
+- an empty result gets no row (PostGIS returns an empty geometry).
+
+## Examples
+
+---
+
+Two neighbouring squares in A, and a square of B over their common side:
+
+```mdtest-input a.json
+{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[0,0],[0.002,0],[0.002,0.002],[0,0.002],[0,0]]]}}
+{"fid":2,"geometry":{"type":"Polygon","coordinates":[[[0.002,0],[0.004,0],[0.004,0.002],[0.002,0.002],[0.002,0]]]}}
+```
+```mdtest-input b.json
+{"fid":7,"geometry":{"type":"Polygon","coordinates":[[[0.001,0.001],[0.003,0.001],[0.003,0.003],[0.001,0.003],[0.001,0.001]]]}}
+```
+
+The intersection, one polygon per pair:
+
+```mdtest-command dir=lib
+sh ../scripts/geo-overlay.sh intersection ~/a.json ~/b.json ~/i.bsup 2> /dev/null
+super -s -c "values {a, b, ring:geometry.coordinates[0][0]}" ~/i.bsup
+```
+```mdtest-output
+{a:1,b:7,ring:[[0.001,0.001],[0.002,0.001],[0.002,0.002],[0.001,0.002],[0.001,0.001]]}
+{a:2,b:7,ring:[[0.002,0.001],[0.003,0.001],[0.003,0.002],[0.002,0.002],[0.002,0.001]]}
+```
+
+---
+
+What is left of each square of A:
+
+```mdtest-command dir=lib
+sh ../scripts/geo-overlay.sh difference ~/a.json ~/b.json ~/d.bsup 2> /dev/null
+super -s -c "values {a, ring:geometry.coordinates[0][0]}" ~/d.bsup
+```
+```mdtest-output
+{a:1,ring:[[0.,0.],[0.002,0.],[0.002,0.001],[0.001,0.001],[0.001,0.002],[0.,0.002],[0.,0.]]}
+{a:2,ring:[[0.002,0.],[0.004,0.],[0.004,0.002],[0.003,0.002],[0.003,0.001],[0.002,0.001],[0.002,0.]]}
+```
+
+---
+
+The union of A alone (B is `-`): the two squares dissolve into a rectangle, the common side gone but its ends kept:
+
+```mdtest-command dir=lib
+sh ../scripts/geo-overlay.sh union ~/a.json - ~/u.bsup 2> /dev/null
+super -s -c "values geometry.coordinates" ~/u.bsup
+```
+```mdtest-output
+[[[[0.,0.],[0.002,0.],[0.004,0.],[0.004,0.002],[0.002,0.002],[0.,0.002],[0.,0.]]]]
+```
+
+---
+
+The symmetric difference: the top of B, and A without B (two polygons):
+
+```mdtest-command dir=lib
+sh ../scripts/geo-overlay.sh symdifference ~/a.json ~/b.json ~/x.bsup 2> /dev/null
+super -s -c "unnest geometry.coordinates | values len(this[0]) - 1" ~/x.bsup
+```
+```mdtest-output
+10
+5
+```

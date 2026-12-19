@@ -1,0 +1,337 @@
+# Spatial Data in the Algebraic Data Model
+
+SuperDB is built on the [algebraic data model](https://superdb.org/adm.html)
+(ADM).  The SuperDB book starts from an observation about JSON in
+relational databases: SQL absorbed JSON by embedding it as a column type
+with a type system of its own, and the two halves never fit together
+([The Mismatch](https://superdb.org/adm.html#the-mismatch)).  SuperDB calls
+that juxtaposition a
+[_frankentype_](https://superdb.org/adm.html#the-frankentype), and answers
+it with a single type system in which a relational row (a product type) and
+a JSON value (a sum type) are both special cases
+([Enter Algebraic Data](https://superdb.org/adm.html#enter-algebraic-data)).
+
+Spatial data is the oldest frankentype of all.  This chapter reads the
+spatial extension through the ADM, section by section, with a pointer to
+the matching part of the SuperDB book each time.  If the ADM is new to
+you, read [its chapter](https://superdb.org/adm.html) first: the shapes
+example there is the same problem as geometries, on a smaller scale.
+
+## The Spatial Frankentype
+
+Almost every database that handles geometry does it the same way: one
+column type, `geometry` (PostGIS, SQL Server, MySQL and others),
+`SDO_GEOMETRY` (Oracle) or `GEOGRAPHY` (BigQuery, Snowflake), and inside it
+a complete second type system:
+* **its own subtypes**: Point, LineString, Polygon, their Multi forms and
+  GeometryCollection, with or without Z and M dimensions;
+* **its own metadata**: an SRID that says how to read the coordinates;
+* **its own serialization**: WKB and WKT, with EWKB and EWKT for the SRID;
+* **its own functions**: several hundred `ST_*` functions, often twice,
+  once for `geometry` and once for `geography`;
+* **its own index**: a GiST or R-tree access method built for that type
+  only.
+
+A table of regions is then
+```sql
+CREATE TABLE regions (code TEXT, name TEXT, geom geometry(MultiPolygon, 4326))
+```
+and, written as a type
+([Relational Schema as a Type](https://superdb.org/adm.html#relational-schema-as-a-type)),
+a row is
+```
+{code:string,name:string,geom:geometry}
+```
+The outer part belongs to SQL.  The `geometry` inside it is opaque to SQL,
+and every mismatch of the JSON frankentype is found again:
+* **the type checker is blind inside.**  The typmod
+  `geometry(MultiPolygon, 4326)` is a constraint checked on insert, not a
+  type the language reasons with: an expression's result is just `geometry`,
+  and nothing checks that a function receives a polygon rather than a line;
+* **the subtype is a string.**  To know what a value is, a query calls
+  `ST_GeometryType(geom)` and compares the answer with `'ST_Polygon'`;
+  to reach the parts it calls `ST_Dump`, `ST_GeometryN` or
+  `ST_ExteriorRing`, a path language of its own;
+* **two worlds need bridges.**  Moving between planar and geodesic
+  measures means casting to another frankentype, `geom::geography`, with
+  its own, smaller set of functions;
+* **failures come back as `NULL`** or as an exception at run time: a
+  function given the wrong subtype, an empty geometry and a missing value
+  look alike.
+
+Each of these has an answer in the ADM, and the rest of this chapter
+follows them in order:
+
+| Spatial frankentype | ADM | SuperDB book |
+|---|---|---|
+| one opaque `geometry` column type | a geometry is an ordinary record, with a type SuperDB infers | [Records](https://superdb.org/super-sql/types/record.html), [Data Model](https://superdb.org/formats/model.html) |
+| layers of mixed kinds forced into one column type | values of several types, fused for storage without loss | [Type Fusion](https://superdb.org/super-sql/type-fusion.html), [Shapes in SuperDB](https://superdb.org/adm.html#shapes-in-superdb) |
+| `ST_Dump`, `ST_GeometryN`, a path language of its own | the ordinary operators: dot, index, `unnest` | [unnest](https://superdb.org/super-sql/operators/unnest.html), [Unnest Instead of Lateral Joins](https://superdb.org/adm.html#unnest-instead-of-lateral-joins) |
+| `NULL` for every kind of failure | first-class errors, and `missing` distinct from `null` | [Errors](https://superdb.org/super-sql/types/error.html), [No NULL Surprises](https://superdb.org/adm.html#no-null-surprises) |
+| the subtype as a string, `ST_GeometryType` | named types and sum types | [Named Types](https://superdb.org/super-sql/types/named.html), [Unions](https://superdb.org/super-sql/types/union.html) |
+| a spatial index, a special access method | ordinary tables of keys, joined on equality | [join](https://superdb.org/super-sql/operators/join.html), [Join Is Record Composition](https://superdb.org/adm.html#join-is-record-composition) |
+
+## Geometries as Values
+
+The extension does not add a geometry type.  A geometry is a
+[GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) geometry, read as
+an ordinary SuperDB [record](https://superdb.org/super-sql/types/record.html),
+and its type is an ordinary record type that SuperDB infers, prints and
+checks like any other ([typeof](https://superdb.org/super-sql/functions/types/typeof.html)
+returns it as a [type value](https://superdb.org/super-sql/types/type.html)):
+
+```mdtest-input geometries.json
+{"type":"Point","coordinates":[-71.2,46.8]}
+{"type":"MultiPoint","coordinates":[[-71.2,46.8],[-71.1,46.9]]}
+{"type":"LineString","coordinates":[[-71.2,46.8],[-71.1,46.9]]}
+{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}
+{"type":"MultiPolygon","coordinates":[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]]}
+```
+```mdtest-command
+super -s -c "values typeof(this)" geometries.json
+```
+```mdtest-output
+<{type:string,coordinates:[float64]}>
+<{type:string,coordinates:[[float64]]}>
+<{type:string,coordinates:[[float64]]}>
+<{type:string,coordinates:[[[float64]]]}>
+<{type:string,coordinates:[[[[float64]]]]}>
+```
+
+The depth of the coordinate arrays is part of the type: a point holds one
+position, a line an array of positions, a polygon an array of rings, a
+multipolygon an array of polygons.  The
+[arrays](https://superdb.org/super-sql/types/array.html) nest like the
+geometry they describe, and nothing about them is hidden from the language.
+
+### A Layer Is a Collection of Types
+
+In the ADM a collection need not have one type
+([Types, Not Tables](https://superdb.org/adm.html#types-not-tables)).  A
+layer that mixes points, lines and polygons is simply data of several
+types, which SuperDB stores as such, without a common column type and
+without padding:
+
+```mdtest-command
+super -s -c "aggregate count() by t:=typeof(coordinates) | sort t" geometries.json
+```
+```mdtest-output
+{t:<[float64]>,count:1}
+{t:<[[float64]]>,count:2}
+{t:<[[[float64]]]>,count:1}
+{t:<[[[[float64]]]]>,count:1}
+```
+
+For columnar storage and for type checking, SuperDB fuses these types into
+one that describes the whole layer, as the ADM chapter does with its shapes
+([Shapes in SuperDB](https://superdb.org/adm.html#shapes-in-superdb),
+[Type Fusion](https://superdb.org/super-sql/type-fusion.html),
+the [fuse](https://superdb.org/super-sql/operators/fuse.html) operator):
+
+```mdtest-command
+super -s -c "aggregate fuse(this)" geometries.json
+```
+```mdtest-output
+<{type:string,coordinates:[float64|[float64|[float64|[float64]]]]}>
+```
+
+The fused type is a [union](https://superdb.org/super-sql/types/union.html)
+at every level of nesting.  The fusion is invertible: each geometry keeps
+its own type and comes back exactly as it went in.  Schema inference in a
+relational system has no such inverse.
+
+### Parts Are Reached With Ordinary Operators
+
+There is nothing to bridge.  The parts of a geometry are reached with the
+ordinary operators of SuperSQL: the
+[dot](https://superdb.org/super-sql/expressions/dot.html),
+[index](https://superdb.org/super-sql/expressions/index.html) and
+[slice](https://superdb.org/super-sql/expressions/slices.html) expressions,
+and [unnest](https://superdb.org/super-sql/operators/unnest.html) where
+PostGIS has `ST_Dump` or `ST_DumpRings` (in SQL, a lateral join:
+[Unnest Instead of Lateral Joins](https://superdb.org/adm.html#unnest-instead-of-lateral-joins)).
+A square with a square hole, then the number of points of each of its
+rings, the shell first:
+
+```mdtest-input holed.json
+{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,4],[0,0]],[[1,1],[1,2],[2,2],[2,1],[1,1]]]}}
+```
+```mdtest-command
+super -s -c "from holed.json | unnest ring:=geometry.coordinates with fid | values {fid, points:len(ring)}"
+```
+```mdtest-output
+{fid:1,points:5}
+{fid:1,points:5}
+```
+
+A layer is read from JSON, CSV, Parquet or [BSUP](https://superdb.org/formats/bsup.html)
+like any other data, and written back the same way
+([Input](https://superdb.org/command/input.html),
+[Output](https://superdb.org/command/output.html)): GeoJSON is the input
+and the output format, and [GeoParquet](super-sql/operators/geo_geoarrow.md)
+is converted on input.
+
+### Errors Are Values
+
+A function given a value it cannot handle returns a first-class
+[error](https://superdb.org/super-sql/types/error.html) that carries the
+offending value, not `NULL`.  The error travels with the data, and a query
+can test for it with
+[is_error](https://superdb.org/super-sql/functions/errors/is_error.html) or
+[has_error](https://superdb.org/super-sql/functions/errors/has_error.html)
+(see [Error Functions](https://superdb.org/super-sql/functions/errors/intro.html)):
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
+```
+```mdtest-output
+error({message:"len: error value encountered",on:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})})
+```
+
+The outer error says where the failure surfaced, the inner one why, and
+the innermost value is the circle itself: a wrong subtype, an empty
+geometry and a missing value no longer look alike.
+
+### Missing Is Not Null
+
+A point that falls in no region is a different thing from a region whose
+name is unknown.  SQL's `LEFT JOIN` pads both with `NULL`; in SuperSQL an
+unmatched row simply has no `right` field, and the query says what to do
+about it ([Join Is Record Composition](https://superdb.org/adm.html#join-is-record-composition),
+[No NULL Surprises](https://superdb.org/adm.html#no-null-surprises),
+[None and Missing](https://superdb.org/super-sql/types/none.html),
+[ok](https://superdb.org/super-sql/functions/generics/ok.html)).  Two
+squares, West and East, and four points, one of them outside both:
+
+```mdtest-input regions.json
+{"fid":1,"name":"West","geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{"fid":2,"name":"East","geometry":{"type":"Polygon","coordinates":[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.9],[-71.2,46.8]]]}}
+```
+```mdtest-input points.json
+{"pid":1,"lon":-71.25,"lat":46.85}
+{"pid":2,"lon":-71.15,"lat":46.95}
+{"pid":3,"lon":-71.12,"lat":46.81}
+```
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from $HOME/points.json
+  | left join (from $HOME/regions.json) on st_contains(right.geometry, st_point(left.lon, left.lat))
+  | values {pid:left.pid, region:right.name.ok() ?? 'outside'}
+  | sort pid"
+```
+```mdtest-output
+{pid:1,region:"West"}
+{pid:2,region:"outside"}
+{pid:3,region:"East"}
+```
+
+The join's result is a record with a `left` and a `right` field, not one
+wide row: the point and the region keep their own types, and the geometry
+of the region never has to be spread into the point's columns.  (A scalar
+predicate in `on` is a nested loop, fine for small inputs; see
+[Joining on a Spatial Predicate](joins.md) for layers.)
+
+### Derived Data Is Data
+
+The work the extension derives from geometries is made of values too.
+The tables that play the part of a spatial index (edges, bands, boxes,
+see [geo_prepare](super-sql/operators/geo_prepare.md)) are ordinary
+[pools](https://superdb.org/database/intro.html) of records with integer
+coordinates, which any query can read, and the predicates are joins on
+their keys ([join](https://superdb.org/super-sql/operators/join.html),
+[JOIN in SQL](https://superdb.org/super-sql/sql/join.html)).  There is no
+access method to learn, and nothing a query cannot see.
+
+## The Tag and the Type
+
+The first output above shows a limit of GeoJSON: a MultiPoint and a
+LineString have the same record type, and so do a MultiLineString and a
+Polygon.  Their structure alone does not tell them apart, which is why
+GeoJSON carries the kind in a `type` field, as a string: the same
+convention as the `"type"` field of the ADM chapter's shapes, and one of
+the conventions an application uses to write a sum type's tag into JSON
+([The Algebraic Boomerang](https://superdb.org/adm.html#the-algebraic-boomerang)).
+The extension reads that field today, as GeoJSON readers do.
+
+The ADM has a better place for that information: the type itself.  A
+[named type](https://superdb.org/super-sql/types/named.html) per kind of
+geometry (declared with a [type declaration](https://superdb.org/super-sql/declarations/types.html))
+makes the kind part of the value's type, so that SuperDB knows it without
+reading a string.  [cast](https://superdb.org/super-sql/functions/types/cast.html)
+gives a value its named type, and
+[nameof](https://superdb.org/super-sql/functions/types/nameof.html) reads
+it back:
+
+```mdtest-command
+super -s -c "
+type MultiPoint = {type:string,coordinates:[[float64]]}
+type LineString = {type:string,coordinates:[[float64]]}
+where type in ['MultiPoint','LineString']
+| values case type when 'MultiPoint' then cast(this, <MultiPoint>) else cast(this, <LineString>) end
+| values {kind: nameof(this), t: typeof(this)}" geometries.json
+```
+```mdtest-output
+type MultiPoint={type:string,coordinates:[[float64]]}
+{kind:"MultiPoint",t:<MultiPoint>}
+type LineString={type:string,coordinates:[[float64]]}
+{kind:"LineString",t:<LineString>}
+```
+
+Once the kind is in the type, the `type` field has nothing left to say.
+Each variant can be just its coordinates, and a query dispatches on the
+name, not on a string inside the data:
+
+```mdtest-command
+super -s -c '
+type Point = {coordinates:[float64]}
+type LineString = {coordinates:[[float64]]}
+type Polygon = {coordinates:[[[float64]]]}
+where type in ["Point","LineString","Polygon"]
+| values case type when "Point" then cast({coordinates}, <Point>)
+                   when "LineString" then cast({coordinates}, <LineString>)
+                   else cast({coordinates}, <Polygon>) end
+| values {kind:nameof(this),
+          vertices:case nameof(this) when "Point" then 1
+                                     when "LineString" then len(coordinates)
+                                     else len(coordinates[0]) end}' geometries.json
+```
+```mdtest-output
+{kind:"Point",vertices:1}
+{kind:"LineString",vertices:2}
+{kind:"Polygon",vertices:4}
+```
+
+A layer typed this way on input is a sum of named variants,
+`Point|LineString|Polygon|…`, the shape the ADM is built for: in the ADM
+chapter's terms, the Rust `enum` of geometries, with one variant per kind
+([Unions](https://superdb.org/super-sql/types/union.html),
+[union dispatch](https://superdb.org/super-sql/types/union.html#union-dispatch),
+[sum_type](https://superdb.org/super-sql/functions/types/sum_type.html)).
+Moving the extension from the `type` tag to named types is the next step
+of its design (see [Types](super-sql/types.md)).
+
+## Exact Coordinates
+
+Coordinates are longitude and latitude in degrees (WGS 84), as GeoJSON
+requires: there is no SRID, and no projection.  They are ordinary
+[float64 numbers](https://superdb.org/super-sql/types/numbers.html).  For
+every test of position (which side of an edge a point lies on, whether two
+edges cross), the extension rounds them to a grid of 1e-7 degree, about
+1 cm, and computes with `int64` integers.  The tests are then exact: a
+point on a boundary is on the boundary, where binary floating point may put
+it on either side.  Measures (areas, lengths, distances) are computed in
+`float64` on the WGS 84 ellipsoid.
+
+## Further Reading in the SuperDB Book
+
+* [The Algebraic Data Model](https://superdb.org/adm.html), the whole chapter
+* [Data Model](https://superdb.org/formats/model.html): the formal
+  definition of records, arrays, unions, errors and named types
+* [Types](https://superdb.org/super-sql/types/intro.html) in SuperSQL
+* [Type Fusion](https://superdb.org/super-sql/type-fusion.html)
+* [Declarations](https://superdb.org/super-sql/declarations/intro.html):
+  [functions](https://superdb.org/super-sql/declarations/functions.html) and
+  [operators](https://superdb.org/super-sql/declarations/operators.html),
+  which is all the extension is made of
+* [Operators](https://superdb.org/super-sql/operators/intro.html) and
+  [Functions](https://superdb.org/super-sql/functions/intro.html) of SuperSQL

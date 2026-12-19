@@ -1,0 +1,142 @@
+# SuperDB Spatial Extension
+
+A spatial extension for [SuperDB](https://superdb.org), written entirely in SuperSQL.
+
+The extension adds geometric operations comparable to part of PostGIS: geodesic areas and distances on the
+WGS 84 ellipsoid, exact point in polygon, relations and DE-9IM matrices of polygon layers, areas of intersection,
+validity, simplification, rasterization, polygon overlay (intersection, difference, union, symmetric difference),
+and about fifty scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
+`st_distance`, …).
+
+It is a library of SuperSQL functions and operators (`.spq` files), so it runs on any recent SuperDB build: no
+native function, no external geometry library, nothing to compile. Geometries are GeoJSON values, longitude then
+latitude in degrees (WGS 84).
+
+> The extension is a working prototype. It is not part of SuperDB, and its names and signatures may still change.
+
+![Architecture of the SuperDB spatial extension](docs/architecture/architecture.png)
+
+## Thinking in SuperDB's data model
+
+SuperDB is built on an [algebraic data model](https://superdb.org/adm.html), and the extension follows it
+instead of bolting a geometry column type onto it:
+
+- **A geometry is a value, not an opaque blob.** It is a GeoJSON geometry read as an ordinary SuperDB record,
+  whose type SuperDB infers, checks and queries like any other. Kinds of geometry are named types, and layers of
+  mixed kinds are fused without loss.
+- **Work across whole layers is done by operators** on streams of rows, so SuperDB's vector engine handles every
+  polygon in bulk. Scalar functions are kept for what a scalar does cheaply: one geometry, or a point against a
+  geometry.
+- **The spatial index is ordinary tables.** `geo_prepare*` fills tables of a SuperDB database (grid cells, bands,
+  boxes, edges) that operators join on equality keys, instead of an R-tree. It is the equivalent of
+  `CREATE INDEX … USING GIST`, but nothing is maintained automatically: prepare again after each load.
+- **Tests are exact.** Coordinates are rounded to a grid of 1e-7 degree (about 1 cm) in int64, and every
+  orientation test runs on integers: a point that lies on a boundary is always reported on the boundary.
+- **Measures are geodesic**, on the WGS 84 ellipsoid, as with PostGIS `geography`.
+- **Failures are values**: an error value that carries its input, not a silent null.
+
+## Install and use
+
+1. Install SuperDB's `super` command as described in the
+   [SuperDB installation guide](https://superdb.org/getting-started/install.html). The library uses recent
+   SuperSQL features that are not in the v0.5.0 release: build `super` from SuperDB's main branch, for example
+   `go install github.com/superdb/super/cmd/super@e887166fd`, the build the book's examples are checked with.
+2. Clone this repository, or copy the `lib/` directory anywhere.
+3. Include the library files a query needs with `super -I`, each file after the files it needs:
+
+```sh
+cd lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+# 84786180.
+```
+
+Operators work on whole layers:
+
+```sh
+super -I geo.spq -s -c "values {pid:name, geometry} | geo_area | values {name:pid, km2:a / 1e6}" areas.json
+```
+
+Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `geo_intersection_area`,
+`geo_validate`) read tables that `geo_prepare*` loads into a SuperDB database; the book shows the steps for each.
+
+## The library (`lib/`)
+
+| File | Role | Needs |
+|---|---|---|
+| `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | |
+| `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | |
+| `geo-aire.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo.spq`, `geo-rel.spq` |
+| `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo.spq`, `geo-rel.spq`, `geo-aire.spq` |
+| `geo-valid.spq` | OGC validity (`ST_IsValid`, with the reason), simplicity | `geo-rel.spq` |
+| `geo-simplify.spq` | Douglas-Peucker by rounds; polygon layers whose shared boundaries are simplified once, with local repair | `geo.spq`, `geo-rel.spq` (polygons) |
+| `geo-build.spq` | Polygons from oriented segments: rings by pointer doubling, holes given to their shell | `geo.spq`, `geo-rel.spq` |
+| `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query (needs a SuperDB build with `get()`) | `geo-build.spq` |
+| `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-aire.spq`, `geo-build.spq` |
+| `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
+| `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo.spq`, `geo-rel.spq` |
+| `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | |
+
+## Multi-step operations (`scripts/`)
+
+Building polygon rings and overlaying two layers cannot be done by one SuperSQL query yet. Each of these
+operations is a sequence of queries over whole layers, run by a small POSIX shell driver on a throwaway SuperDB
+database: each step reads the tables the previous ones loaded, and the driver repeats a step until nothing
+changes.
+
+| Driver | Operation |
+|---|---|
+| `scripts/geo-build.sh [-dissolve] SEGMENTS OUTPUT`, `scripts/geo-build.sh -polygons POLYGONS OUTPUT` | polygons from oriented segments (`ST_BuildArea`, `ST_Polygonize`) |
+| `scripts/geo-overlay.sh intersection\|difference\|union\|symdifference A B OUTPUT` | polygon overlay of layers A and B (`ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference`); `B` may be `-` |
+
+Both drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` next to the script (or
+`$GEO_LIB`). `GEO_WORK=DIR` keeps the work files; `GEO_TIMES=1` (overlay) prints the time of each step.
+Output is BSUP, with geometries as GeoJSON MultiPolygons in degrees, on the 1e-7 degree grid.
+
+```sh
+sh scripts/geo-overlay.sh intersection a.json b.json i.bsup
+super -j -c "values {a, b, geometry}" i.bsup
+```
+
+## The book (`doc/book-spatial/`)
+
+The user documentation, an [mdBook](https://rust-lang.github.io/mdBook/) with the structure and styles of the
+SuperDB book: the extension in the algebraic data model, differences with PostGIS, spatial joins, getting
+started, and a page for every operator, function and multi-step operation. `src/lib/` and `src/scripts/` are
+copies of `lib/` and `scripts/` (the examples run there); keep them identical.
+
+Build it:
+
+```sh
+cd doc/book-spatial
+mdbook build      # or: mdbook serve, then http://localhost:3000
+```
+
+Every example (`mdtest-command` blocks) is run and its output compared by the runner in `runner/`, which uses
+SuperDB's `mdtest` package and the `super` found first in the `PATH`:
+
+```sh
+cd doc/book-spatial/runner
+MDDIR=$PWD/../src go test -count=1 ./...
+```
+
+## Validation (`validation/overlay/`)
+
+`validate.sh` checks `scripts/geo-overlay.sh` against GEOS (SpatiaLite, through GDAL): for each operation, the
+total geodesic area, the validity of the result, the area of the symmetric difference with GEOS's result, and
+the largest gap of a single result. It needs GDAL with SpatiaLite (`ogr2ogr`, `ogrinfo`) and `/usr/bin/time -l`
+(macOS or BSD). Two small sample layers are included:
+
+```sh
+sh validation/overlay/validate.sh validation/overlay/sample/a.json validation/overlay/sample/b.json /tmp/overlay-check
+```
+
+## Architecture diagram
+
+`docs/architecture/architecture.html` is the source of `architecture.png`; render it again after a change with
+`node docs/architecture/render.mjs` (needs `playwright-core` and Chrome).
+
+## Licence
+
+BSD 3-Clause, see [LICENSE](LICENSE). The book's styles and copy button (`doc/book-spatial/admonitions`,
+`copy-button`, `super-example`) come from the SuperDB book (BSD 3-Clause). This
+extension is an independent project; it is not part of SuperDB.

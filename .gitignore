@@ -1,0 +1,5 @@
+doc/book-spatial/book/
+node_modules/
+*.parquet
+*.zip
+.DS_Store

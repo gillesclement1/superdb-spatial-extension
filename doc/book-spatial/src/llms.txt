@@ -1,0 +1,12 @@
+# SuperDB Spatial Extension
+
+> A library of SuperSQL functions and operators that adds geometry to SuperDB:
+> geodesic measures on WGS 84, exact point in polygon, DE-9IM relations of
+> polygon layers, areas of intersection, validity, simplification, and scalar
+> st_* functions named after PostGIS.  Written in SuperSQL only.
+
+- Geometries are GeoJSON records ({type, coordinates}), longitude/latitude in degrees, no SRID.
+- Include the library with `super -I geo.spq -I geo-rel.spq -I st.spq -c "<query>"` (dependencies first).
+- st_* names are lower case; measures are in metres on the ellipsoid; predicates are exact on a 1e-7 degree grid.
+- Operators across layers (geo_locate, geo_relate, geo_de9im_staged, geo_intersection_area, geo_validate) read
+  tables prepared once per layer in a SuperDB database by the geo_prepare* operators.

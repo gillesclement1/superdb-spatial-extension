@@ -1,0 +1,252 @@
+-- DE-9IM matrix of polygon × polygon pairs (ST_Relate), in SuperSQL only (needs geo.spq, geo-rel.spq and
+-- geo-aire.spq, whose geo_prepare_area fills the tables: geo_acells, geo_aedges, geo_bands, geo_boxes).
+--
+-- No perturbation here: every test is exact in int64 on the coordinates rounded to 1e-7 degree.
+-- * A proper crossing of the boundaries (an edge of a crossing an edge of b at a point inside both) fixes everything
+--   but BB: 212101212, BB = 1 when edges overlap along a segment, 0 otherwise.
+-- * Otherwise each edge of a that meets b's boundary is cut at b's vertices lying on it: each piece is then strictly
+--   inside b, strictly outside or on b's boundary, which its midpoint tells (geo-rel.spq _geo_locate, doubled
+--   coordinates). A piece on the boundary has both interiors on the same side when the point just off it, towards
+--   a's interior (left of the oriented edge), is inside b (_geo9_nlocate). Same for b's edges against a.  A ring that
+--   meets no edge of the other polygon is all inside or all outside: one of its vertices tells.
+-- Then, with aIn / aOut (a piece of a's boundary inside / outside b), bIn / bOut, same / opp (a's boundary on b's,
+-- interiors on the same / opposite sides):
+--   II = 2 if aIn or bIn or same      IB = 1 if bIn      IE = 2 if aOut or bIn or opp
+--   BI = 1 if aIn      BB = 1 if an overlap, 0 if the boundaries only touch, else F      BE = 1 if aOut
+--   EI = 2 if bOut or aIn or opp      EB = 1 if bOut     EE = 2
+-- (an open region of a ∩ b, a − b or b − a has its boundary on the two boundaries: some piece of one is inside or
+-- outside the other, or the region is bounded by shared edges with the interiors on the matching sides).
+--
+-- Use (see the book, geo_de9im): prepare both layers (geo_prepare_area), load geo9_contacts LA, LB into geo9_contacts, then
+-- geo_de9im LA, LB -> {a, b, im} for every pair whose boxes meet (im "FF2FF1212" when they are apart).
+
+fn _geo9_overlap(A, B): (
+  abs(A.x2 - A.x1) >= abs(A.y2 - A.y1)
+    ? greatest(least(A.x1, A.x2), least(B.x1, B.x2)) < least(greatest(A.x1, A.x2), greatest(B.x1, B.x2))
+    : greatest(least(A.y1, A.y2), least(B.y1, B.y2)) < least(greatest(A.y1, A.y2), greatest(B.y1, B.y2))
+)
+
+-- the pairs of edges of layers LA and LB that touch or cross -> {a, b, x, col, A, B, o1, o2, o3, o4}: x a proper
+-- crossing, col a collinear overlap of positive length (load them into geo9_contacts)
+op geo9_contacts LA, LB: (
+  from geo_acells | where layer == LA
+  | join (from geo_acells | where layer == LB) as {A, B} on A.key = B.key
+  | where _geo_boxes_meet(A, B)
+  | values {A:{fid:A.fid, rid:A.rid, eid:A.eid, x1:A.x1, y1:A.y1, x2:A.x2, y2:A.y2},
+            B:{fid:B.fid, rid:B.rid, eid:B.eid, x1:B.x1, y1:B.y1, x2:B.x2, y2:B.y2}}
+  | distinct this
+  | values {A, B, o1:_geo_sgn(_geo_orient(A.x1, A.y1, A.x2, A.y2, B.x1, B.y1)),
+            o2:_geo_sgn(_geo_orient(A.x1, A.y1, A.x2, A.y2, B.x2, B.y2)),
+            o3:_geo_sgn(_geo_orient(B.x1, B.y1, B.x2, B.y2, A.x1, A.y1)),
+            o4:_geo_sgn(_geo_orient(B.x1, B.y1, B.x2, B.y2, A.x2, A.y2))}
+  | where o1 * o2 <= 0 and o3 * o4 <= 0
+  | values {la:LA, lb:LB, a:A.fid, b:B.fid, x:o1 * o2 < 0 and o3 * o4 < 0,
+            col:o1 == 0 and o2 == 0 and _geo9_overlap(A, B), A, B, o1, o2, o3, o4}
+)
+
+-- points {pid, fid, g, X, Y, nx, ny} in doubled coordinates, on the boundary of polygon fid of layer L, moved by
+-- (nx, ny) times an infinitely small step -> {pid, fid, g, d}: d 1 when the moved point is inside (no row: outside).
+-- The point must lie on one edge only (a midpoint of a piece cut at the polygon's vertices).
+op _geo9_nlocate L: (
+  unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y, nx, ny
+  | values {pid, fid, g, X, Y, nx, ny, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
+  | join (from geo_bands | where layer == L) as {P, E} on P.key = E.key
+  | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, nx:P.nx, ny:P.ny, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | where Y >= 2 * least(y1, y2) and Y <= 2 * greatest(y1, y2) and X <= 2 * greatest(x1, x2) and y1 != y2
+  | values {pid, fid, g, up:y2 > y1,
+            cy:(2 * y1 > Y or (2 * y1 == Y and ny < 0)) != (2 * y2 > Y or (2 * y2 == Y and ny < 0)),
+            det:(x2 - x1) * (Y - 2 * y1) - (y2 - y1) * (X - 2 * x1), sw:(x2 - x1) * ny - (y2 - y1) * nx}
+  | values {pid, fid, g, c:cy and ((det != 0 ? det > 0 : sw > 0) == up)}
+  | aggregate n:=sum(c ? 1 : 0) by pid, fid, g
+  | where n % 2 == 1
+  | values {pid, fid, g, d:1}
+)
+
+-- the pairs {a, b} whose boxes meet and whose boundaries do not cross properly
+op _geo9_pairs_nx LA, LB: (
+  fork
+    ( from geo_boxes | where layer == LA
+      | join (from geo_boxes | where layer == LB) as {A, B}
+          on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
+      | values {a:A.fid, b:B.fid, x:false} )
+    ( from geo9_contacts | where la == LA and lb == LB | aggregate x:=or(x) by a, b )
+  | aggregate x:=or(x) by a, b
+  | where not x
+  | values {a, b}
+)
+
+-- -> {a, b, im} for every polygon a of layer LA and b of layer LB whose boxes meet
+op geo_de9im LA, LB: (
+  fork
+    -- the pairs whose boxes meet
+    ( from geo_boxes | where layer == LA
+      | join (from geo_boxes | where layer == LB) as {A, B}
+          on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
+      | values {a:A.fid, b:B.fid, x:false, col:false, t:false, aIn:false, aOut:false, same:false, opp:false,
+                bIn:false, bOut:false} )
+    -- the contacts: proper crossing, overlap
+    ( from geo9_contacts | where la == LA and lb == LB
+      | aggregate x:=or(x), col:=or(col) by a, b
+      | values {a, b, x, col, t:true, aIn:false, aOut:false, same:false, opp:false, bIn:false, bOut:false} )
+    -- the pieces of the edges that meet the other boundary, pairs with no proper crossing only
+    ( fork
+        ( from geo9_contacts | where la == LA and lb == LB | aggregate x:=or(x) by a, b | where not x )
+        ( from geo9_contacts | where la == LA and lb == LB
+          | values {a, b, cuts:[
+              {side:0, e:A, x:A.x1, y:A.y1}, {side:0, e:A, x:A.x2, y:A.y2},
+              {side:0, e:A, x:B.x1, y:B.y1, ok:o1 == 0 and _geo_inbox(B.x1, B.y1, A.x1, A.y1, A.x2, A.y2)},
+              {side:0, e:A, x:B.x2, y:B.y2, ok:o2 == 0 and _geo_inbox(B.x2, B.y2, A.x1, A.y1, A.x2, A.y2)},
+              {side:1, e:B, x:B.x1, y:B.y1}, {side:1, e:B, x:B.x2, y:B.y2},
+              {side:1, e:B, x:A.x1, y:A.y1, ok:o3 == 0 and _geo_inbox(A.x1, A.y1, B.x1, B.y1, B.x2, B.y2)},
+              {side:1, e:B, x:A.x2, y:A.y2, ok:o4 == 0 and _geo_inbox(A.x2, A.y2, B.x1, B.y1, B.x2, B.y2)}]} )
+      | join as {P, C} on P.a = C.a and P.b = C.b
+      | values {a:C.a, b:C.b, cuts:C.cuts}
+      | unnest c:=cuts with a, b
+      | where coalesce(c?.ok, true)
+      | values {side:c.side, a, b, eid:c.e.eid, x1:c.e.x1, y1:c.e.y1, x2:c.e.x2, y2:c.e.y2, x:c.x, y:c.y}
+      | distinct this
+      | values {...this, t:(x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)}
+      | sort side, a, b, eid, t
+      | count {...this, k}
+      | fork (pass) (pass)
+      | join as {P, Q} on P.k + 1 = Q.k
+      | where P.side == Q.side and P.a == Q.a and P.b == Q.b and P.eid == Q.eid
+      | values {side:P.side, a:P.a, b:P.b, pid:P.k, X:P.x + Q.x, Y:P.y + Q.y, nx:P.y1 - P.y2, ny:P.x2 - P.x1}
+      | fork
+        -- every piece: outside unless located
+        ( values {a, b, side, pid, loc:0} )
+        ( where side == 0 | values {pid, fid:b, g:{a, b, side}, X, Y} | _geo_locate LB
+          | values {a:g.a, b:g.b, side:g.side, pid, loc} )
+        ( where side == 1 | values {pid, fid:a, g:{a, b, side}, X, Y} | _geo_locate LA
+          | values {a:g.a, b:g.b, side:g.side, pid, loc} )
+        -- a's pieces on b's boundary: same side when the point off them towards a's interior is inside b
+        ( where side == 0
+          | values {pid, fid:b, g:{a, b}, X, Y, nx, ny} | _geo9_nlocate LB
+          | values {a:g.a, b:g.b, side:0, pid, loc:4} )
+      | aggregate loc:=sum(loc) by a, b, side, pid
+      -- loc % 4: 0 outside, 1 inside, 2 on the boundary; + 4 when the point moved towards a's interior is inside
+      | values {a, b, side, l:loc % 4, s:loc >= 4}
+      | values {a, b, x:false, col:false, t:true, aIn:side == 0 and l == 1, aOut:side == 0 and l == 0,
+                same:side == 0 and l == 2 and s, opp:side == 0 and l == 2 and not s,
+                bIn:side == 1 and l == 1, bOut:side == 1 and l == 0} )
+    -- one vertex of each ring, located in the other polygon (pairs with no proper crossing)
+    ( fork
+        ( fork ( _geo9_pairs_nx LA, LB ) ( from geo_aedges | where layer == LA | aggregate x:=any(x1), y:=any(y1) by fid, rid )
+          | join as {P, R} on P.a = R.fid
+          | values {side:0, a:P.a, b:P.b, pid:R.rid, X:2 * R.x, Y:2 * R.y} )
+        ( fork ( _geo9_pairs_nx LA, LB ) ( from geo_aedges | where layer == LB | aggregate x:=any(x1), y:=any(y1) by fid, rid )
+          | join as {P, R} on P.b = R.fid
+          | values {side:1, a:P.a, b:P.b, pid:R.rid, X:2 * R.x, Y:2 * R.y} )
+      | fork
+        ( values {a, b, side, pid, loc:0} )
+        ( where side == 0 | values {pid, fid:b, g:{a, b, side}, X, Y} | _geo_locate LB
+          | values {a:g.a, b:g.b, side:g.side, pid, loc} )
+        ( where side == 1 | values {pid, fid:a, g:{a, b, side}, X, Y} | _geo_locate LA
+          | values {a:g.a, b:g.b, side:g.side, pid, loc} )
+      | aggregate loc:=sum(loc) by a, b, side, pid
+      | values {a, b, x:false, col:false, t:false, aIn:side == 0 and loc == 1, aOut:side == 0 and loc == 0,
+                same:false, opp:false, bIn:side == 1 and loc == 1, bOut:side == 1 and loc == 0} )
+  | aggregate x:=or(x), col:=or(col), t:=or(t), aIn:=or(aIn), aOut:=or(aOut), same:=or(same), opp:=or(opp),
+              bIn:=or(bIn), bOut:=or(bOut) by a, b
+  | values {a, b, im:x ? (col ? "212111212" : "212101212")
+      : concat(aIn or bIn or same ? "2" : "F", bIn ? "1" : "F", aOut or bIn or opp ? "2" : "F",
+               aIn ? "1" : "F", col ? "1" : t ? "0" : "F", aOut ? "1" : "F",
+               bOut or aIn or opp ? "2" : "F", bOut ? "1" : "F", "2")}
+)
+
+-- the predicates from the matrix (OGC / PostGIS semantics for two polygons)
+fn geo9_intersects(im): ( not geo9_disjoint(im) )
+fn geo9_disjoint(im): ( im[0:1] == "F" and im[1:2] == "F" and im[3:4] == "F" and im[4:5] == "F" )
+fn geo9_touches(im): ( im[0:1] == "F" and (im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") )
+fn geo9_within(im): ( im[0:1] != "F" and im[2:3] == "F" and im[5:6] == "F" )
+fn geo9_contains(im): ( im[0:1] != "F" and im[6:7] == "F" and im[7:8] == "F" )
+fn geo9_covers(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") and im[6:7] == "F" and im[7:8] == "F" )
+fn geo9_coveredby(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") and im[2:3] == "F" and im[5:6] == "F" )
+fn geo9_overlaps(im): ( im[0:1] == "2" and im[2:3] == "2" and im[6:7] == "2" )
+fn geo9_equals(im): ( im[0:1] != "F" and im[2:3] == "F" and im[5:6] == "F" and im[6:7] == "F" and im[7:8] == "F" )
+fn geo9_containsproperly(im): ( im[0:1] != "F" and im[1:2] == "F" and im[6:7] == "F" and im[7:8] == "F" )
+
+-- ---------------------------------------------------------------- by stages (less memory)
+-- The same matrix in five queries, each loading a lake table, so that a query's peak is its own (the branches of one
+-- query run at once): geo9_points LA, LB -> geo9_pts; geo9_locate_points LB, 0 and geo9_locate_points LA, 1 and
+-- geo9_nlocate_points LB -> geo9_locs; geo_de9im_staged LA, LB -> {a, b, im}.  The pieces of an edge are formed from
+-- its cut points gathered in a small sorted array, not by sorting all the points and joining each to the next.
+
+-- -> {a, b, side, kind, pid, X, Y, nx, ny}: the points to locate, pairs with no proper crossing only: the midpoint of
+-- each piece of an edge cut at the other polygon's vertices (kind "p", (nx, ny) towards the interior of the edge's
+-- polygon), and one vertex of each ring (kind "v")
+op geo9_points LA, LB: (
+  fork
+    ( fork
+        ( from geo9_contacts | where la == LA and lb == LB | aggregate x:=or(x) by a, b | where not x )
+        ( from geo9_contacts | where la == LA and lb == LB
+          | values {a, b, cuts:[
+              {side:0, e:A, x:A.x1, y:A.y1, ok:true}, {side:0, e:A, x:A.x2, y:A.y2, ok:true},
+              {side:0, e:A, x:B.x1, y:B.y1, ok:o1 == 0 and _geo_inbox(B.x1, B.y1, A.x1, A.y1, A.x2, A.y2)},
+              {side:0, e:A, x:B.x2, y:B.y2, ok:o2 == 0 and _geo_inbox(B.x2, B.y2, A.x1, A.y1, A.x2, A.y2)},
+              {side:1, e:B, x:B.x1, y:B.y1, ok:true}, {side:1, e:B, x:B.x2, y:B.y2, ok:true},
+              {side:1, e:B, x:A.x1, y:A.y1, ok:o3 == 0 and _geo_inbox(A.x1, A.y1, B.x1, B.y1, B.x2, B.y2)},
+              {side:1, e:B, x:A.x2, y:A.y2, ok:o4 == 0 and _geo_inbox(A.x2, A.y2, B.x1, B.y1, B.x2, B.y2)}]} )
+      | join as {P, C} on P.a = C.a and P.b = C.b
+      | values {a:C.a, b:C.b, cuts:C.cuts}
+      | unnest c:=cuts with a, b
+      | where c.ok
+      | values {side:c.side, a, b, eid:c.e.eid, x1:c.e.x1, y1:c.e.y1, x2:c.e.x2, y2:c.e.y2,
+                p:{t:(c.x - c.e.x1) * (c.e.x2 - c.e.x1) + (c.y - c.e.y1) * (c.e.y2 - c.e.y1), x:c.x, y:c.y}}
+      | aggregate ps:=union(p) by side, a, b, eid, x1, y1, x2, y2
+      | values {side, a, b, x1, y1, x2, y2, s:[unnest ps | sort t]}
+      | values {...this, idx:[unnest s[1:] | count {p:this, i} | values i - 1]}
+      | unnest i:=idx with side, a, b, x1, y1, x2, y2, s
+      | values {a, b, side, kind:"p", X:s[i].x + s[i + 1].x, Y:s[i].y + s[i + 1].y, nx:y1 - y2, ny:x2 - x1} )
+    ( fork ( _geo9_pairs_nx LA, LB ) ( from geo_aedges | where layer == LA | aggregate x:=any(x1), y:=any(y1) by fid, rid )
+      | join as {P, R} on P.a = R.fid
+      | values {a:P.a, b:P.b, side:0, kind:"v", X:2 * R.x, Y:2 * R.y, nx:0, ny:0} )
+    ( fork ( _geo9_pairs_nx LA, LB ) ( from geo_aedges | where layer == LB | aggregate x:=any(x1), y:=any(y1) by fid, rid )
+      | join as {P, R} on P.b = R.fid
+      | values {a:P.a, b:P.b, side:1, kind:"v", X:2 * R.x, Y:2 * R.y, nx:0, ny:0} )
+  | count {...this, pid}
+)
+
+-- geo9_pts of one side, located in the other polygon (layer L: LB for side 0, LA for side 1) -> {a, b, side, kind, pid, loc}
+op geo9_locate_points L, SIDE: (
+  from geo9_pts | where side == SIDE
+  | values {pid, fid:SIDE == 0 ? b : a, g:{a, b, side, kind}, X, Y}
+  | _geo_locate L
+  | values {a:g.a, b:g.b, side:g.side, kind:g.kind, pid, loc}
+)
+
+-- the pieces of a on b's boundary: loc 4 when the point moved off them towards a's interior is inside b
+op geo9_nlocate_points LB: (
+  from geo9_pts | where side == 0 and kind == "p"
+  | values {pid, fid:b, g:{a, b}, X, Y, nx, ny}
+  | _geo9_nlocate LB
+  | values {a:g.a, b:g.b, side:0, kind:"p", pid, loc:4}
+)
+
+-- -> {a, b, im} from geo9_contacts, geo9_pts and geo9_locs
+op geo_de9im_staged LA, LB: (
+  fork
+    ( from geo_boxes | where layer == LA
+      | join (from geo_boxes | where layer == LB) as {A, B}
+          on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
+      | values {a:A.fid, b:B.fid, x:false, col:false, t:false, aIn:false, aOut:false, same:false, opp:false,
+                bIn:false, bOut:false} )
+    ( from geo9_contacts | where la == LA and lb == LB
+      | aggregate x:=or(x), col:=or(col) by a, b
+      | values {a, b, x, col, t:true, aIn:false, aOut:false, same:false, opp:false, bIn:false, bOut:false} )
+    ( fork
+        ( from geo9_pts | values {a, b, side, kind, pid, loc:0} )
+        ( from geo9_locs )
+      | aggregate loc:=sum(loc) by a, b, side, kind, pid
+      -- loc % 4: 0 outside, 1 inside, 2 on the boundary; + 4 when the point moved towards a's interior is inside
+      | values {a, b, side, kind, l:loc % 4, s:loc >= 4}
+      | values {a, b, x:false, col:false, t:kind == "p", aIn:side == 0 and l == 1, aOut:side == 0 and l == 0,
+                same:kind == "p" and side == 0 and l == 2 and s, opp:kind == "p" and side == 0 and l == 2 and not s,
+                bIn:side == 1 and l == 1, bOut:side == 1 and l == 0} )
+  | aggregate x:=or(x), col:=or(col), t:=or(t), aIn:=or(aIn), aOut:=or(aOut), same:=or(same), opp:=or(opp),
+              bIn:=or(bIn), bOut:=or(bOut) by a, b
+  | values {a, b, im:x ? (col ? "212111212" : "212101212")
+      : concat(aIn or bIn or same ? "2" : "F", bIn ? "1" : "F", aOut or bIn or opp ? "2" : "F",
+               aIn ? "1" : "F", col ? "1" : t ? "0" : "F", aOut ? "1" : "F",
+               bOut or aIn or opp ? "2" : "F", bOut ? "1" : "F", "2")}
+)
