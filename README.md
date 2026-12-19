@@ -101,8 +101,8 @@ super -j -c "values {a, b, geometry}" i.bsup
 
 ## The book (`doc/book-spatial/`)
 
-The user documentation, an [mdBook](https://rust-lang.github.io/mdBook/) with the structure and styles of the
-SuperDB book: the extension in the algebraic data model, differences with PostGIS, spatial joins, getting
+The user documentation, an [mdBook](https://rust-lang.github.io/mdBook/) with the structure of the
+SuperDB book (online: [gillesclement1.github.io/superdb-spatial-extension](https://gillesclement1.github.io/superdb-spatial-extension/)): the extension in the algebraic data model, differences with PostGIS, spatial joins, getting
 started, and a page for every operator, function and multi-step operation. `src/lib/` and `src/scripts/` are
 copies of `lib/` and `scripts/` (the examples run there); keep them identical.
 
