@@ -52,7 +52,7 @@ op _geo_aedges: (
   | join as {E, R} on E.rid = R.rid
   | where R.a2 != 0.0
   | values {layer:E.layer, fid:E.fid, rid:E.rid, fw:(R.a2 > 0.0) != R.hole, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
-  | values {layer, fid, rid, k:fw ? k : -k, x1:fw ? x1 : x2, y1:fw ? y1 : y2, x2:fw ? x2 : x1, y2:fw ? y2 : y1}
+  | values {layer, fid, rid, k:fw ? k : 0 - k, x1:fw ? x1 : x2, y1:fw ? y1 : y2, x2:fw ? x2 : x1, y2:fw ? y2 : y1}
   | values {...this, eid:rid * 4194304 + k + 2097152}
 )
 
@@ -101,8 +101,8 @@ op geo_prepare_lines: (
 
 -- perturbed signs: a point of B against an edge (direction vx, vy) of A, and a point of A against an edge (wx, wy)
 -- of B (A moved by (e, e^2))
-fn _geo_sa(o, vx, vy): ( o != 0 ? _geo_sgn(o) : vy != 0 ? _geo_sgn(vy) : -_geo_sgn(vx) )
-fn _geo_sb(o, wx, wy): ( o != 0 ? _geo_sgn(o) : wy != 0 ? -_geo_sgn(wy) : _geo_sgn(wx) )
+fn _geo_sa(o, vx, vy): ( o != 0 ? _geo_sgn(o) : vy != 0 ? _geo_sgn(vy) : 0 - _geo_sgn(vx) )
+fn _geo_sb(o, wx, wy): ( o != 0 ? _geo_sgn(o) : wy != 0 ? 0 - _geo_sgn(wy) : _geo_sgn(wx) )
 
 -- the crossings of the boundaries of layers LA and LB, perturbed -> one row per crossing and side:
 -- {side, a, b, rid, k, t, u1, u2, delta, x1, y1, X, Y}: side 0 on the edge of A (rid, k = eid), 1 on the edge of B;
@@ -134,8 +134,8 @@ op _geo_crossings LA, LB: (
                 t:o3 == o4 ? 0.0 : o3::float64 / (o3 - o4)::float64, u:o1 == o2 ? 0.0 : o1::float64 / (o1 - o2)::float64}
       | values {...this, X:(A.x1 + t * vx) / GEO_SCALE, Y:(A.y1 + t * vy) / GEO_SCALE}
       | fork
-        ( values {side:0, a:A.fid, b:B.fid, rid:A.rid, k:A.eid, t, u1:-wy / c, u2:wx / c, delta:s4, x1:A.x1, y1:A.y1, X, Y} )
-        ( values {side:1, a:A.fid, b:B.fid, rid:B.rid, k:B.eid, t:u, u1:-vy / c, u2:vx / c, delta:s2, x1:B.x1, y1:B.y1, X, Y} ) )
+        ( values {side:0, a:A.fid, b:B.fid, rid:A.rid, k:A.eid, t, u1:(0 - wy) / c, u2:wx / c, delta:s4, x1:A.x1, y1:A.y1, X, Y} )
+        ( values {side:1, a:A.fid, b:B.fid, rid:B.rid, k:B.eid, t:u, u1:(0 - vy) / c, u2:vx / c, delta:s2, x1:B.x1, y1:B.y1, X, Y} ) )
     -- the pairs whose boundaries meet before the perturbation (side 2): they intersect even with no area in common
     ( where touch | values {a:A.fid, b:B.fid} | distinct this
       | values {side:2, a, b, rid:0, k:0, t:0.0, u1:0.0, u2:0.0, delta:0, x1:0, y1:0, X:0.0, Y:0.0} )
@@ -162,7 +162,7 @@ op _geo_plocate L: (
   | where Y >= 2 * least(y1, y2) and Y <= 2 * greatest(y1, y2) and X <= 2 * greatest(x1, x2) and y1 != y2
   | values {pid, fid, g, up:y2 > y1,
             cy:s > 0 ? (2 * y1 > Y) != (2 * y2 > Y) : (2 * y1 >= Y) != (2 * y2 >= Y),
-            det:(x2 - x1) * (Y - 2 * y1) - (y2 - y1) * (X - 2 * x1), sw:-s * _geo_sgn(y2 - y1)}
+            det:(x2 - x1) * (Y - 2 * y1) - (y2 - y1) * (X - 2 * x1), sw:(0 - s) * _geo_sgn(y2 - y1)}
   | values {pid, fid, g, c:cy and ((det != 0 ? det > 0 : sw > 0) == up)}
   | aggregate n:=sum(c ? 1 : 0) by pid, fid, g
   | values {pid, fid, g, d:n % 2}
@@ -256,7 +256,7 @@ op _geo_measure LA, LB, LINE: (
         -- chains that cross: the depth after the crossing before (deltas alternate from the first's), or before the
         -- first crossing the opposite of where it goes (for a ring, the same as after its last)
         ( where df != 0
-          | values {a, b, v:(p >= f ? ((p - f) % 2 == 0 ? df : -df) : -df) > 0 ? piece : 0.0} )
+          | values {a, b, v:(p >= f ? ((p - f) % 2 == 0 ? df : 0 - df) : 0 - df) > 0 ? piece : 0.0} )
         -- chains that do not: all inside or all outside, as one of their vertices (moved like its layer)
         ( where df == 0
           | aggregate S:=sum(piece), x:=any(x2), y:=any(y2) by side, a, b, rid
