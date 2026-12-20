@@ -7,7 +7,7 @@ A spatial extension for [SuperDB](https://superdb.org), written entirely in Supe
 The extension adds geometric operations comparable to part of PostGIS: geodesic areas and distances on the
 WGS 84 ellipsoid, exact point in polygon, relations and DE-9IM matrices of polygon layers, areas of intersection,
 validity, simplification, rasterization, polygon overlay (intersection, difference, union, symmetric difference),
-and about fifty scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
+and about ninety scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
 `st_distance`, …).
 
 It is a library of SuperSQL functions and operators (`.spq` files), so it runs on any recent SuperDB build: no
@@ -76,6 +76,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-build.spq` |
 | `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
 | `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo.spq`, `geo-rel.spq` |
+| `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo.spq`, `geo-rel.spq`, `st.spq` |
 | `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | |
 
 ## Multi-step operations (`scripts/`)

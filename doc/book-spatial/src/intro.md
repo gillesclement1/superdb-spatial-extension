@@ -4,7 +4,7 @@ The SuperDB spatial extension adds geometry to
 [SuperSQL](https://superdb.org/super-sql/intro.html): areas and distances on
 the WGS 84 ellipsoid, point in polygon, relations between polygon layers
 (the DE-9IM matrix), areas of intersection, validity, simplification, and
-about fifty scalar functions named after their
+about ninety scalar functions named after their
 [PostGIS](https://postgis.net/docs/reference.html) counterparts
 (`st_area`, `st_contains`, `st_distance`, …).
 

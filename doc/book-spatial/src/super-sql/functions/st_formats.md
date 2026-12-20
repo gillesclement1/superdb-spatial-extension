@@ -1,0 +1,175 @@
+# st_* WKT, SVG, KML, GML, geohash
+
+text input and output, geohash
+
+Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the
+`lib/` directory.
+
+Numbers are written as the shortest decimal that reads back the same float64, in fixed notation, with 15
+decimals at most (PostGIS 3.1 and later).  Functions with an option PostGIS passes as an extra argument have a
+second name (`st_assvg_opts`, `st_askml_digits`, `st_asgml_digits`, `st_geohash_n`, `st_pointfromgeohash_n`):
+SuperSQL functions cannot be overloaded.
+
+| Function | Returns |
+|---|---|
+| [`st_geomfromtext`](#st_geomfromtext) | geometry |
+| [`st_asewkt`](#st_asewkt) | string |
+| [`st_assvg`](#st_assvg) | string |
+| [`st_askml`](#st_askml) | string |
+| [`st_asgml`](#st_asgml) | string |
+| [`st_geohash`](#st_geohash) | string |
+| [`st_pointfromgeohash`](#st_pointfromgeohash) | Point |
+
+## st_geomfromtext
+
+```
+st_geomfromtext(wkt string) -> geometry
+st_geomfromewkt(ewkt string) -> geometry
+```
+
+PostGIS: `ST_GeomFromText(text)`, `ST_GeomFromEWKT(text)`.
+
+Point, LineString, Polygon, the Multi types, a GeometryCollection (not nested), `EMPTY`, Z, M and ZM (the extra values stay in the positions), in any case.  An EWKT prefix `SRID=n;` other than 4326, 4269 or 4617 converts the positions to longitude/latitude with [`st_transform`](st_transform.md) (an SRID it does not know is an error).
+
+Performance: the text is parsed with regular expressions on the whole string, then read as a SUP value.  Time is
+fine (13 340 multipolygons of 3.1 million positions in 25 s, SpatiaLite's `GeomFromText` 8.7 s), but memory is
+not: 1.6 GB at the peak for those 13 340 (SpatiaLite: 61 MB), 249 MB for the 1 334 municipalities of Québec.  For
+large layers, load GeoJSON or GeoParquet ([geo_from_geoarrow](geo_from_geoarrow.md)) instead of WKT.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('MULTIPOINT((-71.2 46.8),(-71.3 46.9))'), st_geomfromtext('GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9))')"
+```
+```mdtest-output
+{type:"MultiPoint",coordinates:[[-71.2,46.8],[-71.3,46.9]]}
+{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]}]}
+```
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('SRID=32198;POINT(-205749.442 315495.610)')"
+```
+```mdtest-output
+{type:"Point",coordinates:[-71.19999999471099,46.80000000167801]}
+```
+
+## st_asewkt
+
+```
+st_asewkt(g geometry) -> string
+```
+
+PostGIS: `ST_AsEWKT(geom)`.
+
+`SRID=4326;` then the WKT, in PostGIS's extended form (`MULTIPOINT(1 2,3 4)`); GeometryCollection included.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_asewkt(st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)))"
+```
+```mdtest-output
+"SRID=4326;MULTIPOINT(-71.2 46.8,-71.3 46.9)"
+```
+
+## st_assvg
+
+```
+st_assvg(g geometry) -> string
+st_assvg_opts(g geometry, rel int64, maxdecimals int64) -> string
+```
+
+PostGIS: `ST_AsSVG(geom, rel, maxdecimaldigits)`.
+
+SVG path data, y negated.  A point is `cx="x" cy="-y"` (relative: `x="x" y="-y"`); a line `M x -y L x -y …` (relative: `M x -y l dx -dy …`); a ring `M … Z` without its closing position.
+
+Performance: the absolute form costs about as much as `st_asewkt` (13 340 multipolygons in 3.8 s, SpatiaLite
+0.9 s).  The relative form (`st_assvg_opts(g, 1, n)`) indexes every position to take differences: 9.2 s and
+860 MB at the peak for the same layer (SpatiaLite: 0.9 s, 240 MB).  Fine for a few geometries; prefer the absolute
+form for whole layers.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_assvg({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_assvg_opts({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 1, 2)"
+```
+```mdtest-output
+"M -71.3 -46.8 L -71.2 -46.8 -71.2 -46.9 -71.3 -46.9 Z"
+"M -71.3 -46.8 l 0.05 -0.05 0.05 0.05"
+```
+
+## st_askml
+
+```
+st_askml(g geometry) -> string
+st_askml_digits(g geometry, maxdecimals int64) -> string
+```
+
+PostGIS: `ST_AsKML(geom, maxdecimaldigits)`.
+
+KML 2.2 geometry; Multi types and collections as `MultiGeometry`.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_askml(st_point(-71.2, 46.8)), st_askml_digits({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 2)"
+```
+```mdtest-output
+"<Point><coordinates>-71.2,46.8</coordinates></Point>"
+"<LineString><coordinates>-71.3,46.8 -71.25,46.85 -71.2,46.8</coordinates></LineString>"
+```
+
+## st_asgml
+
+```
+st_asgml(g geometry) -> string
+st_asgml_digits(g geometry, maxdecimals int64) -> string
+```
+
+PostGIS: `ST_AsGML(geom)` (GML 2, short srsName).
+
+GML 2, `srsName="EPSG:4326"` on the outer element.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_asgml(st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)))"
+```
+```mdtest-output
+"<gml:MultiPoint srsName=\"EPSG:4326\"><gml:pointMember><gml:Point><gml:coordinates>-71.2,46.8</gml:coordinates></gml:Point></gml:pointMember><gml:pointMember><gml:Point><gml:coordinates>-71.3,46.9</gml:coordinates></gml:Point></gml:pointMember></gml:MultiPoint>"
+```
+
+## st_geohash
+
+```
+st_geohash(g geometry) -> string
+st_geohash_n(g geometry, maxchars int64) -> string
+```
+
+PostGIS: `ST_GeoHash(geom, maxchars)`.
+
+The geohash of a point (20 characters by default), or of the centre of the box of another geometry, with as many characters as keep the box in one cell (PostGIS's rule).  Integer arithmetic and PostGIS's bisection: SuperSQL has no bitwise operator.
+
+Performance: without bitwise operators, each character takes ten integer divisions: 1 million points in 5.4 s
+(SpatiaLite's `GeoHash`: 0.8 s).
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geohash(st_point(-126, 48)), st_geohash_n(st_point(-71.2, 46.8), 7), st_geohash({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
+```
+```mdtest-output
+"c0w3hf1s70w3hf1s70w3"
+"f2m65z9"
+"f2m6"
+```
+
+## st_pointfromgeohash
+
+```
+st_pointfromgeohash(h string) -> Point
+st_pointfromgeohash_n(h string, precision int64) -> Point
+```
+
+PostGIS: `ST_PointFromGeoHash(geohash, precision)`.
+
+The centre of the cell of the hash (or of its first `precision` characters).
+
+Performance: as for `st_geohash`, the bits are taken apart with integer arithmetic: about 3.8 s for 1 million
+hashes of 7 characters.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_pointfromgeohash('f2m673k'), st_pointfromgeohash_n('f2m673k', 3)"
+```
+```mdtest-output
+{type:"Point",coordinates:[-71.21818542480469,46.80931091308594]}
+{type:"Point",coordinates:[-71.015625,47.109375]}
+```

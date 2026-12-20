@@ -12,8 +12,10 @@ SuperDB's vector engine.
 geometry read as a SuperDB record, for instance
 `{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}`.
 Coordinates are longitude and latitude in degrees (WGS 84; NAD83 is close
-enough at the scale of a town).  There is no SRID and no
-projection: `st_setsrid` does nothing and `st_srid` returns 4326.
+enough at the scale of a town).  There is no SRID: `st_setsrid` does
+nothing and `st_srid` returns 4326.  [`st_transform`](super-sql/functions/st_transform.md)
+converts positions to and from the projections used in Québec, but every
+other function expects longitude and latitude.
 
 **Many operations are operators on rows, not scalar functions.**  PostGIS
 writes `ST_Area(geom)` for one value.  Here, an operator such as
@@ -67,9 +69,12 @@ part, in another way:
 
 ## Scalar Functions with PostGIS Names
 
-The [functions](super-sql/functions/intro.md) of `st.spq` are named after
-PostGIS: constructors, accessors, editors, bounding box, measures, azimuth
-and projection, centroid, predicates, output as text.  Decisions:
+The [functions](super-sql/functions/intro.md) of `st.spq` and
+`st-extra.spq` are named after PostGIS: constructors, accessors, editors,
+bounding box, measures, azimuth and projection, centroid, predicates,
+output as text; projections for Québec, collections, closest points, linear
+referencing, affine transformations, WKT input, SVG, KML, GML and geohash.
+Decisions:
 - **lower case only** (`st_area`, not `ST_Area`): SuperSQL user functions
   are case sensitive;
 - **measures in metres**, as PostGIS on `geography`: `st_area`,
@@ -126,10 +131,19 @@ PostGIS and in SuperDB, step by step.
 | `ST_Centroid` | [centroid](super-sql/functions/st_centroid.md) |
 | `ST_Intersects`, `ST_Contains`, `ST_Covers`, … (one geometry, or a point) | [predicates](super-sql/functions/st_predicates.md) |
 | `ST_AsText`, `ST_AsGeoJSON` | [output as text](super-sql/functions/st_output.md) |
+| `ST_Transform` (Québec projections: EPSG 3857, 32198, 6622, 32183–32190, 2945–2952) | [st_transform](super-sql/functions/st_transform.md) |
+| `ST_Polygon`, `ST_Collect`, `ST_Extent`, `ST_NumPoints` | [collections and extent](super-sql/functions/st_collections.md) |
+| `ST_DistanceSphere`, `ST_ClosestPoint`, `ST_ShortestLine` (a point and a geometry) | [sphere distance and closest point](super-sql/functions/st_closest.md) |
+| `ST_LineInterpolatePoint`, `ST_LineSubstring` | [linear referencing](super-sql/functions/st_linear_referencing.md) |
+| `ST_SnapToGrid`, `ST_Translate`, `ST_Scale`, `ST_Rotate`, `ST_Affine`, `ST_ClipByBox2D` | [affine, grid and clip](super-sql/functions/st_affine.md) |
+| `ST_GeomFromText`, `ST_GeomFromEWKT`, `ST_AsEWKT`, `ST_AsSVG`, `ST_AsKML`, `ST_AsGML`, `ST_GeoHash`, `ST_PointFromGeoHash` | [WKT, SVG, KML, GML, geohash](super-sql/functions/st_formats.md) |
 
 ## Not Available
 
-Text and binary input (`ST_GeomFromText`, WKB), projections
-(`ST_Transform`), and constructions that build a new geometry from others
+Binary input and output (WKB), projections other than those used in Québec
+(`ST_Transform` knows WGS 84, NAD83, NAD83(CSRS), Web Mercator, Québec
+Lambert and the MTM zones 3–10, without datum shifts; WKT and EWKT input is
+available with [`st_geomfromtext`](super-sql/functions/st_formats.md#st_geomfromtext)),
+and constructions that build a new geometry from others
 other than the polygon overlay (`ST_Buffer`, and `ST_Union` or `ST_Intersection` as scalars on two geometries:
 the [multi-step operations](super-sql/multi-step/intro.md) work on whole layers).

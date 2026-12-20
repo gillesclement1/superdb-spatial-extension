@@ -1,0 +1,62 @@
+# st_* linear referencing
+
+points and parts of a line by fraction of its length
+
+Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the
+`lib/` directory.
+
+Fractions are of the geodesic length on the WGS 84 ellipsoid (`st_length`), as PostGIS 3.4 on `geography`; a
+point inside an edge lies on the geodesic between its ends.  `LineString` only.  The position is found by bisection
+on partial sums (a SuperSQL query has no running sum): a line of n positions costs O(n).
+
+Performance: every call measures every edge of the line with Vincenty's formula.  On 13 340 lines (the outer rings
+of the 1 334 municipalities of Québec, ten times), `st_lineinterpolatepoint` took 8.6 s
+and `st_linesubstring` 9.5 s, against 0.46 s for DuckDB to compute the geodesic lengths alone (`ST_Length_Spheroid`)
+and 0.2–0.4 s for SpatiaLite's planar functions.  Fine for a few lines or a few thousand rows, slow on whole layers.
+
+| Function | Returns |
+|---|---|
+| [`st_lineinterpolatepoint`](#st_lineinterpolatepoint) | Point |
+| [`st_linesubstring`](#st_linesubstring) | LineString |
+
+## st_lineinterpolatepoint
+
+```
+st_lineinterpolatepoint(line LineString, f float64) -> Point
+```
+
+PostGIS: `ST_LineInterpolatePoint(geography, fraction)`.
+
+The point at fraction `f` (0 to 1) of the length of the line.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25), st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.5)"
+```
+```mdtest-output
+{type:"Point",coordinates:[-71.27501158976295,46.82500278498426]}
+{type:"Point",coordinates:[-71.25,46.85]}
+```
+
+## st_linesubstring
+
+```
+st_linesubstring(line LineString, from float64, to float64) -> LineString | Point
+```
+
+PostGIS: `ST_LineSubstring(geography, from, to)`.
+
+The part of the line between two fractions of its length; a `Point` when they are equal.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_linesubstring({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25, 0.75)"
+```
+```mdtest-output
+{type:"LineString",coordinates:[[-71.27501158976295,46.82500278498426],[-71.25,46.85],[-71.22498841023705,46.82500278498426]]}
+```
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values round(st_length(st_linesubstring({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25, 0.75)) / st_length({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}) * 1000.0) / 1000.0"
+```
+```mdtest-output
+0.5
+```

@@ -7,6 +7,9 @@
 
 - Geometries are GeoJSON records ({type, coordinates}), longitude/latitude in degrees, no SRID.
 - Include the library with `super -I geo.spq -I geo-rel.spq -I st.spq -c "<query>"` (dependencies first).
+- More st_* functions (st_transform for Québec projections, st_geomfromtext, st_assvg, st_askml, st_asgml,
+  st_geohash, st_closestpoint, st_lineinterpolatepoint, st_translate, st_clipbybox2d, ...) are in st-extra.spq,
+  included after st.spq.
 - st_* names are lower case; measures are in metres on the ellipsoid; predicates are exact on a 1e-7 degree grid.
 - Operators across layers (geo_locate, geo_relate, geo_de9im_staged, geo_intersection_area, geo_validate) read
   tables prepared once per layer in a SuperDB database by the geo_prepare* operators.

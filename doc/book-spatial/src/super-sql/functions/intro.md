@@ -8,10 +8,13 @@ does: `values`, `where`, `SELECT`, a join condition.  Work across whole
 layers is better done with the [operators](../operators/intro.md).
 
 The `st_*` functions need `geo.spq`, `geo-rel.spq` and `st.spq`, included in
-this order.  Measures are in metres on the WGS 84 ellipsoid; predicates are
-exact on the 1e-7 degree grid.
+this order; those of `st-extra.spq` need it after these three.  Measures are
+in metres on the WGS 84 ellipsoid; predicates are exact on the 1e-7 degree
+grid.
 
 ## st_* Functions
+
+In `st.spq`:
 
 | Category | Functions |
 |---|---|
@@ -24,6 +27,17 @@ exact on the 1e-7 degree grid.
 | [Centroid](st_centroid.md) | `st_centroid` |
 | [Predicates](st_predicates.md) | `st_intersects`, `st_disjoint`, `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_containsproperly`, `st_relatematch` |
 | [Output as Text](st_output.md) | `st_astext`, `st_asgeojson`, `st_asgeojson_digits` |
+
+In `st-extra.spq` (after `st.spq`):
+
+| Category | Functions |
+|---|---|
+| [Projections](st_transform.md) | `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10) |
+| [Collections and Extent](st_collections.md) | `st_polygon`, `st_collect`, `st_collect_array`, `st_extent`, `st_numpoints` |
+| [Sphere Distance and Closest Point](st_closest.md) | `st_distancesphere`, `st_closestpoint`, `st_shortestline` |
+| [Linear Referencing](st_linear_referencing.md) | `st_lineinterpolatepoint`, `st_linesubstring` |
+| [Affine, Grid and Clip](st_affine.md) | `st_snaptogrid`, `st_snaptogrid_xy`, `st_snaptogrid_origin`, `st_translate`, `st_scale`, `st_rotate`, `st_rotate_origin`, `st_affine`, `st_clipbybox2d` |
+| [WKT, SVG, KML, GML, Geohash](st_formats.md) | `st_geomfromtext`, `st_geomfromewkt`, `st_asewkt`, `st_assvg`, `st_assvg_opts`, `st_askml`, `st_askml_digits`, `st_asgml`, `st_asgml_digits`, `st_geohash`, `st_geohash_n`, `st_pointfromgeohash`, `st_pointfromgeohash_n` |
 
 ## geo_* Functions
 
@@ -41,4 +55,5 @@ Scalar helpers of the library, used on their own or with the [operators](../oper
 None yet: SuperSQL has no declaration for user aggregates.  Use SuperSQL's
 own [aggregate functions](https://superdb.org/super-sql/aggregates/intro.html)
 over the values the functions return, for instance the extent of a layer as
-`min` and `max` of its boxes from `geo_bbox`.
+`min` and `max` of its boxes from `geo_bbox`, or collect the geometries of a
+group into an array for [st_collect_array and st_extent](st_collections.md).

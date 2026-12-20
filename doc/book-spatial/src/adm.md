@@ -313,7 +313,8 @@ of its design (see [Types](super-sql/types.md)).
 ## Exact Coordinates
 
 Coordinates are longitude and latitude in degrees (WGS 84), as GeoJSON
-requires: there is no SRID, and no projection.  They are ordinary
+requires: there is no SRID (`st_transform` converts to and from projected
+systems, for input and output).  They are ordinary
 [float64 numbers](https://superdb.org/super-sql/types/numbers.html).  For
 every test of position (which side of an edge a point lies on, whether two
 edges cross), the extension rounds them to a grid of 1e-7 degree, about

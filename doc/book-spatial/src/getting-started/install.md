@@ -30,6 +30,7 @@ the `-I` option of `super`, by path.
 | `geo-valid.spq` | validity of polygons, with the reason | `geo-rel.spq` |
 | `geo-simplify.spq` | Douglas-Peucker simplification of lines and polygon layers | `geo.spq`, `geo-rel.spq` (polygons) |
 | `st.spq` | scalar functions with PostGIS names (`st_area`, `st_contains`, …) | `geo.spq`, `geo-rel.spq` |
+| `st-extra.spq` | more scalar functions with PostGIS names: projections for Québec (`st_transform`), WKT input, SVG, KML, GML, geohash, affine transformations, linear referencing, … | `geo.spq`, `geo-rel.spq`, `st.spq` |
 | `geoarrow.spq` | GeoParquet (GeoArrow) input | |
 
 Include a file after the files it needs.  For the scalar functions, that is
