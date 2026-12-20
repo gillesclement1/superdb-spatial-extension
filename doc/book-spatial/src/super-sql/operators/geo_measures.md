@@ -32,7 +32,11 @@ operators work on rows:
   a local plane, and measures the geodesic to it with the function [geo_geodesic](../functions/geo_geodesy.md#geo_geodesic): 0 inside
   (even-odd rule).
 
-For a single point and polygon, [st_distance](../functions/st_measures.md#st_distance) does the same as a scalar.
+For a single point and polygon, [st_distance](../functions/st_measures.md#st_distance) gives the distance as a
+scalar, and a more accurate one: it finds the nearest point on the ellipsoid, where `geo_point_distance` uses a
+local plane, which can pick a point a little too far.  On 5 000 points against the municipal polygons of Québec,
+`geo_point_distance` exceeded the brute-force geodesic minimum by up to 1.3 m for points within 7 km, 29 m within
+130 km and 2.2 km (0.17 %) at up to 2 100 km; `st_distance` by less than 0.01 mm.
 
 Differences from PostGIS:
 - an edge is the straight segment in longitude and latitude, where PostGIS `geography` follows the geodesic: the

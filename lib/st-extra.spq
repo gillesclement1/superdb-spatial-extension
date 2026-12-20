@@ -230,21 +230,12 @@ fn st_numpoints(gnpt): ( gnpt.type == "LineString" ? len(gnpt.coordinates) : nul
 
 -- the radius PostGIS uses for ST_DistanceSphere on SRID 4326: (2a + b) / 3 of WGS 84
 const _ST_RSPH = 6371008.771415059
-fn _st_v3(vlon, vlat): (
-  {x:cos(vlat * pi() / 180.0) * cos(vlon * pi() / 180.0), y:cos(vlat * pi() / 180.0) * sin(vlon * pi() / 180.0),
-   z:sin(vlat * pi() / 180.0)}
-)
-fn _st_dot(du, dv): ( du.x * dv.x + du.y * dv.y + du.z * dv.z )
-fn _st_cross(cu, cv): ( {x:cu.y * cv.z - cu.z * cv.y, y:cu.z * cv.x - cu.x * cv.z, z:cu.x * cv.y - cu.y * cv.x} )
-fn _st_norm(nu): ( sqrt(_st_dot(nu, nu)) )
--- angle between two unit vectors (radians), well conditioned at every angle
-fn _st_ang(au, av): ( atan2(_st_norm(_st_cross(au, av)), _st_dot(au, av)) )
+-- (unit vectors: _st_v3, _st_dot, _st_cross, _st_norm, _st_ang and _st_arc_unit are in st.spq)
 -- angle from unit vector p to the great-circle arc (a, b)
 fn _st_arc(arp, ara, arb): ( _st_arc2(arp, ara, arb, _st_cross(ara, arb)) )
 fn _st_arc2(a2p, a2a, a2b, a2n): (
   _st_norm(a2n) == 0.0 ? _st_ang(a2p, a2a) : _st_arc3(a2p, a2a, a2b, _st_arc_unit(a2n))
 )
-fn _st_arc_unit(aun): ( {x:aun.x / _st_norm(aun), y:aun.y / _st_norm(aun), z:aun.z / _st_norm(aun)} )
 fn _st_arc3(a3p, a3a, a3b, a3n): (
   _st_arc4(a3p, a3a, a3b, a3n, {x:a3p.x - _st_dot(a3p, a3n) * a3n.x, y:a3p.y - _st_dot(a3p, a3n) * a3n.y,
                                  z:a3p.z - _st_dot(a3p, a3n) * a3n.z})

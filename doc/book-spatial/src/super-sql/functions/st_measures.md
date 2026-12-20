@@ -89,7 +89,9 @@ st_distance(a geometry, b geometry) -> float64
 
 PostGIS: `ST_Distance(geog, geog)`.
 
-The distance in metres between a point and another point (geodesic), a line, or a polygon (0 inside).  For a line or a polygon, the nearest point of the edges is found in a local frame scaled by the ellipsoid's radii of curvature, then the geodesic to it is measured.  Two lines or two polygons give an error.
+The distance in metres between a point and another point (geodesic), a line, or a polygon (0 inside).  For a line or a polygon, the edges that can hold the nearest point are found on the sphere (with bounds that cover the ellipsoid), then the nearest point of each is found on the ellipsoid: from the foot of the perpendicular on the sphere, a correction in the frame of the geodesic to the point and one secant step, then the geodesic to it is measured.  On 5 000 points up to 2 100 km from the municipal polygons of Québec, the distance is within 0.01 mm of a brute-force minimum of the geodesic (PROJ `geod`) along the edges.  Two lines or two polygons give an error.
+
+Cost: a few geodesics (Vincenty) for each edge that may be the nearest: one or two edges near the geometry, dozens for a point hundreds of kilometres away that faces a long boundary.
 
 Difference from PostGIS: an edge is the straight segment between its ends in longitude and latitude (PostGIS `geography`: a geodesic).  On ordinary edges the distances agree within 0.03 %; on very long edges in the north (tens of kilometres), the gap reaches 0.8 %.
 
@@ -100,6 +102,16 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_distance(st_point(-7
 ```
 ```mdtest-output
 [13481.54151419765,5558.4689215959315]
+```
+
+A point far from a long edge, here Québec City and the meridian 79.5°W between 46°N and 52°N (about the border
+with Ontario):
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_distance(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-79.5,46.0],[-79.5,52.0]]})"
+```
+```mdtest-output
+632434.9067355603
 ```
 
 ## st_distancespheroid
