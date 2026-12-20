@@ -5,25 +5,65 @@
 -- bijection): the sids themselves follow the coordinates, which makes the walks much longer.  Each
 -- leader then walks its ring once more, collecting the starts, and the ring is turned to begin at its smallest
 -- sid, its label: same output as geo_build_rings, {g, lab, ring (int64 points, closed, from the label's start),
--- a2}.  A ring may have at most 10 000 segments (SuperDB's stack depth: the call then returns an error).
+-- a2}, plus sids (the ring's segments, for scripts/geo-build.sh).
+--
+-- SuperDB's stack depth is 10 000 calls of a function, and a call past it returns an error value (which a where
+-- would drop without a word: a single walk lost every ring of 10 000 segments or more).  So the walks go by
+-- chunks: an inner function takes at most GEO_REC_CHUNK steps and returns where it stopped, and an outer one
+-- continues from there, one call per chunk: rings of up to GEO_REC_CHUNK x 10 000 segments (20 million).  A walk that
+-- still fails gives an error row, and scripts/geo-build.sh stops on it.
+--
+-- Every ring of a g whose successor graph is not a permutation (geo_build_degenerate: a segment with two
+-- predecessors, when rings touch the wrong way or the boundary is not a set of cycles) is left out: there the rings
+-- are not well defined (a walk from a tail never comes back to its start) and scripts/geo-build.sh gives that g to
+-- the rounds of geo-build.spq, so that both variants give the same output (the rounds work ring by ring: they may run
+-- on any set of whole rings).
+
+const GEO_REC_CHUNK = 2000
 
 fn _geo_build_key(s): ((s * 2654435761) % 4294967296)
-fn _geo_build_lead(s, p): (
-  p == s ? true : _geo_build_key(p) < _geo_build_key(s) ? false : _geo_build_lead(s, get(geo_bnode, p).nxt)
+-- does s lead its ring?  _geo_build_lead_in: -1 yes (back to s), -2 no (a smaller key), else the sid where the chunk
+-- stopped
+fn _geo_build_lead(s, p): (_geo_build_lead_k(s, _geo_build_lead_in(s, p, 1)))
+fn _geo_build_lead_k(s, r): (r < 0 ? r == -1 : _geo_build_lead(s, r))
+fn _geo_build_lead_in(s, p, n): (
+  p == s ? -1 : _geo_build_key(p) < _geo_build_key(s) ? -2 : n >= GEO_REC_CHUNK ? p
+    : _geo_build_lead_in(s, get(geo_bnode, p).nxt, n + 1)
 )
-fn _geo_build_walk(s, p, acc): (p == s ? acc : _geo_build_step(s, get(geo_bnode, p), acc))
-fn _geo_build_step(s, n, acc): (_geo_build_walk(s, n.nxt, [...acc, {sid:n.sid, x:n.x, y:n.y}]))
+-- the starts of s's ring from p (acc: those before p); a chunk {p, acc} collects at most GEO_REC_CHUNK of them
+fn _geo_build_walk(s, p, acc): (p == s ? acc : _geo_build_walk_k(s, _geo_build_chunk(s, p, [], 0), acc))
+fn _geo_build_walk_k(s, c, acc): (_geo_build_walk(s, c.p, [...acc, ...c.acc]))
+fn _geo_build_chunk(s, p, acc, n): (p == s or n >= GEO_REC_CHUNK ? {p, acc} : _geo_build_step(s, get(geo_bnode, p), acc, n))
+fn _geo_build_step(s, n, acc, k): (_geo_build_chunk(s, n.nxt, [...acc, {sid:n.sid, x:n.x, y:n.y}], k + 1))
 
+-- from geo_bnode -> {g} for every g whose successor graph is not a permutation (a segment with two predecessors)
+op geo_build_degenerate: (
+  from geo_bnode
+  | aggregate n:=count() by nxt
+  | where n > 1
+  | join (from geo_bnode | values {sid, g}) as {C, N} on C.nxt = N.sid
+  | values {g:N.g}
+  | distinct this
+)
+
+-- from geo_bnode -> the rings of the other g's that the walk can build {g, lab, a2, ring, sids}, and an error row
+-- {lead_error} for each walk that returned an error (none expected: the script stops on it)
 op geo_build_rings_rec: (
   from geo_bnode
-  | where _geo_build_lead(sid, nxt)
-  | values {g, pts:_geo_build_walk(sid, nxt, [{sid, x, y}])}
-  | values {g, pts, i:(unnest pts | count {sid, i} | sort sid | head 1 | values i - 1)}
-  | values {g, pts:[...pts[i:], ...pts[:i]]}
-  | values {g, lab:pts[0].sid, ax:pts[0].x, ay:pts[0].y, pts:[unnest pts | values [x, y]]}
-  | values {g, lab, pts, a2:(unnest e:=[...pts[1:], pts[0]] with ax, ay, pts
-      | count {e, ax, ay, pts, i}
-      | values ((pts[i - 1][0] - ax) * (e[1] - ay) - (e[0] - ax) * (pts[i - 1][1] - ay))::float64
-      | aggregate a:=sum(this) | values a)}
-  | values {g, lab, a2, ring:[...pts, pts[0]]}
+  | left join (geo_build_degenerate | values {g, deg:true}) as {N, D} on N.g = D.g
+  | where not coalesce(D?.deg, false)
+  | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:N.nxt}
+  | values {...this, ld:_geo_build_lead(sid, nxt)}
+  | fork
+    ( where is_error(ld) | values error({lead_error:sid}) )
+    ( where not is_error(ld) and ld
+      | values {g, pts:_geo_build_walk(sid, nxt, [{sid, x, y}])}
+      | values {g, pts, i:(unnest pts | count {sid, i} | sort sid | head 1 | values i - 1)}
+      | values {g, pts:[...pts[i:], ...pts[:i]]}
+      | values {g, lab:pts[0].sid, ax:pts[0].x, ay:pts[0].y, sids:[unnest pts | values sid], pts:[unnest pts | values [x, y]]}
+      | values {g, lab, sids, pts, a2:(unnest e:=[...pts[1:], pts[0]] with ax, ay, pts
+          | count {e, ax, ay, pts, i}
+          | values ((pts[i - 1][0] - ax) * (e[1] - ay) - (e[0] - ax) * (pts[i - 1][1] - ay))::float64
+          | aggregate a:=sum(this) | values a)}
+      | values {g, lab, a2, ring:[...pts, pts[0]], sids} )
 )

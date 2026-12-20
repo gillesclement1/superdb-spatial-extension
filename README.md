@@ -72,7 +72,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-valid.spq` | OGC validity (`ST_IsValid`, with the reason), simplicity | `geo-rel.spq` |
 | `geo-simplify.spq` | Douglas-Peucker by rounds; polygon layers whose shared boundaries are simplified once, with local repair | `geo.spq`, `geo-rel.spq` (polygons) |
 | `geo-build.spq` | Polygons from oriented segments: rings by pointer doubling, holes given to their shell | `geo.spq`, `geo-rel.spq` |
-| `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query (needs a SuperDB build with `get()`) | `geo-build.spq` |
+| `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query with `get()` (`GEO_RECURSIVE=1`): walks in chunks of 2 000 steps under SuperDB's recursion limit; degenerate groups fall back to the rounds | `geo-build.spq` |
 | `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-build.spq` |
 | `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
 | `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo.spq`, `geo-rel.spq` |

@@ -13,7 +13,8 @@
 # shell of their g that holds a point of them (geo_locate).
 # SuperDB binary: $SUPER, else super on the PATH (any build).  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there.  GEO_RECURSIVE=1 builds the rings in one recursive query
-# (lib/geo-build-rec.spq) instead of the rounds: needs a SuperDB build with get() (#7816).
+# (lib/geo-build-rec.spq) instead of the rounds: needs a SuperDB build with get() (#7816).  The g's whose rings are
+# degenerate (a segment with two predecessors) still go to the rounds, so that the output is the same.
 set -eu
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$(dirname "$0")/../lib" && pwd)}
@@ -57,18 +58,46 @@ tour() {  # OP: rounds until no change, the table replaced each time
   done
   echo "$i"
 }
+rounds() {  # steps 2-4 by pointer doubling, on the rings of geo_bnode -> geo_brings (appended)
+  r1=$(tour geo_build_lab_round)
+  "$S" db -attach "$L" $IB -o "$T/n.bsup" -c "geo_build_cut" < /dev/null
+  "$S" db -attach "$L" drop -q -f geo_bnode > /dev/null; "$S" db -attach "$L" create -q -orderby sid geo_bnode
+  "$S" db -attach "$L" load -q -use geo_bnode "$T/n.bsup"
+  r2=$(tour geo_build_rank_round)
+  q "geo_build_rings | load geo_brings"
+}
+r1=0 r2=0
 if [ -n "${GEO_RECURSIVE:-}" ]; then
-  # steps 2-4 in one recursive query (lib/geo-build-rec.spq: needs a SuperDB build with get())
-  q "geo_build_rings_rec | load geo_brings" -I "$P/geo-build-rec.spq"
-  r1=0 r2=0
+  # steps 2-4 in one recursive query (lib/geo-build-rec.spq: needs a SuperDB build with get()) for the rings it can
+  # build: every ring of a g whose successor graph is degenerate (a segment with two predecessors) is left to the
+  # rounds below
+  "$S" db -attach "$L" $IB -I "$P/geo-build-rec.spq" -o "$T/rec.bsup" -c "geo_build_rings_rec" < /dev/null
+  e=$("$S" -f line -c "values is_error(this) ? true : is_error(ring) or is_error(a2) or is_error(sids)
+    | where this | aggregate count()" "$T/rec.bsup")
+  [ -z "$e" ] || [ "$e" = 0 ] || { echo "geo-build: $e walks failed in the recursive query (no output)" >&2; exit 1; }
+  "$S" db -attach "$L" create -q -orderby sid geo_bcov
+  if [ -s "$T/rec.bsup" ]; then
+    "$S" -o "$T/rr.bsup" -c "values {g, lab, a2, ring}" "$T/rec.bsup"
+    "$S" db -attach "$L" load -q -use geo_brings "$T/rr.bsup"
+    "$S" -o "$T/cov.bsup" -c "unnest sids | values {sid:this}" "$T/rec.bsup"
+    "$S" db -attach "$L" load -q -use geo_bcov "$T/cov.bsup"
+  fi
+  "$S" db -attach "$L" -o "$T/n.bsup" -c "from geo_bnode
+    | left join (from geo_bcov | values {sid, c:true}) as {N, C} on N.sid = C.sid
+    | where not coalesce(C?.c, false) | values N" < /dev/null
+  nr=$("$S" -f line -c "aggregate count()" "$T/n.bsup")
+  if [ -n "$nr" ] && [ "$nr" != 0 ]; then
+    echo "geo-build: $nr segments of degenerate groups (a segment with two predecessors) left to the rounds" >&2
+    "$S" db -attach "$L" drop -q -f geo_bnode > /dev/null; "$S" db -attach "$L" create -q -orderby sid geo_bnode
+    "$S" db -attach "$L" load -q -use geo_bnode "$T/n.bsup"
+    rounds
+  fi
 else
-r1=$(tour geo_build_lab_round)
-"$S" db -attach "$L" $IB -o "$T/n.bsup" -c "geo_build_cut" < /dev/null
-"$S" db -attach "$L" drop -q -f geo_bnode > /dev/null; "$S" db -attach "$L" create -q -orderby sid geo_bnode
-"$S" db -attach "$L" load -q -use geo_bnode "$T/n.bsup"
-r2=$(tour geo_build_rank_round)
-q "geo_build_rings | load geo_brings"
+  rounds
 fi
+# every segment in exactly one ring: never lose a ring without a word
+k=$("$S" db -attach "$L" -f line -c "from geo_brings | aggregate sum(len(ring) - 1)")
+[ "$k" = "$m" ] || { echo "geo-build: ${k:-0} segments in the rings, $m expected" >&2; exit 1; }
 # holes: a point of each (the middle of its first edge) located in the shells
 "$S" db -attach "$L" -o "$T/shells.bsup" -c "from geo_brings | where a2 > 0.0
   | values {lab, r:[unnest ring | values [this[0]::float64 / 1e7, this[1]::float64 / 1e7]]}

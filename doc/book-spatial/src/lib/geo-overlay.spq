@@ -8,11 +8,15 @@
 -- a grid point), and every segment that goes through a hot pixel is bent through its centre.  After that, two
 -- segments meet only at shared ends, or coincide.
 --
--- Then each distinct snapped segment is classified by its sides: for every polygon X near it, r = X on its right
--- (the midpoint moved by an infinitely small step to the right, _geo_plocate's perturbation) and l = r + net, net =
--- X's pieces along the segment (+1 same direction, -1 reverse: a spike of no width, which rounding makes of the
--- slivers left by clipping, gives 0).  A segment is on the boundary of a result when the result differs on its two
--- sides; it goes in the direction that leaves the result on its left, and geo_build_* turns the segments into rings.
+-- Then each distinct snapped segment is classified by its sides: for every polygon X near it, r = the winding number
+-- of X on its right (the midpoint moved by an infinitely small step to the right, _geo_plocate's perturbation) and
+-- l = r + net, net = X's pieces along the segment (+1 same direction, -1 reverse: a spike of no width, which rounding
+-- makes of the slivers left by clipping, gives 0); X is there when its number is > 0.  A segment is on the boundary of
+-- a result when the result differs on its two sides; it goes in the direction that leaves the result on its left,
+-- and geo_build_* turns the segments into rings.  Winding numbers, not parity: l = r + net holds on every input, so
+-- each face has one value and the boundary is always closed (with parity, a polygon whose rings cross or overlap,
+-- such as a hole outside its shell, gave faces two values and an open boundary).  For a valid
+-- polygon both are 0 or 1.
 --
 -- The steps are queries on tables of a lake (like geo_prepare): scripts/geo-overlay.sh runs them, then
 -- scripts/geo-build.sh for the rings.  Pairs come from the cells of geo-rel.spq (never a cross join).
@@ -140,7 +144,8 @@ op geo_overlay_net: (
 op geo_overlay_edges: ( from geo_opiece | values {layer:l, fid:f, x1, y1, x2, y2} )
 
 -- from geo_odseg, geo_boxes, geo_bands -> {did, l, f, r} for every polygon f of layer L whose box holds the
--- segment's midpoint: r 1 when f is on the segment's right -> load geo_oside (for each layer)
+-- segment's midpoint: r the winding number of f on the segment's right (1 inside a valid polygon, 0 outside) -> load
+-- geo_oside (for each layer)
 op geo_overlay_sides L: (
   from geo_odseg
   | values {did, X:ax + bx, Y:ay + by, x:(ax + bx) / 2, y:(ay + by) / 2, s:ay != by ? (by > ay ? 1 : -1) : -1}
@@ -152,13 +157,32 @@ op geo_overlay_sides L: (
   | distinct this
   | fork
     ( values {did:pid, f:fid} )
-    ( _geo_plocate L | where d == 1 | values {did:pid, f:fid, r:1} )
-  | aggregate r:=max(coalesce(r, 0)) by did, f
+    ( _geo_owind L | where w != 0 | values {did:pid, f:fid, r:w} )
+  | aggregate r:=sum(coalesce(r, 0)) by did, f
   | values {did, l:L, f, r}
 )
 
--- from geo_oside, geo_onet, geo_odseg -> {did, l, f, r, g, ax, ay, bx, by}: r f on the right, g f on the left
--- -> load geo_oclass
+-- points {pid, fid, g, X, Y, s} as for _geo_plocate -> {pid, fid, g, w}: the winding number of polygon fid of layer L
+-- (its pieces in geo_bands) around the moved point.  The same crossings as _geo_plocate, each counted +1 when the
+-- edge goes up and -1 when it goes down, in place of their parity: for a valid polygon w is 0 or 1, the same thing.
+-- Only the winding number is consistent with the net counts on every input (the left side's number is exactly the
+-- right side's plus net): with parity, a polygon whose rings cross or overlap (a hole outside its shell, a ring
+-- folded by snapping) gave r 0 and net -1 on one edge, and the boundary built from the classes was open.
+op _geo_owind L: (
+  unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y, s
+  | values {pid, fid, g, X, Y, s, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
+  | join (from geo_bands | where layer == L) as {P, E} on P.key = E.key
+  | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, s:P.s, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | where Y >= 2 * least(y1, y2) and Y <= 2 * greatest(y1, y2) and X <= 2 * greatest(x1, x2) and y1 != y2
+  | values {pid, fid, g, up:y2 > y1,
+            cy:s > 0 ? (2 * y1 > Y) != (2 * y2 > Y) : (2 * y1 >= Y) != (2 * y2 >= Y),
+            det:(x2 - x1) * (Y - 2 * y1) - (y2 - y1) * (X - 2 * x1), sw:-s * _geo_sgn(y2 - y1)}
+  | where cy and ((det != 0 ? det > 0 : sw > 0) == up)
+  | aggregate w:=sum(up ? 1 : -1) by pid, fid, g
+)
+
+-- from geo_oside, geo_onet, geo_odseg -> {did, l, f, r, g, ax, ay, bx, by}: r, g the winding numbers of f on the
+-- right and on the left -> load geo_oclass
 op geo_overlay_classify: (
   from geo_oside
   | left join (from geo_onet) as {C, N} on C.did = N.did and C.l = N.l and C.f = N.f

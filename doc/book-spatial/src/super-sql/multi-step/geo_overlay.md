@@ -35,9 +35,15 @@ square around a grid point.  Every segment that goes through a hot pixel is bent
 segments meet only at shared ends, or coincide exactly.
 
 **Classification by sides.**  For each distinct snapped segment and each polygon X near it:
-- *right*: X is on the segment's right, decided by moving the midpoint an infinitely small step to the right (the
-  symbolic perturbation of [geo_intersection_area](../operators/geo_intersection_area.md));
+- *right*: the winding number of X on the segment's right, found by moving the midpoint an infinitely small step to
+  the right (the symbolic perturbation of [geo_intersection_area](../operators/geo_intersection_area.md)) and
+  counting X's edges that cross the ray from there, +1 going up and −1 going down;
 - *left*: right plus the net count of X's own pieces along the segment (+1 in the same direction, −1 reversed).
+
+X is there when its number is above 0: for a valid polygon the numbers are 0 and 1.  Winding numbers and not the
+parity of the crossings, because only they make *left = right + net* true on every input: each face then has one
+value, and the boundary of the result is always closed, even for a polygon whose rings cross or overlap (with parity,
+a hole outside its shell made an open boundary).
 
 A spike of no width, which rounding makes of the slivers that clipping leaves behind, gives two opposite pieces: a
 net count of 0, the same on both sides, and the spike disappears.  A segment is on the boundary of a result when the
@@ -136,4 +142,26 @@ super -s -c "unnest geometry.coordinates | values len(this[0]) - 1" ~/x.bsup
 ```mdtest-output
 10
 5
+```
+
+---
+
+An invalid input: polygon 2 has a hole (the triangle of polygon 1) outside its shell.  The winding number of polygon
+2 inside the triangle is −1, so the triangle is not part of it, as in GEOS, and the symmetric difference with a large
+square comes out closed: the square with two holes, and the triangle, left by the hole of polygon 1:
+
+```mdtest-input h.json
+{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[0,0],[0.004,0],[0.004,0.004],[0,0.004],[0,0]],[[0.001,0.001],[0.002,0.003],[0.003,0.001],[0.001,0.001]]]}}
+{"fid":2,"geometry":{"type":"Polygon","coordinates":[[[0.005,0],[0.006,0],[0.006,0.001],[0.005,0.001],[0.005,0]],[[0.001,0.001],[0.002,0.003],[0.003,0.001],[0.001,0.001]]]}}
+```
+```mdtest-input k.json
+{"fid":9,"geometry":{"type":"Polygon","coordinates":[[[-0.001,-0.001],[0.007,-0.001],[0.007,0.005],[-0.001,0.005],[-0.001,-0.001]]]}}
+```
+```mdtest-command dir=lib
+sh ../scripts/geo-overlay.sh symdifference ~/h.json ~/k.json ~/hk.bsup 2> /dev/null
+super -s -c "unnest geometry.coordinates | values [unnest this | values len(this) - 1]" ~/hk.bsup
+```
+```mdtest-output
+[4,4,4]
+[3]
 ```

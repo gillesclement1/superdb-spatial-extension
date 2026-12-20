@@ -48,7 +48,16 @@ Following a ring point by point would be a loop; here each step is a query over 
 | holes to shells | `geo_prepare_locate`, `geo_locate` | `geo_bholes` |
 | polygons | `geo_build_polygons` | (output) |
 
-A segment with no successor means an open boundary: an error in the segments, reported, not a gap to hide.
+A segment with no successor means an open boundary: an error in the segments, reported, not a gap to hide.  The
+script also checks that every segment ends up in exactly one ring, and stops otherwise.
+
+With `GEO_RECURSIVE=1` (a SuperDB build with `get()`), steps 2–4 are one recursive query instead
+(`geo-build-rec.spq`): each segment walks its ring until it meets a smaller key or comes back to itself (the leader),
+and each leader walks its ring once more to collect its points.  SuperDB stops a recursion at 10 000 calls of a
+function, so the walks go by chunks of 2 000 steps, an outer call per chunk: rings of up to 20 million segments.  A
+`g` whose successor graph is degenerate (a segment with two predecessors: rings that touch the wrong way, or a
+boundary that is not a set of cycles) has no well-defined rings; the script gives its segments to the rounds, so that
+both variants give the same output.
 
 Regions dissolved from the boundaries of their member polygons come out valid, with the areas of the reference to
 1e-12.
