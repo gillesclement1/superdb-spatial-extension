@@ -13,6 +13,8 @@
 --      the one that turns most to the left, so that each ring keeps its own interior (minimal rings);
 --   2. label: lab := min(lab, lab of the successor), succ := succ of the successor, until nothing changes: every
 --      segment then knows the smallest sid of its ring;
+--   2b. pinches: a ring that passes a vertex more than once (a hole touching its shell at a point) is cut there
+--      into simple rings, by taking the rightmost turn among its own segments, and those rings are labelled again;
 --   3. rank: the ring is cut before its label segment, and the distance to the cut is summed by pointer jumping;
 --   4. rings: the starts in rank order, closed; the signed area (shoelace from the label's start, exact in int64
 --      then summed in float64) tells shells (positive, counterclockwise) from holes;
@@ -71,6 +73,41 @@ op geo_build_lab_round: (
   from geo_bnode
   | join (from geo_bnode | values {sid, lab, p}) as {N, M} on N.p = M.sid
   | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:N.nxt, lab:least(N.lab, M.lab), p:M.p, d:1, ch:M.lab < N.lab}
+)
+
+-- 2b. pinches: the leftmost successor follows the faces, so where a ring passes the same vertex more than once (a
+--     hole that touches its shell or another hole at one point, a shell that touches itself) it comes out as one
+--     self-touching ring, which is not a valid OGC ring.  Once the labels are known, at each vertex that a ring passes
+--     k > 1 times, each of its k incoming segments takes instead, among the ring's own k outgoing segments there, the
+--     one that turns most to the right: the ring is cut there into k rings (a shell and its holes, or holes), as GEOS
+--     gives them.  Rings that only touch other rings are left as they are (two shells that touch at a point stay two
+--     polygons).  A vertex where the new successors would not be one-to-one is left as it is.
+--     geo_bnode (labelled) -> the nodes {sid, g, x, y, nxt (new), lab:sid, p:nxt, d:1, old (old label), ch (changed)},
+--     to be labelled again when some ch
+op _geo_build_edges: (
+  from geo_bnode
+  | join (from geo_bseg | values {sid, x2, y2}) as {N, S} on N.sid = S.sid
+  | values {sid:N.sid, g:N.g, lab:N.lab, x:N.x, y:N.y, nxt:N.nxt, x2:S.x2, y2:S.y2}
+)
+op _geo_build_split_nxt: (
+  _geo_build_edges
+  | values {k:{g, lab, x:x2, y:y2}, sid, dx:x2 - x, dy:y2 - y}
+  | join (_geo_build_edges | values {k:{g, lab, x, y}, sid, dx:x2 - x, dy:y2 - y}) as {A, B} on A.k = B.k
+  | values {k:A.k, sid:A.sid, nxt:B.sid, t:atan2((A.dx * B.dy - A.dy * B.dx)::float64, (A.dx * B.dx + A.dy * B.dy)::float64)}
+  | aggregate n:=count(), best:=min(t), cand:=collect({t, nxt}) by k, sid
+  | where n > 1
+  | unnest c:=cand with k, sid, best
+  | where c.t == best
+  | aggregate nxt:=min(c.nxt) by k, sid
+  | aggregate rs:=collect({sid, nxt}) by k
+  | where (unnest rs | values nxt | distinct this | aggregate count()) == len(rs)
+  | unnest rs
+)
+op geo_build_split: (
+  from geo_bnode
+  | left join (_geo_build_split_nxt) as {N, R} on N.sid = R.sid
+  | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:coalesce(R?.nxt, N.nxt), old:N.lab, ch:coalesce(R?.nxt, N.nxt) != N.nxt}
+  | values {sid, g, x, y, nxt, lab:sid, p:nxt, d:1, old, ch}
 )
 
 -- 3a. cut each ring before its label: p := nxt, except for the segment whose successor is the label (p := -1)

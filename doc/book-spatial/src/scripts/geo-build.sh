@@ -43,53 +43,102 @@ q "geo_build_succ | load geo_bnode"
 n=$("$S" db -attach "$L" -f line -c "from geo_bseg | values sid | join (from geo_bnode | values sid) as {A, B} on A = B | aggregate count()")
 m=$("$S" db -attach "$L" -f line -c "from geo_bseg | aggregate count()")
 [ "$n" = "$m" ] || { echo "geo-build: $((m - n)) segments without a successor (open boundary)" >&2; exit 1; }
+setnodes() {  # FILE: geo_bnode replaced by the nodes of FILE
+  "$S" -o "$T/n2.bsup" -c "values {sid, g, x, y, nxt, lab, p, d}" "$1"
+  "$S" db -attach "$L" drop -q -f geo_bnode > /dev/null
+  "$S" db -attach "$L" create -q -orderby sid geo_bnode
+  "$S" db -attach "$L" load -q -use geo_bnode "$T/n2.bsup"
+}
 tour() {  # OP: rounds until no change, the table replaced each time
   i=0
   while :; do
     i=$((i + 1))
     "$S" db -attach "$L" $IB -o "$T/n.bsup" -c "$1" < /dev/null
     c=$("$S" -f line -c "where ch | aggregate count()" "$T/n.bsup")
-    "$S" -o "$T/n2.bsup" -c "values {sid, g, x, y, nxt, lab, p, d}" "$T/n.bsup"
-    "$S" db -attach "$L" drop -q -f geo_bnode > /dev/null
-    "$S" db -attach "$L" create -q -orderby sid geo_bnode
-    "$S" db -attach "$L" load -q -use geo_bnode "$T/n2.bsup"
+    setnodes "$T/n.bsup"
     [ -n "$c" ] && [ "$c" != 0 ] || break
     [ $i -lt 64 ] || { echo "geo-build: $1 does not converge" >&2; exit 1; }
   done
   echo "$i"
 }
+split() {  # geo_bnode labelled -> $T/sp.bsup (geo_build_split) and $T/aff.bsup (the labels of the rings cut);
+           # prints the number of segments whose successor changed
+  "$S" db -attach "$L" $IB -o "$T/sp.bsup" -c "geo_build_split" < /dev/null
+  "$S" -o "$T/aff.bsup" -c "where ch | values {lab:old} | distinct this" "$T/sp.bsup"
+  c=$("$S" -f line -c "aggregate count()" "$T/aff.bsup")
+  [ -z "$c" ] || [ "$c" = 0 ] || c=$("$S" -f line -c "where ch | aggregate count()" "$T/sp.bsup")
+  echo "${c:-0}"
+}
+ns=0  # segments whose successor changed at a pinch (geo_build_split)
 rounds() {  # steps 2-4 by pointer doubling, on the rings of geo_bnode -> geo_brings (appended)
   r1=$(tour geo_build_lab_round)
+  # rings that pass a vertex more than once are cut there, then labelled again (once is enough; at most 4 times)
+  j=0
+  while c=$(split) && [ "$c" != 0 ]; do
+    j=$((j + 1)); [ $j -le 4 ] || { echo "geo-build: geo_build_split does not converge" >&2; exit 1; }
+    ns=$((ns + c))
+    # only the rings cut are labelled again: the others keep their label (p := nxt, in the same ring)
+    "$S" -o "$T/n.bsup" -c "from '$T/sp.bsup'
+      | left join (from '$T/aff.bsup' | values {lab, a:true}) as {N, A} on N.old = A.lab
+      | values {...N, lab:coalesce(A?.a, false) ? N.sid : N.old}" < /dev/null
+    setnodes "$T/n.bsup"
+    r1=$((r1 + $(tour geo_build_lab_round)))
+  done
   "$S" db -attach "$L" $IB -o "$T/n.bsup" -c "geo_build_cut" < /dev/null
-  "$S" db -attach "$L" drop -q -f geo_bnode > /dev/null; "$S" db -attach "$L" create -q -orderby sid geo_bnode
-  "$S" db -attach "$L" load -q -use geo_bnode "$T/n.bsup"
+  setnodes "$T/n.bsup"
   r2=$(tour geo_build_rank_round)
   q "geo_build_rings | load geo_brings"
+}
+rec() {  # geo_bnode -> $T/rec.bsup (geo_build_rings_rec), stops on a failed walk
+  "$S" db -attach "$L" $IB -I "$P/geo-build-rec.spq" -o "$T/rec.bsup" -c "geo_build_rings_rec" < /dev/null
+  e=$("$S" -f line -c "values is_error(this) ? true : is_error(ring) or is_error(a2) or is_error(sids)
+    | where this | aggregate count()" "$T/rec.bsup")
+  [ -z "$e" ] || [ "$e" = 0 ] || { echo "geo-build: $e walks failed in the recursive query (no output)" >&2; exit 1; }
 }
 r1=0 r2=0
 if [ -n "${GEO_RECURSIVE:-}" ]; then
   # steps 2-4 in one recursive query (lib/geo-build-rec.spq: needs a SuperDB build with get()) for the rings it can
   # build: every ring of a g whose successor graph is degenerate (a segment with two predecessors) is left to the
   # rounds below
-  "$S" db -attach "$L" $IB -I "$P/geo-build-rec.spq" -o "$T/rec.bsup" -c "geo_build_rings_rec" < /dev/null
-  e=$("$S" -f line -c "values is_error(this) ? true : is_error(ring) or is_error(a2) or is_error(sids)
-    | where this | aggregate count()" "$T/rec.bsup")
-  [ -z "$e" ] || [ "$e" = 0 ] || { echo "geo-build: $e walks failed in the recursive query (no output)" >&2; exit 1; }
+  "$S" db -attach "$L" -o "$T/all.bsup" -c "from geo_bnode" < /dev/null
+  rec
+  # rings that pass a vertex more than once: their segments get the labels of the walk, geo_build_split cuts them,
+  # and the walk runs again on the segments of those rings only (the other rings are kept as they are)
+  j=0 RK=
+  while [ -s "$T/rec.bsup" ]; do
+    "$S" -o "$T/lab.bsup" -c "unnest s:=sids with lab | values {sid:s, lab}" "$T/rec.bsup"
+    "$S" -o "$T/n.bsup" -c "from '$T/all.bsup'
+      | join (from '$T/lab.bsup') as {N, B} on N.sid = B.sid | values {...N, lab:B.lab}" < /dev/null
+    setnodes "$T/n.bsup"
+    c=$(split)
+    j=$((j + 1)); cp "$T/rec.bsup" "$T/rk$j.bsup"
+    [ "$c" != 0 ] || { RK="$RK $T/rk$j.bsup"; break; }
+    [ $j -le 4 ] || { echo "geo-build: geo_build_split does not converge" >&2; exit 1; }
+    ns=$((ns + c))
+    "$S" -o "$T/rk$j.bsup" -c "from '$T/rec.bsup'
+      | left join (from '$T/aff.bsup' | values {lab, a:true}) as {R, A} on R.lab = A.lab
+      | where not coalesce(A?.a, false) | values R" < /dev/null
+    RK="$RK $T/rk$j.bsup"
+    "$S" -o "$T/n.bsup" -c "from '$T/sp.bsup'
+      | join (from '$T/aff.bsup') as {N, A} on N.old = A.lab | values N" < /dev/null
+    setnodes "$T/n.bsup"
+    rec
+  done
   "$S" db -attach "$L" create -q -orderby sid geo_bcov
-  if [ -s "$T/rec.bsup" ]; then
-    "$S" -o "$T/rr.bsup" -c "values {g, lab, a2, ring}" "$T/rec.bsup"
+  if [ -n "$RK" ]; then
+    "$S" -o "$T/rr.bsup" -c "values {g, lab, a2, ring}" $RK
     "$S" db -attach "$L" load -q -use geo_brings "$T/rr.bsup"
-    "$S" -o "$T/cov.bsup" -c "unnest sids | values {sid:this}" "$T/rec.bsup"
+    "$S" -o "$T/cov.bsup" -c "unnest sids | values {sid:this}" $RK
     "$S" db -attach "$L" load -q -use geo_bcov "$T/cov.bsup"
   fi
+  setnodes "$T/all.bsup"
   "$S" db -attach "$L" -o "$T/n.bsup" -c "from geo_bnode
     | left join (from geo_bcov | values {sid, c:true}) as {N, C} on N.sid = C.sid
     | where not coalesce(C?.c, false) | values N" < /dev/null
   nr=$("$S" -f line -c "aggregate count()" "$T/n.bsup")
   if [ -n "$nr" ] && [ "$nr" != 0 ]; then
     echo "geo-build: $nr segments of degenerate groups (a segment with two predecessors) left to the rounds" >&2
-    "$S" db -attach "$L" drop -q -f geo_bnode > /dev/null; "$S" db -attach "$L" create -q -orderby sid geo_bnode
-    "$S" db -attach "$L" load -q -use geo_bnode "$T/n.bsup"
+    setnodes "$T/n.bsup"
     rounds
   fi
 else
@@ -125,4 +174,4 @@ if [ -n "$nh" ] && [ "$nh" != 0 ]; then
   "$S" db -attach "$L" load -q -use geo_bholes "$T/holes.bsup"
 fi
 "$S" db -attach "$L" $I -o "$2" -c "geo_build_polygons" < /dev/null
-echo "geo-build: $m segments, $r1 label rounds, $r2 rank rounds" >&2
+echo "geo-build: $m segments, $r1 label rounds, $r2 rank rounds, $ns successors changed at pinches" >&2

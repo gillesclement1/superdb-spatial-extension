@@ -6,6 +6,8 @@
 -- leader then walks its ring once more, collecting the starts, and the ring is turned to begin at its smallest
 -- sid, its label: same output as geo_build_rings, {g, lab, ring (int64 points, closed, from the label's start),
 -- a2}, plus sids (the ring's segments, for scripts/geo-build.sh).
+-- Rings that pass a vertex more than once are cut afterwards by geo_build_split (geo-build.spq, step 2b) on the
+-- walk's labels, and scripts/geo-build.sh walks their segments again: the same rings as the rounds.
 --
 -- SuperDB's stack depth is 10 000 calls of a function, and a call past it returns an error value (which a where
 -- would drop without a word: a single walk lost every ring of 10 000 segments or more).  So the walks go by

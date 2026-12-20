@@ -33,9 +33,14 @@ Following a ring point by point would be a loop; here each step is a query over 
 2. **label**: every segment takes the smallest label of its successor and jumps to the successor's successor
    (*pointer doubling*), until nothing changes: each segment then knows the smallest id of its ring, after about
    log₂ of the ring's length rounds (20 for a million segments);
-3. **rank**: each ring is cut before its label, and the distance to the cut is summed by the same jumps;
-4. **rings**: the points in rank order; the signed area (exact in integers) tells shells from holes;
-5. **holes**: each hole goes to the smallest shell of the same `g` that holds one of its points
+3. **pinches**: turning left follows the faces, so a hole that touches its shell (or another hole) at one vertex
+   comes out as one ring that touches itself, which is not a valid ring.  Where a ring passes the same vertex k > 1
+   times, each of its k incoming segments there takes instead the ring's own outgoing segment that turns most to the
+   right: the ring is cut into k rings (a shell and a hole, or two holes), as GEOS gives them, and those rings are
+   labelled again.  Rings that touch other rings are left alone: two shells that meet at a vertex stay two polygons;
+4. **rank**: each ring is cut before its label, and the distance to the cut is summed by the same jumps;
+5. **rings**: the points in rank order; the signed area (exact in integers) tells shells from holes;
+6. **holes**: each hole goes to the smallest shell of the same `g` that holds one of its points
    ([geo_locate](../operators/geo_locate.md)).
 
 | Step | Operator | Table |
@@ -43,6 +48,7 @@ Following a ring point by point would be a loop; here each step is a query over 
 | segments, ids | `geo_build_cancel` (with `-dissolve`), `geo_build_segments` (with `-polygons`) | `geo_bseg` |
 | successor | `geo_build_succ` | `geo_bnode` |
 | one round of labels, until no change | `geo_build_lab_round` | `geo_bnode`, replaced |
+| rings cut at their pinches, labelled again | `geo_build_split`, `geo_build_lab_round` | `geo_bnode`, replaced |
 | cut, then one round of ranks, until no change | `geo_build_cut`, `geo_build_rank_round` | `geo_bnode`, replaced |
 | rings | `geo_build_rings` | `geo_brings` |
 | holes to shells | `geo_prepare_locate`, `geo_locate` | `geo_bholes` |
@@ -51,9 +57,10 @@ Following a ring point by point would be a loop; here each step is a query over 
 A segment with no successor means an open boundary: an error in the segments, reported, not a gap to hide.  The
 script also checks that every segment ends up in exactly one ring, and stops otherwise.
 
-With `GEO_RECURSIVE=1` (a SuperDB build with `get()`), steps 2–4 are one recursive query instead
+With `GEO_RECURSIVE=1` (a SuperDB build with `get()`), steps 2, 4 and 5 are one recursive query instead
 (`geo-build-rec.spq`): each segment walks its ring until it meets a smaller key or comes back to itself (the leader),
-and each leader walks its ring once more to collect its points.  SuperDB stops a recursion at 10 000 calls of a
+and each leader walks its ring once more to collect its points.  Rings that pass a vertex more than once are cut by
+the same `geo_build_split`, and only their segments are walked again.  SuperDB stops a recursion at 10 000 calls of a
 function, so the walks go by chunks of 2 000 steps, an outer call per chunk: rings of up to 20 million segments.  A
 `g` whose successor graph is degenerate (a segment with two predecessors: rings that touch the wrong way, or a
 boundary that is not a set of cycles) has no well-defined rings; the script gives its segments to the rounds, so that
@@ -114,4 +121,26 @@ super -s -c "values {polygons:len(geometry.coordinates), rings:len(geometry.coor
 ```
 ```mdtest-output
 {polygons:1,rings:2}
+```
+
+---
+
+A hole that touches its shell at one vertex, and two holes that touch each other: each hole is a ring of its own, as
+GEOS gives them (one ring that touched itself would not be valid).  Two squares that meet at a corner stay two
+polygons:
+
+```mdtest-input t.json
+{"g":"hole-touches-shell","geometry":{"type":"Polygon","coordinates":[[[0,0],[0.002,0],[0.004,0],[0.004,0.004],[0,0.004],[0,0]],[[0.002,0],[0.001,0.002],[0.003,0.002],[0.002,0]]]}}
+{"g":"holes-touch","geometry":{"type":"Polygon","coordinates":[[[0,0],[0.004,0],[0.004,0.004],[0,0.004],[0,0]],[[0.002,0.002],[0.001,0.001],[0.001,0.003],[0.002,0.002]],[[0.002,0.002],[0.003,0.003],[0.003,0.001],[0.002,0.002]]]}}
+{"g":"shells-touch","geometry":{"type":"MultiPolygon","coordinates":[[[[0,0],[0.002,0],[0.002,0.002],[0,0.002],[0,0]]],[[[0.002,0.002],[0.004,0.002],[0.004,0.004],[0.002,0.004],[0.002,0.002]]]]}}
+```
+
+```mdtest-command dir=lib
+sh ../scripts/geo-build.sh -polygons ~/t.json ~/t.bsup 2> /dev/null
+super -s -c "sort g | values {g, rings:[unnest geometry.coordinates | values len(this)]}" ~/t.bsup
+```
+```mdtest-output
+{g:"hole-touches-shell",rings:[2]}
+{g:"holes-touch",rings:[3]}
+{g:"shells-touch",rings:[1,1]}
 ```
