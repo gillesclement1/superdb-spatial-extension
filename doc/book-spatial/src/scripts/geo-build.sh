@@ -37,6 +37,13 @@ case $M in
 esac
 # sids in a fixed order, so that every ring starts at the same point from run to run
 "$S" -o "$T/sid.bsup" -c "sort g, x1, y1, x2, y2 | count {...this, sid}" "$T/s.bsup"
+# no segment (an empty input, or segments that all cancel out): no polygon, an empty output
+m=$("$S" -f line -c "aggregate count()" "$T/sid.bsup")
+if [ -z "$m" ] || [ "$m" = 0 ]; then
+  "$S" -o "$2" -c "values 1 | where false"
+  echo "geo-build: 0 segments, no polygon" >&2
+  exit 0
+fi
 "$S" db -attach "$L" load -q -use geo_bseg "$T/sid.bsup"
 q "geo_build_succ | load geo_bnode"
 # a segment without successor: the boundary is not closed (an error in the segments, not a gap to hide)

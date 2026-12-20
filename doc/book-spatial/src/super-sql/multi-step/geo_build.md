@@ -144,3 +144,26 @@ super -s -c "sort g | values {g, rings:[unnest geometry.coordinates | values len
 {g:"holes-touch",rings:[3]}
 {g:"shells-touch",rings:[1,1]}
 ```
+
+---
+
+Segments that all cancel out (a square and its reverse, with `-dissolve`), like an empty input, give an empty
+output, not an error:
+
+```mdtest-input c.json
+{"g":"c","x1":0,"y1":0,"x2":20000,"y2":0}
+{"g":"c","x1":20000,"y1":0,"x2":20000,"y2":20000}
+{"g":"c","x1":20000,"y1":20000,"x2":0,"y2":0}
+{"g":"c","x1":20000,"y1":0,"x2":0,"y2":0}
+{"g":"c","x1":20000,"y1":20000,"x2":20000,"y2":0}
+{"g":"c","x1":0,"y1":0,"x2":20000,"y2":20000}
+```
+
+```mdtest-command dir=lib
+sh ../scripts/geo-build.sh -dissolve ~/c.json ~/c.bsup 2> /dev/null && echo "exit 0"
+super -s -c "aggregate rows:=count()" ~/c.bsup
+```
+```mdtest-output
+exit 0
+{rows:0}
+```
