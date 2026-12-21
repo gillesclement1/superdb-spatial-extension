@@ -10,7 +10,7 @@ geocoding of Québec civic addresses against a local copy of the address registe
 geo_address_parse(text string) -> {raw, civic, suffix, unit, street, direction, municipality, postal, fsa}
 geo_address_key(name string) -> string
 geo_geocode                              input {id, address}   output {id, address, muni, seqodo, street, score, how, level, lon, lat, quality, unit, suffix}
-sh scripts/geo-geocode.sh prepare RQA DATABASE
+sh scripts/geo-geocode.sh prepare RQA DATABASE [RQRR]
 sh scripts/geo-geocode.sh DATABASE INPUT OUTPUT
 ```
 
@@ -22,7 +22,9 @@ The base is the **Référentiel québécois des adresses** (RQA) of the ministè
 specific, direction), municipality and position, updated every month, under the CC BY 4.0 licence.  Source to cite:
 « Référentiel québécois des adresses, ministère des Ressources naturelles et des Forêts (MRNF), CC BY 4.0 ».  Its
 GeoPackage is downloaded once a month (about 1 GB) and prepared into a SuperDB database; the addresses are then
-matched on the machine, none is sent to a web service.
+matched on the machine, none is sent to a web service.  Optionally, the **Référentiel québécois du réseau routier**
+(RQRR, same publisher and licence) adds the ranges of numbers of the road segments and the 9,537 streets that have no
+address yet in the RQA (« Référentiel québécois du réseau routier, MRNF, CC BY 4.0 »).
 
 ## geo_address_parse, geo_address_key
 
@@ -63,10 +65,11 @@ Stage 2, matching, from the tables of the base in the database attached:
    of the street (full +0.15, FSA +0.05), and +0.2 when the civic number exists on the street (+0.1 more with the same
    postal code).
 3. **No guess**: other streets within 0.05 of the best give the error value « ambiguous street » with the candidates.
-4. **The point** (`level`): `address`, the point of the address (the same suffix and unit first, then the best
-   positioned: building, front of lot, centre of lot…, given in `quality`); `interpolated`, between the two
-   neighbours of the same parity on the street, or the nearest one; `street`, the middle of the street's addresses
-   when there is no civic number.
+4. **The point** (`level`), in this order: `address`, the point of the address (the same suffix and unit first, then
+   the best positioned: building, front of lot, centre of lot…, given in `quality`); `interpolated`, between the two
+   neighbours of the same parity on the street; `range`, along the segment of the road network whose range of numbers
+   on the side of that parity holds the number (the segments are oriented in the direction of increasing numbers);
+   `interpolated` again, at the nearest neighbour of the same parity; `street`, the middle of the street.
 
 Coordinates as in the RQA: NAD83(CSRS), within a metre of WGS 84.
 
@@ -75,15 +78,18 @@ without accents; with a typing error in the street name; without municipality (p
 without generic.  2,978 within 50 m of their true position, 1 wrong street, 6 ambiguous (several « 2e Avenue » in
 Montréal without postal code), 12 not found (typing errors that glue or cut words).  300 more with a civic number
 that does not exist (the true one + 2): 299 placed, 195 of them interpolated, median 5 m from the neighbouring true
-address, 90 % within 22 m.  About 1.5 s for the 3,000.
+address, 90 % within 22 m.  About 1.5 s for the 3,000.  The streets added from the RQRR rarely carry a range (most
+have none yet): of 14 numbers drawn inside the ranges of such streets, 11 placed by `range` on the right street, 2
+ambiguous, 1 on another street that has the address.
 
 ## geo-geocode.sh
 
 *Multi-step operation*
 
 `prepare` turns the RQA (`RQA.gpkg`, read with GDAL's `ogr2ogr`, or its CSV) into a new SuperDB database: certified
-addresses, streets, the words of their names, municipalities, boroughs and former names, postal codes; about a
-minute and a half for the whole of Québec.  Then the second form geocodes rows `{id, address}`.  Addresses without
+addresses, streets, the words of their names, municipalities, boroughs and former names, postal codes; with the
+RQRR (`RQRR.gpkg`) as fourth argument, the segments and their ranges, and the streets without address; about two
+minutes for the whole of Québec.  Then the second form geocodes rows `{id, address}`.  Addresses without
 any candidate are not in the output.
 
 The example builds a base of five addresses (the columns of the RQA, a few values):

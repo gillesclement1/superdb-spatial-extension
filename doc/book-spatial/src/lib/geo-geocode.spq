@@ -159,6 +159,56 @@ op geo_gc_fsa: (
   | values {fsa, muni, n:count}
 )
 
+-- From the Référentiel québécois du réseau routier (RQRR, MRNF, CC BY 4.0), segments as GeoJSON features (the
+-- direction of a segment is the direction of increasing numbers, the RQRR's rule):
+--   gc_seg   {muni, seqodo, parity, amin, amax, coords}   a side of a segment and its range of numbers (parity P even,
+--                                                         I odd, M mixed; Z: no number, kept for the middle of a street)
+-- and the streets of the RQRR without any address in the RQA, added to gc_street (n: 0).
+fn _gc_side(gsp, gss, gsc): (
+  gss == "g" ? {muni:gsp.code_municipalite_gauche::int64, seqodo:gsp.seqodo_gauche, generic:gsp.generique_odonyme_gauche,
+                particle:gsp.particule_odonyme_gauche, specific:gsp.specifique_odonyme_gauche, direction:gsp.point_cardinal_odonyme_gauche,
+                parity:gsp.parite_gauche, amin:gsp.adresse_minimale_gauche, amax:gsp.adresse_maximale_gauche, coords:gsc}
+             : {muni:gsp.code_municipalite_droite::int64, seqodo:gsp.seqodo_droite, generic:gsp.generique_odonyme_droite,
+                particle:gsp.particule_odonyme_droite, specific:gsp.specifique_odonyme_droite, direction:gsp.point_cardinal_odonyme_droite,
+                parity:gsp.parite_droite, amin:gsp.adresse_minimale_droite, amax:gsp.adresse_maximale_droite, coords:gsc}
+)
+op _gc_sides: (
+  values [_gc_side(properties, "g", geometry.coordinates), _gc_side(properties, "d", geometry.coordinates)]
+  | unnest this
+  | where seqodo is not null and muni is not null
+)
+op geo_gc_segments: (
+  _gc_sides
+  | values {muni, seqodo:seqodo::int64, parity, amin:coalesce(amin, 0)::int64, amax:coalesce(amax, 0)::int64, coords}
+)
+op geo_gc_streets_rqrr: (
+  _gc_sides
+  | values {muni, seqodo:seqodo::int64, generic, particle, specific, direction, mid:coords[len(coords) / 2]}
+  | aggregate lon:=avg(mid[0]), lat:=avg(mid[1]), generic:=any(generic), particle:=any(particle), specific:=any(specific),
+              direction:=any(direction) by muni, seqodo
+  | values {muni, seqodo, key:geo_address_key(f"{coalesce(_gc_txt(generic), '')} {coalesce(_gc_txt(particle), '')} {coalesce(_gc_txt(specific), '')}"),
+            core:_gc_core(geo_address_key(coalesce(_gc_txt(specific), ""))), generic:_gc_generic(generic),
+            direction:direction is null or direction == "" ? null : geo_address_key(direction), n:0, lon, lat}
+)
+-- the point at fraction f of a line, measured in metres (east-west scaled by the cosine of the latitude)
+fn _gc_along(gac, gaf): ( _gc_along2(gac, gaf, [unnest [{c:gac}] | unnest k:=_gc_idx(len(c) - 1) with c
+                                                  | values sqrt(pow((c[k + 1][0] - c[k][0]) * cos(c[k][1] * 0.017453292519943295), 2.0) + pow(c[k + 1][1] - c[k][1], 2.0))]) )
+fn _gc_along2(ga2c, ga2f, ga2l): ( _gc_along3(ga2c, ga2f * _gc_sum(ga2l), ga2l, [unnest [{l:ga2l}] | unnest k:=_gc_idx(len(l)) with l | values _gc_sum(l[0:k + 1])]) )
+fn _gc_along3(ga3c, ga3t, ga3l, ga3e): (
+  len(ga3l) == 0 ? ga3c[0]
+    : _gc_along4(ga3c, ga3t, ga3l, ga3e, _gc_first0([unnest [{e:ga3e, t:ga3t}] | unnest k:=_gc_idx(len(e)) with e, t | where e[k] >= t | values k]))
+)
+fn _gc_first0(gf0): ( len(gf0) == 0 ? -1 : gf0[0] )
+fn _gc_along4(ga4c, ga4t, ga4l, ga4e, ga4k): (
+  ga4k < 0 ? ga4c[len(ga4c) - 1]
+    : _gc_lerp(ga4c[ga4k], ga4c[ga4k + 1], ga4l[ga4k] == 0.0 ? 0.0 : (ga4t - (ga4e[ga4k] - ga4l[ga4k])) / ga4l[ga4k])
+)
+fn _gc_lerp(gla, glb, glt): ( [gla[0] + (glb[0] - gla[0]) * glt, gla[1] + (glb[1] - gla[1]) * glt] )
+fn _gc_sum(gsm): ( len(gsm) == 0 ? 0.0 : [unnest gsm | aggregate s:=sum(this)][0].s )
+fn _gc_idx(gix): ( gix <= 0 ? [] : [unnest [{n:gix}] | unnest k:=_GC_IDX with n | where k < n | values k] )
+const _GC_IDX = [unnest [0,1,2,3,4,5,6,7,8,9] | values {h:this} | unnest l:=[0,1,2,3,4,5,6,7,8,9] with h | values {h, l}
+                 | unnest m:=[0,1,2,3,4,5,6,7,8,9] with h, l | values h * 100 + l * 10 + m | sort this]
+
 -- ---------------------------------------------------------------- matching (stage 2)
 --
 -- geo_geocode: rows {id, address} -> {id, address, parsed, muni, seqodo, street, score, how, lon, lat, quality, level,
@@ -253,11 +303,13 @@ op geo_geocode: (
   | values {id:best.id, address:best.address, parsed:best.parsed, muni:best.muni, seqodo:best.seqodo,
             street:best.tdir is null ? best.key : f"{best.key} {best.tdir}", score:best.score, how:best.how, pts:best.pts,
             tlon:best.tlon, tlat:best.tlat, others}
-  -- the point: the address, else between the neighbours of the same parity, else the street
+  -- the point, by order of preference (pr): 0 the address; 1 between the two neighbours of the same parity; 2 on the
+  -- segment of the RQRR whose range holds the number; 3 the nearest neighbour of the same parity; 4 the middle of
+  -- the street
   | fork
     ( where len(others) == 0 and len(pts) > 0
       | values {id, address, muni, seqodo, street, score, how, level:"address", lon:pts[0].lon, lat:pts[0].lat, quality:pts[0].quality,
-                unit:pts[0].unit, suffix:pts[0].suffix} )
+                unit:pts[0].unit, suffix:pts[0].suffix, pr:0} )
     ( where len(others) == 0 and len(pts) == 0 and parsed.civic is not null
       | join (from gc_addr | values {muni, seqodo, civic, lon, lat}) as {Q, A} on Q.muni = A.muni and Q.seqodo = A.seqodo
       | where A.civic % 2 == Q.parsed.civic % 2
@@ -272,9 +324,20 @@ op geo_geocode: (
                 lat:len(P) > 0 and len(N) > 0 ? P[0].lat + (N[0].lat - P[0].lat) * (civic - P[0].civic)::float64 / (N[0].civic - P[0].civic)::float64
                     : len(P) > 0 ? P[0].lat : N[0].lat,
                 quality:len(P) > 0 and len(N) > 0 ? f"between {P[0].civic} and {N[0].civic}" : f"nearest {len(P) > 0 ? P[0].civic : N[0].civic}",
-                unit:null, suffix:null} )
-    ( where len(others) == 0 and len(pts) == 0 and parsed.civic is null
-      | values {id, address, muni, seqodo, street, score, how, level:"street", lon:tlon, lat:tlat, quality:"middle of the street", unit:null, suffix:null} )
+                unit:null, suffix:null, pr:len(P) > 0 and len(N) > 0 ? 1 : 3} )
+    ( where len(others) == 0 and len(pts) == 0 and parsed.civic is not null
+      | join (from gc_seg) as {Q, G} on Q.muni = G.muni and Q.seqodo = G.seqodo
+      | where G.amin <= Q.parsed.civic and Q.parsed.civic <= G.amax
+          and (G.parity == "M" or G.parity == "P" and Q.parsed.civic % 2 == 0 or G.parity == "I" and Q.parsed.civic % 2 == 1)
+      | values {...Q, pt:_gc_along(G.coords, G.amax == G.amin ? 0.5 : (Q.parsed.civic - G.amin)::float64 / (G.amax - G.amin)::float64),
+                rng:f"range {G.amin}-{G.amax}"}
+      | values {id, address, muni, seqodo, street, score, how, level:"range", lon:pt[0], lat:pt[1], quality:rng, unit:null, suffix:null, pr:2} )
+    ( where len(others) == 0 and len(pts) == 0
+      | values {id, address, muni, seqodo, street, score, how, level:"street", lon:tlon, lat:tlat, quality:"middle of the street",
+                unit:null, suffix:null, pr:4} )
     ( where len(others) > 0
-      | values {id, address, level:error({message:"ambiguous street", on:[{muni, seqodo, street, score}, ...others]})} )
+      | values {id, address, level:error({message:"ambiguous street", on:[{muni, seqodo, street, score}, ...others]}), pr:0} )
+  | aggregate rs:=collect(this) by id
+  | values [unnest rs | sort pr | head 1][0]
+  | drop pr
 )

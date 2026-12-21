@@ -1,14 +1,15 @@
 #!/bin/sh
-# usage: sh geo-geocode.sh prepare RQA DATABASE
+# usage: sh geo-geocode.sh prepare RQA DATABASE [RQRR]
 #        sh geo-geocode.sh DATABASE INPUT OUTPUT
 # Geocoding of Québec civic addresses in SuperSQL only (lib/geo-geocode.spq), against a local copy of the
 # Référentiel québécois des adresses (RQA, MRNF, CC BY 4.0): no address leaves the machine.
 #   prepare   RQA: the RQA GeoPackage (RQA.gpkg) or its CSV; DATABASE: a new SuperDB database, the tables of the
 #             base (gc_addr, gc_street, gc_word, gc_muni, gc_fsa, gc_post); about a minute, rebuilt at each monthly
-#             version of the RQA
+#             version of the RQA; RQRR (optional): the Référentiel québécois du réseau routier (RQRR.gpkg), for the
+#             ranges of numbers of its segments and the streets without any address (gc_seg)
 #   geocode   INPUT: rows {id, address}, any format super reads; OUTPUT: BSUP, one row an address found:
 #             {id, address, muni, seqodo, street, score, how, level, lon, lat, quality, unit, suffix},
-#             level "address", "interpolated" or "street", or an error value ("ambiguous street" with the candidates);
+#             level "address", "interpolated", "range" or "street", or an error value ("ambiguous street" with the candidates);
 #             addresses without any candidate are not in the output
 # GDAL (ogr2ogr) reads the GeoPackage.  SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else
 # ../lib next to this script.
@@ -17,9 +18,9 @@ H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
 I="-I $P/geo-geocode.spq"
-usage() { echo "usage: geo-geocode.sh prepare RQA DATABASE | geo-geocode.sh DATABASE INPUT OUTPUT" >&2; exit 2; }
-if [ $# -eq 3 ] && [ "$1" = prepare ]; then
-  R=$2 D=$3
+usage() { echo "usage: geo-geocode.sh prepare RQA DATABASE [RQRR] | geo-geocode.sh DATABASE INPUT OUTPUT" >&2; exit 2; }
+if [ $# -ge 3 ] && [ $# -le 4 ] && [ "$1" = prepare ]; then
+  R=$2 D=$3 RR=${4:-}
   [ ! -e "$D" ] || { echo "geo-geocode: $D exists" >&2; exit 1; }
   T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
   mkdir -p "$T"
@@ -50,6 +51,32 @@ longitude, latitude FROM RQA WHERE etat = 'Certifiée'"
     "$S" db -attach "$D" create -q -orderby "$1" "$2"
     "$S" db -attach "$D" load -q -use "$2" "$T/$3.bsup"
   done
+  "$S" db -attach "$D" create -q -orderby muni gc_seg
+  if [ -n "$RR" ]; then
+    ogr2ogr -f GeoJSONSeq -dim XY "$T/rqrr.geojsonl" "$RR" -sql "SELECT seqodo_gauche, seqodo_droite, \
+generique_odonyme_gauche, generique_odonyme_droite, particule_odonyme_gauche, particule_odonyme_droite, \
+specifique_odonyme_gauche, specifique_odonyme_droite, point_cardinal_odonyme_gauche, point_cardinal_odonyme_droite, \
+parite_gauche, parite_droite, adresse_minimale_gauche, adresse_minimale_droite, adresse_maximale_gauche, \
+adresse_maximale_droite, code_municipalite_gauche, code_municipalite_droite, geom FROM RQRR"
+    # shellcheck disable=SC2086
+    "$S" -i json $I -o "$T/seg.bsup" -c "geo_gc_segments" "$T/rqrr.geojsonl"
+    # shellcheck disable=SC2086
+    "$S" -i json $I -o "$T/rqrr-streets.bsup" -c "geo_gc_streets_rqrr" "$T/rqrr.geojsonl"
+    "$S" db -attach "$D" load -q -use gc_seg "$T/seg.bsup"
+    # the streets of the RQRR without any address, then the words again
+    "$S" db -attach "$D" create -q -orderby muni gc_rq
+    "$S" db -attach "$D" load -q -use gc_rq "$T/rqrr-streets.bsup"
+    "$S" db -attach "$D" -o "$T/new.bsup" -c "from gc_rq | left join (from gc_street) as {R, T} on R.muni = T.muni and R.seqodo = T.seqodo
+      | where coalesce(ok(T), null) is null | values R"
+    "$S" db -attach "$D" drop -f gc_rq > /dev/null
+    "$S" db -attach "$D" load -q -use gc_street "$T/new.bsup"
+    "$S" db -attach "$D" -o "$T/all.bsup" -c "from gc_street"
+    # shellcheck disable=SC2086
+    "$S" $I -o "$T/words.bsup" -c "geo_gc_words" "$T/all.bsup"
+    "$S" db -attach "$D" drop -f gc_word > /dev/null
+    "$S" db -attach "$D" create -q -orderby muni gc_word
+    "$S" db -attach "$D" load -q -use gc_word "$T/words.bsup"
+  fi
   exit 0
 fi
 [ $# -eq 3 ] || usage
