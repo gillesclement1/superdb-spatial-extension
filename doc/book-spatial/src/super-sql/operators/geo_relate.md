@@ -1,5 +1,7 @@
 # geo_relate
 
+*Operator*
+
 whether polygon pairs of two layers intersect, and whether one lies within the other
 
 ## Synopsis

@@ -1,5 +1,7 @@
 # st_* predicates
 
+*Functions*
+
 point × point and point × polygon relations
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the

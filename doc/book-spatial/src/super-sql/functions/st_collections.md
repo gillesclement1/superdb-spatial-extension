@@ -1,5 +1,7 @@
 # st_* constructors and collections
 
+*Functions*
+
 polygons from lines, collections, extent
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the

@@ -1,5 +1,7 @@
 # st_* bounding box
 
+*Functions*
+
 the bounds of a geometry, in degrees
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the

@@ -1,5 +1,7 @@
 # geo_from_geoarrow
 
+*Function*
+
 a GeoArrow geometry, as SuperDB reads it from GeoParquet, to GeoJSON
 
 ## Synopsis

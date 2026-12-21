@@ -1,5 +1,7 @@
 # st_* WKT, SVG, KML, GML, geohash
 
+*Functions*
+
 text input and output, geohash
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the

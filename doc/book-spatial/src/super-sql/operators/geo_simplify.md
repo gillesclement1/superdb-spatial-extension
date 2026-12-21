@@ -1,5 +1,7 @@
 # geo_simplify
 
+*Operator*
+
 Douglas-Peucker simplification of lines, and of polygon layers whose shared boundaries stay shared
 
 ## Synopsis

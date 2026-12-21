@@ -1,5 +1,7 @@
 # DE-9IM Predicates
 
+*Functions*
+
 the spatial predicates of a pair of polygons, from its DE-9IM matrix
 
 ## Synopsis

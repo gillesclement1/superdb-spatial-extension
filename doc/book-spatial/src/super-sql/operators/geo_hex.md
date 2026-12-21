@@ -1,5 +1,7 @@
 # geo_hex_bin
 
+*Operator and functions*
+
 Hexagon tessellation: the hexagons of a fixed grid in Québec Lambert, and the points each one holds
 
 ## Synopsis

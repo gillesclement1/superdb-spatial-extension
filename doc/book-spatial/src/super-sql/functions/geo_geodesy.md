@@ -1,5 +1,7 @@
 # Geodesy
 
+*Functions*
+
 geodesic distance between two points and edge areas on the WGS 84 ellipsoid
 
 ## Synopsis

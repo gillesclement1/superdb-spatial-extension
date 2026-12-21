@@ -1,5 +1,7 @@
 # st_* affine transformations, grid, clip
 
+*Functions*
+
 move, scale, rotate, snap to a grid, clip by a box
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the

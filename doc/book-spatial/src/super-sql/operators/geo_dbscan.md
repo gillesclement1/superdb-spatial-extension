@@ -1,5 +1,7 @@
 # geo_dbscan, geo_cluster_within
 
+*Operators*
+
 Clusters of density (DBSCAN) and groups of points linked within a distance
 
 ## Synopsis

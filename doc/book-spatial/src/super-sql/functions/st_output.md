@@ -1,5 +1,7 @@
 # st_* output as text
 
+*Functions*
+
 geometries as WKT or GeoJSON text
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the

@@ -1,5 +1,7 @@
 # geo_overlay
 
+*Multi-step operation (a driver script)*
+
 Polygon overlay: the intersection, difference, union and symmetric difference of two layers, built as polygons
 
 ## Synopsis

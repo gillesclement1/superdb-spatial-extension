@@ -1,5 +1,7 @@
 # geo_validate
 
+*Operator*
+
 validity of the polygons of a layer, with the reason, and simplicity
 
 ## Synopsis

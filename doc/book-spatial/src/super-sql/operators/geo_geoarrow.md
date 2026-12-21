@@ -1,5 +1,7 @@
 # geo_geoarrow
 
+*Operator*
+
 GeoParquet input: GeoArrow geometries to GeoJSON
 
 ## Synopsis

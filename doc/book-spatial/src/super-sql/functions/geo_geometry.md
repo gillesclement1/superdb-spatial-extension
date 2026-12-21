@@ -1,5 +1,7 @@
 # Polygon Helpers
 
+*Functions*
+
 normalising a polygon to a multipolygon, and its bounding box
 
 ## Synopsis

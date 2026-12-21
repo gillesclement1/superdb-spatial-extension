@@ -1,5 +1,7 @@
 # geo_buffer
 
+*Multi-step operation (a driver script)*
+
 Buffers: the places within a distance of a geometry, or the part of a polygon farther than that from its boundary
 
 ## Synopsis

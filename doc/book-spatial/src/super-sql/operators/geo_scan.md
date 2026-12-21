@@ -1,5 +1,7 @@
 # geo_scan
 
+*Operator*
+
 Rasterization by scanlines: the cells of a grid whose centre lies in each polygon
 
 ## Synopsis

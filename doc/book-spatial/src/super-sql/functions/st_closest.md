@@ -1,5 +1,7 @@
 # st_* sphere distance, closest point
 
+*Functions*
+
 distances on the sphere, nearest points
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the

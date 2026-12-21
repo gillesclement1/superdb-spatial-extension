@@ -1,5 +1,7 @@
 # st_* linear referencing
 
+*Functions*
+
 points and parts of a line by fraction of its length
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the

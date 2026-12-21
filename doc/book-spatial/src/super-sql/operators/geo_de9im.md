@@ -1,5 +1,7 @@
 # geo_de9im_staged
 
+*Operator*
+
 DE-9IM matrix of every pair of polygons of two layers whose boxes meet, and
 the predicates derived from it ([geo9_* functions](../functions/geo9_predicates.md))
 

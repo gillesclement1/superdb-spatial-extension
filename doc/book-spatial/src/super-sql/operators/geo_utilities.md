@@ -1,5 +1,7 @@
 # geo_* utilities
 
+*Operators*
+
 polygon files prepared for joins, and a grid join of points and boxes
 
 ## Synopsis

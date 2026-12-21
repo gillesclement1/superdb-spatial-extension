@@ -1,5 +1,7 @@
 # st_* constructors
 
+*Functions*
+
 build geometries, and the SRID functions
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the

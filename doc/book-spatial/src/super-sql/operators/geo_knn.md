@@ -1,5 +1,7 @@
 # geo_knn
 
+*Operators*
+
 Nearest neighbours: the N points of a layer nearest to each point, exact, on the WGS 84 ellipsoid
 
 ## Synopsis

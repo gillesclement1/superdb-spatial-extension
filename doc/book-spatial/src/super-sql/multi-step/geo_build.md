@@ -1,5 +1,7 @@
 # geo_build
 
+*Multi-step operation (a driver script)*
+
 Polygons from oriented segments: rings by pointer doubling, then holes given to their shell
 
 ## Synopsis

@@ -1,5 +1,7 @@
 # st_* editors
 
+*Functions*
+
 change the positions of a geometry
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the

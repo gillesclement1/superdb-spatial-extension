@@ -1,5 +1,7 @@
 # geo_locate
 
+*Operator*
+
 the polygons of a layer that hold each point
 
 ## Synopsis

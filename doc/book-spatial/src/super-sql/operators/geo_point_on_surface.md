@@ -1,5 +1,7 @@
 # geo_point_on_surface
 
+*Operator*
+
 a point surely inside each polygon
 
 ## Synopsis

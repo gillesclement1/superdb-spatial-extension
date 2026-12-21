@@ -1,5 +1,7 @@
 # st_centroid
 
+*Functions*
+
 the centre of mass of a geometry
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the

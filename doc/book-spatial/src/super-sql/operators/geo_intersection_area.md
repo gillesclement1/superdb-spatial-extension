@@ -1,5 +1,7 @@
 # geo_intersection_area
 
+*Operator*
+
 area of the intersections of two polygon layers, and length of lines inside polygons
 
 ## Synopsis

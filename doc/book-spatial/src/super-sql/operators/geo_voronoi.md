@@ -1,5 +1,7 @@
 # geo_voronoi, geo_delaunay
 
+*Operators*
+
 Voronoi tessellation: the part of the plane nearer to each point than to any other, and the Delaunay triangles
 
 ## Synopsis

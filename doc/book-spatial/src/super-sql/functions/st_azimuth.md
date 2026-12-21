@@ -1,5 +1,7 @@
 # st_azimuth, st_project
 
+*Functions*
+
 directions and destinations on the WGS 84 ellipsoid
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the

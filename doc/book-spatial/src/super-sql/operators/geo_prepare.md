@@ -1,5 +1,7 @@
 # geo_prepare
 
+*Operator*
+
 prepare a polygon layer into lake tables: the spatial index of the extension
 
 ## Synopsis

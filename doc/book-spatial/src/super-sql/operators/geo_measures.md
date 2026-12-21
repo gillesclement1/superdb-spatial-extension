@@ -1,5 +1,7 @@
 # geo_* distance
 
+*Operators*
+
 distance from the points of a layer to the polygons of another, on the WGS 84 ellipsoid
 
 ## Synopsis

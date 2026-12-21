@@ -1,5 +1,7 @@
 # geo_area
 
+*Operator*
+
 geodesic area of polygons, in square meters
 
 ## Synopsis

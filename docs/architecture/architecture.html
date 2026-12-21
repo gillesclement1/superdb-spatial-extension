@@ -32,7 +32,7 @@ h1{margin:0 0 6px;font-size:38px} .sub{font-size:20px;color:#4a5568;margin-botto
 code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
 </style></head><body><div class="page">
 <h1>Architecture — SuperDB Spatial Extension</h1>
-<div class="sub">A library of SuperSQL functions and operators (<code>lib/*.spq</code>) that a query includes with <code>super -I</code>: geodesic measures on WGS 84, exact point in polygon, relations and DE-9IM of polygon layers, areas of intersection, validity, simplification, rasterization, polygon overlay, and PostGIS-style <code>st_*</code> functions. No native code and no geometry library: it runs on any recent SuperDB build. Geometries are GeoJSON values in longitude/latitude, read as ordinary records of SuperDB's algebraic data model.</div>
+<div class="sub">A library of SuperSQL functions and operators (<code>lib/*.spq</code>) that a query includes with <code>super -I</code>: geodesic measures on WGS 84, exact point in polygon, relations and DE-9IM of polygon layers, areas of intersection, validity, simplification, tessellations (hexagons, Voronoi), nearest neighbours and clusters, polygon overlay and buffers, and PostGIS-style <code>st_*</code> functions. No native code and no geometry library: it runs on any recent SuperDB build. Geometries are GeoJSON values in longitude/latitude, read as ordinary records of SuperDB's algebraic data model.</div>
 <div class="grid">
  <div class="col">
   <div class="colh">Input</div>
@@ -78,8 +78,14 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
     <div class="chips"><span class="chip">snap rounding: <code>geo_overlay_hot</code>, <code>geo_overlay_pieces</code></span><span class="chip">classification by sides: <code>geo_overlay_sides</code>, <code>geo_overlay_classify</code></span><span class="chip">boundaries: <code>geo_overlay_intersection</code> …</span></div></div>
   </div>
   <div class="two">
-   <div class="card geo"><h2>Rasterization — geo-scan.spq</h2><div class="k">planar grids (square or hexagonal cells) · as gdal_rasterize</div>
-    <div class="chips"><span class="chip"><code>geo_scan</code> → runs of cells per row</span></div></div>
+   <div class="card con"><h2>Buffers — geo-buffer.spq</h2><div class="k">needs st.spq, st-extra.spq, then the overlay · ST_Buffer, round ends and joins, D &lt; 0 shrinks</div>
+    <div class="chips"><span class="chip">offset curves: <code>geo_buffer_segments</code></span><span class="chip">positive winding: the overlay's rule</span><span class="chip">reference: <code>geo_buffer_capsules</code></span></div></div>
+   <div class="card ana"><h2>Neighbours and clusters — geo-knn.spq</h2><div class="k">tables geo_knn_points, geo_knn_counts (16 levels of cells) · exact, geodesic</div>
+    <div class="chips"><span class="chip"><code>geo_prepare_knn</code></span><span class="chip">N nearest: <code>geo_knn</code>, <code>geo_knn_others</code></span><span class="chip">DBSCAN: <code>geo_dbscan</code>, <code>geo_cluster_within</code></span></div></div>
+  </div>
+  <div class="two">
+   <div class="card geo"><h2>Tessellations — geo-hex.spq, geo-voronoi.spq, geo-scan.spq</h2><div class="k">hexagons of s km² and Voronoi cells in Québec Lambert · planar grids as gdal_rasterize</div>
+    <div class="chips"><span class="chip"><code>geo_hex_bin</code>, <code>geo_hex_cell</code></span><span class="chip"><code>geo_voronoi</code>, <code>geo_delaunay</code> (needs geo-knn.spq)</span><span class="chip"><code>geo_scan</code> → runs of cells per row</span></div></div>
    <div class="card io"><h2>GeoArrow — geoarrow.spq</h2><div class="k">GeoParquet input</div>
     <div class="chips"><span class="chip"><code>geo_from_geoarrow</code></span><span class="chip"><code>geo_geoarrow_rows</code></span></div></div>
   </div>
@@ -91,7 +97,7 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
   </div>
   <div class="mcp"><span>⇅</span>super db init · create · load — a throwaway SuperDB database, deleted at the end</div>
   <div class="card drv"><h2>Multi-step operations — scripts/</h2><div class="k">POSIX shell drivers: a sequence of queries over whole layers, each step loading a table the next one reads, repeated until nothing changes · <code>super</code> from the PATH or <code>$SUPER</code> · library from <code>../lib</code> or <code>$GEO_LIB</code></div>
-   <div class="chips"><span class="chip"><b>geo-build.sh</b> segments → MultiPolygons (<code>-dissolve</code>, <code>-polygons</code>)</span><span class="chip"><b>geo-overlay.sh</b> intersection | difference | union | symdifference of layers A and B; calls geo-build.sh for the rings</span><span class="chip"><code>GEO_WORK</code> keeps the work files · <code>GEO_TIMES</code> times each step</span></div>
+   <div class="chips"><span class="chip"><b>geo-build.sh</b> segments → MultiPolygons (<code>-dissolve</code>, <code>-polygons</code>)</span><span class="chip"><b>geo-overlay.sh</b> intersection | difference | union | symdifference of layers A and B; calls geo-build.sh for the rings</span><span class="chip"><b>geo-buffer.sh</b> D [Q]: buffers of every feature; calls geo-overlay.sh</span><span class="chip"><code>GEO_WORK</code> keeps the work files · <code>GEO_TIMES</code> times each step</span></div>
   </div>
  </div>
  <div class="links"><div><b>→</b>values<br>(records)</div><div><b>→</b>GeoJSON<br>geometries</div><div><b>→</b>database<br>tables</div><div><b>→</b>BSUP<br>files</div></div>
@@ -105,12 +111,12 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
 </div>
 <div class="chg"><h2>Three ways to call the extension</h2><div class="cols">
  <div class="c"><b class="t">Functions · one query</b><p>Scalar <code>st_*</code>, <code>geo_*</code> and <code>geo9_*</code> functions on one geometry, or a point against a geometry, anywhere an expression goes: <code>super -I geo.spq -I geo-rel.spq -I st.spq -c "values st_area(geometry)" layer.json</code>.</p></div>
- <div class="c"><b class="t">Operators · whole layers</b><p>Pipe stages that turn a stream of rows into another, so that work across layers runs in bulk on SuperDB's vector engine: <code>geo_area</code>, <code>geo_scan</code> and <code>geo_point_on_surface</code> on files; <code>geo_locate</code>, <code>geo_relate</code>, <code>geo_de9im_staged</code>, <code>geo_intersection_area</code> and <code>geo_validate</code> on tables prepared in a database.</p></div>
- <div class="c"><b class="t">Multi-step operations · drivers</b><p>Ring construction and polygon overlay, which one query cannot do yet, run as query rounds on a throwaway database by <code>scripts/geo-build.sh</code> and <code>scripts/geo-overlay.sh</code>; they become single operators once SuperSQL carries the iteration (<code>geo-build-rec.spq</code> shows the way).</p></div>
+ <div class="c"><b class="t">Operators · whole layers</b><p>Pipe stages that turn a stream of rows into another, so that work across layers runs in bulk on SuperDB's vector engine: <code>geo_area</code>, <code>geo_scan</code> and <code>geo_point_on_surface</code> on files; <code>geo_hex_bin</code> too; <code>geo_locate</code>, <code>geo_relate</code>, <code>geo_de9im_staged</code>, <code>geo_intersection_area</code>, <code>geo_validate</code>, <code>geo_knn</code>, <code>geo_dbscan</code> and <code>geo_voronoi</code> on tables prepared in a database.</p></div>
+ <div class="c"><b class="t">Multi-step operations · drivers</b><p>Ring construction, polygon overlay and buffers, which one query cannot do yet, run as query rounds on a throwaway database by <code>scripts/geo-build.sh</code>, <code>scripts/geo-overlay.sh</code> and <code>scripts/geo-buffer.sh</code>; they become single operators once SuperSQL carries the iteration (<code>geo-build-rec.spq</code> shows the way).</p></div>
 </div></div>
 <div class="foot">
  <div class="note"><b>Thinking in the algebraic data model:</b> a geometry is a value whose type SuperDB infers and checks, not an opaque blob; kinds of geometry are named types, layers of mixed kinds are fused without loss.</div>
  <div class="note"><b>Exact:</b> coordinates on a 1e-7 degree grid (about 1 cm), integer orientation tests; a point on a boundary is always reported on the boundary.</div>
- <div class="note"><b>Documented and tested:</b> the book (<code>doc/book-spatial</code>) runs every example against <code>super</code>; the overlay is checked against GEOS (<code>validation/overlay</code>).</div>
+ <div class="note"><b>Documented and tested:</b> the book (<code>doc/book-spatial</code>) runs every example against <code>super</code>; the overlay and the buffers are checked against GEOS, the neighbours and clusters against all the pairs (<code>validation/</code>).</div>
 </div>
 </div></body></html>

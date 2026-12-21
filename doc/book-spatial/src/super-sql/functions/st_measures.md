@@ -1,5 +1,7 @@
 # st_* measures
 
+*Functions*
+
 areas, lengths and distances in metres, on the WGS 84 ellipsoid
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the
