@@ -296,7 +296,7 @@ op geo_geocode: (
   | values {...this, pts:[unnest [{p:pts, sx:parsed.suffix, u:parsed.unit}] | unnest a:=p with sx, u | where a is not null
                           | values {...a, r:(a.suffix == sx ? 0 : 100) + (a.unit == u ? 0 : a.unit is null ? 1 : 10) * 10 + _gc_qrank(a.quality)}
                           | sort r]}
-  | values {...this, score:score + (len(pts) > 0 ? 0.2 : 0.0)
+  | values {...this, score:score + (len(pts) > 0 ? 0.1 : 0.0)
                           + (parsed.postal is not null and len([unnest [{p:pts, pc:lower(replace(parsed.postal, " ", ""))}] | unnest x:=p with pc | where x.postal == pc | values 1]) > 0 ? 0.1 : 0.0)}
   -- the best street; others within 0.05 make it ambiguous
   -- the municipality written wins: the streets found from the postal code alone count only when the municipality of

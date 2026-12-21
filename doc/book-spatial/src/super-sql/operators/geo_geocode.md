@@ -63,8 +63,9 @@ Stage 2, matching, from the tables of the base in the database attached:
 2. **The street**: the streets of the municipality sharing a word of the name, a word matching within one letter
    (two from six letters) with the same first letter, numbers only when equal (« 9e Avenue » is never the 7th).  The
    score is the similarity of the names (Levenshtein, 1 when equal), with the generic, the direction, the postal code
-   of the street (full +0.15, FSA +0.05), and +0.2 when the civic number exists on the street (+0.1 more with the same
-   postal code).
+   of the street (full +0.15, FSA +0.05), and +0.1 when the civic number exists on the street (+0.1 more with the same
+   postal code): an exact name without the number still beats a name two letters off that has it (« 450 rue
+   St-Jean, Québec » is rue Saint-Jean, not rue Saint-Léon).
 3. **No guess**: other streets within 0.05 of the best give the error value « ambiguous street » with the candidates.
 4. **The point** (`level`), in this order: `address`, the point of the address (the same suffix and unit first, then
    the best positioned: building, front of lot, centre of lot…, given in `quality`); `interpolated`, between the two
