@@ -113,7 +113,7 @@ super -s -c "sort id | values {id, street:ok(street), level, lon:ok(lon), lat:ok
 {id:1,street:"rue saint joseph est",level:"interpolated",lon:-71.2264,lat:46.8138}
 {id:2,street:"rue saint joseph est",level:"address",lon:-71.227,lat:46.8135}
 {id:3,street:"rue du pont",level:"address",lon:-71.18,lat:46.8}
-{id:4,level:error({message:"ambiguous street",on:[{muni:23027,seqodo:11639,street:"rue saint joseph est",score:1.27},{muni:23027,seqodo:11640,street:"rue saint joseph ouest",score:1.27}]})}
+{id:4,level:error({message:"ambiguous street",on:[{muni:23027,seqodo:11639,street:"rue saint joseph est",score:1.17},{muni:23027,seqodo:11640,street:"rue saint joseph ouest",score:1.17}]})}
 ```
 
 406 lies between 404 and 410 on the same side; « 400 rue Saint-Joseph » without direction could be the East or the

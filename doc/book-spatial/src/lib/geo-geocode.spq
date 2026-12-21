@@ -304,9 +304,9 @@ op geo_geocode: (
   | aggregate cands:=collect(this) by id
   | values {id, cands:len([unnest cands | where rank <= 1 and score >= 0.9 | values 1]) > 0 ? [unnest cands | where rank <= 1 | sort -r score]
                       : [unnest cands | sort -r score]}
-  | values {best:cands[0], others:[unnest [{c:cands}] | unnest x:=c[1:] with c | where x.score >= c[0].score - 0.05 | values {muni:x.muni, seqodo:x.seqodo, street:x.tdir is null ? x.key : f"{x.key} {x.tdir}", score:x.score}]}
+  | values {best:cands[0], others:[unnest [{c:cands}] | unnest x:=c[1:] with c | where x.score >= c[0].score - 0.05 | values {muni:x.muni, seqodo:x.seqodo, street:x.tdir is null ? x.key : f"{x.key} {x.tdir}", score:round(x.score * 100.0) / 100.0}]}
   | values {id:best.id, address:best.address, parsed:best.parsed, muni:best.muni, seqodo:best.seqodo,
-            street:best.tdir is null ? best.key : f"{best.key} {best.tdir}", score:best.score, how:best.how, pts:best.pts,
+            street:best.tdir is null ? best.key : f"{best.key} {best.tdir}", score:round(best.score * 100.0) / 100.0, how:best.how, pts:best.pts,
             tlon:best.tlon, tlat:best.tlat, others}
   -- the point, by order of preference (pr): 0 the address; 1 between the two neighbours of the same parity; 2 on the
   -- segment of the RQRR whose range holds the number; 3 the nearest neighbour of the same parity; 4 the middle of
