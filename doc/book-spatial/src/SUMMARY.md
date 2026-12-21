@@ -22,6 +22,7 @@
         - [WKB, Polylines, Vector Tiles](super-sql/functions/st_binary.md)
         - [geo_asmvt, geo_asflatgeobuf, geo_fromflatgeobuf](super-sql/operators/geo_formats.md)
         - [Projections](super-sql/functions/st_transform.md)
+        - [Geocoding: geo_geocode, geo-geocode.sh](super-sql/operators/geo_geocode.md)
     - [Checking and Cleaning](super-sql/preparer/verifier.md)
         - [geo_validate](super-sql/operators/geo_validate.md)
         - [geo_simplify](super-sql/operators/geo_simplify.md)

@@ -1,0 +1,280 @@
+-- Geocoding, stage 1: normalizing addresses.  geo_address_parse(text) splits a civic address written freely
+-- ("app. 4, 1234 boul. St-Joseph E., Québec (Qc) G1K 3B2") into a record whose fields compare with those of an
+-- address database normalized the same way (geo_address_key).  No other file needed.
+
+-- lower case, no accents, no punctuation, single spaces
+fn _gc_fold(gfs): (
+  _gc_space(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+    lower(gfs), "[àáâãäå]", "a"), "[éèêë]", "e"), "[íìîï]", "i"), "[óòôõö]", "o"), "[úùûü]", "u"), "ç", "c"), "œ", "oe"), "æ", "ae"),
+    "[^a-z0-9#/]+", " "))
+)
+-- a match and its groups ("" for a group left out), or null
+fn _gc_re(grp, grs): ( _gc_re2(regexp(grp, grs)) )
+fn _gc_re2(gr2): ( len(gr2) == 0 ? null : gr2 )
+fn _gc_first(gfa): ( len(gfa) == 0 ? null : gfa[0] )
+fn _gc_space(gsp): ( trim(regexp_replace(gsp, " +", " ")) )
+-- the usual abbreviations, word by word; ordinals as numbers (1re, 1er, premiere -> 1)
+const _GC_ABBR = {
+  "st":"saint","ste":"sainte","sts":"saints","stes":"saintes","mt":"mont",
+  "boul":"boulevard","bd":"boulevard","blvd":"boulevard","boulv":"boulevard",
+  "av":"avenue","ave":"avenue","ch":"chemin","chem":"chemin","rte":"route","rg":"rang","mtee":"montee",
+  "pl":"place","terr":"terrasse","crois":"croissant","cr":"croissant","prom":"promenade","imp":"impasse",
+  "aut":"autoroute","car":"carre","cte":"cote","sq":"square","rd":"road","dr":"drive","cres":"crescent",
+  "premier":"1","premiere":"1","deuxieme":"2","troisieme":"3","quatrieme":"4","cinquieme":"5",
+  "sixieme":"6","septieme":"7","huitieme":"8","neuvieme":"9","dixieme":"10"
+}
+fn _gc_word(gwd): ( not is_error(_GC_ABBR[gwd]) ? _GC_ABBR[gwd] : regexp_replace(gwd, "^([0-9]+)(re|er|e|eme|ieme|nd|rd|th|st)$", "$1") )
+-- the direction at the end of a street name
+const _GC_DIR = {"n":"nord","e":"est","s":"sud","o":"ouest","w":"ouest","ne":"nord est","no":"nord ouest","se":"sud est","so":"sud ouest","nord":"nord","est":"est","sud":"sud","ouest":"ouest","north":"nord","east":"est","south":"sud","west":"ouest"}
+fn _gc_words(gws): ( _gc_space(join([unnest split(gws, " ") | values _gc_word(this)], " ")) )
+fn geo_address_key(gak): ( _gc_words(_gc_fold(gak)) )
+
+-- the parts.  The postal code is recognized anywhere and the province "(Qc)" dropped; the commas separate the street,
+-- the municipality and the rest (a civic number alone before the first comma goes with the street); the units (app.,
+-- bureau, #) are taken out; "12-345" is unit 12, civic number 345 ("345-347": civic number 345).  Without a comma the
+-- municipality is not known here: it stays at the end of street, and stage 2 finds it among the names of the base.
+const _GC_UNIT = "(?:^| )(?:app|apt|appartement|bureau|suite|local|unite|porte|#) ?([0-9a-z]+)"
+fn geo_address_parse(gap): (
+  _gc_p1(gap, _gc_re("(?i)(?:^|[^a-z0-9])([a-z][0-9][a-z]) ?([0-9][a-z][0-9])(?:$|[^a-z0-9])", gap),
+         regexp_replace(regexp_replace(regexp_replace(gap, "(?i)\\((?:qc|québec|quebec)\\)", " "),
+                                       "(?i)(^|[^a-z0-9])[a-z][0-9][a-z] ?[0-9][a-z][0-9]($|[^a-z0-9])", "$1 $2"),
+                        "([0-9]) *- *([0-9])", "$1/$2"))
+)
+fn _gc_p1(gp1r, gp1pc, gp1s): (
+  _gc_p2(gp1r, gp1pc is null ? null : upper(f"{gp1pc[1]} {gp1pc[2]}"),
+         [unnest split(regexp_replace(gp1s, ";", ","), ",") | values _gc_fold(this) | where this != ""])
+)
+fn _gc_p2(gp2r, gp2pc, gp2p): (
+  _gc_p3(gp2r, gp2pc, _gc_first([unnest gp2p | values _gc_re(_GC_UNIT, this) | where this is not null | values this[1]]),
+         [unnest gp2p | values _gc_space(regexp_replace(this, _GC_UNIT, " ")) | where this != ""])
+)
+fn _gc_p3(gp3r, gp3pc, gp3u, gp3p): (
+  len(gp3p) >= 2 and _gc_re("^[0-9/]+ ?[a-z]?$", gp3p[0]) is not null
+    ? _gc_p4(gp3r, gp3pc, gp3u, f"{gp3p[0]} {gp3p[1]}", len(gp3p) >= 3 ? gp3p[2] : null)
+    : _gc_p4(gp3r, gp3pc, gp3u, len(gp3p) == 0 ? "" : gp3p[0], len(gp3p) >= 2 ? gp3p[1] : null)
+)
+fn _gc_muni(gmu): ( gmu is null ? null : _gc_words(_gc_space(regexp_replace(gmu, "(?:^| )(?:qc|canada)$", ""))) )
+-- the civic number: "345", "345a", "345 a", "12/345" (unit 12), "345/347" (the first)
+fn _gc_p4(gp4r, gp4pc, gp4u, gp4s, gp4m): (
+  _gc_frac(gp4r, gp4pc, gp4u, _gc_re("^([0-9]+) ([0-9]/[0-9]+)(?: |$)", gp4s), gp4s, _gc_muni(gp4m))
+)
+-- "593 1/2": a fraction is a suffix
+fn _gc_frac(gfr, gfpc, gfu, gff, gfs, gfm): (
+  gff is not null ? _gc_out(gfr, gfpc, gfu, gff[1], gff[2], _gc_words(gfs[len(gff[0]):]), gfm)
+    : _gc_p5(gfr, gfpc, gfu, _gc_re("^([0-9]+)(?:/([0-9]+))?(?: ?([a-z]))?(?: |$)", gfs), gfs, gfm)
+)
+-- "a/b": a range when b follows a closely (b - a at most 10: "345-347"), otherwise unit a, civic number b ("12-345")
+fn _gc_p5(gp5r, gp5pc, gp5u, gp5c, gp5s, gp5m): (
+  gp5c is null ? _gc_out(gp5r, gp5pc, gp5u, null, null, _gc_words(gp5s), gp5m)
+    : gp5c[2] == "" or gp5c[2]::int64 <= gp5c[1]::int64 or gp5c[2]::int64 - gp5c[1]::int64 <= 10
+      ? _gc_ord(gp5r, gp5pc, gp5u is null and gp5c[2] != "" and gp5c[2]::int64 < gp5c[1]::int64 ? gp5c[2] : gp5u, gp5c[1], gp5c[3], _gc_words(gp5s[len(gp5c[0]):]), gp5m)
+    : _gc_ord(gp5r, gp5pc, coalesce(gp5u, gp5c[1]), gp5c[2], gp5c[3], _gc_words(gp5s[len(gp5c[0]):]), gp5m)
+)
+-- "8e Rue": an ordinal street name without civic number (the street left is a single generic word)
+const _GC_GENERIC = ["rue", "avenue", "boulevard", "rang", "chemin", "route", "place", "terrasse", "croissant", "montee", "allee", "impasse"]
+fn _gc_ord(gorr, gorpc, goru, gorc, gors, gorst, gorm): (
+  gors == "e" and len([unnest [{g:_GC_GENERIC, st:gorst}] | unnest w:=g with st | where w == st | values 1]) > 0
+    ? _gc_out(gorr, gorpc, goru, null, null, f"{gorc} {gorst}", gorm)
+    : _gc_out(gorr, gorpc, goru, gorc, gors, gorst, gorm)
+)
+fn _gc_out(gor, gopc, gou, goc, gosx, gost, gom): (
+  {raw:gor, civic:goc is null ? null : goc::int64, suffix:gosx == "" ? null : gosx, unit:gou,
+   street:_gc_dir(gost).street, direction:_gc_dir(gost).dir, municipality:gom, postal:gopc, fsa:gopc is null ? null : gopc[0:3]}
+)
+-- the direction is the last word when it names one and something is left before it
+fn _gc_dir(gdi): ( _gc_dir2(gdi, split(gdi, " ")) )
+fn _gc_dir2(gd2s, gd2w): (
+  (len(gd2w) >= 3 or len(gd2w) == 2 and len(gd2w[1]) >= 3) and not is_error(_GC_DIR[gd2w[len(gd2w) - 1]])
+    and not (len(gd2w) == 2 and len([unnest [{g:_GC_GENERIC_ALL, w:gd2w[0]}] | unnest x:=g with w | where x == w | values 1]) > 0)
+    ? {street:join(gd2w[0:len(gd2w) - 1], " "), dir:_GC_DIR[gd2w[len(gd2w) - 1]]}
+    : {street:gd2s, dir:null}
+)
+
+-- ---------------------------------------------------------------- the address base (stage 2, prepared once)
+--
+-- From the Référentiel québécois des adresses (RQA, MRNF, CC BY 4.0), rows as in its files (lower-case field names),
+-- five tables of a SuperDB database, rebuilt at each monthly version:
+--   gc_addr  {muni, seqodo, civic, suffix, unit, postal, lon, lat, quality}   certified addresses in use
+--   gc_street {muni, seqodo, key, core, generic, direction, n, lon, lat}      one row a street of a municipality
+--   gc_word  {muni, c, w, seqodo}                                             the words of street names (c: first letter)
+--   gc_muni  {key, muni, kind}                                                names: municipality, borough, former name
+--   gc_fsa   {fsa, muni, n}                                                   municipalities of each FSA
+--   gc_post  {pc, muni, seqodo}                                               postal codes (FSA and full) of each street
+-- key: generic, particle and specific, normalized (geo_address_key); core: the same without generic nor particles,
+-- what people least often get wrong.  Coordinates as in the RQA (NAD83(CSRS), within a metre of WGS 84).
+const _GC_PART = ["a", "au", "aux", "chez", "d", "de", "des", "du", "en", "l", "la", "le", "les", "sur", "et"]
+fn _gc_core(gcc): (
+  _gc_core2(gcc, [unnest [{p:_GC_PART, w:split(gcc, " ")}] | unnest x:=w with p
+                  | where len([unnest [{p, x}] | unnest q:=p with x | where q == x | values 1]) == 0 | values x])
+)
+-- a name made only of particles ("rang A") keeps them
+fn _gc_core2(gc2s, gc2w): ( len(gc2w) == 0 ? gc2s : _gc_space(join(gc2w, " ")) )
+fn _gc_str(gst): ( gst is null ? null : f"{gst}" )
+fn _gc_generic(ggn): ( ggn is null ? "" : geo_address_key(ggn) )
+-- a value read from CSV as text: null when empty, numbers without decimals
+fn _gc_txt(gtx): ( gtx is null or f"{gtx}" == "" ? null : typeof(gtx) == <float64> ? f"{gtx::int64}" : lower(f"{gtx}") )
+op geo_gc_addresses: (
+  where etat == "Certifiée" and (date_fin is null or f"{date_fin}" == "")
+  | values {muni:code_municipalite::int64, seqodo:seqodo::int64, civic:numero_municipal::int64,
+            suffix:_gc_txt(numero_municipal_suffixe), unit:_gc_txt(numero_unite), postal:_gc_txt(code_postal),
+            lon:longitude::float64, lat:latitude::float64, quality:qualite_positionnement_geometrique}
+)
+op geo_gc_streets: (
+  where etat == "Certifiée" and (date_fin is null or f"{date_fin}" == "")
+  | aggregate n:=count(), lon:=avg(longitude::float64), lat:=avg(latitude::float64),
+              generic:=any(generique_odonyme), particle:=any(particule_odonyme), specific:=any(specifique_odonyme),
+              direction:=any(point_cardinal_odonyme)
+      by muni:=code_municipalite::int64, seqodo:=seqodo::int64
+  | values {muni, seqodo, key:geo_address_key(f"{coalesce(_gc_txt(generic), '')} {coalesce(_gc_txt(particle), '')} {coalesce(_gc_txt(specific), '')}"),
+            core:_gc_core(geo_address_key(coalesce(_gc_txt(specific), ""))), generic:_gc_generic(generic),
+            direction:direction is null or direction == "" ? null : geo_address_key(direction), n, lon, lat}
+)
+op geo_gc_words: (
+  unnest w:=[...split(core, " "), ...(grep(" ", core) ? [replace(core, " ", "")] : [])] with muni, seqodo
+  | where len(w) >= 2 or _gc_re("^[0-9]+$", w) is not null
+  | count() by muni, c:=w[0:1], w, seqodo
+  | values {muni, c, w, seqodo}
+)
+op geo_gc_munis: (
+  where etat == "Certifiée"
+  | values {muni:code_municipalite::int64, names:[{n:_gc_str(nom_municipalite), kind:"municipality"}, {n:_gc_str(nom_arrondissement), kind:"borough"},
+                                          {n:_gc_str(discriminant_odonyme), kind:"former"}]}
+  | unnest nm:=names with muni
+  | where nm.n is not null and nm.n != ""
+  | count() by n:=nm.n, muni, kind:=nm.kind
+  | count() by key:=geo_address_key(n), muni, kind
+  | values {key, muni, kind}
+)
+-- from gc_addr
+op geo_gc_post: (
+  where postal is not null and len(postal) == 6
+  | values [{pc:upper(postal), muni, seqodo}, {pc:upper(postal[0:3]), muni, seqodo}]
+  | unnest this
+  | count() by pc, muni, seqodo
+  | values {pc, muni, seqodo}
+)
+op geo_gc_fsa: (
+  where etat == "Certifiée" and code_postal is not null and len(f"{code_postal}") == 6
+  | count() by fsa:=upper(f"{code_postal}"[0:3]), muni:=code_municipalite::int64
+  | values {fsa, muni, n:count}
+)
+
+-- ---------------------------------------------------------------- matching (stage 2)
+--
+-- geo_geocode: rows {id, address} -> {id, address, parsed, muni, seqodo, street, score, how, lon, lat, quality, level,
+-- candidates}, from the tables above (in the database attached).
+--   level: "address" (the point of the address), "interpolated" (between the two neighbours of the same parity on
+--   the street), "street" (the middle of the street's addresses), or an error value with the reason.
+--   score: similarity of the street names, 1 when equal; candidates: the other streets within 0.05 of the best
+--   (an ambiguity, not a guess: the result is then an error value listing them).
+-- The municipality comes from the text (a municipality, a borough or a former name), from the last words of the
+-- street when there is no comma, or from the FSA of the postal code.
+fn _gc_tails(gtw): (
+  [unnest [{w:gtw}] | unnest k:=[1,2,3,4,5,6,7,8,9] with w | where k < len(w)
+   | values {muni_key:join(w[len(w) - k:], " "), street:_gc_dir(join(w[0:len(w) - k], " ")).street,
+             dir:_gc_dir(join(w[0:len(w) - k], " ")).dir, how:"tail"}]
+)
+-- the direction as written ("o" or "ouest"), the last word of the text before the municipality
+fn _gc_dir_word(gdr, gdd): ( gdd )
+fn _gc_opts(gop): (
+  gop.municipality is not null ? [{muni_key:gop.municipality, street:gop.street, dir:gop.direction, how:"given"}]
+    : _gc_tails(split(gop.direction is null ? gop.street : f"{gop.street} {_gc_dir_word(gop.raw, gop.direction)}", " "))
+)
+-- the input street without its generic (first word, when generic) nor particles
+fn _gc_in_core(gic): ( _gc_core(_gc_in_core2(split(gic, " "))) )
+fn _gc_in_core2(gi2): ( len(gi2) >= 2 and len([unnest [{g:_GC_GENERIC_ALL, w:gi2[0]}] | unnest x:=g with w | where x == w | values 1]) > 0 ? join(gi2[1:], " ") : join(gi2, " ") )
+fn _gc_in_generic(gig): ( len([unnest [{g:_GC_GENERIC_ALL, w:split(gig, " ")[0]}] | unnest x:=g with w | where x == w | values 1]) > 0 ? split(gig, " ")[0] : "" )
+const _GC_GENERIC_ALL = ["allee", "ancienne", "autoroute", "avenue", "boulevard", "carre", "carrefour", "cercle", "chaussee", "chemin",
+  "circle", "concession", "cote", "cours", "court", "crescent", "croissant", "descente", "domaine", "drive", "esplanade", "garden",
+  "impasse", "lane", "montee", "passage", "place", "plateau", "promenade", "rang", "ridge", "road", "route", "rue", "ruelle",
+  "sentier", "square", "street", "terrace", "terrasse", "trail", "trait", "traverse", "vieux", "voie"]
+fn _gc_best(gba, gbd, gbb): (
+  _gc_max3(_gc_sim(gba, gbb), gbd is null ? 0.0 : _gc_sim(f"{gba} {gbd}", gbb) - 0.05, _gc_sim(replace(gba, " ", ""), replace(gbb, " ", "")) - 0.02)
+)
+fn _gc_max3(gm1, gm2, gm3): ( gm1 >= gm2 and gm1 >= gm3 ? gm1 : gm2 >= gm3 ? gm2 : gm3 )
+fn _gc_nums(gnm): ( [unnest split(gnm, " ") | where _gc_re("^[0-9]+$", this) is not null | sort this] )
+fn _gc_sim(gsa, gsb): ( 1.0 - levenshtein(gsa, gsb)::float64 / (len(gsa) > len(gsb) ? len(gsa) : len(gsb))::float64 )
+-- the quality of a point, best first
+fn _gc_qrank(gqr): ( gqr == "Bâtiment" ? 0 : gqr == "Front lot" ? 1 : gqr == "Centre lot" ? 2 : gqr == "Accès propriété" ? 3 : gqr == "Site" ? 4 : gqr == "Géocodée" ? 5 : 6 )
+op geo_geocode: (
+  values {id, address, parsed:geo_address_parse(address)}
+  -- municipalities: the text, the last words of the street, the postal code
+  | fork
+    ( unnest o:=_gc_opts(parsed) with id, address, parsed
+      | join (from gc_muni) as {Q, M} on Q.o.muni_key = M.key
+      | values {id:Q.id, address:Q.address, parsed:Q.parsed, muni:M.muni, street:Q.o.street, dir:Q.o.dir, how:f"{Q.o.how} {M.kind}",
+                rank:Q.o.how == "given" ? 0 : 1} )
+    ( where parsed.fsa is not null
+      | join (from gc_fsa) as {Q, F} on Q.parsed.fsa = F.fsa
+      | values {id:Q.id, address:Q.address, parsed:Q.parsed, muni:F.muni, street:Q.parsed.street, dir:Q.parsed.direction,
+                how:"postal code", rank:Q.parsed.municipality is null ? 2 : 5} )
+  | values {...this, core:_gc_in_core(street), generic:_gc_in_generic(street)}
+  -- streets sharing a word of the core, scored by the similarity of the names, generic and direction
+  | unnest w:=[...split(core, " "), ...(grep(" ", core) ? [replace(core, " ", "")] : [])] with id, address, parsed, muni, street, dir, how, rank, core, generic
+  | values {id, address, parsed, muni, street, dir, how, rank, core, generic, w, c:w[0:1]}
+  -- a word matches when it is within one letter (two from 6 letters) of a word of the street, same first letter;
+-- numbers only when equal
+  | join (from gc_word) as {Q, W} on Q.muni = W.muni and Q.c = W.c
+  | where Q.w == W.w or _gc_re("[0-9]", Q.w) is null and levenshtein(Q.w, W.w) <= (len(Q.w) >= 6 ? 2 : 1)
+  | join (from gc_street) as {Q, T} on Q.Q.muni = T.muni and Q.W.seqodo = T.seqodo
+  | values {id:Q.Q.id, address:Q.Q.address, parsed:Q.Q.parsed, muni:T.muni, seqodo:T.seqodo, key:T.key, tdir:T.direction,
+            tlon:T.lon, tlat:T.lat, how:Q.Q.how, rank:Q.Q.rank, qcore:Q.Q.core, tcore:T.core,
+            score:_gc_best(Q.Q.core, Q.Q.dir, T.core) + (Q.Q.generic == T.generic ? 0.1 : Q.Q.generic == "" ? 0.0 : -0.1)
+                  + (Q.Q.dir is null ? (T.direction is null ? 0.0 : -0.03) : Q.Q.dir == T.direction ? 0.05 : T.direction is null ? -0.1 : -0.3)
+                  - 0.02 * Q.Q.rank}
+  | aggregate score:=max(score), how:=any(how), rank:=min(rank), qcore:=any(qcore), tcore:=any(tcore)
+      by id, address, parsed, muni, seqodo, key, tdir, tlon, tlat
+  -- the numbers of a name are not approximate: "9e avenue" is not "7e avenue"
+  | where score >= 0.6 and _gc_nums(qcore) == _gc_nums(tcore)
+  | drop qcore, tcore
+  -- the postal code of the text on the street: +0.15 for the full code, +0.05 for the FSA
+  | values {...this, pc:parsed.postal is null ? "" : replace(parsed.postal, " ", ""), fsa:coalesce(parsed.fsa, "")}
+  | left join (from gc_post) as {Q, P} on Q.muni = P.muni and Q.seqodo = P.seqodo and Q.pc = P.pc
+  | values {...Q, score:Q.score + (coalesce(ok(P), null) is null ? 0.0 : 0.15)}
+  | left join (from gc_post) as {Q, P} on Q.muni = P.muni and Q.seqodo = P.seqodo and Q.fsa = P.pc
+  | values {...Q, score:Q.score + (coalesce(ok(P), null) is null ? 0.0 : 0.05)}
+  | drop pc, fsa
+  -- the addresses of the civic number on each candidate street
+  | left join (from gc_addr) as {Q, A} on Q.muni = A.muni and Q.seqodo = A.seqodo and Q.parsed.civic = A.civic
+  | values {...Q, a:coalesce(ok(A), null)}
+  | aggregate pts:=collect(a) by id, address, parsed, muni, seqodo, key, tdir, tlon, tlat, score, how, rank
+  | values {...this, pts:[unnest [{p:pts, sx:parsed.suffix, u:parsed.unit}] | unnest a:=p with sx, u | where a is not null
+                          | values {...a, r:(a.suffix == sx ? 0 : 100) + (a.unit == u ? 0 : a.unit is null ? 1 : 10) * 10 + _gc_qrank(a.quality)}
+                          | sort r]}
+  | values {...this, score:score + (len(pts) > 0 ? 0.2 : 0.0)
+                          + (parsed.postal is not null and len([unnest [{p:pts, pc:lower(replace(parsed.postal, " ", ""))}] | unnest x:=p with pc | where x.postal == pc | values 1]) > 0 ? 0.1 : 0.0)}
+  -- the best street; others within 0.05 make it ambiguous
+  -- the municipality written wins: the streets found from the postal code alone count only when the municipality of
+  -- the text has no street close enough (0.9)
+  | aggregate cands:=collect(this) by id
+  | values {id, cands:len([unnest cands | where rank <= 1 and score >= 0.9 | values 1]) > 0 ? [unnest cands | where rank <= 1 | sort -r score]
+                      : [unnest cands | sort -r score]}
+  | values {best:cands[0], others:[unnest [{c:cands}] | unnest x:=c[1:] with c | where x.score >= c[0].score - 0.05 | values {muni:x.muni, seqodo:x.seqodo, street:x.tdir is null ? x.key : f"{x.key} {x.tdir}", score:x.score}]}
+  | values {id:best.id, address:best.address, parsed:best.parsed, muni:best.muni, seqodo:best.seqodo,
+            street:best.tdir is null ? best.key : f"{best.key} {best.tdir}", score:best.score, how:best.how, pts:best.pts,
+            tlon:best.tlon, tlat:best.tlat, others}
+  -- the point: the address, else between the neighbours of the same parity, else the street
+  | fork
+    ( where len(others) == 0 and len(pts) > 0
+      | values {id, address, muni, seqodo, street, score, how, level:"address", lon:pts[0].lon, lat:pts[0].lat, quality:pts[0].quality,
+                unit:pts[0].unit, suffix:pts[0].suffix} )
+    ( where len(others) == 0 and len(pts) == 0 and parsed.civic is not null
+      | join (from gc_addr | values {muni, seqodo, civic, lon, lat}) as {Q, A} on Q.muni = A.muni and Q.seqodo = A.seqodo
+      | where A.civic % 2 == Q.parsed.civic % 2
+      | values {...Q, below:A.civic < Q.parsed.civic ? A : null, above:A.civic > Q.parsed.civic ? A : null}
+      | aggregate lo:=max(below.civic), hi:=min(above.civic), b:=collect(below), a:=collect(above)
+          by id, address, muni, seqodo, street, score, how, civic:=parsed.civic
+      | values {...this, P:[unnest [{b, lo}] | unnest x:=b with lo | where x is not null and x.civic == lo | values x][0:1],
+                         N:[unnest [{a, hi}] | unnest x:=a with hi | where x is not null and x.civic == hi | values x][0:1]}
+      | values {id, address, muni, seqodo, street, score, how, level:"interpolated",
+                lon:len(P) > 0 and len(N) > 0 ? P[0].lon + (N[0].lon - P[0].lon) * (civic - P[0].civic)::float64 / (N[0].civic - P[0].civic)::float64
+                    : len(P) > 0 ? P[0].lon : N[0].lon,
+                lat:len(P) > 0 and len(N) > 0 ? P[0].lat + (N[0].lat - P[0].lat) * (civic - P[0].civic)::float64 / (N[0].civic - P[0].civic)::float64
+                    : len(P) > 0 ? P[0].lat : N[0].lat,
+                quality:len(P) > 0 and len(N) > 0 ? f"between {P[0].civic} and {N[0].civic}" : f"nearest {len(P) > 0 ? P[0].civic : N[0].civic}",
+                unit:null, suffix:null} )
+    ( where len(others) == 0 and len(pts) == 0 and parsed.civic is null
+      | values {id, address, muni, seqodo, street, score, how, level:"street", lon:tlon, lat:tlat, quality:"middle of the street", unit:null, suffix:null} )
+    ( where len(others) > 0
+      | values {id, address, level:error({message:"ambiguous street", on:[{muni, seqodo, street, score}, ...others]})} )
+)

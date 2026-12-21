@@ -147,6 +147,7 @@ PostGIS and in SuperDB, step by step.
 | `ST_LineLocatePoint`, `ST_Segmentize`, `ST_Node`, `ST_Split` (lines), `ST_LineMerge`, `ST_Subdivide` | [lines](super-sql/functions/st_lines.md) |
 | `ST_AsBinary`, `ST_AsEWKB`, `ST_AsHEXEWKB`, `ST_GeomFromWKB`, `ST_GeomFromEWKB`, `ST_AsEncodedPolyline`, `ST_LineFromEncodedPolyline`, `ST_TileEnvelope`, `ST_AsMVTGeom` | [WKB, polylines, vector tiles](super-sql/functions/st_binary.md) |
 | `ST_AsMVT`, `ST_AsFlatGeobuf`, `ST_FromFlatGeobuf` | [geo_asmvt, geo_asflatgeobuf, geo_fromflatgeobuf](super-sql/operators/geo_formats.md) |
+| `geocode`, `normalize_address` (postgis_tiger_geocoder, United States) | [geo_geocode, geo_address_parse](super-sql/operators/geo_geocode.md), for Québec |
 | `ST_LineInterpolatePoint`, `ST_LineSubstring` | [linear referencing](super-sql/functions/st_linear_referencing.md) |
 | `ST_SnapToGrid`, `ST_Translate`, `ST_Scale`, `ST_Rotate`, `ST_Affine`, `ST_ClipByBox2D` | [affine, grid and clip](super-sql/functions/st_affine.md) |
 | `ST_GeomFromText`, `ST_GeomFromEWKT`, `ST_AsEWKT`, `ST_AsSVG`, `ST_AsKML`, `ST_AsGML`, `ST_GeoHash`, `ST_PointFromGeoHash` | [WKT, SVG, KML, GML, geohash](super-sql/functions/st_formats.md) |
