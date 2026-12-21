@@ -32,93 +32,55 @@ h1{margin:0 0 6px;font-size:38px} .sub{font-size:20px;color:#4a5568;margin-botto
 code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
 </style></head><body><div class="page">
 <h1>Architecture — SuperDB Spatial Extension</h1>
-<div class="sub">A library of SuperSQL functions and operators (<code>lib/*.spq</code>) that a query includes with <code>super -I</code>: geodesic measures on WGS 84, exact point in polygon, relations and DE-9IM of polygon layers, areas of intersection, validity, simplification, tessellations (hexagons, Voronoi), nearest neighbours and clusters, polygon overlay and buffers, and PostGIS-style <code>st_*</code> functions. No native code and no geometry library: it runs on any recent SuperDB build. Geometries are GeoJSON values in longitude/latitude, read as ordinary records of SuperDB's algebraic data model.</div>
+<div class="sub">A library of SuperSQL functions and operators (<code>lib/*.spq</code>) that a query includes with <code>super -I</code>: geodesic measures on WGS 84, exact point in polygon, relations and DE-9IM of polygon layers, constructions, neighbours and clusters, tessellations, and PostGIS-style <code>st_*</code> functions. No native code and no geometry library: it runs on any recent SuperDB build. Geometries are GeoJSON values in longitude/latitude, read as ordinary records of SuperDB's algebraic data model.</div>
 <div class="grid">
  <div class="col">
   <div class="colh">Input</div>
-  <div class="box src"><h3>GeoJSON</h3><p>Rows <code>{fid, …, geometry}</code> in JSON lines (or any format <code>super</code> reads: JSON, CSV, Parquet, BSUP); the geometry is a GeoJSON record <code>{type, coordinates}</code>, longitude then latitude in degrees, WGS 84</p></div>
+  <div class="box src"><h3>GeoJSON</h3><p>Rows <code>{fid, …, geometry}</code>, longitude then latitude, WGS 84</p></div>
   <div class="box src"><h3>Points</h3><p>Rows <code>{pid, lon, lat}</code> from any file, for point-in-polygon and distances</p></div>
-  <div class="box src"><h3>GeoParquet (GeoArrow)</h3><p>Read by <code>super</code> as nested arrays of <code>{x, y}</code>; <code>geoarrow.spq</code> turns them into GeoJSON geometries</p></div>
-  <div class="box opt"><h3>GDAL · ogr2ogr (optional)</h3><p>Outside the extension: reads publishers' formats (Shapefile, GeoPackage…), reprojects to WGS 84 and can repair (<code>-makevalid</code>), writes GeoJSON lines or GeoParquet for <code>super</code></p></div>
+  <div class="box src"><h3>GeoParquet (GeoArrow)</h3><p>Turned into GeoJSON by <code>geoarrow.spq</code></p></div>
+  <div class="box opt"><h3>GDAL · ogr2ogr (optional)</h3><p>Other formats, reprojected to WGS 84</p></div>
  </div>
  <div class="links"><div><b>→</b>JSON lines<br>(GeoJSON)</div><div><b>→</b>lon / lat<br>rows</div><div><b>→</b>Parquet<br>(GeoArrow)</div><div><b>→</b>GeoJSON lines<br>or GeoParquet</div></div>
  <div class="host">
   <div class="hosth">super (a recent SuperDB build) · <code>super -I lib/geo.spq -I lib/geo-rel.spq … -c "query"</code> · files included after the files they need</div>
   <div class="card geo"><h2>Geodesy — geo.spq</h2><div class="k">the base of every other file · WGS 84 ellipsoid · measures in metres</div>
-   <div class="chips"><span class="chip">distance (Vincenty): <code>geo_geodesic</code>, <code>geo_point_distance</code></span><span class="chip">area (Karney): <code>geo_area</code>, <code>geo_edge_area</code></span><span class="chip">box: <code>geo_bbox</code>, <code>geo_near_boxes</code></span><span class="chip">point on surface: <code>geo_point_on_surface</code></span><span class="chip">normalisation: <code>geo_polygons</code>, <code>geo_to_multipolygon</code></span><span class="chip">grid join: <code>geo_box_cells</code>, <code>geo_point_cells</code></span></div>
-  </div>
+   <div class="chips"><span class="chip">distances (Vincenty)</span><span class="chip">areas (Karney)</span><span class="chip">boxes, points on surface</span></div></div>
   <div class="mcp"><span>⇅</span>coordinates rounded to 1e-7 degree in int64 · every orientation test exact</div>
-  <div class="card rel"><h2>Relations and preparation — geo-rel.spq</h2><div class="k">a layer is prepared once into tables of a SuperDB database: the spatial index is ordinary tables joined on equality keys</div>
-   <div class="chips"><span class="chip"><b>prepare:</b> <code>geo_prepare</code>, <code>geo_prepare_locate</code></span><span class="chip"><b>point in polygon:</b> <code>geo_locate</code> (inside, or on the boundary)</span><span class="chip"><b>polygon pairs:</b> <code>geo_contacts</code> → <code>geo_relate</code> (intersects, within)</span></div>
-   <div class="three">
-    <div class="tbl"><b>geo_edges</b><p>edges of every ring</p></div>
-    <div class="tbl"><b>geo_cells</b><p>2-D cells of edges</p></div>
-    <div class="tbl"><b>geo_bands</b><p>1-D bands on y</p></div>
-    <div class="tbl"><b>geo_boxes</b><p>box of each polygon</p></div>
-    <div class="tbl"><b>geo_rings</b><p>first vertex of each ring</p></div>
-   </div>
-  </div>
+  <div class="card rel"><h2>Relations and preparation — geo-rel.spq</h2><div class="k">a layer is prepared once into tables of a SuperDB database: the spatial index is ordinary tables joined on keys</div>
+   <div class="chips"><span class="chip">prepare a layer</span><span class="chip">point in polygon</span><span class="chip">intersects, within</span></div></div>
   <div class="mcp"><span>⇅</span>operators read the prepared tables · pairs come from shared cells, never a cross join</div>
   <div class="two">
-   <div class="card ana"><h2>Area and crossings — geo-area.spq</h2><div class="k">needs geo.spq, geo-rel.spq · tables geo_aedges, geo_acells, geo_across</div>
-    <div class="chips"><span class="chip"><code>geo_prepare_area</code>, <code>geo_prepare_lines</code></span><span class="chip"><code>geo_crossings</code></span><span class="chip"><code>geo_intersection_area</code>, <code>geo_area_shares</code></span><span class="chip"><code>geo_length_in</code></span></div></div>
-   <div class="card ana"><h2>DE-9IM — geo-de9im.spq</h2><div class="k">needs geo-area.spq's prepared tables · ST_Relate of polygon pairs</div>
-    <div class="chips"><span class="chip"><code>geo9_contacts</code></span><span class="chip"><code>geo_de9im</code>, <code>geo_de9im_staged</code> (less memory)</span><span class="chip"><code>geo9_*</code> predicates: touches, overlaps, covers…</span></div></div>
+   <div class="card ana"><h2>Relations and measures</h2><div class="k">geo-de9im · geo-area · geo-valid · geo-compare</div>
+    <div class="chips"><span class="chip">DE-9IM of layer pairs</span><span class="chip">areas of intersection</span><span class="chip">validity, with reasons</span><span class="chip">Hausdorff, Fréchet</span></div></div>
+   <div class="card con"><h2>Constructions</h2><div class="k">geo-build · geo-overlay · geo-buffer · geo-hull · geo-concave · geo-repair · geo-simplify</div>
+    <div class="chips"><span class="chip">overlay of layers</span><span class="chip">buffers</span><span class="chip">convex and concave hulls</span><span class="chip">repair, simplification</span></div></div>
   </div>
   <div class="two">
-   <div class="card ana"><h2>Validity — geo-valid.spq</h2><div class="k">OGC rules with GEOS's reasons · ST_IsValid, ST_IsSimple</div>
-    <div class="chips"><span class="chip"><code>geo_prepare_valid</code></span><span class="chip"><code>geo_valid_pairs</code></span><span class="chip"><code>geo_validate</code> → valid, reason, simple</span></div></div>
-   <div class="card ana"><h2>Simplification — geo-simplify.spq</h2><div class="k">Douglas-Peucker by rounds, tolerance in metres</div>
-    <div class="chips"><span class="chip"><code>geo_dp_start</code>, <code>geo_dp_round</code></span><span class="chip">polygon layers: shared boundaries simplified once, conflicts repaired (<code>geo_dp_*</code>)</span></div></div>
+   <div class="card ana"><h2>Neighbours and clusters</h2><div class="k">geo-knn · geo-cluster · exact, geodesic</div>
+    <div class="chips"><span class="chip">N nearest</span><span class="chip">DBSCAN</span><span class="chip">intersecting, k-means</span></div></div>
+   <div class="card geo"><h2>Tessellations</h2><div class="k">geo-hex · geo-voronoi · geo-scan</div>
+    <div class="chips"><span class="chip">hexagons</span><span class="chip">Voronoi, Delaunay</span><span class="chip">rasters</span></div></div>
   </div>
-  <div class="two">
-   <div class="card con"><h2>Build — geo-build.spq</h2><div class="k">polygons from oriented segments · ST_BuildArea, ST_Polygonize</div>
-    <div class="chips"><span class="chip">rings by pointer doubling: <code>geo_build_lab_round</code>, <code>geo_build_rank_round</code></span><span class="chip">holes to their shell: <code>geo_build_polygons</code></span><span class="chip">recursive variant: <code>geo-build-rec.spq</code> (needs <code>get()</code>)</span></div></div>
-   <div class="card con"><h2>Overlay — geo-overlay.spq</h2><div class="k">needs geo-area.spq, geo-build.spq · ST_Intersection, ST_Difference, ST_Union, ST_SymDifference</div>
-    <div class="chips"><span class="chip">snap rounding: <code>geo_overlay_hot</code>, <code>geo_overlay_pieces</code></span><span class="chip">classification by sides: <code>geo_overlay_sides</code>, <code>geo_overlay_classify</code></span><span class="chip">boundaries: <code>geo_overlay_intersection</code> …</span></div></div>
-  </div>
-  <div class="two">
-   <div class="card con"><h2>Buffers — geo-buffer.spq</h2><div class="k">needs st.spq, st-extra.spq, then the overlay · ST_Buffer, round ends and joins, D &lt; 0 shrinks</div>
-    <div class="chips"><span class="chip">offset curves: <code>geo_buffer_segments</code></span><span class="chip">positive winding: the overlay's rule</span><span class="chip">reference: <code>geo_buffer_capsules</code></span></div></div>
-   <div class="card ana"><h2>Neighbours and clusters — geo-knn.spq</h2><div class="k">tables geo_knn_points, geo_knn_counts (16 levels of cells) · exact, geodesic</div>
-    <div class="chips"><span class="chip"><code>geo_prepare_knn</code></span><span class="chip">N nearest: <code>geo_knn</code>, <code>geo_knn_others</code></span><span class="chip">DBSCAN: <code>geo_dbscan</code>, <code>geo_cluster_within</code></span></div></div>
-  </div>
-  <div class="two">
-   <div class="card con"><h2>Hulls and enclosing shapes — geo-hull.spq</h2><div class="k">needs st.spq, st-extra.spq · planar in degrees, as PostGIS geometry</div>
-    <div class="chips"><span class="chip"><code>st_convexhull</code></span><span class="chip"><code>st_minimumboundingcircle</code>, <code>st_orientedenvelope</code></span><span class="chip">largest inscribed circle: <code>geo_maximum_inscribed_circle</code></span><span class="chip">concave hull: <code>geo-concave.spq</code>, Delaunay triangles eroded (geo-concavehull.sh)</span><span class="chip">comparing two geometries (<code>geo-compare.spq</code>): <code>st_hausdorffdistance</code>, Fréchet (geo-frechet.sh), <code>st_maxdistance</code>, <code>st_longestline</code></span></div></div>
-   <div class="card con"><h2>Repair — geo-repair.spq</h2><div class="k">then the overlay · ST_MakeValid (polygons)</div>
-    <div class="chips"><span class="chip">rings as they are: <code>geo_makevalid_segments</code></span><span class="chip">even-odd rule: the overlay's <code>even-odd</code></span></div></div>
-  </div>
-  <div class="two">
-   <div class="card geo"><h2>Tessellations — geo-hex.spq, geo-voronoi.spq, geo-scan.spq</h2><div class="k">hexagons of s km² and Voronoi cells in Québec Lambert · planar grids as gdal_rasterize</div>
-    <div class="chips"><span class="chip"><code>geo_hex_bin</code>, <code>geo_hex_cell</code></span><span class="chip"><code>geo_voronoi</code>, <code>geo_delaunay</code> (needs geo-knn.spq)</span><span class="chip"><code>geo_scan</code> → runs of cells per row</span></div></div>
-   <div class="card io"><h2>GeoArrow — geoarrow.spq</h2><div class="k">GeoParquet input</div>
-    <div class="chips"><span class="chip"><code>geo_from_geoarrow</code></span><span class="chip"><code>geo_geoarrow_rows</code></span></div></div>
-  </div>
-  <div class="card st"><h2>PostGIS-style functions — st.spq</h2><div class="k">53 scalar functions, lower-case PostGIS names · needs geo.spq, geo-rel.spq · measures in metres, as PostGIS geography · predicates exact on the grid</div>
-   <div class="chips"><span class="chip"><b>constructors:</b> <code>st_point</code>, <code>st_makeenvelope</code>, <code>st_makepolygon</code>…</span><span class="chip"><b>accessors and editors:</b> <code>st_npoints</code>, <code>st_exteriorring</code>, <code>st_reverse</code>…</span><span class="chip"><b>measures:</b> <code>st_area</code>, <code>st_length</code>, <code>st_distance</code>, <code>st_azimuth</code>, <code>st_project</code></span><span class="chip"><b>predicates:</b> <code>st_intersects</code>, <code>st_contains</code>, <code>st_within</code>, <code>st_dwithin</code>…</span><span class="chip"><b>output:</b> <code>st_astext</code>, <code>st_asgeojson</code></span><span class="chip">polygon × polygon, validity, simplification: an error value that names the operator to use</span></div>
-  </div>
-  <div class="card st"><h2>More PostGIS-style functions — st-extra.spq</h2><div class="k">33 scalar functions · needs geo.spq, geo-rel.spq, st.spq</div>
-   <div class="chips"><span class="chip"><b>projections:</b> <code>st_transform</code> (Web Mercator, Québec Lambert, MTM 3–10, UTM)</span><span class="chip"><b>text:</b> <code>st_geomfromtext</code>, <code>st_asewkt</code>, <code>st_assvg</code>, <code>st_askml</code>, <code>st_asgml</code>, <code>st_geohash</code></span><span class="chip"><b>collections:</b> <code>st_collect</code>, <code>st_extent</code></span><span class="chip"><b>closest points:</b> <code>st_closestpoint</code>, <code>st_distancesphere</code>, <code>st_lineinterpolatepoint</code></span><span class="chip"><b>editors:</b> <code>st_translate</code>, <code>st_rotate</code>, <code>st_snaptogrid</code>, <code>st_clipbybox2d</code></span></div>
-  </div>
+  <div class="card st"><h2>PostGIS-style functions — st.spq, st-extra.spq, geoarrow.spq</h2><div class="k">86 scalar functions with lower-case PostGIS names · measures in metres, as PostGIS geography</div>
+   <div class="chips"><span class="chip">constructors, accessors</span><span class="chip">measures</span><span class="chip">predicates</span><span class="chip">WKT, KML, GML, SVG, geohash</span><span class="chip">projections: Québec, UTM</span><span class="chip">GeoParquet</span></div></div>
   <div class="mcp"><span>⇅</span>super db init · create · load — a throwaway SuperDB database, deleted at the end</div>
-  <div class="card drv"><h2>Multi-step operations — scripts/</h2><div class="k">POSIX shell drivers: a sequence of queries over whole layers, each step loading a table the next one reads, repeated until nothing changes · <code>super</code> from the PATH or <code>$SUPER</code> · library from <code>../lib</code> or <code>$GEO_LIB</code></div>
-   <div class="chips"><span class="chip"><b>geo-build.sh</b> segments → MultiPolygons (<code>-dissolve</code>, <code>-polygons</code>)</span><span class="chip"><b>geo-overlay.sh</b> intersection | difference | union | symdifference of layers A and B; calls geo-build.sh for the rings</span><span class="chip"><b>geo-buffer.sh</b> D [Q]: buffers of every feature; calls geo-overlay.sh</span><span class="chip"><b>geo-makevalid.sh</b>: repair of polygons; calls geo-overlay.sh</span><span class="chip"><b>geo-concavehull.sh</b> R: concave hulls; calls geo-build.sh</span><span class="chip"><code>GEO_WORK</code> keeps the work files · <code>GEO_TIMES</code> times each step</span></div>
-  </div>
+  <div class="card drv"><h2>Multi-step operations — scripts/</h2><div class="k">shell drivers: rounds of queries over whole layers until nothing changes</div>
+   <div class="chips"><span class="chip">geo-build.sh</span><span class="chip">geo-overlay.sh</span><span class="chip">geo-buffer.sh</span><span class="chip">geo-makevalid.sh</span><span class="chip">geo-concavehull.sh</span><span class="chip">geo-frechet.sh</span><span class="chip">geo-kmeans.sh</span></div></div>
  </div>
  <div class="links"><div><b>→</b>values<br>(records)</div><div><b>→</b>GeoJSON<br>geometries</div><div><b>→</b>database<br>tables</div><div><b>→</b>BSUP<br>files</div></div>
  <div class="col">
   <div class="colh">Output</div>
-  <div class="box out"><h3>SuperDB values</h3><p>Rows such as <code>{pid, fid, loc}</code>, <code>{a, b, im}</code>, <code>{a, b, m2}</code>, <code>{fid, valid, reason}</code>, written in any format <code>super</code> writes: SUP, BSUP, JSON, CSV, Parquet</p></div>
-  <div class="box out"><h3>GeoJSON geometries</h3><p>Built geometries (overlay, build, simplification) as GeoJSON MultiPolygons in WGS 84 degrees, on the 1e-7 degree grid; text output with <code>st_asgeojson</code> and WKT with <code>st_astext</code></p></div>
-  <div class="box out"><h3>Prepared tables</h3><p>In a SuperDB database: edges, cells, bands and boxes of each layer, kept for later queries (re-prepare after each load)</p></div>
-  <div class="box out"><h3>Errors as values</h3><p>A failure is a first-class SuperDB error value that carries its input, not a silent null</p></div>
+  <div class="box out"><h3>SuperDB values</h3><p>Records in any format <code>super</code> writes</p></div>
+  <div class="box out"><h3>GeoJSON geometries</h3><p>Built polygons on the 1e-7 degree grid; WKT on request</p></div>
+  <div class="box out"><h3>Prepared tables</h3><p>Kept in a SuperDB database for later queries</p></div>
+  <div class="box out"><h3>Errors as values</h3><p>A failure carries its input, never a silent null</p></div>
  </div>
 </div>
 <div class="chg"><h2>Three ways to call the extension</h2><div class="cols">
- <div class="c"><b class="t">Functions · one query</b><p>Scalar <code>st_*</code>, <code>geo_*</code> and <code>geo9_*</code> functions on one geometry, or a point against a geometry, anywhere an expression goes: <code>super -I geo.spq -I geo-rel.spq -I st.spq -c "values st_area(geometry)" layer.json</code>.</p></div>
- <div class="c"><b class="t">Operators · whole layers</b><p>Pipe stages that turn a stream of rows into another, so that work across layers runs in bulk on SuperDB's vector engine: <code>geo_area</code>, <code>geo_scan</code> and <code>geo_point_on_surface</code> on files; <code>geo_hex_bin</code> too; <code>geo_locate</code>, <code>geo_relate</code>, <code>geo_de9im_staged</code>, <code>geo_intersection_area</code>, <code>geo_validate</code>, <code>geo_knn</code>, <code>geo_dbscan</code> and <code>geo_voronoi</code> on tables prepared in a database.</p></div>
- <div class="c"><b class="t">Multi-step operations · drivers</b><p>Ring construction, polygon overlay and buffers, which one query cannot do yet, run as query rounds on a throwaway database by <code>scripts/geo-build.sh</code>, <code>scripts/geo-overlay.sh</code> and <code>scripts/geo-buffer.sh</code>; they become single operators once SuperSQL carries the iteration (<code>geo-build-rec.spq</code> shows the way).</p></div>
+ <div class="c"><b class="t">Functions · one query</b><p>On one geometry, anywhere an expression goes.</p></div>
+ <div class="c"><b class="t">Operators · whole layers</b><p>Pipe stages over whole layers, in bulk on the vector engine.</p></div>
+ <div class="c"><b class="t">Multi-step operations · drivers</b><p>Rounds of queries, until SuperSQL carries the iteration itself.</p></div>
 </div></div>
 <div class="foot">
  <div class="note"><b>Thinking in the algebraic data model:</b> a geometry is a value whose type SuperDB infers and checks, not an opaque blob; kinds of geometry are named types, layers of mixed kinds are fused without loss.</div>
