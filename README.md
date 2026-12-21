@@ -156,5 +156,5 @@ sh validation/buffer/validate.sh validation/buffer/sample.jsonl /tmp/buffer-chec
 
 ## Licence
 
-BSD 3-Clause, see [LICENSE](LICENSE). This extension is an independent project; it is not part of SuperDB, which
+© Gilles Clément, Conseil Stratégique, Inc. BSD 3-Clause, see [LICENSE](LICENSE). This extension is an independent project; it is not part of SuperDB, which
 has its own licence (SuperDB Source Available License).
