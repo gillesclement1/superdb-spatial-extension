@@ -1,0 +1,236 @@
+-- Formats with PostGIS names, in SuperSQL only: WKB and EWKB (binary), encoded polylines.  After geo.spq,
+-- geo-rel.spq, st.spq and st-extra.spq.  SuperSQL has no bit operations: bytes go through hex(), integers through
+-- division and remainder, and a float64 is split into sign, exponent and mantissa by arithmetic (multiplying by a
+-- power of two is exact), so the round trip is exact to the bit.
+
+-- ---------------------------------------------------------------- bytes as hex digits
+const _WB_DIG = "0123456789abcdef"
+const _WB_K16 = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+-- the 256 bytes as two hex digits, index = value
+const _WB_HEX = [unnest _WB_K16 | values {h:this} | unnest l:=_WB_K16 with h | values f"{_WB_DIG[h:h + 1]}{_WB_DIG[l:l + 1]}"]
+-- the value of the byte at hex offset o (two digits) of lower-case hex h
+fn _wb_byte(wbh, wbo): ( 16 * (position(wbh[wbo:wbo + 1] in _WB_DIG) - 1) + position(wbh[wbo + 1:wbo + 2] in _WB_DIG) - 1 )
+-- unsigned 32-bit integer at hex offset o, little-endian (le) or big-endian
+fn _wb_u32(wuh, wuo, wule): (
+  wule ? _wb_byte(wuh, wuo) + 256 * _wb_byte(wuh, wuo + 2) + 65536 * _wb_byte(wuh, wuo + 4) + 16777216 * _wb_byte(wuh, wuo + 6)
+       : _wb_byte(wuh, wuo + 6) + 256 * _wb_byte(wuh, wuo + 4) + 65536 * _wb_byte(wuh, wuo + 2) + 16777216 * _wb_byte(wuh, wuo)
+)
+-- IEEE 754 double at hex offset o: the 8 bytes, least significant first
+fn _wb_f64(wfh, wfo, wfle): (
+  _wb_f64b([unnest [{h:wfh, o:wfo, le:wfle}] | unnest k:=[0,1,2,3,4,5,6,7] with h, o, le | values _wb_byte(h, le ? o + 2 * k : o + 14 - 2 * k)])
+)
+fn _wb_f64b(wbb): (
+  _wb_f64p(wbb[7] >= 128, (wbb[7] % 128) * 16 + wbb[6] / 16,
+           ((((((wbb[6] % 16) * 256 + wbb[5]) * 256 + wbb[4]) * 256 + wbb[3]) * 256 + wbb[2]) * 256 + wbb[1]) * 256 + wbb[0])
+)
+fn _wb_f64p(wps, wpe, wpm): (
+  (wps ? -1.0 : 1.0) * (wpe == 0 ? wpm::float64 * pow(2.0, -1074.0)
+                        : wpe == 2047 ? (wpm == 0 ? 1e308 * 10.0 : 0.0 / 0.0)
+                        : (4503599627370496 + wpm)::float64 * pow(2.0, (wpe - 1075)::float64))
+)
+-- little-endian hex of an unsigned 32-bit integer
+fn _wb_hu32(whn): ( f"{_WB_HEX[whn % 256]}{_WB_HEX[(whn / 256) % 256]}{_WB_HEX[(whn / 65536) % 256]}{_WB_HEX[(whn / 16777216) % 256]}" )
+-- little-endian hex of a float64: exponent e with 1 <= |x| / 2^e < 2, mantissa |x| 2^(52 - e) - 2^52 (exact)
+fn _wb_hf64(whx): (
+  whx == 0.0 ? "0000000000000000" : _wb_hf64e(whx < 0.0, abs(whx), floor(log(abs(whx)) / log(2.0))::int64)
+)
+fn _wb_hf64e(wes, wea, wee0): (
+  _wb_hf64m(wes, wea, wea * pow(2.0, (0 - wee0)::float64) >= 2.0 ? wee0 + 1 : wea * pow(2.0, (0 - wee0)::float64) < 1.0 ? wee0 - 1 : wee0)
+)
+fn _wb_hf64m(wms, wma, wme): (
+  wme < -1022 ? _wb_hbytes(wms, 0, (wma * pow(2.0, 537.0) * pow(2.0, 537.0))::int64)
+    : _wb_hbytes(wms, wme + 1023, (wma * pow(2.0, (52 - wme)::float64))::int64 - 4503599627370496)
+)
+fn _wb_hbytes(wbs, wbe, wbm): (
+  f"{_WB_HEX[wbm % 256]}{_WB_HEX[(wbm / 256) % 256]}{_WB_HEX[(wbm / 65536) % 256]}{_WB_HEX[(wbm / 16777216) % 256]}{_WB_HEX[(wbm / 4294967296) % 256]}{_WB_HEX[(wbm / 1099511627776) % 256]}{_WB_HEX[(wbe % 16) * 16 + wbm / 281474976710656]}{_WB_HEX[(wbs ? 128 : 0) + wbe / 16]}"
+)
+
+-- ---------------------------------------------------------------- WKB output
+--
+-- ISO WKB, little-endian (NDR), as PostGIS ST_AsBinary(geom): types 1 to 7, 1001 to 1007 when the positions carry an
+-- altitude (Z).  EWKB adds the SRID 4326 (flag 0x20000000; Z: flag 0x80000000), as PostGIS ST_AsEWKB.
+fn _wb_dims(wdg): ( len([unnest _st_pts_any(wdg) | where len(this) >= 3 | head 1]) > 0 ? 3 : 2 )
+fn _wb_code(wct): (
+  wct == "Point" ? 1 : wct == "LineString" ? 2 : wct == "Polygon" ? 3 : wct == "MultiPoint" ? 4
+    : wct == "MultiLineString" ? 5 : wct == "MultiPolygon" ? 6 : wct == "GeometryCollection" ? 7
+    : error({message:"st_asbinary: unsupported geometry type", on:wct})
+)
+fn _wb_pos(wpp, wpd): ( wpd == 3 ? f"{_wb_hf64(wpp[0]::float64)}{_wb_hf64(wpp[1]::float64)}{_wb_hf64(len(wpp) >= 3 ? wpp[2]::float64 : 0.0)}"
+                                 : f"{_wb_hf64(wpp[0]::float64)}{_wb_hf64(wpp[1]::float64)}" )
+fn _wb_seq(wsq, wsd): ( f"{_wb_hu32(len(wsq))}{join([unnest [{a:wsq, d:wsd}] | unnest p:=a with d | values _wb_pos(p, d)], '')}" )
+fn _wb_rings(wrr, wrd): ( f"{_wb_hu32(len(wrr))}{join([unnest [{a:wrr, d:wrd}] | unnest r:=a with d | values _wb_seq(r, d)], '')}" )
+-- the hex WKB of g with dims d (2 or 3); kind: "iso", or "ewkb" (flags), srid only on the outer geometry
+fn _wb_geom(wgg, wgd, wgk, wgsrid): ( f"01{_wb_hu32(_wb_type(wgg.type, wgd, wgk, wgsrid))}{wgsrid ? _wb_hu32(4326) : ''}{_wb_body(wgg, wgd, wgk)}" )
+fn _wb_type(wtt, wtd, wtk, wtsrid): (
+  wtk == "iso" ? _wb_code(wtt) + (wtd == 3 ? 1000 : 0)
+    : _wb_code(wtt) + (wtd == 3 ? 2147483648 : 0) + (wtsrid ? 536870912 : 0)
+)
+fn _wb_body(wbg, wbd, wbk): (
+  wbg.type == "Point" ? (len(wbg.coordinates) == 0 ? (wbd == 3 ? "000000000000f87f000000000000f87f000000000000f87f" : "000000000000f87f000000000000f87f") : _wb_pos(wbg.coordinates, wbd))
+    : wbg.type == "LineString" ? _wb_seq(wbg.coordinates, wbd)
+    : wbg.type == "Polygon" ? _wb_rings(wbg.coordinates, wbd)
+    : wbg.type == "MultiPoint" ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom({type:'Point', coordinates:p}, d, k, false)], '')}"
+    : wbg.type == "MultiLineString" ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom({type:'LineString', coordinates:p}, d, k, false)], '')}"
+    : wbg.type == "MultiPolygon" ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom({type:'Polygon', coordinates:p}, d, k, false)], '')}"
+    : f"{_wb_hu32(len(wbg.geometries))}{join([unnest [{a:wbg.geometries, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom(p, d, k, false)], '')}"
+)
+-- PostGIS: ST_AsBinary(geom): ISO WKB, little-endian
+fn st_asbinary(gab): ( hex(_wb_geom(gab, _wb_dims(gab), "iso", false)) )
+-- PostGIS: ST_AsEWKB(geom): EWKB with the SRID 4326
+fn st_asewkb(gae): ( hex(_wb_geom(gae, _wb_dims(gae), "ewkb", true)) )
+-- PostGIS: ST_AsHEXEWKB(geom): the EWKB in upper-case hex digits
+fn st_ashexewkb(ghx): ( upper(_wb_geom(ghx, _wb_dims(ghx), "ewkb", true)) )
+
+-- ---------------------------------------------------------------- WKB input
+--
+-- PostGIS: ST_GeomFromWKB(bytes), ST_GeomFromEWKB(bytes): bytes, or a string of hex digits.  Either byte order,
+-- ISO types (1000s: Z, 2000s: M, 3000s: ZM) and EWKB flags (Z, M, SRID); a GeometryCollection of simple
+-- geometries.  The extra values (Z, M) stay in the positions.  Reading is a walk: each step reads one ring count or
+-- the header of one part, up to 1024 steps; then every position at once.
+-- the header at hex offset o: {le, t (1 to 7), d (values per position), n (hex digits read)}
+fn _wr_head(whh, who): ( _wr_head2(whh, who, _wb_byte(whh, who) == 1) )
+fn _wr_head2(w2h, w2o, w2le): ( _wr_head3(w2h, w2o, w2le, _wb_u32(w2h, w2o + 2, w2le)) )
+fn _wr_head3(w3h, w3o, w3le, w3t): (
+  _wr_head4(w3le, w3t >= 536870912 ? w3t % 536870912 : w3t,
+            (w3t / 2147483648) % 2 == 1, (w3t / 1073741824) % 2 == 1, (w3t / 536870912) % 2 == 1)
+)
+fn _wr_head4(w4le, w4t, w4z, w4m, w4s): (
+  {le:w4le, t:w4t % 1000,
+   d:2 + (w4z or (w4t / 1000) % 2 == 1 or w4t / 1000 == 3 ? 1 : 0) + (w4m or w4t / 1000 >= 2 ? 1 : 0),
+   n:w4s ? 18 : 10}
+)
+-- n positions of d values from hex offset o
+fn _wr_pos(wph, wpo, wpn, wpd, wple): (
+  [unnest [{h:wph, o:wpo, n:wpn, d:wpd, le:wple}] | unnest i:=_st_range(n) with h, o, d, le
+   | values [unnest [{h, o, d, le, i}] | unnest c:=_WB_K16[0:d] with h, o, d, le, i | values _wb_f64(h, o + 16 * (d * i + c), le)]]
+)
+-- phase 1, the walk: each step reads one ring count or one part header, and notes an item {g (part), k (1 point,
+-- 2 line, 3 ring, 0 empty polygon), o (hex offset of the positions), n, d, le}; state {h, o, parts, rings, g, le, d,
+-- items, done}
+fn _wr_step(wst): (
+  wst.done ? wst : wst.rings > 0 ? _wr_ring(wst, _wb_u32(wst.h, wst.o, wst.le))
+    : wst.parts > 0 ? _wr_part(wst, _wr_head(wst.h, wst.o))
+    : {h:wst.h, o:wst.o, parts:0, rings:0, g:wst.g, le:wst.le, d:wst.d, items:wst.items, done:true}
+)
+fn _wr_ring(wrs, wrn): (
+  {h:wrs.h, o:wrs.o + 8 + 16 * wrs.d * wrn, parts:wrs.parts, rings:wrs.rings - 1, g:wrs.g, le:wrs.le, d:wrs.d,
+   items:[...wrs.items, {g:wrs.g, k:3, o:wrs.o + 8, n:wrn, d:wrs.d, le:wrs.le}], done:false}
+)
+fn _wr_part(wps, wph): ( _wr_part2(wps, wph, wps.o + wph.n, wph.t == 1 ? 1 : _wb_u32(wps.h, wps.o + wph.n, wph.le)) )
+fn _wr_part2(wqs, wqh, wqo, wqn): (
+  wqh.t == 1 ? _wr_put(wqs, wqh, wqo + 16 * wqh.d, {g:wqs.g + 1, k:1, o:wqo, n:1, d:wqh.d, le:wqh.le}, 0)
+    : wqh.t == 2 ? _wr_put(wqs, wqh, wqo + 8 + 16 * wqh.d * wqn, {g:wqs.g + 1, k:2, o:wqo + 8, n:wqn, d:wqh.d, le:wqh.le}, 0)
+    : wqh.t == 3 ? _wr_put(wqs, wqh, wqo + 8, {g:wqs.g + 1, k:0, o:wqo + 8, n:0, d:wqh.d, le:wqh.le}, wqn)
+    : error({message:"st_geomfromwkb: nested collections are not supported", on:wqh.t})
+)
+fn _wr_put(wus, wuh, wuo, wui, wur): (
+  {h:wus.h, o:wuo, parts:wus.parts - 1, rings:wur, g:wus.g + 1, le:wuh.le, d:wuh.d, items:[...wus.items, wui], done:false}
+)
+-- 16 steps; the blocks are skipped once the walk is over (up to 64 blocks: 1024 parts and rings; each block adds to
+-- the plan of the query, about 0.1 s for 256 steps)
+op _wr_16: (
+  values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+  | values _wr_step(this)
+)
+op _wr_block: ( fork ( where done ) ( where not done | _wr_16 ) )
+op _wr_walk: (
+  _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block
+  | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block
+)
+op _wr_walk1024: ( _wr_walk | _wr_walk | _wr_walk | _wr_walk )
+fn _wr_hex(wxh): ( typeof(wxh) == <bytes> ? hex(wxh) : lower(wxh) )
+-- PostGIS: ST_GeomFromWKB(bytes), ST_GeomFromEWKB(bytes) (or a string of hex digits)
+fn st_geomfromwkb(gwb): ( _wr_top(_wr_hex(gwb)) )
+fn st_geomfromewkb(gew): ( _wr_top(_wr_hex(gew)) )
+fn _wr_top(wth): ( _wr_top2(wth, _wr_head(wth, 0)) )
+-- a simple geometry is one part; a Multi type or a collection, n parts
+fn _wr_top2(wt2h, wt2t): (
+  _wr_end(wt2h, wt2t.t, [unnest [wt2t.t <= 3 ? {h:wt2h, o:0, parts:1, rings:0, g:-1, le:wt2t.le, d:wt2t.d, items:[], done:false}
+                                    : {h:wt2h, o:wt2t.n + 8, parts:_wb_u32(wt2h, wt2t.n, wt2t.le), rings:0, g:-1, le:wt2t.le, d:wt2t.d, items:[], done:false}]
+                         | _wr_walk1024][0])
+)
+-- phase 2: the positions of every item, then the parts
+fn _wr_end(weh, wet, wes): (
+  not wes.done ? error({message:"st_geomfromwkb: more than 1024 parts and rings", on:wes.o})
+    : _wr_build(wet, [unnest [{h:weh, its:wes.items}] | unnest it:=its with h
+                      | values {g:it.g, k:it.k, p:it.k == 0 ? [] : _wr_pos(h, it.o, it.n, it.d, it.le)}
+                      | aggregate k:=max(k), rs:=collect(p) filter (k == 3), p0:=any(p) filter (k != 3) by g
+                      | sort g
+                      | values k == 1 ? {type:"Point", coordinates:p0[0]} : k == 2 ? {type:"LineString", coordinates:p0}
+                             : {type:"Polygon", coordinates:coalesce(rs, [])}])
+)
+fn _wr_build(wbt, wbg): (
+  wbt <= 3 ? wbg[0]
+    : wbt == 4 ? {type:"MultiPoint", coordinates:[unnest wbg | values this.coordinates]}
+    : wbt == 5 ? {type:"MultiLineString", coordinates:[unnest wbg | values this.coordinates]}
+    : wbt == 6 ? {type:"MultiPolygon", coordinates:[unnest wbg | values this.coordinates]}
+    : {type:"GeometryCollection", geometries:wbg}
+)
+
+-- ---------------------------------------------------------------- encoded polylines
+--
+-- PostGIS: ST_AsEncodedPolyline(line, precision = 5) and ST_LineFromEncodedPolyline(text, precision = 5), Google's
+-- format: latitude then longitude, rounded to 10^-precision, each a difference from the previous position, zigzag
+-- (2 v, or -2 v - 1 when negative), cut into blocks of 5 bits from the lowest, 32 added to every block but the last,
+-- written as the character of code block + 63.
+const _PL_CH = "?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+const _PL_P32 = [1, 32, 1024, 32768, 1048576, 33554432, 1073741824, 34359738368]
+fn _pl_round(prx, prp): ( prx * pow(10.0, prp * 1.0) >= 0.0 ? floor(prx * pow(10.0, prp * 1.0) + 0.5)::int64 : 0 - floor(0.5 - prx * pow(10.0, prp * 1.0))::int64 )
+-- the characters of one signed value
+fn _pl_val(pvv): ( _pl_val2(pvv < 0 ? -2 * pvv - 1 : 2 * pvv) )
+fn _pl_val2(pvz): (
+  join([unnest [{z:pvz}] | unnest i:=[0,1,2,3,4,5,6,7] with z
+        | where i == 0 or z >= _PL_P32[i]
+        | values {i, b:(z / _PL_P32[i]) % 32, last:i == 7 or z < _PL_P32[i + 1]}
+        | values _PL_CH[(last ? b : b + 32):(last ? b : b + 32) + 1]], "")
+)
+fn st_asencodedpolyline(gep): ( st_asencodedpolyline_p(gep, 5) )
+fn st_asencodedpolyline_p(gpp, epp): (
+  gpp.type != "LineString" and gpp.type != "MultiPoint" ? error({message:"st_asencodedpolyline: a LineString expected", on:gpp})
+    : _pl_enc([unnest [{c:gpp.coordinates, p:epp}] | unnest q:=c with p | values [_pl_round(q[1]::float64, p), _pl_round(q[0]::float64, p)]])
+)
+fn _pl_enc(pea): (
+  join([unnest [{a:pea}] | unnest i:=_st_range(len(a)) with a
+        | values f"{_pl_val(i == 0 ? a[i][0] : a[i][0] - a[i - 1][0])}{_pl_val(i == 0 ? a[i][1] : a[i][1] - a[i - 1][1])}"], "")
+)
+-- prefix sums by doubling (up to 8192 values)
+fn _pl_pass(ppa, pps): ( [unnest [{a:ppa, s:pps}] | unnest j:=_st_range(len(a)) with a, s | values j >= s ? a[j] + a[j - s] : a[j]] )
+fn _pl_sums(psa): (
+  _pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(
+    psa, 1), 2), 4), 8), 16), 32), 64), 128), 256), 512), 1024), 2048), 4096)
+)
+fn st_linefromencodedpolyline(tep): ( st_linefromencodedpolyline_p(tep, 5) )
+fn st_linefromencodedpolyline_p(tlp, elp): ( _pl_dec(split(tlp, ""), elp) )
+-- characters -> codes; a value ends at a code below 32; its blocks, lowest first
+fn _pl_dec(pdc, pdp): ( _pl_dec2([unnest pdc | values position(this in _PL_CH) - 1], pdp) )
+fn _pl_dec2(pd2c, pd2p): ( _pl_dec3(pd2c, [unnest [{c:pd2c}] | unnest i:=_st_range(len(c)) with c | where c[i] < 32 | values i], pd2p) )
+fn _pl_dec3(pd3c, pd3e, pd3p): (
+  _pl_dec4([unnest [{c:pd3c, e:pd3e}] | unnest j:=_st_range(len(e)) with c, e
+            | values {c, a:j == 0 ? 0 : e[j - 1] + 1, b:e[j]}
+            | values [unnest [{c, a, b}] | unnest i:=_st_range(b - a + 1) with c, a | values (c[a + i] % 32) * _PL_P32[i]]
+            | values _st_sum(this)
+            | values this % 2 == 1 ? 0 - (this + 1) / 2 : this / 2], pd3p)
+)
+fn _pl_dec4(pd4v, pd4p): (
+  len(pd4v) % 2 == 1 ? error({message:"st_linefromencodedpolyline: an odd number of values", on:len(pd4v)})
+    : _pl_dec5(_pl_sums([unnest [{v:pd4v}] | unnest k:=_st_range(len(v) / 2) with v | values v[2 * k]]),
+               _pl_sums([unnest [{v:pd4v}] | unnest k:=_st_range(len(v) / 2) with v | values v[2 * k + 1]]), pd4p)
+)
+fn _pl_dec5(pd5y, pd5x, pd5p): (
+  {type:"LineString", coordinates:[unnest [{y:pd5y, x:pd5x, p:pd5p}] | unnest k:=_st_range(len(y)) with y, x, p
+                                   | values [x[k]::float64 / pow(10.0, p * 1.0), y[k]::float64 / pow(10.0, p * 1.0)]]}
+)

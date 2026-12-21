@@ -145,13 +145,14 @@ PostGIS and in SuperDB, step by step.
 | `ST_DistanceSphere`, `ST_ClosestPoint`, `ST_ShortestLine` (a point and a geometry) | [sphere distance and closest point](super-sql/functions/st_closest.md) |
 | `ST_HausdorffDistance`, `ST_FrechetDistance`, `ST_MaxDistance`, `ST_LongestLine` | [comparing two geometries](super-sql/functions/st_compare.md) |
 | `ST_LineLocatePoint`, `ST_Segmentize`, `ST_Node`, `ST_Split` (lines), `ST_LineMerge`, `ST_Subdivide` | [lines](super-sql/functions/st_lines.md) |
+| `ST_AsBinary`, `ST_AsEWKB`, `ST_AsHEXEWKB`, `ST_GeomFromWKB`, `ST_GeomFromEWKB`, `ST_AsEncodedPolyline`, `ST_LineFromEncodedPolyline` | [binary and encoded formats](super-sql/functions/st_binary.md) |
 | `ST_LineInterpolatePoint`, `ST_LineSubstring` | [linear referencing](super-sql/functions/st_linear_referencing.md) |
 | `ST_SnapToGrid`, `ST_Translate`, `ST_Scale`, `ST_Rotate`, `ST_Affine`, `ST_ClipByBox2D` | [affine, grid and clip](super-sql/functions/st_affine.md) |
 | `ST_GeomFromText`, `ST_GeomFromEWKT`, `ST_AsEWKT`, `ST_AsSVG`, `ST_AsKML`, `ST_AsGML`, `ST_GeoHash`, `ST_PointFromGeoHash` | [WKT, SVG, KML, GML, geohash](super-sql/functions/st_formats.md) |
 
 ## Not Available
 
-Binary input and output (WKB), projections other than those used in Québec and UTM
+Projections other than those used in Québec and UTM
 (`ST_Transform` knows WGS 84, NAD83, NAD83(CSRS), Web Mercator, Québec
 Lambert, the MTM zones 3–10 and the UTM zones, without datum shifts; WKT and EWKT input is
 available with [`st_geomfromtext`](super-sql/functions/st_formats.md#st_geomfromtext)),
