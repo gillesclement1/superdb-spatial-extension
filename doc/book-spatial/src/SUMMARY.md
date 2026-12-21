@@ -60,6 +60,7 @@
         - [Geodesy](super-sql/functions/geo_geodesy.md)
         - [Sphere Distance and Closest Point](super-sql/functions/st_closest.md)
         - [Comparing Two Geometries](super-sql/functions/st_compare.md)
+        - [Lines](super-sql/functions/st_lines.md)
         - [Azimuth and Projection](super-sql/functions/st_azimuth.md)
         - [Linear Referencing](super-sql/functions/st_linear_referencing.md)
     - [Neighbours and Clusters](super-sql/interroger/voisins.md)

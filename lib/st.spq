@@ -431,7 +431,12 @@ fn _st_w0(wp): ( f'{wp[0]} {wp[1]}' )
 fn _st_w1(wl): ( concat("(", join([unnest wl | values _st_w0(this)], ","), ")") )
 fn _st_w2(wr): ( concat("(", join([unnest wr | values _st_w1(this)], ","), ")") )
 fn _st_w3(wm): ( concat("(", join([unnest wm | values _st_w2(this)], ","), ")") )
-fn st_astext(gwkt): ( _st_wkt(upper(gwkt.type), gwkt.type, gwkt.coordinates) )
+fn st_astext(gwkt): (
+  gwkt.type == "GeometryCollection"
+    ? (len(gwkt.geometries) == 0 ? "GEOMETRYCOLLECTION EMPTY"
+       : concat("GEOMETRYCOLLECTION(", join([unnest gwkt.geometries | values _st_wkt(upper(this.type), this.type, this.coordinates)], ","), ")"))
+    : _st_wkt(upper(gwkt.type), gwkt.type, gwkt.coordinates)
+)
 fn _st_wkt(wname, wtype, wc): (
   wc is null or len(wc) == 0 ? concat(wname, " EMPTY")
     : wtype == "Point" ? concat(wname, "(", _st_w0(wc), ")")

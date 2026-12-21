@@ -25,7 +25,7 @@ st_astext(g geometry) -> string
 
 PostGIS: `ST_AsText(geom)`.
 
-The Well-Known Text of the geometry, in the compact form of PostGIS: no space after commas, `MULTIPOINT((x y),(x y))`, `POINT EMPTY` for an empty geometry.  Each number is written as the shortest decimal that reads back as the same `float64`.
+The Well-Known Text of the geometry, in the compact form of PostGIS: no space after commas, `MULTIPOINT((x y),(x y))`, `POINT EMPTY` for an empty geometry, `GEOMETRYCOLLECTION(...)` for a collection (not nested).  Each number is written as the shortest decimal that reads back as the same `float64`.
 
 Difference from PostGIS: PostGIS writes at most 15 significant digits; the two are identical for coordinates of 7 decimals.  Read back by another WKT reader, the text gives exactly the source geometries.
 

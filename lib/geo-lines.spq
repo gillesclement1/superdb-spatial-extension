@@ -1,0 +1,335 @@
+-- Line functions with PostGIS names, in SuperSQL only: locating a point along a line, segmentizing, noding,
+-- splitting, merging and subdividing.  After geo.spq, geo-rel.spq, st.spq and st-extra.spq.  Measures along a line
+-- are geodesic, as st_lineinterpolatepoint (PostGIS on geography); noding, splitting and merging are planar on the
+-- coordinates, as GEOS.
+
+-- ---------------------------------------------------------------- st_linelocatepoint
+
+-- PostGIS: ST_LineLocatePoint(line, point) (geography, 3.4+): the fraction of the line's geodesic length at the
+-- point of the line nearest to the point (the nearest edge found on the sphere, as st_closestpoint), so that
+-- st_lineinterpolatepoint(line, st_linelocatepoint(line, p)) is that nearest point.  LineString only.
+fn st_linelocatepoint(lla, llp): (
+  not _st_lr_ok(lla) ? _st_lr_err(lla, "st_linelocatepoint")
+    : not _st_is_point(llp) ? error({message:"st_linelocatepoint: a Point expected", on:llp})
+    : _gl_locate(lla.coordinates, _st_lens(lla.coordinates),
+                 _st_near_edge(lla, llp.coordinates[0]::float64, llp.coordinates[1]::float64))
+)
+fn _gl_locate(glc, gll, gle): ( _gl_locate2(_st_sum(gll), _st_sum(gll[0:gle.i]) + geo_geodesic(glc[gle.i][0], glc[gle.i][1], gle.qx, gle.qy)::float64) )
+fn _gl_locate2(glt, gld): ( glt == 0.0 ? 0.0 : least(1.0, gld / glt) )
+
+-- ---------------------------------------------------------------- st_segmentize
+
+-- PostGIS: ST_Segmentize(geography, max_segment_length): every edge longer than max metres is cut into n equal
+-- geodesic pieces, n = ceil(length / max); the new positions lie on the geodesic between the ends (an altitude is not
+-- interpolated: new positions have none).
+fn st_segmentize(gsg, sgmax): (
+  sgmax <= 0.0 ? error({message:"st_segmentize: the maximum length must be > 0", on:sgmax})
+    : gsg.type == "Point" or gsg.type == "MultiPoint" ? gsg
+    : gsg.type == "LineString" ? {type:"LineString", coordinates:_gl_seg(gsg.coordinates, sgmax * 1.0)}
+    : gsg.type == "MultiLineString" or gsg.type == "Polygon"
+      ? {type:gsg.type, coordinates:[unnest [{a:gsg.coordinates, m:sgmax * 1.0}] | unnest r:=a with m | values _gl_seg(r, m)]}
+    : gsg.type == "MultiPolygon"
+      ? {type:gsg.type, coordinates:[unnest [{a:gsg.coordinates, m:sgmax * 1.0}] | unnest p:=a with m
+                                     | values [unnest [{p, m}] | unnest r:=p with m | values _gl_seg(r, m)]]}
+    : error({message:"st_segmentize: unsupported geometry type", on:gsg})
+)
+-- the positions of a line, each edge cut into pieces of at most m metres
+fn _gl_seg(gsc, gsm): (
+  len(gsc) < 2 ? gsc
+    : [...[unnest [{c:gsc, m:gsm}] | unnest i:=_st_eidx(c) with c, m
+           | values {a:c[i], b:c[i + 1], m, el:geo_geodesic(c[i][0], c[i][1], c[i + 1][0], c[i + 1][1])::float64}
+           | values {a, b, el, n:el <= m ? 1 : ceil(el / m)::int64}
+           | unnest k:=_st_range(n) with a, b, el, n
+           | values k == 0 ? a : _st_along(a, b, el * k::float64 / n::float64, el)],
+       gsc[len(gsc) - 1]]
+)
+
+-- ---------------------------------------------------------------- st_node, st_split
+--
+-- Noding compares every pair of segments (O(s^2) for s segments: meant for up to a few hundred), planar, in floating
+-- point.  A node is a proper crossing (computed once per pair, the same value for both segments), an end of a
+-- segment lying on another segment (touches, and the ends of collinear overlaps), or an end of a line.
+fn _gl_or(oa, ob, oc): ( (ob[0] - oa[0]) * (oc[1] - oa[1]) - (ob[1] - oa[1]) * (oc[0] - oa[0]) )
+-- whether p lies on segment [a, b] (collinear and within its box)
+fn _gl_on(onp, ona, onb): (
+  _gl_or(ona, onb, onp) == 0.0 and onp[0] >= least(ona[0], onb[0]) and onp[0] <= greatest(ona[0], onb[0])
+    and onp[1] >= least(ona[1], onb[1]) and onp[1] <= greatest(ona[1], onb[1])
+)
+-- the fraction of p along segment [a, b]
+fn _gl_t(gtp, gta, gtb): (
+  abs(gtb[0] - gta[0]) >= abs(gtb[1] - gta[1])
+    ? (gtp[0] - gta[0]) / (gtb[0] - gta[0]) : (gtp[1] - gta[1]) / (gtb[1] - gta[1])
+)
+-- the segments of lines: [{l, i, a, b}] (positions as float pairs)
+fn _gl_segs(gsl): (
+  [unnest [{ls:gsl}] | unnest l:=_st_range(len(ls)) with ls | values {l, r:ls[l]}
+   | unnest i:=_st_eidx(r) with l, r
+   | values {l, i, a:[r[i][0]::float64, r[i][1]::float64], b:[r[i + 1][0]::float64, r[i + 1][1]::float64]}]
+)
+-- the nodes two segments make: [{l, i, t, p}] for either
+fn _gl_x(xs, xt): (
+  [...(_gl_on(xt.a, xs.a, xs.b) ? [{l:xs.l, i:xs.i, t:_gl_t(xt.a, xs.a, xs.b), p:xt.a}, {l:xt.l, i:xt.i, t:0.0, p:xt.a}] : []),
+   ...(_gl_on(xt.b, xs.a, xs.b) ? [{l:xs.l, i:xs.i, t:_gl_t(xt.b, xs.a, xs.b), p:xt.b}, {l:xt.l, i:xt.i, t:1.0, p:xt.b}] : []),
+   ...(_gl_on(xs.a, xt.a, xt.b) ? [{l:xt.l, i:xt.i, t:_gl_t(xs.a, xt.a, xt.b), p:xs.a}, {l:xs.l, i:xs.i, t:0.0, p:xs.a}] : []),
+   ...(_gl_on(xs.b, xt.a, xt.b) ? [{l:xt.l, i:xt.i, t:_gl_t(xs.b, xt.a, xt.b), p:xs.b}, {l:xs.l, i:xs.i, t:1.0, p:xs.b}] : []),
+   ...(_gl_proper(xs, xt) ? _gl_cross(xs, xt) : [])]
+)
+fn _gl_proper(prs, prt): (
+  _gl_or(prs.a, prs.b, prt.a) * _gl_or(prs.a, prs.b, prt.b) < 0.0
+    and _gl_or(prt.a, prt.b, prs.a) * _gl_or(prt.a, prt.b, prs.b) < 0.0
+)
+fn _gl_cross(crs, crt): (
+  _gl_cross2(crs, crt, ((crt.a[0] - crs.a[0]) * (crt.b[1] - crt.a[1]) - (crt.a[1] - crs.a[1]) * (crt.b[0] - crt.a[0]))
+                       / ((crs.b[0] - crs.a[0]) * (crt.b[1] - crt.a[1]) - (crs.b[1] - crs.a[1]) * (crt.b[0] - crt.a[0])))
+)
+fn _gl_cross2(c2s, c2t, c2u): (
+  _gl_cross3(c2s, c2t, [c2s.a[0] + c2u * (c2s.b[0] - c2s.a[0]), c2s.a[1] + c2u * (c2s.b[1] - c2s.a[1])], c2u)
+)
+fn _gl_cross3(c3s, c3t, c3p, c3u): ( [{l:c3s.l, i:c3s.i, t:c3u, p:c3p}, {l:c3t.l, i:c3t.i, t:_gl_t(c3p, c3t.a, c3t.b), p:c3p}] )
+-- every node of a set of segments, including the ends of the lines: [{l, i, t, p}]
+fn _gl_nodes(gns, gnl): (
+  [...[unnest [{s:gns}] | unnest x:=s with s | unnest y:=s with x
+       | where x.l < y.l or (x.l == y.l and x.i < y.i)
+       | where not (x.l == y.l and y.i == x.i + 1 and not _gl_on(x.a, y.a, y.b) and not _gl_on(y.b, x.a, x.b)
+                    and not _gl_proper(x, y))
+       | unnest _gl_x(x, y)],
+   ...[unnest [{ls:gnl}] | unnest l:=_st_range(len(ls)) with ls | where len(ls[l]) >= 2
+       | values [{l, i:0, t:0.0, p:[ls[l][0][0]::float64, ls[l][0][1]::float64]},
+                 {l, i:len(ls[l]) - 2, t:1.0, p:[ls[l][len(ls[l]) - 1][0]::float64, ls[l][len(ls[l]) - 1][1]::float64]}]
+       | unnest this]]
+)
+-- the pieces of line l between its nodes: [[positions]]; the vertices that are not nodes stay inside the pieces
+fn _gl_pieces(gpr, gpl, gpn): (
+  _gl_cut([unnest [{r:gpr, l:gpl, ns:gpn}] | unnest i:=_st_range(len(r)) with r, l, ns
+           | values {i, v:[r[i][0]::float64, r[i][1]::float64],
+                     ns:[unnest [{ns, l, i}] | unnest n:=ns with l, i
+                         | where n.l == l and (n.i == i or (n.i == i - 1 and n.t >= 1.0))
+                         | values n]}
+           | values {i, v, at:[unnest [{ns, i}] | unnest n:=ns with i | where (n.i == i and n.t <= 0.0) or (n.i == i - 1 and n.t >= 1.0)],
+                     mid:[unnest [{ns, i}] | unnest n:=ns with i | where n.i == i and n.t > 0.0 and n.t < 1.0
+                          | sort n.t | values n.p | uniq]}
+           | values [{p:v, node:len(at) > 0}, ...[unnest [{mid}] | unnest q:=mid | values {p:q, node:true}]]
+           | unnest this])
+)
+-- a sequence of {p, node} cut at its nodes (the ends of a line are nodes)
+fn _gl_cut(gcs): (
+  _gl_cut2([unnest [{s:gcs}] | unnest k:=_st_range(len(s)) with s | where s[k].node | values k], gcs)
+)
+fn _gl_cut2(gck, gcq): (
+  [unnest [{ks:gck, s:gcq}] | unnest j:=_st_range(len(ks) - 1) with ks, s
+   | values [unnest [{s, a:ks[j], b:ks[j + 1]}] | unnest m:=_st_range(b - a + 1) with s, a | values s[a + m].p]
+   | where len(this) >= 2 and not _gl_degenerate(this)]
+)
+-- a piece whose positions all lie within 1e-12 of its first (two computations of one crossing a few ulps apart)
+fn _gl_degenerate(gdg): (
+  [unnest [{a:gdg}] | unnest q:=a with a | where abs(q[0] - a[0][0]) > 1e-12 or abs(q[1] - a[0][1]) > 1e-12] == []
+)
+-- the lines of a linear geometry (or collection of them), each an array of positions
+fn _gl_lines(gll): (
+  gll.type == "LineString" ? [gll.coordinates]
+    : gll.type == "MultiLineString" ? gll.coordinates
+    : gll.type == "GeometryCollection" ? [unnest gll.geometries | unnest _gl_lines(this)]
+    : error({message:"geo-lines: a linear geometry expected", on:gll})
+)
+-- a piece's key, the same both ways round
+fn _gl_key(gky): ( _gl_key2(f"{gky}", f"{[unnest [{a:gky}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]]}") )
+fn _gl_key2(gk1, gk2): ( gk1 <= gk2 ? gk1 : gk2 )
+
+-- PostGIS: ST_Node(lines): the lines cut at every node (crossings, touches, ends of overlaps), as GEOS: the pieces of
+-- each line between its nodes, a piece given twice (overlapping lines) kept once, as a MultiLineString.
+fn st_node(gnd): ( _gl_node(_gl_lines(gnd)) )
+fn _gl_node(gn1): ( _gl_node2(gn1, _gl_snap(_gl_nodes(_gl_segs(gn1), gn1))) )
+-- nodes within 1e-9 of each other (one crossing computed for two pairs of segments, a few ulps apart) take one
+-- position: the smallest coordinates of their cell
+fn _gl_snap(gsn): (
+  [unnest [{ns:gsn}] | unnest n:=ns | values {n, kx:round(n.p[0] * 1e9), ky:round(n.p[1] * 1e9)}
+   | aggregate ns:=collect(n), x:=min(n.p[0]), y:=min(n.p[1]) by kx, ky
+   | unnest n:=ns with x, y | values {l:n.l, i:n.i, t:n.t, p:[x, y]}]
+)
+fn _gl_node2(gn2l, gn2n): (
+  {type:"MultiLineString",
+   coordinates:[unnest [{ls:gn2l, ns:gn2n}] | unnest l:=_st_range(len(ls)) with ls, ns
+                | unnest pc:=_gl_pieces(ls[l], l, ns) with l
+                | values {c:pc, k:_gl_key(pc)}
+                | count {c, k, n}
+                | aggregate c:=any(c), n:=min(n) by k
+                | sort n | values c]}
+)
+
+-- PostGIS: ST_Split(input, blade) for a linear input: a LineString or MultiLineString cut by points (Point,
+-- MultiPoint: those lying on the line) or by a line (LineString, MultiLineString, or the boundary of a Polygon or
+-- MultiPolygon: wherever they cross or touch), as a GeometryCollection of LineStrings in the order of the input.  A
+-- blade that runs along the line is an error, as in PostGIS.  A polygon input is split by geo-split.sh.
+fn st_split(gsp, bsp): (
+  _st_is_area(gsp) ? error({message:"st_split: a polygon input is split by scripts/geo-split.sh", on:gsp})
+    : bsp.type == "Point" or bsp.type == "MultiPoint" ? _gl_split(_gl_lines(gsp), [], _gl_fpts(bsp))
+    : _gl_split_l(_gl_lines(gsp), _gl_segs(_gl_blade(bsp)), bsp)
+)
+fn _gl_split_l(gsll, gslb, gslg): (
+  _gl_runs_along(_gl_segs(gsll), gslb) ? error({message:"st_split: the blade runs along the input (a linear intersection)", on:gslg})
+    : _gl_split(gsll, gslb, [])
+)
+fn _gl_runs_along(gras, grab): (
+  len([unnest [{s:gras, b:grab}] | unnest x:=s with b | unnest y:=b with x | where _gl_overlap(x, y) | values 1]) > 0
+)
+fn _gl_blade(gbl): ( _st_is_area(gbl) ? _st_lines(gbl) : _gl_lines(gbl) )
+fn _gl_fpts(gfp): ( [unnest _st_pts(gfp) | values [this[0]::float64, this[1]::float64]] )
+-- lines cut by blade segments bs (as segments of line l = -1) or by blade points bp
+fn _gl_split(gsl1, gsb, gsbp): ( _gl_split2(gsl1, _gl_segs(gsl1), gsb, gsbp) )
+fn _gl_split2(g2l, g2s, g2b, g2p): (
+  _gl_split3(g2l, _gl_snap([
+    ...[unnest [{s:g2s, b:g2b}] | unnest x:=s with b | unnest y:=b with x
+        | values {x, y:{l:-1, i:y.i + 100000 * y.l, a:y.a, b:y.b}}
+        | values _gl_x(x, y)
+        | unnest this | where l >= 0],
+    ...[unnest [{s:g2s, p:g2p}] | unnest x:=s with p | unnest q:=p with x | where _gl_on(q, x.a, x.b)
+        | values {l:x.l, i:x.i, t:_gl_t(q, x.a, x.b), p:q}],
+    ...[unnest [{ls:g2l}] | unnest l:=_st_range(len(ls)) with ls
+        | values [{l, i:0, t:0.0, p:[ls[l][0][0]::float64, ls[l][0][1]::float64]},
+                  {l, i:len(ls[l]) - 2, t:1.0, p:[ls[l][len(ls[l]) - 1][0]::float64, ls[l][len(ls[l]) - 1][1]::float64]}]
+        | unnest this]]))
+)
+-- two collinear segments that share more than a point
+fn _gl_overlap(ovs, ovt): (
+  _gl_or(ovs.a, ovs.b, ovt.a) == 0.0 and _gl_or(ovs.a, ovs.b, ovt.b) == 0.0
+    and len([unnest [{s:ovs, t:ovt}]
+             | values [...(_gl_on(t.a, s.a, s.b) ? [f"{t.a}"] : []), ...(_gl_on(t.b, s.a, s.b) ? [f"{t.b}"] : []),
+                       ...(_gl_on(s.a, t.a, t.b) ? [f"{s.a}"] : []), ...(_gl_on(s.b, t.a, t.b) ? [f"{s.b}"] : [])]
+             | unnest this | uniq]) >= 2
+)
+fn _gl_split3(g3l, g3n): (
+  {type:"GeometryCollection",
+   geometries:[unnest [{ls:g3l, ns:g3n}] | unnest l:=_st_range(len(ls)) with ls, ns
+               | unnest pc:=_gl_pieces(ls[l], l, ns) with l
+               | values {type:"LineString", coordinates:pc}]}
+)
+
+-- ---------------------------------------------------------------- st_linemerge
+--
+-- PostGIS: ST_LineMerge(lines) (GEOS's LineMerger): lines joined end to end through the nodes where exactly two line
+-- ends meet; a node where one or three or more meet ends a chain.  A chain runs from its end with the smaller
+-- coordinates (x, then y), a closed chain at its line of smallest index; then, as GEOS, a chain runs the way most of
+-- its lines run (so a line may come out reversed).  A
+-- LineString comes back as it is; one chain gives a LineString, several a MultiLineString.  Up to 2048 lines.
+--
+-- Method, without a loop: each line taken both ways gives two oriented edges, v = 2 k (forward) and 2 k + 1; next(v)
+-- is the edge that leaves the node where v arrives, when two ends meet there.  Pointer jumping (12 passes) gives
+-- each edge the smallest edge of its chain (to find closed chains, and cut them there), then the last edge of its
+-- chain and its distance to it: the chain in order.
+fn _lm_key(lmp): ( f"{[lmp[0]::float64, lmp[1]::float64]}" )
+-- the edge after each oriented edge, -1 at a node that is not of degree 2: [int64], index v
+fn _lm_next(lmn): (
+  [unnest [{ls:lmn}] | unnest k:=_st_range(len(ls)) with ls
+   | values [{node:_lm_key(ls[k][0]), k, e:0}, {node:_lm_key(ls[k][len(ls[k]) - 1]), k, e:1}]
+   | unnest this
+   | aggregate ins:=collect({k, e}) by node
+   | unnest i:=ins with ins
+   -- arriving through end e of line k: edge 2 k + (1 - e) arrives here; the other end leaves
+   | values {v:2 * i.k + 1 - i.e,
+             n:len(ins) != 2 ? -1 : _lm_leave([unnest [{ins, i}] | unnest o:=ins with i | where not (o.k == i.k and o.e == i.e) | values o][0])}
+   | sort v | values n]
+)
+-- the edge that leaves a node through end e of line k
+fn _lm_leave(lmo): ( lmo.e == 0 ? 2 * lmo.k : 2 * lmo.k + 1 )
+-- one pass of pointer jumping over {s (pointer), r (steps to it), mn (smallest edge passed), t (s is a last edge)}
+fn _lm_pass(lpa): (
+  [unnest [{a:lpa}] | unnest v:=_st_range(len(a)) with a
+   | values {s:a[a[v].s].s, r:a[v].r + a[a[v].s].r, mn:least(a[v].mn, a[a[v].s].mn), t:a[a[v].s].t}]
+)
+fn _lm_jump(lja): (
+  _lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(_lm_pass(
+    lja))))))))))))
+)
+fn _lm_start(lsn): (
+  [unnest [{n:lsn}] | unnest v:=_st_range(len(n)) with n
+   | values n[v] < 0 ? {s:v, r:0, mn:v, t:true} : {s:n[v], r:1, mn:v, t:false}]
+)
+-- the positions of oriented edge v
+fn _lm_pos(lpl, lpv): (
+  lpv % 2 == 0 ? lpl[lpv / 2]
+    : [unnest [{a:lpl[(lpv - 1) / 2]}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]]
+)
+fn st_linemerge(glm): (
+  glm.type == "LineString" ? glm
+    : glm.type != "MultiLineString" ? error({message:"st_linemerge: a LineString or MultiLineString expected", on:glm})
+    : len(glm.coordinates) > 2048 ? error({message:"st_linemerge: more than 2048 lines", on:len(glm.coordinates)})
+    : _lm_merge([unnest glm.coordinates | where len(this) >= 2])
+)
+fn _lm_merge(lml): ( _lm_merge2(lml, _lm_next(lml)) )
+fn _lm_merge2(lm2l, lm2n): ( _lm_merge3(lm2l, lm2n, _lm_jump(_lm_start(lm2n))) )
+-- closed chains (their edges never reach a last one): cut before their smallest edge, which then starts them
+fn _lm_merge3(lm3l, lm3n, lm3a): (
+  _lm_merge4(lm3l, lm3a,
+    _lm_jump([unnest [{n:lm3n, a:lm3a}] | unnest v:=_st_range(len(n)) with n, a
+              | values n[v] < 0 or (not a[v].t and n[v] == a[v].mn) ? {s:v, r:0, mn:v, t:true} : {s:n[v], r:1, mn:v, t:false}]))
+)
+-- the chains: of the two ways of an open chain, the one whose first point is smaller; of a closed one, the way
+-- holding the forward edge of its smallest line (its smallest edge is even)
+fn _lm_merge4(lm4l, lm4a, lm4b): (
+  _lm_out([unnest [{ls:lm4l, a:lm4a, b:lm4b}] | unnest v:=_st_range(2 * len(ls)) with ls, a, b
+           | values {v, last:b[v].s, r:b[v].r, closed:not a[v].t, mn:a[v].mn, p:_lm_pos(ls, v)}
+           | where not closed or mn % 2 == 0
+           | aggregate es:=collect({v, r, p}), mv:=min(v), fw:=sum(v % 2 == 0 ? 1 : -1) by last, closed
+           | values {mv, fw, es:[unnest es | sort -r r | values this]}
+           | values {mv, fw, pts:[...es[0].p, ...[unnest es[1:] | unnest this.p[1:]]]}
+           | values {mv, fw, pts, a:[pts[0][0]::float64, pts[0][1]::float64],
+                     b:[pts[len(pts) - 1][0]::float64, pts[len(pts) - 1][1]::float64]}
+           -- each open chain comes both ways: keep the way from the smaller end, or, both ends at one node, the way
+           -- holding the forward edge of its smallest line
+           | where a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]) or (a == b and mv % 2 == 0)
+           -- then, as GEOS, the way most of its lines run
+           | values fw < 0 ? [unnest [{a:pts}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]] : pts
+           | sort this])
+)
+fn _lm_out(lmc): ( len(lmc) == 1 ? {type:"LineString", coordinates:lmc[0]} : {type:"MultiLineString", coordinates:lmc} )
+
+-- ---------------------------------------------------------------- st_subdivide (scripts/geo-subdivide.sh)
+--
+-- PostGIS: ST_Subdivide(geom, max_vertices) (a set-returning function), driven by scripts/geo-subdivide.sh: a
+-- geometry with more than M positions is cut in two at the middle of its box, across its longer side, and each half
+-- again, until every piece has at most M positions (M >= 5), as PostGIS does.  Lines are clipped by the half boxes
+-- (st_clipbybox2d); polygons by the overlay (intersection with the half boxes, so the pieces are valid polygons on
+-- the 1e-7 degree grid).  A piece made of several parts gives one piece per part.
+fn _sd_box(sdg): (
+  [unnest _st_pts(sdg) | aggregate xmin:=min(this[0]::float64), xmax:=max(this[0]::float64),
+                                   ymin:=min(this[1]::float64), ymax:=max(this[1]::float64)][0]
+)
+fn _sd_halves(sdb): (
+  sdb.xmax - sdb.xmin >= sdb.ymax - sdb.ymin
+    ? [{xmin:sdb.xmin, xmax:(sdb.xmin + sdb.xmax) / 2.0, ymin:sdb.ymin, ymax:sdb.ymax},
+       {xmin:(sdb.xmin + sdb.xmax) / 2.0, xmax:sdb.xmax, ymin:sdb.ymin, ymax:sdb.ymax}]
+    : [{xmin:sdb.xmin, xmax:sdb.xmax, ymin:sdb.ymin, ymax:(sdb.ymin + sdb.ymax) / 2.0},
+       {xmin:sdb.xmin, xmax:sdb.xmax, ymin:(sdb.ymin + sdb.ymax) / 2.0, ymax:sdb.ymax}]
+)
+fn _sd_boxpoly(sdq): (
+  {type:"Polygon", coordinates:[[[sdq.xmin, sdq.ymin], [sdq.xmax, sdq.ymin], [sdq.xmax, sdq.ymax], [sdq.xmin, sdq.ymax], [sdq.xmin, sdq.ymin]]]}
+)
+-- the parts of a geometry, each a geometry of its own
+fn _sd_parts(sdp): (
+  sdp.type == "MultiPolygon" ? [unnest sdp.coordinates | values {type:"Polygon", coordinates:this}]
+    : sdp.type == "MultiLineString" ? [unnest sdp.coordinates | values {type:"LineString", coordinates:this}]
+    : [sdp]
+)
+-- rows {pid, geometry} (one part each) -> {pid, geometry, done}
+op geo_subdivide_mark M: (
+  values {...this, done:st_npoints(geometry) <= M or geometry.type == "Point" or geometry.type == "MultiPoint"}
+)
+-- the lines to cut once more: {pid, geometry} -> two halves each, {pid (parent), geometry}
+op geo_subdivide_lines: (
+  values {r:this, hs:_sd_halves(_sd_box(geometry))}
+  | unnest h:=hs with r
+  | values {pid:r.pid, geometry:st_clipbybox2d(r.geometry, h)}
+  | where st_npoints(geometry) > 0
+  | unnest g:=_sd_parts(geometry) with pid
+  | values {pid, geometry:g.type == "LineString" ? {type:"LineString", coordinates:_sd_dedup(g.coordinates)} : g}
+)
+-- a line without repeated consecutive positions (a vertex on the cut comes out twice)
+fn _sd_dedup(sdd): (
+  [unnest [{a:sdd}] | unnest k:=_st_range(len(a)) with a | where k == 0 or a[k] != a[k - 1] | values a[k]]
+)
+-- the polygons to cut once more: {pid, geometry} -> the half boxes, {fid:2 pid + h, geometry} (layer B of the overlay)
+op geo_subdivide_boxes: (
+  values {pid, hs:_sd_halves(_sd_box(geometry))}
+  | unnest h:=[0, 1] with pid, hs
+  | values {fid:2 * pid + h, geometry:_sd_boxpoly(hs[h])}
+)
