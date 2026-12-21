@@ -1,0 +1,240 @@
+-- Hulls and enclosing shapes (after geo.spq, geo-rel.spq, st.spq): st_convexhull (PostGIS ST_ConvexHull), exact on
+-- the 1e-7 degree grid, planar in longitude and latitude as PostGIS on geometry 4326.
+--
+-- Without a loop (no stack for Andrew's monotone chain), in two steps:
+--   1. the points extreme in 16 directions make a convex polygon inside the hull; a point strictly inside it is not a
+--      vertex of the hull (Akl and Toussaint): on real data, few points are left;
+--   2. a point left is a vertex of the hull when the other points left, sorted by angle around it, leave a gap of more
+--      than half a turn: two neighbours a, b in that order with cross(a - p, b - p) < 0, an exact int64 test.
+-- The vertices, sorted by angle around their mean, are the hull, counterclockwise.  All the points on one line: the
+-- segment between the two ends (a LineString), or a Point.  O(n) for step 1, O(m²) for the m points left.
+-- Every function has parameter names of its own (see st.spq).
+
+-- the distinct positions of a geometry on the grid, [x, y] int64
+fn _hl_ints(hlg): (
+  [unnest _st_pts(hlg) | values [_geo_int(this[0]), _geo_int(this[1])] | sort this | uniq]
+)
+
+-- the points extreme in 16 directions, counterclockwise, without repeats
+fn _hl_extremes(hlp): (
+  [unnest [{hlp}] | unnest k:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] with hlp
+   | values {k, c:cos(k * pi() / 8.0), s:sin(k * pi() / 8.0), hlp}
+   | values {k, best:[unnest [{hlp, c, s}] | unnest q:=hlp with c, s
+                       | values {q, v:q[0]::float64 * c + q[1]::float64 * s} | sort -r v, q | head 1][0].q}
+   | sort k | values best]
+)
+fn _hl_dedup(hld): (
+  [unnest [{hld}] | unnest i:=_st_range(len(hld)) with hld
+   | where hld[i] != hld[(i + len(hld) - 1) % len(hld)] | values hld[i]]
+)
+
+-- the cross product (a - p) x (b - p), exact for points of a region of Québec's size
+fn _hl_cross(hcp, hca, hcb): (
+  (hca[0] - hcp[0]) * (hcb[1] - hcp[1]) - (hca[1] - hcp[1]) * (hcb[0] - hcp[0])
+)
+
+-- the points not strictly inside the convex polygon q (counterclockwise, at least 3 vertices)
+fn _hl_left(hlpts, hlq): (
+  len(hlq) < 3 ? hlpts
+    : [unnest [{hlpts, hlq}] | unnest p:=hlpts with hlq
+       | values {p, inside:[unnest [{p, hlq}] | unnest i:=_st_range(len(hlq)) with p, hlq
+                            | values _hl_cross(hlq[i], hlq[(i + 1) % len(hlq)], p) > 0
+                            | aggregate a:=and(this)][0].a}
+       | where not inside | values p]
+)
+
+-- the vertices of the hull among the points m (step 2)
+fn _hl_vertices(hlm): (
+  [unnest [{hlm}] | unnest p:=hlm with hlm
+   | values {p, o:[unnest [{p, hlm}] | unnest q:=hlm with p | where q != p
+                   | values {q, w:atan2((q[1] - p[1])::float64, (q[0] - p[0])::float64), d:abs(q[0] - p[0]) + abs(q[1] - p[1])}
+                   | sort w, d | values q]}
+   | where len(o) == 1
+       or [unnest [{p, o}] | unnest i:=_st_range(len(o)) with p, o
+           | values _hl_cross(p, o[i], o[(i + 1) % len(o)]) < 0 | aggregate a:=or(this)][0].a
+   | values p]
+)
+
+-- counterclockwise around their mean, closed, in degrees
+fn _hl_ring(hlv): (
+  _hl_ring2(hlv, [unnest hlv | values this[0]::float64 | aggregate s:=avg(this)][0].s,
+                 [unnest hlv | values this[1]::float64 | aggregate s:=avg(this)][0].s)
+)
+fn _hl_ring2(hrv, hrx, hry): (
+  _hl_close([unnest [{hrv, hrx, hry}] | unnest q:=hrv with hrx, hry
+             | values {q, w:atan2(q[1]::float64 - hry, q[0]::float64 - hrx)} | sort w | values _hl_deg(q)])
+)
+fn _hl_close(hcr): ( [...hcr, hcr[0]] )
+fn _hl_deg(hdq): ( [hdq[0]::float64 / GEO_SCALE, hdq[1]::float64 / GEO_SCALE] )
+
+-- the convex hull of a geometry: a Polygon, or a LineString / Point when every point is on one line
+fn st_convexhull(hg): (
+  st_isempty(hg) ? null : _hl_hull(_hl_ints(hg))
+)
+fn _hl_hull(hp): (
+  len(hp) == 1 ? {type:"Point", coordinates:_hl_deg(hp[0])}
+    : _hl_hull2(hp, _hl_vertices(_hl_left(hp, _hl_dedup(_hl_extremes(hp)))))
+)
+fn _hl_hull2(hp2, hv): (
+  len(hv) >= 3 ? {type:"Polygon", coordinates:[_hl_ring(hv)]}
+    : {type:"LineString", coordinates:[_hl_deg(hp2[0]), _hl_deg(hp2[len(hp2) - 1])]}
+)
+
+-- The smallest enclosing circle (ST_MinimumBoundingRadius, ST_MinimumBoundingCircle), planar in degrees as PostGIS
+-- on geometry 4326.  Only vertices of the hull can touch it.  Its centre c* and radius R satisfy, for any point c
+-- whose farthest vertex is at M: |c - c*|² <= M² - R² (some point touching the circle is on the far side of c*
+-- seen from c), and R >= D / 2 (D the diameter of the set).  So, with c the middle of the farthest pair, a vertex
+-- nearer to c than D / 2 - sqrt(M² - D² / 4) cannot touch the circle; the circles through two (as diameter) or
+-- three of the vertices left are tried, and the smallest that holds every vertex is the answer.
+fn _hl_fl(hfp): ( [unnest hfp | values [this[0]::float64 / GEO_SCALE, this[1]::float64 / GEO_SCALE]] )
+fn _hl_d2(hda, hdb): ( (hda[0] - hdb[0]) * (hda[0] - hdb[0]) + (hda[1] - hdb[1]) * (hda[1] - hdb[1]) )
+-- the farthest pair
+fn _hl_far(hfv): (
+  [unnest [{hfv}] | unnest i:=_st_range(len(hfv)) with hfv | unnest j:=_st_range(len(hfv)) with i, hfv | where i < j
+   | values {a:hfv[i], b:hfv[j], d2:_hl_d2(hfv[i], hfv[j])} | sort -r d2, a, b | head 1][0]
+)
+-- the circle through a, b, c: {c: [x, y], r2}, null when they are aligned
+fn _hl_cc(hca2, hcb2, hcc2): (
+  _hl_cc2(hca2, hcb2[0] - hca2[0], hcb2[1] - hca2[1], hcc2[0] - hca2[0], hcc2[1] - hca2[1])
+)
+fn _hl_cc2(hco, hbx, hby, hcx, hcy): (
+  _hl_cc3(hco, 2.0 * (hbx * hcy - hby * hcx), hbx * hbx + hby * hby, hcx * hcx + hcy * hcy, hbx, hby, hcx, hcy)
+)
+fn _hl_cc3(hco3, hdd, hb2, hc2, hbx3, hby3, hcx3, hcy3): (
+  hdd == 0.0 ? null
+    : {c:[hco3[0] + (hcy3 * hb2 - hby3 * hc2) / hdd, hco3[1] + (hbx3 * hc2 - hcx3 * hb2) / hdd],
+       r2:((hcy3 * hb2 - hby3 * hc2) / hdd) * ((hcy3 * hb2 - hby3 * hc2) / hdd) + ((hbx3 * hc2 - hcx3 * hb2) / hdd) * ((hbx3 * hc2 - hcx3 * hb2) / hdd)}
+)
+-- the smallest circle {c, r2} of the vertices v (floats, at least 2)
+fn _hl_mbc(hmv): ( _hl_mbc2(hmv, _hl_far(hmv)) )
+fn _hl_mbc2(hmv2, hfar): (
+  _hl_mbc3(hmv2, [(hfar.a[0] + hfar.b[0]) / 2.0, (hfar.a[1] + hfar.b[1]) / 2.0], hfar.d2)
+)
+fn _hl_mbc3(hmv3, hmc, hdd2): (
+  _hl_mbc4(hmv3, hmc, hdd2, [unnest [{hmv3, hmc}] | unnest p:=hmv3 with hmc | values _hl_d2(p, hmc) | aggregate m:=max(this)][0].m)
+)
+fn _hl_mbc4(hmv4, hmc4, hdd4, hm2): (
+  _hl_mbc5(hmv4, [unnest [{hmv4, hmc4, lim:sqrt(hdd4) / 2.0 - sqrt(greatest(0.0, hm2 - hdd4 / 4.0))}]
+                  | unnest p:=hmv4 with hmc4, lim
+                  | where sqrt(_hl_d2(p, hmc4)) >= lim * (1.0 - 1e-9) - 1e-12 | values p])
+)
+fn _hl_mbc5(hmall, hmk): (
+  [unnest [{hmall, hmk}]
+   | unnest i:=_st_range(len(hmk)) with hmall, hmk | unnest j:=_st_range(len(hmk)) with i, hmall, hmk | where i < j
+   | unnest k:=[-1, ..._st_range(len(hmk))] with i, j, hmall, hmk | where k == -1 or k > j
+   | values k == -1 ? {c:[(hmk[i][0] + hmk[j][0]) / 2.0, (hmk[i][1] + hmk[j][1]) / 2.0], r2:_hl_d2(hmk[i], hmk[j]) / 4.0, hmall}
+                    : {..._hl_cc(hmk[i], hmk[j], hmk[k]), hmall}
+   | where c is not null
+   | where [unnest [{c, r2, hmall}] | unnest p:=hmall with c, r2 | values _hl_d2(p, c) <= r2 * (1.0 + 1e-9) + 1e-18
+            | aggregate a:=and(this)][0].a
+   | sort r2 | head 1 | values {c, r2}][0]
+)
+
+-- {center: Point, radius: degrees}, as PostGIS ST_MinimumBoundingRadius
+fn st_minimumboundingradius(hbg): ( st_isempty(hbg) ? null : _hl_mbr(_hl_ints(hbg)) )
+fn _hl_mbr(hbp): (
+  len(hbp) == 1 ? {center:{type:"Point", coordinates:_hl_deg(hbp[0])}, radius:0.0}
+    : _hl_mbr3(hbp, _hl_vertices(_hl_left(hbp, _hl_dedup(_hl_extremes(hbp)))))
+)
+-- all the points on one line: its two ends
+fn _hl_mbr3(hbp3, hbv): ( _hl_mbr2(_hl_mbc(_hl_fl(len(hbv) >= 2 ? hbv : [hbp3[0], hbp3[len(hbp3) - 1]]))) )
+fn _hl_mbr2(hbc): ( {center:{type:"Point", coordinates:hbc.c}, radius:sqrt(hbc.r2)} )
+-- the circle as a polygon of 4 q sides (q 48 in PostGIS by default)
+fn st_minimumboundingcircle(hcg, hcq): ( _hl_circle(st_minimumboundingradius(hcg), hcq) )
+fn _hl_circle(hcr2, hcq2): (
+  hcr2 == null ? null
+    : {type:"Polygon", coordinates:[[unnest [{hcr2, hcq2}] | unnest j:=[..._st_range(4 * hcq2), 0] with hcr2, hcq2
+                                     | values [hcr2.center.coordinates[0] + hcr2.radius * cos(j * pi() / (2.0 * hcq2)),
+                                               hcr2.center.coordinates[1] + hcr2.radius * sin(j * pi() / (2.0 * hcq2))]]]}
+)
+
+-- The smallest rectangle of any orientation (ST_OrientedEnvelope): one of its sides lies on an edge of the hull
+-- (Freeman and Shapira), so each edge of the hull is tried: the hull's extent along the edge and across it.
+-- O(h²) for h vertices of the hull.  Fewer than 3 vertices: the segment, or the point.
+fn st_orientedenvelope(heg): ( st_isempty(heg) ? null : _hl_oe(_hl_ints(heg)) )
+fn _hl_oe(hep): (
+  len(hep) == 1 ? {type:"Point", coordinates:_hl_deg(hep[0])}
+    : _hl_oe2(hep, _hl_vertices(_hl_left(hep, _hl_dedup(_hl_extremes(hep)))))
+)
+fn _hl_oe2(hep2, hev): (
+  len(hev) < 3 ? {type:"LineString", coordinates:[_hl_deg(hep2[0]), _hl_deg(hep2[len(hep2) - 1])]}
+    : _hl_oe3(_hl_fl(_hl_ccw(hev)))
+)
+-- the vertices counterclockwise
+fn _hl_ccw(hcw): (
+  _hl_ccw2(hcw, [unnest hcw | values this[0]::float64 | aggregate s:=avg(this)][0].s,
+                [unnest hcw | values this[1]::float64 | aggregate s:=avg(this)][0].s)
+)
+fn _hl_ccw2(hcw2, hcx2, hcy2): (
+  [unnest [{hcw2, hcx2, hcy2}] | unnest q:=hcw2 with hcx2, hcy2
+   | values {q, w:atan2(q[1]::float64 - hcy2, q[0]::float64 - hcx2)} | sort w | values q]
+)
+fn _hl_oe3(hov): (
+  [unnest [{hov}] | unnest i:=_st_range(len(hov)) with hov
+   | values {hov, u:_hl_unit(hov[i], hov[(i + 1) % len(hov)])}
+   | values {u, e:[unnest [{hov, u}] | unnest p:=hov with u
+                   | values {a:p[0] * u[0] + p[1] * u[1], b:p[1] * u[0] - p[0] * u[1]}
+                   | aggregate a0:=min(a), a1:=max(a), b0:=min(b), b1:=max(b)][0]}
+   | values {u, e, area:(e.a1 - e.a0) * (e.b1 - e.b0)}
+   | sort area | head 1
+   | values {type:"Polygon", coordinates:[[_hl_back(u, e.a0, e.b0), _hl_back(u, e.a1, e.b0), _hl_back(u, e.a1, e.b1),
+                                            _hl_back(u, e.a0, e.b1), _hl_back(u, e.a0, e.b0)]]}][0]
+)
+fn _hl_unit(hua, hub): ( _hl_unit2(hub[0] - hua[0], hub[1] - hua[1]) )
+fn _hl_unit2(hux, huy): ( [hux / sqrt(hux * hux + huy * huy), huy / sqrt(hux * hux + huy * huy)] )
+-- (a along u, b across) back to x, y
+fn _hl_back(hbu, hba, hbb): ( [hba * hbu[0] - hbb * hbu[1], hba * hbu[1] + hbb * hbu[0]] )
+
+-- The largest circle inside a polygon (ST_MaximumInscribedCircle): its centre is the point of the polygon farthest
+-- from its boundary, a good place for a label.  Planar in degrees, as PostGIS.  Without a loop, 12 rounds of
+-- refinement (the method of GEOS, polylabel): square cells over the polygon's box; each round measures the signed
+-- distance d from each cell's centre to the boundary (positive inside), keeps the cells that could still hold a better
+-- point (d + h √2 > the best d so far, h the half side) and cuts each in four.  After 12 rounds the cells are 4096
+-- times smaller than the box: the centre is within the box's size / 4000 of the best, as GEOS's default tolerance
+-- (the box / 1000).
+-- rows {fid, geometry (Polygon or MultiPolygon)} -> {fid, center: Point, nearest: Point, radius}
+
+-- the signed distance from (x, y) to the rings e (edges [x1, y1, x2, y2]), and the nearest point of the boundary
+fn _hl_sd(hsx, hsy, hse): (
+  _hl_sd2(hsx, hsy, [unnest [{hsx, hsy, hse}] | unnest e:=hse with hsx, hsy
+                     | values {e, hsx, hsy, t:_hl_t(hsx, hsy, e)}
+                     | values {hsx, hsy, px:e[0] + t * (e[2] - e[0]), py:e[1] + t * (e[3] - e[1]),
+                               cr:(e[1] > hsy) != (e[3] > hsy) and hsx < e[0] + (hsy - e[1]) * (e[2] - e[0]) / (e[3] - e[1])}
+                     | values {px, py, cr, d2:(px - hsx) * (px - hsx) + (py - hsy) * (py - hsy)}
+                     | aggregate n:=count() filter (cr), near:=collect({d2, px, py})][0])
+)
+fn _hl_t(htx, hty, hte): (
+  _hl_t2((hte[2] - hte[0]) * (hte[2] - hte[0]) + (hte[3] - hte[1]) * (hte[3] - hte[1]),
+         (htx - hte[0]) * (hte[2] - hte[0]) + (hty - hte[1]) * (hte[3] - hte[1]))
+)
+fn _hl_t2(htl, htd): ( htl == 0.0 ? 0.0 : greatest(0.0, least(1.0, htd / htl)) )
+fn _hl_sd2(hs2x, hs2y, hsa): ( _hl_sd3(hsa.n, [unnest hsa.near | sort d2, px, py | head 1][0]) )
+fn _hl_sd3(hs3n, hs3m): ( {d:(hs3n % 2 == 1 ? 1.0 : -1.0) * sqrt(hs3m.d2), nx:hs3m.px, ny:hs3m.py} )
+
+-- one round: rows {fid, e, best: {d, x, y, nx, ny}, cells: [{x, y, h}]}
+op _hl_mic_round: (
+  unnest c:=cells with fid, e, best
+  | values {fid, e, best, c, s:_hl_sd(c.x, c.y, e)}
+  | aggregate e:=any(e), best0:=any(best), cs:=collect({c, d:s.d, nx:s.nx, ny:s.ny}) by fid
+  | values {fid, e, best0, cs, top:[unnest cs | sort -r d, c.x, c.y | head 1 | values {d, x:c.x, y:c.y, nx, ny}][0]}
+  | values {fid, e, best:best0 is null or top.d > best0.d ? top : best0, cs}
+  | values {fid, e, best, cells:[unnest [{cs, b:best.d}] | unnest q:=cs with b | where q.d + q.c.h * 1.4142135623730951 > b
+                                 | unnest k:=[[-1,-1],[-1,1],[1,-1],[1,1]] with q
+                                 | values {x:q.c.x + k[0] * q.c.h / 2.0, y:q.c.y + k[1] * q.c.h / 2.0, h:q.c.h / 2.0}]}
+)
+
+op geo_maximum_inscribed_circle: (
+  values {fid, rings:geometry.type == "Polygon" ? geometry.coordinates
+                     : geometry.type == "MultiPolygon" ? [unnest geometry.coordinates | unnest this] : []}
+  | values {fid, e:[unnest rings | values {r:this} | unnest i:=_st_range(len(r) - 1) with r
+                    | values [r[i][0]::float64, r[i][1]::float64, r[i + 1][0]::float64, r[i + 1][1]::float64]]}
+  | values {fid, e, b:[unnest e | aggregate x0:=min(least(this[0], this[2])), x1:=max(greatest(this[0], this[2])),
+                                            y0:=min(least(this[1], this[3])), y1:=max(greatest(this[1], this[3]))][0]}
+  | values {fid, e, best:null, h:greatest(b.x1 - b.x0, b.y1 - b.y0) / 8.0, b}
+  | values {fid, e, best, cells:[unnest [{b, h}] | unnest i:=_st_range(8) with b, h | unnest j:=_st_range(8) with b, h, i
+                                 | values {x:b.x0 + (2 * i + 1) * h / 2.0, y:b.y0 + (2 * j + 1) * h / 2.0, h:h / 2.0}]}
+  | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round
+  | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round
+  | values {fid, center:{type:"Point", coordinates:[best.x, best.y]}, nearest:{type:"Point", coordinates:[best.nx, best.ny]},
+            radius:best.d}
+)

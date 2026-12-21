@@ -9,6 +9,8 @@
 #           symdifference    (union of A) xor (union of B)                       -> {geometry}
 #           difference-by-fid  a − (the polygons of B with the same fid), every a   -> {a, geometry}
 #           (polygons of A that share a fid are united: difference A - is the union of A by fid)
+#           even-odd           the faces each a goes around an odd number of times    -> {a, geometry}
+#                              (with GEO_SEGMENTS=1: ST_MakeValid, scripts/geo-makevalid.sh)
 #   A, B    {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super reads; B may be - (no B: union of A
 #           alone, a dissolve; A − nothing)
 #   OUTPUT  BSUP; geometry a MultiPolygon in degrees, on the 1e-7 degree grid; results that come out empty get no row
@@ -21,9 +23,9 @@ H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
 I="-I $P/geo.spq -I $P/geo-rel.spq -I $P/geo-area.spq -I $P/geo-build.spq -I $P/geo-overlay.spq"
-[ $# -eq 4 ] || { echo "usage: geo-overlay.sh intersection|difference|difference-by-fid|union|symdifference A B OUTPUT" >&2; exit 2; }
+[ $# -eq 4 ] || { echo "usage: geo-overlay.sh intersection|difference|difference-by-fid|even-odd|union|symdifference A B OUTPUT" >&2; exit 2; }
 OP=$1 A=$2 B=$3 O=$4
-case $OP in intersection|difference|difference-by-fid|union|symdifference) ;; *) echo "geo-overlay: unknown operation $OP" >&2; exit 2 ;; esac
+case $OP in intersection|difference|difference-by-fid|even-odd|union|symdifference) ;; *) echo "geo-overlay: unknown operation $OP" >&2; exit 2 ;; esac
 T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
 mkdir -p "$T"; L=$T/lake; rm -rf "$L"
 "$S" db init -q "$L"
@@ -74,7 +76,7 @@ else
   [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  rings (geo-build.sh)" >&2; t0=$t; }
   case $OP in
     intersection) f="values {a:g.a, b:g.b, geometry} | sort a, b" ;;
-    difference|difference-by-fid) f="values {a:g, geometry} | sort a" ;;
+    difference|difference-by-fid|even-odd) f="values {a:g, geometry} | sort a" ;;
     *) f="values {geometry}" ;;
   esac
   "$S" -o "$O" -c "$f" "$T/poly.bsup"

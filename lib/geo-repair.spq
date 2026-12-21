@@ -1,0 +1,21 @@
+-- Repair of polygons (PostGIS ST_MakeValid, its default method "linework"), in SuperSQL only (needs geo-rel.spq; the
+-- faces are found by the polygon overlay, geo-overlay.spq, run by scripts/geo-makevalid.sh).
+--
+-- The rings of each feature, as they are (no orientation forced, no ring dropped), are cut where they cross, touch or
+-- overlap (the overlay's snap rounding), and the faces that the rings go around an odd number of times are kept: a
+-- bow tie gives its two lobes, a hole outside its shell becomes a polygon of its own, two overlapping holes leave
+-- their common part filled, a spike or a ring of no area disappears.  The result is valid (the overlay's rings).
+-- PostGIS also keeps the collapsed parts as lines or points (a GeometryCollection); here only the polygons are kept.
+
+-- rows {fid, geometry (Polygon or MultiPolygon, degrees)} -> {l: "a", f: fid, x1, y1, x2, y2}: every edge of every
+-- ring as it is, on the 1e-7 degree grid (repeated points dropped; an open ring is closed)
+op geo_makevalid_segments: (
+  values {fid, rings:geometry.type == "Polygon" ? geometry.coordinates
+                     : geometry.type == "MultiPolygon" ? [unnest geometry.coordinates | unnest this] : []}
+  | unnest r:=rings with fid
+  | values {fid, p:[unnest r | values [_geo_int(this[0]), _geo_int(this[1])]]}
+  | values {fid, p:p[0] == p[len(p) - 1] ? p : [...p, p[0]]}
+  | unnest i:=_st_range(len(p) - 1) with fid, p
+  | where p[i] != p[i + 1]
+  | values {l:"a", f:fid, x1:p[i][0], y1:p[i][1], x2:p[i + 1][0], y2:p[i + 1][1]}
+)

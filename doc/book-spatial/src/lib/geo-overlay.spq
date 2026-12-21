@@ -233,6 +233,15 @@ op geo_overlay_difference_by_fid: (
   | _geo_overlay_out
 )
 
+-- the faces of each polygon of A that its rings go around an odd number of times (even-odd rule, whatever their
+-- orientation): ST_MakeValid's linework method, for segments given as they are (GEO_SEGMENTS=1): g a
+op geo_overlay_even_odd: (
+  from geo_oclass
+  | where l == 'a'
+  | values {g:f, gl:g % 2 != 0, dr:r % 2 != 0, ax, ay, bx, by}
+  | _geo_overlay_out
+)
+
 -- the union of all the polygons of A and B (dissolved; B may be empty): g 0
 op geo_overlay_union: (
   from geo_oclass
