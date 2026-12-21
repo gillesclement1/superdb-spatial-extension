@@ -80,7 +80,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-compare.spq` | Comparing two geometries: `st_hausdorffdistance`, `st_maxdistance`, discrete Fréchet distance (`geo-frechet.sh`), `st_longestline` (planar, as PostGIS on geometry); same values as GEOS |
 | `geo-cluster.spq` | Connected components (`geo_components`), clusters of intersecting polygons (`geo_cluster_intersecting`), k-means (`geo-kmeans.sh`); same clusters as GEOS and a reference Lloyd |
 | `geo-lines.spq` | Lines: `st_linelocatepoint`, `st_segmentize` (geodesic), `st_node`, `st_split`, `st_linemerge` (same pieces and chains as GEOS), `geo-subdivide.sh` (ST_Subdivide) |
-| `geo-formats.spq` | WKB and EWKB in and out (`st_asbinary`, `st_geomfromwkb`…), encoded polylines; exact to the bit, the same bytes as SpatiaLite |
+| `geo-formats.spq` | WKB and EWKB in and out (`st_asbinary`, `st_geomfromwkb`…, the same bytes as SpatiaLite), encoded polylines, vector tiles (`st_asmvtgeom`, `geo_asmvt`), FlatGeobuf files in and out (`geo_asflatgeobuf`, `geo_fromflatgeobuf`); read back by GDAL |
 | `geo-repair.spq` | Repair of polygons (`ST_MakeValid`): the rings as they are, for the overlay's even-odd rule (`scripts/geo-makevalid.sh`) | `geo.spq`, `geo-rel.spq` (and the overlay) |
 | `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
 | `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |

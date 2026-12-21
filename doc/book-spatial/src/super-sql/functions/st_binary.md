@@ -1,12 +1,13 @@
-# Binary and Encoded Formats
+# WKB, Polylines, Vector Tiles
 
 *Functions*
 
-WKB and EWKB, encoded polylines
+WKB and EWKB, encoded polylines, the geometries of vector tiles
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-formats.spq` (in this order).  The examples
 run in the `lib/` directory.  For WKT, EWKT, GeoJSON, KML, GML, SVG and geohash, see [text formats](st_formats.md)
-and [output](st_output.md).
+and [output](st_output.md); for whole tiles and FlatGeobuf files, the
+[operators](../operators/geo_formats.md).
 
 SuperSQL has no bit operations: bytes go through `hex()`, integers through division and remainder, and a
 `float64` is split into its sign, exponent and mantissa by arithmetic (multiplying by a power of two is exact), so
@@ -20,6 +21,8 @@ the round trip is exact to the bit, subnormal numbers included.
 | [`st_geomfromwkb`, `st_geomfromewkb`](#st_geomfromwkb-st_geomfromewkb) | geometry |
 | [`st_asencodedpolyline`](#st_asencodedpolyline-st_linefromencodedpolyline) | string |
 | [`st_linefromencodedpolyline`](#st_asencodedpolyline-st_linefromencodedpolyline) | LineString |
+| [`st_tileenvelope`](#st_tileenvelope) | box |
+| [`st_asmvtgeom`](#st_asmvtgeom) | geometry in tile coordinates |
 
 ## st_asbinary, st_asewkb, st_ashexewkb
 
@@ -95,8 +98,44 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s 
 "LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)"
 ```
 
+## st_tileenvelope
+
+```
+st_tileenvelope(z int64, x int64, y int64) -> {xmin, ymin, xmax, ymax}
+```
+
+PostGIS: `ST_TileEnvelope(z, x, y)`.
+
+The box of the tile `z/x/y` of the usual web scheme (y downwards from the north), in Web Mercator metres
+(EPSG:3857).
+
+## st_asmvtgeom
+
+```
+st_asmvtgeom(g geometry, box {xmin, ymin, xmax, ymax}, extent int64, buffer int64) -> geometry | null
+```
+
+PostGIS: `ST_AsMVTGeom(ST_Transform(geom, 3857), box, extent, buffer, true)`.
+
+`g` (longitude, latitude) in the integer coordinates of the tile: projected to Web Mercator, clipped to the box widened
+by `buffer` tile units, y downwards, positions rounded, repeated positions dropped, pieces that vanish dropped,
+exterior rings with a positive area in tile coordinates (the winding of the specification) and holes negative.
+`null` when nothing is left.  The rows then go to [geo_asmvt](../operators/geo_formats.md#geo_asmvt).
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256), st_asmvtgeom(st_geomfromtext('LINESTRING(-71.3 46.75,-71.1 46.85)'), st_tileenvelope(10, 309, 361), 4096, 64)"
+```
+```mdtest-output
+{type:"Point",coordinates:[1948,1]}
+{type:"LineString",coordinates:[[783,852],[2036,-64]]}
+```
+
+Against GDAL's MVT writer on 240 features (points, lines, polygons) in the tile `8/77/90`: the same points, the same
+polygon areas in tile units, and the same lines (GDAL adds intermediate positions, all within 0.65 tile units of
+these).
+
 ## See also
 
 - [Text formats](st_formats.md): WKT and EWKT input
 - PostGIS [ST_AsBinary](https://postgis.net/docs/ST_AsBinary.html), [ST_GeomFromWKB](https://postgis.net/docs/ST_GeomFromWKB.html),
-  [ST_AsEncodedPolyline](https://postgis.net/docs/ST_AsEncodedPolyline.html)
+  [ST_AsEncodedPolyline](https://postgis.net/docs/ST_AsEncodedPolyline.html), [ST_AsMVTGeom](https://postgis.net/docs/ST_AsMVTGeom.html)

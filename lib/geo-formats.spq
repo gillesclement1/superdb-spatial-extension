@@ -234,3 +234,397 @@ fn _pl_dec5(pd5y, pd5x, pd5p): (
   {type:"LineString", coordinates:[unnest [{y:pd5y, x:pd5x, p:pd5p}] | unnest k:=_st_range(len(y)) with y, x, p
                                    | values [x[k]::float64 / pow(10.0, p * 1.0), y[k]::float64 / pow(10.0, p * 1.0)]]}
 )
+
+-- ---------------------------------------------------------------- Mapbox Vector Tiles
+--
+-- st_tileenvelope(z, x, y): the box of a tile in Web Mercator metres (EPSG:3857), as PostGIS ST_TileEnvelope.
+-- st_asmvtgeom(g, box, extent, buffer): g (longitude/latitude) in the integer coordinates of the tile, as PostGIS
+-- ST_AsMVTGeom(ST_Transform(g, 3857), box, extent, buffer, true): clipped to the box widened by buffer, y downwards,
+-- positions rounded, repeated positions dropped, pieces that vanish dropped, exterior rings with a positive area in
+-- tile coordinates (the specification's winding) and holes negative.  null when nothing is left.
+-- geo_asmvt NAME, EXTENT, GEOM: rows {GEOM (from st_asmvtgeom; GEOM is the field name, a string), other fields} -> one row {mvt: bytes}, a tile of one
+-- layer, as the aggregate ST_AsMVT(row, name, extent, geom_name): every other field is a property (string, float64,
+-- int64 or bool; null fields are left out).  Tiles of several layers are the concatenation of their bytes.
+const _MVT_HALF = 20037508.342789244
+fn st_tileenvelope(tez, tex, tey): ( _mvt_env(pow(2.0, tez * 1.0), tex * 1.0, tey * 1.0) )
+fn _mvt_env(mvn, mvx, mvy): (
+  {xmin:-_MVT_HALF + 2.0 * _MVT_HALF * mvx / mvn, xmax:-_MVT_HALF + 2.0 * _MVT_HALF * (mvx + 1.0) / mvn,
+   ymin:_MVT_HALF - 2.0 * _MVT_HALF * (mvy + 1.0) / mvn, ymax:_MVT_HALF - 2.0 * _MVT_HALF * mvy / mvn}
+)
+fn st_asmvtgeom(gmv, bmv, emv, bfmv): (
+  _mvt_geom(st_transform(gmv, 4326, 3857), _st_cbox(bmv), emv * 1.0, bfmv * 1.0)
+)
+fn _mvt_geom(mgg, mgb, mge, mgf): (
+  _mvt_tile(st_clipbybox2d(mgg, {xmin:mgb.xmin - mgf * (mgb.xmax - mgb.xmin) / mge, xmax:mgb.xmax + mgf * (mgb.xmax - mgb.xmin) / mge,
+                                 ymin:mgb.ymin - mgf * (mgb.ymax - mgb.ymin) / mge, ymax:mgb.ymax + mgf * (mgb.ymax - mgb.ymin) / mge}),
+            {x0:mgb.xmin, y1:mgb.ymax, sx:mge / (mgb.xmax - mgb.xmin), sy:mge / (mgb.ymax - mgb.ymin)})
+)
+-- a position in tile coordinates
+fn _mvt_p(mpp, mpt): ( [round((mpp[0] - mpt.x0) * mpt.sx)::int64, round((mpt.y1 - mpp[1]) * mpt.sy)::int64] )
+fn _mvt_seq(msq, mst): (
+  [unnest [{a:[unnest [{c:msq, t:mst}] | unnest p:=c with t | values _mvt_p(p, t)]}] | unnest k:=_st_range(len(a)) with a
+   | where k == 0 or a[k] != a[k - 1] | values a[k]]
+)
+-- twice the signed area of a ring in tile coordinates
+fn _mvt_area2(mar): (
+  _st_sum([unnest [{r:mar}] | unnest k:=_st_eidx(r) with r | values (r[k][0] * r[k + 1][1] - r[k + 1][0] * r[k][1])::float64])
+)
+fn _mvt_orient(mor, mopos): ( (_mvt_area2(mor) > 0.0) == mopos ? mor : [unnest [{a:mor}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]] )
+-- the rings of a polygon in tile coordinates: those that keep an area, the exterior positive; null if it vanishes
+fn _mvt_poly(mpo, mpt): (
+  _mvt_poly2([unnest [{rs:mpo, t:mpt}] | unnest k:=_st_range(len(rs)) with rs, t
+              | values {k, r:_mvt_seq(rs[k], t)} | where len(r) >= 4 and _mvt_area2(r) != 0.0
+              | values {k, r:_mvt_orient(r, k == 0)}])
+)
+fn _mvt_poly2(mp2): ( len(mp2) == 0 or mp2[0].k != 0 ? null : [unnest mp2 | values this.r] )
+fn _mvt_tile(mtg, mtt): (
+  mtg.type == "Point" ? (len(mtg.coordinates) == 0 ? null : {type:"Point", coordinates:_mvt_p(mtg.coordinates, mtt)})
+    : mtg.type == "MultiPoint" ? _mvt_or_null("MultiPoint", [unnest [{c:mtg.coordinates, t:mtt}] | unnest p:=c with t | values _mvt_p(p, t)])
+    : mtg.type == "LineString" ? (len(_mvt_seq(mtg.coordinates, mtt)) < 2 ? null : {type:"LineString", coordinates:_mvt_seq(mtg.coordinates, mtt)})
+    : mtg.type == "MultiLineString" ? _mvt_or_null("MultiLineString", [unnest [{c:mtg.coordinates, t:mtt}] | unnest l:=c with t | values _mvt_seq(l, t) | where len(this) >= 2])
+    : mtg.type == "Polygon" ? _mvt_or_null("MultiPolygon", [unnest [_mvt_poly(mtg.coordinates, mtt)] | where this is not null])
+    : mtg.type == "MultiPolygon" ? _mvt_or_null("MultiPolygon", [unnest [{c:mtg.coordinates, t:mtt}] | unnest q:=c with t | values _mvt_poly(q, t) | where this is not null])
+    : error({message:"st_asmvtgeom: unsupported geometry type", on:mtg})
+)
+fn _mvt_or_null(mnt, mnc): (
+  len(mnc) == 0 ? null : mnt == "MultiPolygon" and len(mnc) == 1 ? {type:"Polygon", coordinates:mnc[0]}
+    : mnt != "MultiPoint" and len(mnc) == 1 ? {type:mnt == "MultiLineString" ? "LineString" : mnt, coordinates:mnc[0]}
+    : {type:mnt, coordinates:mnc}
+)
+
+-- protobuf: varints (unsigned, below 2^63), zigzag, fields
+fn _pb_varint(pvn): (
+  join([unnest [{n:pvn}] | unnest i:=[0,1,2,3,4,5,6,7,8] with n
+        | where i == 0 or n >= _pb_p128(i)
+        | values {b:(n / _pb_p128(i)) % 128, last:i == 8 or n < _pb_p128(i + 1)}
+        | values _WB_HEX[last ? b : b + 128]], "")
+)
+fn _pb_p128(ppi): ( [1, 128, 16384, 2097152, 268435456, 34359738368, 4398046511104, 562949953421312, 72057594037927936, 0][ppi] )
+fn _pb_cat(pca): ( len(pca) == 0 ? "" : join(pca, "") )
+fn _pb_zz(pzv): ( pzv < 0 ? -2 * pzv - 1 : 2 * pzv )
+-- a length-delimited field (hex body), a varint field
+fn _pb_len(plf, plh): ( f"{_pb_varint(plf * 8 + 2)}{_pb_varint(len(plh) / 2)}{plh}" )
+fn _pb_int(pif, piv): ( f"{_pb_varint(pif * 8)}{_pb_varint(piv)}" )
+fn _pb_str(psf, pss): ( _pb_len(psf, hex(pss::bytes)) )
+-- packed varints
+fn _pb_packed(ppf, ppa): ( _pb_len(ppf, _pb_cat([unnest ppa | values _pb_varint(this)])) )
+
+-- the commands of a geometry in tile coordinates: MoveTo (1), LineTo (2), ClosePath (7), deltas zigzagged
+fn _mvt_cmd(mci, mcn): ( (mcn * 8) + mci )
+fn _mvt_moves(mmv): (
+  [unnest [{a:mmv}] | unnest k:=_st_range(len(a)) with a | values [_pb_zz(k == 0 ? a[0][0] : a[k][0] - a[k - 1][0]), _pb_zz(k == 0 ? a[0][1] : a[k][1] - a[k - 1][1])]]
+)
+-- a sequence of lines (or rings, closed: the last position left out) from the cursor at the end of the previous one
+fn _mvt_lines(mls, mlclose): ( _mvt_lines2(mls, [unnest [{a:mls, c:mlclose}] | unnest l:=a with c | values c ? l[0:len(l) - 1] : l], mlclose) )
+fn _mvt_lines2(ml2s, ml2o, ml2c): (
+  _mvt_lines3(ml2o, _mvt_moves([unnest ml2o | unnest this]), ml2c,
+              _pl_sums([unnest [{o:ml2o}] | unnest k:=_st_range(len(o)) with o | values k == 0 ? 0 : len(o[k - 1])]))
+)
+fn _mvt_lines3(ml3o, ml3d, ml3c, ml3s): (
+  [unnest [{o:ml3o, d:ml3d, c:ml3c, s:ml3s}] | unnest k:=_st_range(len(o)) with o, d, c, s
+   | values [_mvt_cmd(1, 1), ...d[s[k]], _mvt_cmd(2, len(o[k]) - 1), ...[unnest [{d, a:s[k] + 1, n:len(o[k]) - 1}] | unnest i:=_st_range(n) with d, a | unnest d[a + i]],
+             ...(c ? [_mvt_cmd(7, 1)] : [])]
+   | unnest this]
+)
+fn _mvt_geomcmds(mgc): (
+  mgc.type == "Point" ? [_mvt_cmd(1, 1), _pb_zz(mgc.coordinates[0]), _pb_zz(mgc.coordinates[1])]
+    : mgc.type == "MultiPoint" ? [_mvt_cmd(1, len(mgc.coordinates)), ...[unnest _mvt_moves(mgc.coordinates) | unnest this]]
+    : mgc.type == "LineString" ? _mvt_lines([mgc.coordinates], false)
+    : mgc.type == "MultiLineString" ? _mvt_lines(mgc.coordinates, false)
+    : mgc.type == "Polygon" ? _mvt_lines(mgc.coordinates, true)
+    : _mvt_lines([unnest mgc.coordinates | unnest this], true)
+)
+fn _mvt_gtype(mgt): ( mgt == "Point" or mgt == "MultiPoint" ? 1 : mgt == "LineString" or mgt == "MultiLineString" ? 2 : 3 )
+-- a value: string (1), double (3), sint64 (6), bool (7)
+fn _mvt_value(mvv): (
+  typeof(mvv) == <string> ? _pb_str(1, mvv)
+    : typeof(mvv) == <bool> ? _pb_int(7, mvv ? 1 : 0)
+    : typeof(mvv) == <float64> or typeof(mvv) == <float32> ? f"19{_wb_hf64(mvv::float64)}"
+    : _pb_int(6, _pb_zz(mvv::int64))
+)
+op geo_asmvt NAME, EXTENT, GEOM: (
+  where not is_error(this[GEOM]) and this[GEOM] is not null
+  | aggregate fs:=collect(this)
+  | values {fs, props:[unnest fs | unnest flatten(this) | where this.path[0] != GEOM and this.value is not null
+                        | values {k:this.path[0], v:this.value}]}
+  | values {fs, keys:[unnest props | values k | sort this | uniq],
+            vals:[unnest props | values {t:typeof(v), s:f"{v}", v} | sort t, s | uniq | values v]}
+  | values {mvt:hex(_pb_len(3, f"{_pb_int(15, 2)}{_pb_str(1, NAME)}{_mvt_features(fs, keys, vals, GEOM)}{_pb_cat([unnest keys | values _pb_str(3, this)])}{_pb_cat([unnest vals | values _pb_len(4, _mvt_value(this))])}{_pb_int(5, EXTENT)}"))}
+)
+fn _mvt_features(mff, mfk, mfv, mfg): (
+  _pb_cat([unnest [{fs:mff, ks:mfk, vs:mfv, g:mfg}] | unnest f:=fs with ks, vs, g
+           | values {gm:f[g],
+                     tags:[unnest [{f, ks, vs, g}] | unnest e:=flatten(f) with ks, vs, g
+                           | where e.path[0] != g and e.value is not null
+                           | values [_mvt_index(ks, e.path[0]), _mvt_vindex(vs, e.value)] | unnest this]}
+           | values _pb_len(2, f"{_pb_packed(2, tags)}{_pb_int(3, _mvt_gtype(gm.type))}{_pb_packed(4, _mvt_geomcmds(gm))}")])
+)
+fn _mvt_index(mia, mix): ( [unnest [{a:mia, x:mix}] | unnest k:=_st_range(len(a)) with a, x | where a[k] == x | values k][0] )
+fn _mvt_vindex(mva, mvx): ( [unnest [{a:mva, x:mvx}] | unnest k:=_st_range(len(a)) with a, x | where typeof(a[k]) == typeof(x) and a[k] == x | values k][0] )
+
+-- ---------------------------------------------------------------- FlatGeobuf
+--
+-- geo_asflatgeobuf NAME, GEOM: rows {GEOM (geometry), other fields} -> one row {fgb: bytes}, a FlatGeobuf file
+-- (version 3) without spatial index, as the aggregate ST_AsFlatGeobuf(row, false, geom_name).  Every top-level field
+-- other than GEOM whose values are scalars is a column: int64 (Long), float64 (Double; Double too when int64 and
+-- float64 mix), bool, string, anything else written as its text; nested records and arrays are left out.  The CRS
+-- is EPSG:4326; positions are written in two dimensions.
+--
+-- A FlatBuffer is written forward here: each table is its vtable, the table (one 8-byte slot per field present) and
+-- then its children, every piece starting on 8 bytes from the start of the size prefix.  A piece is {h (hex), e (the
+-- offset its references point to)}.
+const _FB_Z = "0000000000000000"
+fn _fb_u16(fun): ( f"{_WB_HEX[fun % 256]}{_WB_HEX[(fun / 256) % 256]}" )
+fn _fb_len(flh): ( len(flh) / 2 )
+fn _fb_pad8(fph): ( f"{fph}{_FB_Z[0:2 * ((8 - _fb_len(fph) % 8) % 8)]}" )
+fn _fb_up8(fun8): ( fun8 + (8 - fun8 % 8) % 8 )
+fn _fb_vf64(fva): ( {h:f"00000000{_wb_hu32(len(fva))}{_pb_cat([unnest fva | values _wb_hf64(this::float64)])}", e:4} )
+fn _fb_vu32(fvu): ( {h:f"{_wb_hu32(len(fvu))}{_pb_cat([unnest fvu | values _wb_hu32(this)])}", e:0} )
+fn _fb_vbytes(fvb): ( {h:f"{_wb_hu32(_fb_len(fvb))}{fvb}", e:0} )
+fn _fb_str(fss): ( {h:f"{_wb_hu32(_fb_len(hex(fss::bytes)))}{hex(fss::bytes)}00", e:0} )
+-- a vector of tables: the offsets, then the tables
+fn _fb_voff(fvo): ( _fb_voff2(fvo, [unnest fvo | values _fb_len(_fb_pad8(this.h))], _fb_up8(4 + 4 * len(fvo))) )
+fn _fb_voff2(fv2b, fv2s, fv2c): ( _fb_voff3(fv2b, fv2s, _pl_sums(fv2s), fv2c) )
+fn _fb_voff3(fv3b, fv3s, fv3e, fv3c): (
+  {h:f"{_wb_hu32(len(fv3b))}{_pb_cat([unnest [{b:fv3b, s:fv3s, e:fv3e, c:fv3c}] | unnest i:=_st_range(len(b)) with b, s, e, c
+                                       | values _wb_hu32(c + e[i] - s[i] + b[i].e - (4 + 4 * i))])}{_FB_Z[0:2 * (fv3c - 4 - 4 * len(fv3b))]}{_pb_cat([unnest fv3b | values _fb_pad8(this.h)])}",
+   e:0}
+)
+-- a table from its fields by id: null (absent), {k:"s", h (scalar, at most 8 bytes)} or {k:"c", b (piece)}
+fn _fb_table(ftf): (
+  _fb_table2(ftf, [unnest [{f:ftf}] | unnest i:=_st_range(len(f)) with f | where f[i] is not null | values {i, x:f[i]}])
+)
+fn _fb_table2(ft2f, ft2p): (
+  _fb_table3(ft2f, [unnest [{p:ft2p}] | unnest j:=_st_range(len(p)) with p
+                    | values {i:p[j].i, j, x:p[j].x, c:len([unnest [{p, j}] | unnest q:=_st_range(j) with p | where p[q].x.k == "c" | values 1])}],
+             _fb_up8(4 + 2 * len(ft2f)))
+)
+fn _fb_table3(ft3f, ft3s, ft3t): (
+  _fb_table4(ft3f, ft3s, ft3t, [unnest ft3s | where x.k == "c" | values _fb_len(_fb_pad8(x.b.h))])
+)
+fn _fb_table4(ft4f, ft4s, ft4t, ft4z): ( _fb_table5(ft4f, ft4s, ft4t, ft4z, _pl_sums(ft4z), ft4t + 8 + 8 * len(ft4s)) )
+fn _fb_table5(ft5f, ft5s, ft5t, ft5z, ft5e, ft5c): (
+  {h:f"{_fb_vtable(ft5f, ft5t, len(ft5s))}{_wb_hu32(ft5t)}00000000{_pb_cat([unnest [{s:ft5s, t:ft5t, z:ft5z, e:ft5e, c:ft5c}] | unnest q:=s with t, z, e, c
+       | values q.x.k == "s" ? _fb_pad8(q.x.h) : f'{_wb_hu32(c + e[q.c] - z[q.c] + q.x.b.e - (t + 8 + 8 * q.j))}00000000'])}{_pb_cat([unnest ft5s | where x.k == "c" | values _fb_pad8(x.b.h)])}",
+   e:ft5t}
+)
+fn _fb_vtable(fvf, fvt, fvm): (
+  _fb_pad8(f"{_fb_u16(4 + 2 * len(fvf))}{_fb_u16(8 + 8 * fvm)}{_pb_cat([unnest [{f:fvf}] | unnest i:=_st_range(len(f)) with f
+     | values f[i] is null ? '0000' : _fb_u16(8 + 8 * len([unnest [{f, i}] | unnest q:=_st_range(i) with f | where f[q] is not null | values 1]))])}")
+)
+-- a size-prefixed buffer: size, offset of the root, then the root table on 8 bytes
+fn _fb_root(frb): ( f"{_wb_hu32(4 + _fb_len(frb.h))}{_wb_hu32(4 + frb.e)}{frb.h}" )
+
+-- geometries: Geometry {0 ends, 1 xy, 6 type, 7 parts}
+fn _fb_xy(fxc): ( _fb_vf64([unnest fxc | values [this[0], this[1]] | unnest this]) )
+fn _fb_gt(fgt): (
+  fgt == "Point" ? 1 : fgt == "LineString" ? 2 : fgt == "Polygon" ? 3 : fgt == "MultiPoint" ? 4
+    : fgt == "MultiLineString" ? 5 : fgt == "MultiPolygon" ? 6 : fgt == "GeometryCollection" ? 7
+    : error({message:"geo_asflatgeobuf: unsupported geometry type", on:fgt})
+)
+fn _fb_gtab(fge, fgx, fgk, fgp): (
+  _fb_table([fge is null ? null : {k:"c", b:_fb_vu32(fge)}, fgx is null ? null : {k:"c", b:fgx}, null, null, null, null,
+             {k:"s", h:_WB_HEX[fgk]}, fgp is null ? null : {k:"c", b:_fb_voff(fgp)}])
+)
+fn _fb_gsimple(fgs): (
+  fgs.type == "Point" ? _fb_gtab(null, _fb_xy(len(fgs.coordinates) == 0 ? [] : [fgs.coordinates]), 1, null)
+    : fgs.type == "LineString" or fgs.type == "MultiPoint" ? _fb_gtab(null, _fb_xy(fgs.coordinates), _fb_gt(fgs.type), null)
+    : fgs.type == "Polygon" or fgs.type == "MultiLineString"
+      ? _fb_gtab(_pl_sums([unnest fgs.coordinates | values len(this)]), _fb_xy([unnest fgs.coordinates | unnest this]), _fb_gt(fgs.type), null)
+    : fgs.type == "MultiPolygon" ? _fb_gtab(null, null, 6, [unnest fgs.coordinates | values _fb_gsimple({type:"Polygon", coordinates:this})])
+    : error({message:"geo_asflatgeobuf: a GeometryCollection inside a GeometryCollection", on:fgs.type})
+)
+fn _fb_geom(fgg): ( fgg.type == "GeometryCollection" ? _fb_gtab(null, null, 7, [unnest fgg.geometries | values _fb_gsimple(this)]) : _fb_gsimple(fgg) )
+
+-- columns: {k (name), t (ColumnType: 2 bool, 7 long, 10 double, 11 string)}
+fn _fb_ctype(fct): (
+  len(fct) == 1 and fct[0] == <bool> ? 2 : len(fct) == 1 and fct[0] == <int64> ? 7
+    : len([unnest fct | where this != <int64> and this != <float64> | values 1]) == 0 ? 10 : 11
+)
+-- a signed 64-bit integer, little-endian two's complement
+fn _fb_i64(fiv): ( _fb_i64b(((fiv % 72057594037927936) + 72057594037927936) % 72057594037927936, fiv / 72057594037927936 - (fiv < 0 and fiv % 72057594037927936 != 0 ? 1 : 0)) )
+fn _fb_i64b(fil, fih): ( f"{_wb_hu32(fil % 4294967296)}{_WB_HEX[(fil / 4294967296) % 256]}{_WB_HEX[(fil / 1099511627776) % 256]}{_WB_HEX[fil / 281474976710656]}{_WB_HEX[(fih + 256) % 256]}" )
+fn _fb_pval(fpt, fpv): (
+  fpt == 2 ? (fpv ? "01" : "00") : fpt == 7 ? _fb_i64(fpv) : fpt == 10 ? _wb_hf64(fpv::float64)
+    : f"{_wb_hu32(_fb_len(hex(f'{fpv}'::bytes)))}{hex(f'{fpv}'::bytes)}"
+)
+fn _fb_props(fpf, fpc): (
+  _pb_cat([unnest [{f:fpf, c:fpc}] | unnest i:=_st_range(len(c)) with f, c
+           | values {i, t:c[i].t, v:[unnest [{f, k:c[i].k}] | unnest e:=f with k | where e.k == k | values e.v][0]}
+           | where not is_error(v) and v is not null
+           | values f"{_fb_u16(i)}{_fb_pval(t, v)}"])
+)
+fn _fb_feature(fff, ffc): (
+  _fb_feature2(_fb_geom(fff.g), _fb_props(fff.p, ffc))
+)
+fn _fb_feature2(ff2g, ff2p): ( _fb_root(_fb_table([{k:"c", b:ff2g}, ff2p == "" ? null : {k:"c", b:_fb_vbytes(ff2p)}])) )
+fn _fb_header(fhn, fhc, fhk, fht): (
+  _fb_root(_fb_table([{k:"c", b:_fb_str(fhn)}, null, {k:"s", h:_WB_HEX[fht]}, null, null, null, null,
+                      len(fhc) == 0 ? null : {k:"c", b:_fb_voff([unnest fhc | values _fb_table([{k:"c", b:_fb_str(this.k)}, {k:"s", h:_WB_HEX[this.t]}])])},
+                      {k:"s", h:_fb_i64(fhk)}, {k:"s", h:"0000"},
+                      {k:"c", b:_fb_table([{k:"c", b:_fb_str("EPSG")}, {k:"s", h:_wb_hu32(4326)}])}]))
+)
+op geo_asflatgeobuf NAME, GEOM: (
+  where not is_error(this[GEOM]) and this[GEOM] is not null
+  | values {g:this[GEOM], p:[unnest flatten(this) | where len(path) == 1 and path[0] != GEOM and value is not null | values {k:path[0], v:value}]}
+  | aggregate fs:=collect(this)
+  | values {fs, cols:[unnest fs | unnest p | values {k, t:typeof(v)} | aggregate ts:=union(t) by k | sort k | values {k, t:_fb_ctype(ts)}],
+            gts:[unnest fs | values g.type | sort this | uniq]}
+  | values {fs, cols, gt:len(gts) == 1 ? _fb_gt(gts[0]) : 0}
+  | values {fgb:hex(f"6667620366676200{_fb_header(NAME, cols, len(fs), gt)}{_pb_cat([unnest [{fs, cols}] | unnest f:=fs with cols | values _fb_feature(f, cols)])}")}
+)
+
+-- geo_fromflatgeobuf FIELD: rows with a FlatGeobuf file in FIELD (bytes) -> one row per feature, {its properties,
+-- geometry}, as ST_FromFlatGeobuf.  Either with or without spatial index (the index is skipped); every column type;
+-- positions in two dimensions, or three when the file has Z.  The positions are read as written: no reprojection
+-- (the CRS of the file is not checked).  Up to 1024 features a file, and 64 properties a feature: the features follow
+-- one another, so finding them is a walk, as for WKB.
+fn _fr_b(frh, fro): ( _wb_byte(frh, 2 * fro) )
+fn _fr_u16(fuh, fuo): ( _fr_b(fuh, fuo) + 256 * _fr_b(fuh, fuo + 1) )
+fn _fr_u32(fvh, fvo): ( _wb_u32(fvh, 2 * fvo, true) )
+fn _fr_i32(fih, fio): ( _fr_i32b(_fr_u32(fih, fio)) )
+fn _fr_i32b(fiv): ( fiv >= 2147483648 ? fiv - 4294967296 : fiv )
+-- the position of field f of the table at t, or -1
+fn _fr_field(ffh, fft, fff): ( _fr_field2(ffh, fft, fff, fft - _fr_i32(ffh, fft)) )
+fn _fr_field2(f2h, f2t, f2f, f2v): (
+  4 + 2 * f2f >= _fr_u16(f2h, f2v) ? -1 : _fr_u16(f2h, f2v + 4 + 2 * f2f) == 0 ? -1 : f2t + _fr_u16(f2h, f2v + 4 + 2 * f2f)
+)
+-- the table or vector a field points to, or -1
+fn _fr_ref(frrh, frrp): ( frrp < 0 ? -1 : frrp + _fr_u32(frrh, frrp) )
+fn _fr_get(fgh, fgt, fgf): ( _fr_ref(fgh, _fr_field(fgh, fgt, fgf)) )
+fn _fr_vlen(fvlh, fvlv): ( fvlv < 0 ? 0 : _fr_u32(fvlh, fvlv) )
+fn _fr_vf64(fvfh, fvfv): ( [unnest [{h:fvfh, v:fvfv}] | unnest k:=_st_range(_fr_vlen(h, v)) with h, v | values _wb_f64(h, 2 * (v + 4 + 8 * k), true)] )
+fn _fr_vu32(fvuh, fvuv): ( [unnest [{h:fvuh, v:fvuv}] | unnest k:=_st_range(_fr_vlen(h, v)) with h, v | values _fr_u32(h, v + 4 + 4 * k)] )
+fn _fr_vref(fvrh, fvrv): ( [unnest [{h:fvrh, v:fvrv}] | unnest k:=_st_range(_fr_vlen(h, v)) with h, v | values _fr_ref(h, v + 4 + 4 * k)] )
+fn _fr_str(fsh, fsv): ( fsv < 0 ? null : hex(fsh[2 * (fsv + 4):2 * (fsv + 4 + _fr_u32(fsh, fsv))])::string )
+fn _fr_scalar(fch, fct, fcf, fcd): ( _fr_field(fch, fct, fcf) < 0 ? fcd : _fr_b(fch, _fr_field(fch, fct, fcf)) )
+
+-- the size of the packed Hilbert R-tree: every level, 40 bytes a node
+fn _fr_index(fxn, fxs): (
+  fxs == 0 or fxn == 0 ? 0
+    : 40 * (fxn + _st_sum([unnest [{n:fxn, s:fxs}] | unnest k:=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with n, s
+                           | values {k, c:pow(s * 1.0, (k - 1) * 1.0) >= n * 1.0 and k > 1 ? 0 : (n + pow(s * 1.0, k * 1.0)::int64 - 1) / pow(s * 1.0, k * 1.0)::int64}
+                           | values c]))
+)
+-- positions: x, y and z when the file has Z
+fn _fr_pos(fph, fpg, fpz): ( _fr_pos2(_fr_vf64(fph, _fr_get(fph, fpg, 1)), fpz ? _fr_vf64(fph, _fr_get(fph, fpg, 2)) : []) )
+fn _fr_pos2(fp2x, fp2z): (
+  [unnest [{x:fp2x, z:fp2z}] | unnest k:=_st_range(len(x) / 2) with x, z | values len(z) > k ? [x[2 * k], x[2 * k + 1], z[k]] : [x[2 * k], x[2 * k + 1]]]
+)
+-- positions cut by ends (end indexes, in positions); no ends: one piece
+fn _fr_cut(fcp, fce): (
+  len(fce) == 0 ? [fcp] : [unnest [{p:fcp, e:fce}] | unnest i:=_st_range(len(e)) with p, e | values p[(i == 0 ? 0 : e[i - 1]):e[i]]]
+)
+fn _fr_gsimple(fgsh, fgsg, fgst, fgsz): ( _fr_gs2(fgsh, fgsg, _fr_scalar(fgsh, fgsg, 6, fgst), fgsz) )
+fn _fr_gs2(fg2h, fg2g, fg2t, fg2z): (
+  fg2t == 1 ? {type:"Point", coordinates:coalesce(_fr_pos(fg2h, fg2g, fg2z)[0], [])}
+    : fg2t == 2 ? {type:"LineString", coordinates:_fr_pos(fg2h, fg2g, fg2z)}
+    : fg2t == 4 ? {type:"MultiPoint", coordinates:_fr_pos(fg2h, fg2g, fg2z)}
+    : fg2t == 3 ? {type:"Polygon", coordinates:_fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0)))}
+    : fg2t == 5 ? {type:"MultiLineString", coordinates:_fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0)))}
+    : fg2t == 6 ? {type:"MultiPolygon", coordinates:[unnest [{h:fg2h, z:fg2z, ps:_fr_vref(fg2h, _fr_get(fg2h, fg2g, 7))}] | unnest q:=ps with h, z
+                                                     | values _fr_cut(_fr_pos(h, q, z), _fr_vu32(h, _fr_get(h, q, 0)))]}
+    : error({message:"geo_fromflatgeobuf: unsupported geometry type", on:fg2t})
+)
+fn _fr_geom(fgh, fgg, fgt, fgz): (
+  fgg < 0 ? null
+    : _fr_scalar(fgh, fgg, 6, fgt) == 7 ? {type:"GeometryCollection", geometries:[unnest [{h:fgh, z:fgz, ps:_fr_vref(fgh, _fr_get(fgh, fgg, 7))}] | unnest q:=ps with h, z
+                                                                         | values _fr_gsimple(h, q, 0, z)]}
+    : _fr_gsimple(fgh, fgg, fgt, fgz)
+)
+-- property values by ColumnType; the size read, then the value
+fn _fr_psize(fsh, fso, fst): ( fst <= 2 ? 1 : fst <= 4 ? 2 : fst == 5 or fst == 6 or fst == 9 ? 4 : fst <= 10 ? 8 : 4 + _fr_u32(fsh, fso) )
+fn _fr_f32(ffb): (
+  (ffb >= 2147483648 ? -1.0 : 1.0)
+    * ((ffb / 8388608) % 256 == 0 ? (ffb % 8388608)::float64 * pow(2.0, -149.0)
+       : (ffb / 8388608) % 256 == 255 ? ((ffb % 8388608) == 0 ? 1e308 * 10.0 : 0.0 / 0.0)
+       : (8388608 + ffb % 8388608)::float64 * pow(2.0, ((ffb / 8388608) % 256 - 150)::float64))
+)
+fn _fr_pval(fvh, fvo, fvt): (
+  fvt == 0 ? (_fr_b(fvh, fvo) >= 128 ? _fr_b(fvh, fvo) - 256 : _fr_b(fvh, fvo)) : fvt == 1 ? _fr_b(fvh, fvo)
+    : fvt == 2 ? _fr_b(fvh, fvo) != 0
+    : fvt == 3 ? (_fr_u16(fvh, fvo) >= 32768 ? _fr_u16(fvh, fvo) - 65536 : _fr_u16(fvh, fvo)) : fvt == 4 ? _fr_u16(fvh, fvo)
+    : fvt == 5 ? _fr_i32(fvh, fvo) : fvt == 6 ? _fr_u32(fvh, fvo)
+    : fvt == 7 ? _fr_i32(fvh, fvo + 4) * 4294967296 + _fr_u32(fvh, fvo)
+    : fvt == 8 ? _fr_u32(fvh, fvo + 4)::uint64 * 4294967296::uint64 + _fr_u32(fvh, fvo)::uint64
+    : fvt == 9 ? _fr_f32(_fr_u32(fvh, fvo)) : fvt == 10 ? _wb_f64(fvh, 2 * fvo, true)
+    : fvt == 14 ? hex(fvh[2 * (fvo + 4):2 * (fvo + 4 + _fr_u32(fvh, fvo))])
+    : hex(fvh[2 * (fvo + 4):2 * (fvo + 4 + _fr_u32(fvh, fvo))])::string
+)
+-- the walk over the features: {h, o, end, fs (feature starts), done, ...}
+fn _fr_fstep(fws): (
+  fws.done ? fws : fws.o >= fws.end ? {...fws, done:true}
+    : {...fws, o:fws.o + 4 + _fr_u32(fws.h, fws.o), fs:[...fws.fs, fws.o + 4]}
+)
+op _fr_f16: (
+  values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+  | values _fr_fstep(this)
+)
+op _fr_fblock: ( fork ( where done ) ( where not done | _fr_f16 ) )
+op _fr_fwalk: (
+  _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock
+  | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock | _fr_fblock
+)
+-- the walk over the properties of a feature: {h, o, end, ts (column types), ps ({i, v}), done, ...}
+fn _fr_pstep(fps): (
+  fps.done ? fps : fps.o >= fps.end ? {...fps, done:true}
+    : {...fps, o:fps.o + 2 + _fr_psize(fps.h, fps.o + 2, fps.ts[_fr_u16(fps.h, fps.o)]),
+       ps:[...fps.ps, {i:_fr_u16(fps.h, fps.o), v:_fr_pval(fps.h, fps.o + 2, fps.ts[_fr_u16(fps.h, fps.o)])}]}
+)
+op _fr_p16: (
+  values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+  | values _fr_pstep(this)
+)
+op _fr_pblock: ( fork ( where done ) ( where not done | _fr_p16 ) )
+fn _fr_cols(fch, fct): (
+  [unnest [{h:fch, cs:_fr_vref(fch, _fr_get(fch, fct, 7))}] | unnest c:=cs with h
+   | values {k:_fr_str(h, _fr_get(h, c, 0)), t:_fr_scalar(h, c, 1, 0)}]
+)
+op geo_fromflatgeobuf FIELD: (
+  values {h:hex(this[FIELD])}
+  | where h[0:12] == "666762036667" or h[0:12] == "666762026667" or h[0:12] == "666762016667"
+    or error({message:"geo_fromflatgeobuf: not a FlatGeobuf file", on:h[0:16]})
+  | values {h, ht:12 + _fr_u32(h, 12)}
+  | values {h, ht, n:_fr_field(h, ht, 8) < 0 ? 0 : _fr_u32(h, _fr_field(h, ht, 8)),
+            ns:_fr_field(h, ht, 9) < 0 ? 16 : _fr_u16(h, _fr_field(h, ht, 9))}
+  | values {h, o:12 + _fr_u32(h, 8) + _fr_index(n, ns), end:len(h) / 2, fs:[], done:false,
+            gt:_fr_scalar(h, ht, 2, 0), z:_fr_scalar(h, ht, 3, 0) != 0, cols:_fr_cols(h, ht)}
+  | _fr_fwalk | _fr_fwalk | _fr_fwalk | _fr_fwalk
+  | where done or error({message:"geo_fromflatgeobuf: more than 1024 features", on:len(fs)})
+  | unnest f:=fs with h, gt, z, cols
+  | values {h, gt, z, cols, t:f + _fr_u32(h, f)}
+  | values {h, gt, z, cols, g:_fr_get(h, t, 0), pv:_fr_get(h, t, 1)}
+  | values {h, g:_fr_geom(h, g, gt, z), o:pv < 0 ? 0 : pv + 4, end:pv < 0 ? 0 : pv + 4 + _fr_u32(h, pv),
+            ts:[unnest cols | values t], ks:[unnest cols | values k], ps:[], done:false}
+  | _fr_pblock | _fr_pblock | _fr_pblock | _fr_pblock
+  | where done or error({message:"geo_fromflatgeobuf: more than 64 properties in a feature", on:ps})
+  | values {...unflatten([unnest [{ps, ks}] | unnest p:=ps with ks | values {path:[ks[p.i]], value:p.v}]), geometry:g}
+)
