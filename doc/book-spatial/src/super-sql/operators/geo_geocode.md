@@ -12,6 +12,7 @@ geo_address_key(name string) -> string
 geo_geocode                              input {id, address}   output {id, address, muni, seqodo, street, score, how, level, lon, lat, quality, unit, suffix}
 sh scripts/geo-geocode.sh prepare RQA DATABASE [RQRR]
 sh scripts/geo-geocode.sh DATABASE INPUT OUTPUT
+sh scripts/geo-geocode-ai.sh DATABASE INPUT OUTPUT
 ```
 
 Library: `geo-geocode.spq` (alone).  PostGIS equivalents: the extension `postgis_tiger_geocoder`, `geocode(address)`
@@ -75,8 +76,9 @@ Coordinates as in the RQA: NAD83(CSRS), within a metre of WGS 84.
 
 **Against the RQA itself.**  3,000 real addresses drawn at random, written six ways (500 each): clean; abbreviated
 without accents; with a typing error in the street name; without municipality (postal code only); without comma;
-without generic.  2,978 within 50 m of their true position, 1 wrong street, 6 ambiguous (several « 2e Avenue » in
-Montréal without postal code), 12 not found (typing errors that glue or cut words).  300 more with a civic number
+without generic.  2,982 within 50 m of their true position, 3 farther on the right street, no wrong street,
+7 ambiguous (several « 2e Avenue » in Montréal without postal code), 8 not found (typing errors that glue or cut
+words, such as « DeC ontrecoeur »).  300 more with a civic number
 that does not exist (the true one + 2): 299 placed, 195 of them interpolated, median 5 m from the neighbouring true
 address, 90 % within 22 m.  About 1.5 s for the 3,000.  The streets added from the RQRR rarely carry a range (most
 have none yet): of 14 numbers drawn inside the ranges of such streets, 11 placed by `range` on the right street, 2
@@ -115,6 +117,24 @@ super -s -c "sort id | values {id, street:ok(street), level, lon:ok(lon), lat:ok
 
 406 lies between 404 and 410 on the same side; « 400 rue Saint-Joseph » without direction could be the East or the
 West street, both with a number 400: the candidates come back instead of a guess.
+
+## geo-geocode-ai.sh
+
+*Multi-step operation, optional*
+
+Stage 4: the addresses for which the base finds no candidate are given to a language model (Claude, through the
+Messages API of Anthropic, with a JSON schema for the answer) that only rewrites each one into its parts: civic
+number, suffix, unit, street as officially written, municipality, postal code.  The model never gives a position:
+its rewrite is geocoded again against the base, and kept only when the base finds it, with `how` « ai: » followed by
+the rewrite.  The ambiguous addresses are not sent: the base already returned their candidates.
+
+**These addresses leave the machine.**  Run it only on addresses that may be sent to Anthropic; stages 1 to 3 send
+nothing.  Credentials: `ANTHROPIC_API_KEY`, else the sign-in of Anthropic's command-line tool (`ant auth login`).
+Model: `GEO_AI_MODEL`, by default `claude-opus-5-5`, at low effort, 50 addresses a request.
+
+```
+sh scripts/geo-geocode-ai.sh DATABASE INPUT OUTPUT
+```
 
 ## See also
 

@@ -33,7 +33,8 @@ fn geo_address_key(gak): ( _gc_words(_gc_fold(gak)) )
 -- the municipality and the rest (a civic number alone before the first comma goes with the street); the units (app.,
 -- bureau, #) are taken out; "12-345" is unit 12, civic number 345 ("345-347": civic number 345).  Without a comma the
 -- municipality is not known here: it stays at the end of street, and stage 2 finds it among the names of the base.
-const _GC_UNIT = "(?:^| )(?:app|apt|appartement|bureau|suite|local|unite|porte|#) ?([0-9a-z]+)"
+-- a unit: a number (with letters after it) or one letter, after its word; "appalaches" is not "app. alaches"
+const _GC_UNIT = "(?:^| )(?:(?:app|apt|appartement|bureau|suite|local|unite|porte) ?|# ?)([0-9][0-9a-z]*|[a-z])(?: |$)"
 fn geo_address_parse(gap): (
   _gc_p1(gap, _gc_re("(?i)(?:^|[^a-z0-9])([a-z][0-9][a-z]) ?([0-9][a-z][0-9])(?:$|[^a-z0-9])", gap),
          regexp_replace(regexp_replace(regexp_replace(gap, "(?i)\\((?:qc|québec|quebec)\\)", " "),
@@ -81,11 +82,12 @@ fn _gc_out(gor, gopc, gou, goc, gosx, gost, gom): (
   {raw:gor, civic:goc is null ? null : goc::int64, suffix:gosx == "" ? null : gosx, unit:gou,
    street:_gc_dir(gost).street, direction:_gc_dir(gost).dir, municipality:gom, postal:gopc, fsa:gopc is null ? null : gopc[0:3]}
 )
--- the direction is the last word when it names one and something is left before it
+-- the direction is the last word when it names one and a name is left before it ("rang du Nord" has none)
 fn _gc_dir(gdi): ( _gc_dir2(gdi, split(gdi, " ")) )
 fn _gc_dir2(gd2s, gd2w): (
   (len(gd2w) >= 3 or len(gd2w) == 2 and len(gd2w[1]) >= 3) and not is_error(_GC_DIR[gd2w[len(gd2w) - 1]])
-    and not (len(gd2w) == 2 and len([unnest [{g:_GC_GENERIC_ALL, w:gd2w[0]}] | unnest x:=g with w | where x == w | values 1]) > 0)
+    and len([unnest [{g:_GC_GENERIC_ALL, p:_GC_PART, w:gd2w[0:len(gd2w) - 1]}] | unnest x:=w with g, p
+             | where len([unnest [{g, p, x}] | unnest y:=[...g, ...p] with x | where y == x | values 1]) == 0 | values 1]) > 0
     ? {street:join(gd2w[0:len(gd2w) - 1], " "), dir:_GC_DIR[gd2w[len(gd2w) - 1]]}
     : {street:gd2s, dir:null}
 )
@@ -130,7 +132,10 @@ op geo_gc_streets: (
             direction:direction is null or direction == "" ? null : geo_address_key(direction), n, lon, lat}
 )
 op geo_gc_words: (
-  unnest w:=[...split(core, " "), ...(grep(" ", core) ? [replace(core, " ", "")] : [])] with muni, seqodo
+  values {muni, seqodo, core, spec:generic == "" ? key : key[len(generic) + 1:]}
+  -- the words of the core, the core and the name with its particles written in one word ("lafontaine")
+  | unnest w:=[...split(core, " "), ...(grep(" ", core) ? [replace(core, " ", "")] : []),
+               ...(spec != core ? [replace(spec, " ", "")] : [])] with muni, seqodo
   | where len(w) >= 2 or _gc_re("^[0-9]+$", w) is not null
   | count() by muni, c:=w[0:1], w, seqodo
   | values {muni, c, w, seqodo}
