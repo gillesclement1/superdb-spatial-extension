@@ -1,0 +1,162 @@
+-- Buffers (PostGIS ST_Buffer) in SuperSQL only (needs geo.spq, geo-rel.spq, st.spq, st-extra.spq; the last step is
+-- the polygon overlay, geo-overlay.spq, run by scripts/geo-buffer.sh): the places within d metres of a geometry, or,
+-- for d < 0, the part of a polygon farther than |d| from its boundary.
+--
+-- The disk is a regular polygon of 4 q sides (q segments a quarter circle, 8 by default as in PostGIS), its vertices
+-- at fixed angles (j 90 / q degrees, the same around every point).
+--
+-- The construction (geo_buffer_segments) follows each ring once, offset by d: its shells and holes (interior on the
+-- left), a line there and back, a point alone.  Each edge is moved by the disk vertex that supports its side; where
+-- the boundary turns away from the offset side, the disk vertices between the two supports make a round join; where
+-- it turns towards it (an inside turn, sharper than one step of the disk), the curve goes back through the vertex
+-- itself, as GEOS and Clipper do; a line's ends get a half disk.  The buffer is the set of the points whose winding
+-- number around these curves is positive: the overlay's rule (scripts/geo-overlay.sh with GEO_SEGMENTS=1), which
+-- cuts the curves where they cross and keeps the faces of positive winding of each feature.  Going back through the
+-- vertex matters: with backward arcs instead (the convolution of Guibas, Ramshaw and Stolfi), a small hole that the
+-- buffer should fill, or a small part that a negative buffer should remove, is offset through itself in both
+-- directions and keeps a winding number of the wrong sign.
+--
+-- The reference (geo_buffer_capsules, GEO_BUFFER=capsules in the driver) is the definition itself: the union of the
+-- capsules of the segments (each segment widened by d with a half disk at each end; a point: its disk), with the
+-- polygon for d > 0; the polygon minus its edges' capsules for d < 0.  It is exact by construction but slow, since
+-- neighbouring capsules overlap.  validation/buffer/ compares the two (and GEOS) on random shapes.
+--
+-- Distances are on the ground: computed in Québec Lambert (EPSG:32198, conformal: a disk stays a disk), with d
+-- multiplied by the scale of the projection at the latitude of each vertex (within 1 % in Québec).
+
+-- the scale of Québec Lambert at latitude lat (degrees): metres on the map per metre on the ground
+fn geo_lambert_scale(lat): ( _buf_k(lat * pi() / 180.0) )
+fn _buf_k(p): (
+  _ST_LCC_N * _ST_LCC_AF * exp(0.0 - _ST_LCC_N * _st_psi(p)) * sqrt(1.0 - _ST_E2 * sin(p) * sin(p))
+    / (6378137.0 * cos(p))
+)
+
+-- the angle a - t brought into [-180, 180)
+fn _buf_rel(a, t): ( (a - t) - 360.0 * floor(((a - t) + 180.0) / 360.0) )
+
+-- 1. The reference: capsules --------------------------------------------------------------------------------------
+
+-- the capsule of segment P Q (Lambert metres) of radius r, a closed ring in Lambert metres: a disk if P = Q.  Vertex j
+-- of the disk is at angle j 90 / q; its normal cone spans j 90 / q ± h (h = 45 / q): the vertex is on the capsule
+-- around Q when that cone meets the half-plane facing the direction t of the segment, around P when it meets the
+-- opposite one (both near the sides of the segment, which join them: Q's copy first).  (A function's arguments are not seen inside
+-- its subqueries: they go in as a record.)
+fn _buf_capsule(px, py, qx, qy, r, q): (
+  _buf_close(
+    [unnest [{px, py, qx, qy, r, q, h:45.0 / q,
+              t:px == qx and py == qy ? 1000.0 : atan2(qy - py, qx - px) * 180.0 / pi()}]
+     | unnest j:=_st_range(4 * q) with px, py, qx, qy, r, q, h, t
+     | values {px, py, qx, qy, r, q, h, t, j, w:j * pi() / (2.0 * q), d:t == 1000.0 ? 0.0 : _buf_rel(j * 2.0 * h, t)}
+     | fork
+       ( where t == 1000.0 | values {o:j::float64, e:0, x:px + r * cos(w), y:py + r * sin(w)} )
+       ( where t != 1000.0 and abs(d) < 90.0 + h | values {o:d, e:0, x:qx + r * cos(w), y:qy + r * sin(w)} )
+       ( where t != 1000.0 and abs(d) > 90.0 - h | values {o:d < 0.0 ? d + 360.0 : d, e:1, x:px + r * cos(w), y:py + r * sin(w)} )
+     | sort o, e
+     | values [x, y]])
+)
+fn _buf_close(ring): ( [...ring, ring[0]] )
+
+-- the lines of a geometry: its points (one each), lines and the rings of its polygons, as lists of [lon, lat]
+fn _buf_lines(g): (
+  g.type == "Point" ? [[g.coordinates]]
+    : g.type == "MultiPoint" ? [unnest g.coordinates | values [this]]
+    : g.type == "LineString" ? [g.coordinates]
+    : g.type == "MultiLineString" or g.type == "Polygon" ? g.coordinates
+    : g.type == "MultiPolygon" ? [unnest g.coordinates | unnest this]
+    : []
+)
+
+-- rows {fid, geometry (degrees)} -> {fid, geometry: Polygon (degrees)}: the capsules of every segment (|d| metres),
+-- the disks of lone points
+op geo_buffer_capsules d, q: (
+  unnest l:=_buf_lines(geometry) with fid
+  | values {fid, p:[unnest l | values {ll:this, xy:_st_lccf(this[0]::float64, this[1]::float64)}]}
+  | unnest i:=(len(p) == 1 ? [0] : _st_range(len(p) - 1)) with fid, p
+  | values {fid, a:p[i], b:p[len(p) == 1 ? i : i + 1]}
+  | values {fid, ring:_buf_capsule(a.xy[0], a.xy[1], b.xy[0], b.xy[1],
+                                   abs(d) * _buf_k((a.ll[1] + b.ll[1]) * pi() / 360.0), q)}
+  | values {fid, ring:[unnest ring | values _st_lcci(this[0], this[1])]}
+  | values {fid, geometry:{type:"Polygon", coordinates:[ring]}}
+)
+
+-- rows {fid, geometry} -> the pieces whose union by fid is the buffer of d > 0: the capsules, and the polygons
+op geo_buffer_pieces d, q: (
+  fork
+    ( geo_buffer_capsules d, q )
+    ( where geometry.type == "Polygon" or geometry.type == "MultiPolygon" | values {fid, geometry} )
+)
+
+-- 2. The construction --------------------------------------------------------------------------------------------
+
+-- the paths of a geometry, {k: "point" | "line" | "ring", h: a hole, c: [[lon, lat]]}
+fn _buf_paths(g): (
+  g.type == "Point" ? [{k:"point", h:false, c:[g.coordinates]}]
+    : g.type == "MultiPoint" ? [unnest g.coordinates | values {k:"point", h:false, c:[this]}]
+    : g.type == "LineString" ? [{k:"line", h:false, c:g.coordinates}]
+    : g.type == "MultiLineString" ? [unnest g.coordinates | values {k:"line", h:false, c:this}]
+    : g.type == "Polygon" ? _buf_rings(g.coordinates)
+    : g.type == "MultiPolygon" ? [unnest g.coordinates | values _buf_rings(this) | unnest this]
+    : []
+)
+fn _buf_rings(poly): ( [unnest poly | count {c:this, j} | values {k:"ring", h:j > 1, c}] )
+
+-- the vertices of a path in Lambert metres, {x, y, lat}: repeats removed; a ring without its closing vertex, shell
+-- counterclockwise and holes clockwise; a line there and back ([p0 .. pn, pn-1 .. p1]); a point alone
+fn _buf_vertices(w): (
+  _buf_vert2(w, [unnest [{c:[unnest w.c | values {xy:_st_lccf(this[0]::float64, this[1]::float64), lat:this[1]::float64}]}]
+                 | unnest i:=_st_range(len(c)) with c
+                 | where i == 0 or c[i].xy != c[i - 1].xy
+                 | values {x:c[i].xy[0], y:c[i].xy[1], lat:c[i].lat}])
+)
+fn _buf_vert2(w, v): (
+  w.k == "ring" ? _buf_ring(w.h, len(v) > 1 and v[0].x == v[len(v) - 1].x and v[0].y == v[len(v) - 1].y ? v[0:len(v) - 1] : v)
+    : w.k == "line" and len(v) > 1 ? [unnest [{v}] | unnest i:=_st_range(2 * len(v) - 2) with v
+                                      | values i < len(v) ? v[i] : v[2 * len(v) - 2 - i]]
+    : v[0:1]
+)
+fn _buf_ring(h, v): (
+  len(v) < 3 ? []
+    : (_buf_a2(v) > 0.0) != h ? v
+    : [unnest [{v}] | unnest i:=_st_range(len(v)) with v | values v[len(v) - 1 - i]]
+)
+fn _buf_a2(v): (
+  [unnest [{v}] | unnest i:=_st_range(len(v)) with v
+   | values v[i].x * v[(i + 1) % len(v)].y - v[(i + 1) % len(v)].x * v[i].y
+   | aggregate a:=sum(this)][0].a
+)
+
+-- the index of the disk vertex (4 q of them, at angles j 90 / q) that supports the direction a (degrees)
+fn _buf_j(a, q): ( ((round(a * q / 90.0)::int64 % (4 * q)) + 4 * q) % (4 * q) )
+-- the point b + r v_j in degrees on the 1e-7 degree grid
+fn _buf_pt(x, y, r, j, q): ( _buf_pt2(_st_lcci(x + r * cos(j * pi() / (2.0 * q)), y + r * sin(j * pi() / (2.0 * q)))) )
+fn _buf_pt2(ll): ( [_geo_int(ll[0]), _geo_int(ll[1])] )
+
+-- rows {fid, geometry (degrees)} -> the segments of the cycles {l: "a", f: fid, x1, y1, x2, y2} (1e-7 degree grid),
+-- for scripts/geo-overlay.sh with GEO_SEGMENTS=1 (difference A -: positive winding, by fid)
+op geo_buffer_segments d, q: (
+  unnest w:=_buf_paths(geometry) with fid
+  | where d > 0.0 or w.k == "ring"
+  | values {fid, v:_buf_vertices(w)}
+  | where len(v) > 0
+  | values {fid, v, n:len(v)}
+  | unnest i:=_st_range(n) with fid, v, n
+  | values {fid, n, a:v[(i + n - 1) % n], b:v[i], c:v[(i + 1) % n]}
+  | values {fid, n, b, c, rb:abs(d) * _buf_k(b.lat * pi() / 180.0), rc:abs(d) * _buf_k(c.lat * pi() / 180.0),
+            t1:atan2(b.y - a.y, b.x - a.x) * 180.0 / pi(), t2:atan2(c.y - b.y, c.x - b.x) * 180.0 / pi()}
+  | values {fid, n, b, c, rb, rc, t:_buf_rel(t2, t1),
+            ja:_buf_j(t1 + (d > 0.0 ? -90.0 : 90.0), q), jb:_buf_j(t2 + (d > 0.0 ? -90.0 : 90.0), q)}
+  | values {fid, n, b, c, rb, rc, ja, jb,
+            ins:n > 1 and abs(t) <= 179.9999999 and abs(t) > 90.0 / q and (d > 0.0 ? t < 0.0 : t > 0.0),
+            k:n == 1 ? 4 * q
+              : abs(t) > 179.9999999 or t > 0.0 ? ((jb - ja) % (4 * q) + 4 * q) % (4 * q)
+              : t < 0.0 ? 0 - ((ja - jb) % (4 * q) + 4 * q) % (4 * q)
+              : 0}
+  | unnest s:=_st_range(ins ? 3 : abs(k) + (n == 1 ? 0 : 1)) with fid, n, b, c, rb, rc, ja, jb, k, ins
+  | values {fid, g:k < 0 ? -1 : 1,
+            p:ins ? (s == 0 ? _buf_pt(b.x, b.y, rb, ja, q) : s == 1 ? _buf_pt(b.x, b.y, 0.0, 0, q) : _buf_pt(b.x, b.y, rb, jb, q))
+              : _buf_pt(b.x, b.y, rb, ja + s * (k < 0 ? -1 : 1), q),
+            e:ins ? (s == 0 ? _buf_pt(b.x, b.y, 0.0, 0, q) : s == 1 ? _buf_pt(b.x, b.y, rb, jb, q) : _buf_pt(c.x, c.y, rc, jb, q))
+              : n == 1 or s < abs(k) ? _buf_pt(b.x, b.y, rb, ja + (s + 1) * (k < 0 ? -1 : 1), q) : _buf_pt(c.x, c.y, rc, jb, q)}
+  | where p != e
+  | values {l:"a", f:fid, x1:p[0], y1:p[1], x2:e[0], y2:e[1]}
+)

@@ -1,0 +1,110 @@
+# geo_hex_bin
+
+Hexagon tessellation: the hexagons of a fixed grid in Québec Lambert, and the points each one holds
+
+## Synopsis
+
+```
+geo_hex_bin <s>
+```
+```
+input:  {lon: float64, lat: float64, ...}                       (WGS 84 points)
+output: {s: float64, id: string, c: int64, r: int64, n: int64,
+         lon: float64, lat: float64, geometry: Polygon}         (one row per hexagon that holds points)
+```
+
+| Function | Returns |
+|---|---|
+| `geo_hex_cell(lon, lat, s)` | `{s, id, c, r}`: the hexagon of a point |
+| `geo_hex_center(c, r, s)` | `[lon, lat]`: the centre of a hexagon |
+| `geo_hex_polygon(c, r, s)` | the outline of a hexagon, a GeoJSON Polygon in longitude and latitude |
+
+Library: `geo-hex.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`).  Equivalents in PostGIS:
+`ST_HexagonGrid` and `ST_Hexagon`, joined to the points and counted; H3's `latLngToCell` for a global grid.
+
+## Description
+
+The hexagons are pointy-top, of area `<s>` km², on a grid drawn in Québec Lambert (EPSG:32198, see
+[Projections](../functions/st_transform.md)): an equal-area tessellation of southern Québec, within the Lambert
+scale (under 1 %).  The grid's origin is Lambert's (0, 0), so a hexagon keeps its `id` from one run to the next, and
+every layer binned at the same size shares the same hexagons.
+
+With side a = √(2 s / 3√3), columns are a√3 apart and rows 1.5 a apart, odd rows shifted by half a column.  The
+hexagon of column `c` and row `r` has its centre at (c a√3 + (r odd ? a√3/2 : 0), 1.5 a r) in Lambert metres; `id` is
+`"c_r"`.  A point goes to the hexagon whose centre is nearest: the hexagon it lies in.
+
+`geo_hex_bin` counts the points of each hexagon.  To count by category, or to sum a value, use `geo_hex_cell` and
+aggregate:
+
+```
+values {h:geo_hex_cell(lon, lat, 1), categorie} | aggregate n:=count() by c:=h.c, r:=h.r, categorie
+```
+
+Hexagons are one tessellation among others: [geo_scan](geo_scan.md) gives the cells of a square or hexagonal grid
+that lie in polygons (rasterization); Voronoi and Delaunay tessellations are not offered yet.
+
+## Examples
+
+---
+
+```mdtest-input pts.json
+{"nom":"Château Frontenac","lon":-71.2056,"lat":46.8118}
+{"nom":"Parlement","lon":-71.2141,"lat":46.8087}
+{"nom":"Gare du Palais","lon":-71.2140,"lat":46.8173}
+{"nom":"Université Laval","lon":-71.2757,"lat":46.7818}
+{"nom":"Aéroport","lon":-71.3933,"lat":46.7911}
+```
+
+The hexagon of a point, in hexagons of 1 km²:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "values geo_hex_cell(-71.2056, 46.8118, 1)"
+```
+```mdtest-output
+{s:1.,id:"-192_340",c:-192,r:340}
+```
+
+---
+
+Five places of Québec City in hexagons of 1 km², then 25 km²:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+  geo_hex_bin 1 | values {id, n} | sort -r n, id" ~/pts.json
+```
+```mdtest-output
+{id:"-192_340",n:2}
+{id:"-206_339",n:1}
+{id:"-197_337",n:1}
+{id:"-193_341",n:1}
+```
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+  geo_hex_bin 25 | values {id, n} | sort -r n, id" ~/pts.json
+```
+```mdtest-output
+{id:"-38_68",n:3}
+{id:"-41_68",n:1}
+{id:"-40_67",n:1}
+```
+
+---
+
+The centre of a hexagon, and the area of its outline on the ellipsoid, in km²:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+  values geo_hex_center(-192, 340, 1) | values [round(this[0] * 10000) / 10000, round(this[1] * 10000) / 10000]"
+```
+```mdtest-output
+[-71.2079,46.808]
+```
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+  values round(st_area(geo_hex_polygon(-192, 340, 1)) / 1000) / 1000"
+```
+```mdtest-output
+1.003
+```

@@ -117,6 +117,11 @@ PostGIS and in SuperDB, step by step.
 | `ST_Simplify`, `ST_SimplifyPreserveTopology`, `ST_CoverageSimplify` | [geo_dp_*](super-sql/operators/geo_simplify.md) |
 | `ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference` (polygon layers, as geometries) | [geo_overlay](super-sql/multi-step/geo_overlay.md) (multi-step) |
 | `ST_BuildArea`, `ST_Polygonize` | [geo_build](super-sql/multi-step/geo_build.md) (multi-step) |
+| `ST_Buffer` (round ends and joins, `quad_segs`) | [geo_buffer](super-sql/multi-step/geo_buffer.md) (multi-step) |
+| `ORDER BY geom <-> point LIMIT N` (KNN) | [geo_knn, geo_knn_others](super-sql/operators/geo_knn.md) |
+| `ST_ClusterDBSCAN`, `ST_ClusterWithin` | [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md) |
+| `ST_VoronoiPolygons`, `ST_DelaunayTriangles` | [geo_voronoi, geo_delaunay](super-sql/operators/geo_voronoi.md) |
+| `ST_HexagonGrid` with a count by cell | [geo_hex_bin](super-sql/operators/geo_hex.md) |
 | `ST_PointOnSurface` | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md) |
 | `ST_Distance(geography)`, points to polygons | [geo_edge_rows, geo_near_boxes, geo_point_distance](super-sql/operators/geo_measures.md) |
 | `ST_Distance(geography)`, two points; the internals of `ST_Area(geography)` | [geo_geodesic, geo_edge_area](super-sql/functions/geo_geodesy.md) |
@@ -145,5 +150,5 @@ Binary input and output (WKB), projections other than those used in Québec
 Lambert and the MTM zones 3–10, without datum shifts; WKT and EWKT input is
 available with [`st_geomfromtext`](super-sql/functions/st_formats.md#st_geomfromtext)),
 and constructions that build a new geometry from others
-other than the polygon overlay (`ST_Buffer`, and `ST_Union` or `ST_Intersection` as scalars on two geometries:
+other than the polygon overlay and the buffer (`ST_Union` or `ST_Intersection` as scalars on two geometries:
 the [multi-step operations](super-sql/multi-step/intro.md) work on whole layers).

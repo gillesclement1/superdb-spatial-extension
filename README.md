@@ -6,7 +6,7 @@ A spatial extension for [SuperDB](https://superdb.org), written entirely in Supe
 
 The extension adds geometric operations comparable to part of PostGIS: geodesic areas and distances on the
 WGS 84 ellipsoid, exact point in polygon, relations and DE-9IM matrices of polygon layers, areas of intersection,
-validity, simplification, rasterization, polygon overlay (intersection, difference, union, symmetric difference),
+validity, simplification, rasterization, polygon overlay (intersection, difference, union, symmetric difference), buffers,
 and about ninety scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
 `st_distance`, …).
 
@@ -74,7 +74,11 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-build.spq` | Polygons from oriented segments: rings by pointer doubling, holes given to their shell | `geo.spq`, `geo-rel.spq` |
 | `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query with `get()` (`GEO_RECURSIVE=1`): walks in chunks of 2 000 steps under SuperDB's recursion limit; degenerate groups fall back to the rounds | `geo-build.spq` |
 | `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-build.spq` |
+| `geo-buffer.spq` | Buffers: curves offset by d, kept where their winding number is positive (`scripts/geo-buffer.sh`); the union of the capsules as the reference | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (and the overlay) |
 | `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
+| `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
+| `geo-knn.spq` | Nearest neighbours (`geo_prepare_knn`, `geo_knn`, `geo_knn_others`) and clusters of density (`geo_dbscan`, `geo_cluster_within`) | `geo.spq` |
+| `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`geo_voronoi`, `geo_delaunay`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-knn.spq` |
 | `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo.spq`, `geo-rel.spq` |
 | `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo.spq`, `geo-rel.spq`, `st.spq` |
 | `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | |
@@ -90,8 +94,9 @@ changes.
 |---|---|
 | `scripts/geo-build.sh [-dissolve] SEGMENTS OUTPUT`, `scripts/geo-build.sh -polygons POLYGONS OUTPUT` | polygons from oriented segments (`ST_BuildArea`, `ST_Polygonize`) |
 | `scripts/geo-overlay.sh intersection\|difference\|union\|symdifference A B OUTPUT` | polygon overlay of layers A and B (`ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference`); `B` may be `-` |
+| `scripts/geo-buffer.sh D [Q] INPUT OUTPUT` | buffer of every feature by D metres (`ST_Buffer`, Q segments a quarter circle); D < 0 shrinks polygons |
 
-Both drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` next to the script (or
+The drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` next to the script (or
 `$GEO_LIB`). `GEO_WORK=DIR` keeps the work files; `GEO_TIMES=1` (overlay) prints the time of each step.
 Output is BSUP, with geometries as GeoJSON MultiPolygons in degrees, on the 1e-7 degree grid.
 
@@ -122,7 +127,7 @@ cd doc/book-spatial/runner
 MDDIR=$PWD/../src go test -count=1 ./...
 ```
 
-## Validation (`validation/overlay/`)
+## Validation (`validation/`)
 
 `validate.sh` checks `scripts/geo-overlay.sh` against GEOS (SpatiaLite, through GDAL): for each operation, the
 total geodesic area, the validity of the result, the area of the symmetric difference with GEOS's result, and
@@ -131,6 +136,17 @@ the largest gap of a single result. It needs GDAL with SpatiaLite (`ogr2ogr`, `o
 
 ```sh
 sh validation/overlay/validate.sh validation/overlay/sample/a.json validation/overlay/sample/b.json /tmp/overlay-check
+```
+
+`validation/knn/validate.sh` checks `geo_knn`, `geo_knn_others`, `geo_dbscan` and `geo_cluster_within` against
+all the pairs (3,000 points; about 40 s).
+
+`validation/buffer/validate.sh` checks `scripts/geo-buffer.sh` against the union of the capsules
+(`GEO_BUFFER=capsules`, exact by construction) and against GEOS's `ST_Buffer`; `formes.py` makes random test shapes
+(holes that a buffer fills, narrow parts that a negative buffer removes, dense wavy outlines):
+
+```sh
+sh validation/buffer/validate.sh validation/buffer/sample.jsonl /tmp/buffer-check 50
 ```
 
 ## Architecture diagram

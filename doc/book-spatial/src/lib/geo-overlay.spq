@@ -59,11 +59,12 @@ op geo_overlay_hot: (
 
 op _geo_snap_ends: ( fork ( values {hx:x1, hy:y1} ) ( values {hx:x2, hy:y2} ) )
 
--- pairs {A, B} of segments of two different polygons -> their proper crossing, rounded to the grid (orientations in
--- float64: exact up to 2^53, segments up to about 9 degrees long on this grid)
+-- pairs {A, B} of segments -> their proper crossing, rounded to the grid (orientations in float64: exact up to 2^53,
+-- segments up to about 9 degrees long on this grid).  Pairs of the same polygon too: none cross in a valid polygon,
+-- but the pieces of a buffer that share a fid overlap, and a ring that crosses itself is then cut where it crosses
+-- like any other
 op _geo_snap_crossings: (
-  where A.l != B.l or A.f != B.f
-  | where greatest(least(A.x1, A.x2), least(B.x1, B.x2)) <= least(greatest(A.x1, A.x2), greatest(B.x1, B.x2))
+  where greatest(least(A.x1, A.x2), least(B.x1, B.x2)) <= least(greatest(A.x1, A.x2), greatest(B.x1, B.x2))
       and greatest(least(A.y1, A.y2), least(B.y1, B.y2)) <= least(greatest(A.y1, A.y2), greatest(B.y1, B.y2))
   | values {B, o1:_geo_snap_or(A.x1, A.y1, A.x2, A.y2, B.x1, B.y1), o2:_geo_snap_or(A.x1, A.y1, A.x2, A.y2, B.x2, B.y2),
                o3:_geo_snap_or(B.x1, B.y1, B.x2, B.y2, A.x1, A.y1), o4:_geo_snap_or(B.x1, B.y1, B.x2, B.y2, A.x2, A.y2)}
@@ -215,6 +216,18 @@ op geo_overlay_difference: (
   | where l == 'a'
   | left join (from geo_oclass | where l == 'b' | aggregate bl:=or(g > 0), br:=or(r > 0) by did) as {A, B}
       on A.did = B.did
+  | values {g:A.f, gl:A.g > 0 and not coalesce(B?.bl, false), dr:A.r > 0 and not coalesce(B?.br, false),
+            ax:A.ax, ay:A.ay, bx:A.bx, by:A.by}
+  | _geo_overlay_out
+)
+
+-- a − (the polygons of B with the same fid) for every polygon a of A: g a (the negative buffer: a polygon minus the
+-- capsules of its own edges)
+op geo_overlay_difference_by_fid: (
+  from geo_oclass
+  | where l == 'a'
+  | left join (from geo_oclass | where l == 'b' | aggregate bl:=or(g > 0), br:=or(r > 0) by did, f) as {A, B}
+      on A.did = B.did and A.f = B.f
   | values {g:A.f, gl:A.g > 0 and not coalesce(B?.bl, false), dr:A.r > 0 and not coalesce(B?.br, false),
             ax:A.ax, ay:A.ay, bx:A.bx, by:A.by}
   | _geo_overlay_out

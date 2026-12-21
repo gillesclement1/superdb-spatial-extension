@@ -7,20 +7,23 @@
 #           difference       a − (union of B) for every polygon a of A           -> {a, geometry}
 #           union            union of all the polygons of A and B, dissolved     -> {geometry}
 #           symdifference    (union of A) xor (union of B)                       -> {geometry}
+#           difference-by-fid  a − (the polygons of B with the same fid), every a   -> {a, geometry}
+#           (polygons of A that share a fid are united: difference A - is the union of A by fid)
 #   A, B    {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super reads; B may be - (no B: union of A
 #           alone, a dissolve; A − nothing)
 #   OUTPUT  BSUP; geometry a MultiPolygon in degrees, on the 1e-7 degree grid; results that come out empty get no row
 # Snap rounding then classification by sides: see geo-overlay.spq.  The steps are queries on a throwaway lake.
 # SuperDB binary: $SUPER, else super on the PATH (any build).  Library: $GEO_LIB, else ../lib next to this script.
-# GEO_WORK=DIR keeps the work files there; GEO_TIMES=1 prints the time of each step.
+# GEO_WORK=DIR keeps the work files there; GEO_TIMES=1 prints the time of each step.  GEO_SEGMENTS=1: A is directed
+# segments {l, f, x1, y1, x2, y2} on the grid (cycles whose positive winding is the polygon, as geo-buffer.sh makes), B -.
 set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
 I="-I $P/geo.spq -I $P/geo-rel.spq -I $P/geo-area.spq -I $P/geo-build.spq -I $P/geo-overlay.spq"
-[ $# -eq 4 ] || { echo "usage: geo-overlay.sh intersection|difference|union|symdifference A B OUTPUT" >&2; exit 2; }
+[ $# -eq 4 ] || { echo "usage: geo-overlay.sh intersection|difference|difference-by-fid|union|symdifference A B OUTPUT" >&2; exit 2; }
 OP=$1 A=$2 B=$3 O=$4
-case $OP in intersection|difference|union|symdifference) ;; *) echo "geo-overlay: unknown operation $OP" >&2; exit 2 ;; esac
+case $OP in intersection|difference|difference-by-fid|union|symdifference) ;; *) echo "geo-overlay: unknown operation $OP" >&2; exit 2 ;; esac
 T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
 mkdir -p "$T"; L=$T/lake; rm -rf "$L"
 "$S" db init -q "$L"
@@ -35,7 +38,10 @@ q() {
   [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  $1" >&2; t0=$t; }
 }
 # 1. segments of both layers, interior on the left
-if [ "$B" = - ]; then
+if [ -n "${GEO_SEGMENTS:-}" ]; then
+  # A: the segments themselves {l, f, x1, y1, x2, y2} (1e-7 degree grid, directed: the buffer's cycles)
+  "$S" -o "$T/seg.bsup" -c "values {l, f, x1, y1, x2, y2} | count {...this, sid}" "$A"
+elif [ "$B" = - ]; then
   "$S" $I -o "$T/seg.bsup" -c "values {layer:'a', fid, geometry} | geo_overlay_segments" "$A"
 else
   "$S" -o "$T/ab.bsup" -c "fork (from '$A' | values {layer:'a', fid, geometry}) (from '$B' | values {layer:'b', fid, geometry})"
@@ -57,17 +63,18 @@ q "geo_overlay_sides 'a' | load geo_oside"
 [ "$B" = - ] || q "geo_overlay_sides 'b' | load geo_oside"
 q "geo_overlay_classify | load geo_oclass"
 # 5. the result's boundary, then the rings
-"$S" db -attach "$L" $I -o "$T/res.bsup" -c "geo_overlay_$OP" < /dev/null
+F=$(echo "$OP" | tr - _)
+"$S" db -attach "$L" $I -o "$T/res.bsup" -c "geo_overlay_$F" < /dev/null
 m=$("$S" -f line -c "count()" "$T/res.bsup")
 if [ -z "$m" ] || [ "$m" = 0 ]; then
   : > "$O"
 else
-  [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  geo_overlay_$OP" >&2; t0=$t; }
+  [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  geo_overlay_$F" >&2; t0=$t; }
   SUPER=$S GEO_LIB=$P GEO_WORK=$T/rings sh "$H/geo-build.sh" -dissolve "$T/res.bsup" "$T/poly.bsup"
   [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  rings (geo-build.sh)" >&2; t0=$t; }
   case $OP in
     intersection) f="values {a:g.a, b:g.b, geometry} | sort a, b" ;;
-    difference) f="values {a:g, geometry} | sort a" ;;
+    difference|difference-by-fid) f="values {a:g, geometry} | sort a" ;;
     *) f="values {geometry}" ;;
   esac
   "$S" -o "$O" -c "$f" "$T/poly.bsup"

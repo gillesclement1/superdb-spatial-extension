@@ -1,0 +1,166 @@
+-- The N nearest neighbours of points among the points of a layer, exact, and the clusters of density (DBSCAN) built
+-- on them (after geo.spq).
+--
+-- geo_prepare_knn turns points {layer, tid, lon, lat} into rows of two tables shared by all layers (each row carries
+-- its layer), to create once per database, sorted by key:
+--   geo_knn_points {layer, key, tid, lon, lat}   each point in its cell at each of the 16 levels of geo.spq's grid
+--   geo_knn_counts {layer, key, n}               the number of points of each cell
+-- geo_knn L, N turns points {pid, lon, lat} into {pid, tid, rang, d}: the N points of layer L nearest to each point
+-- (1 <= N <= 100), rang 1 to N, d the geodesic distance in metres (geo_geodesic), ties broken by tid. A layer of
+-- fewer than N points gives them all.
+-- geo_knn_others L, N is the same for points of layer L itself (pid the layer's tid): a point is not its own
+-- neighbour.
+--
+-- Method, two passes, no loop:
+--   1. for each point, the finest level whose block of 3 x 3 cells around the point's cell holds at least N points
+--      (geo_knn_counts); the N-th distance r among them bounds the N-th neighbour's;
+--   2. the points of the block at the finest level whose cells are at least r wide, in metres, at the point's
+--      latitude (and r north or south of it): the block holds the whole disk of radius r, so every point nearer than
+--      the N-th of pass 1 is a candidate; their distances, sorted, give the N nearest.
+-- Grid (geo.spq): origin (-80, 44), cells of 32 degrees at level 0, halved at each level down to level 15 (about
+-- 0.001 degree); the block of level 0 (96 degrees) holds the whole of Québec.
+
+fn _knn_cell(l, lon, lat): ( _geo_cell_key(l, _geo_cell_index(lon, -80.0, l), _geo_cell_index(lat, 44.0, l)) )
+
+-- the finest level whose cells hold a disk of r metres around a point at latitude lat, in longitude (the narrower:
+-- at the latitude of the disk's edge farther from the equator) and in latitude; 1 % of margin for the ellipsoid
+fn _knn_level(r, lat): (
+  r <= 0.0 ? 15
+    : least(15, greatest(0, floor(log(32.0 / (r * 1.01 / (111320.0 * cos(least(89.0, abs(lat) + r / 110000.0) * pi() / 180.0))))
+                                  / log(2.0))::int64))
+)
+
+-- points {layer, tid, lon, lat} -> geo_knn_points and geo_knn_counts
+op geo_prepare_knn: (
+  unnest l:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] with layer, tid, lon, lat
+  | values {layer, key:_knn_cell(l, lon, lat), tid, lon, lat}
+  | fork
+    ( load geo_knn_points )
+    ( aggregate n:=count() by layer, key | load geo_knn_counts )
+)
+
+-- rows {pid, lon, lat, lv} -> {pid, lon, lat, tid, d}: the points of layer L in the 3 × 3 cells around the point at
+-- level lv, with their distance
+op _knn_block L: (
+  values {pid, lon, lat, lv, cx:_geo_cell_index(lon, -80.0, lv), cy:_geo_cell_index(lat, 44.0, lv)}
+  | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, lv, cx, cy
+  | values {pid, lon, lat, key:_geo_cell_key(lv, cx + o[0], cy + o[1])}
+  | join (from geo_knn_points | where layer == L) as {P, T} on P.key = T.key
+  | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat)}
+)
+
+-- X: leave tid == pid out (the same layer on both sides); pass 1 then looks for N + 1 points, the point among them
+op _geo_knn L, N, X: (
+  values N < 1 or N > 100 ? error({message:"geo_knn: N must be between 1 and 100", on:N}) : {pid, lon, lat}
+  -- 1. the finest level with enough points in the block (level 0 at least: its block holds the whole province)
+  | unnest l:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] with pid, lon, lat
+  | values {pid, lon, lat, l, cx:_geo_cell_index(lon, -80.0, l), cy:_geo_cell_index(lat, 44.0, l)}
+  | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, l, cx, cy
+  | values {pid, lon, lat, l, key:_geo_cell_key(l, cx + o[0], cy + o[1])}
+  | join (from geo_knn_counts | where layer == L) as {P, C} on P.key = C.key
+  | aggregate n:=sum(C.n) by pid:=P.pid, lon:=P.lon, lat:=P.lat, l:=P.l
+  | aggregate l1:=max(l < 1 or n >= N + (X ? 1 : 0) ? l : -1) by pid, lon, lat
+  | values {pid, lon, lat, lv:greatest(0, l1)}
+  | _knn_block L
+  | where not (X and tid == pid)
+  -- the N-th distance of the block (the farthest when it holds fewer)
+  | aggregate ds:=collect(d) by pid, lon, lat
+  | values {pid, lon, lat, r:[unnest ds | sort this | head N][-1]}
+  -- 2. the block that holds the disk of radius r
+  | values {pid, lon, lat, lv:_knn_level(r, lat)}
+  | _knn_block L
+  | where not (X and tid == pid)
+  | aggregate c:=collect({d, tid, tlon, tlat}) by pid
+  | values {pid, best:[unnest c | sort d, tid | head N]}
+  | unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99] with pid, best
+  | where i < len(best)
+  | values {pid, tid:best[i].tid, rang:i + 1, d:best[i].d, tlon:best[i].tlon, tlat:best[i].tlat}
+)
+
+-- the neighbours with their position {pid, tid, rang, d, tlon, tlat} (geo-voronoi.spq)
+op _geo_knn_xy L, N, X: ( _geo_knn L, N, X )
+op geo_knn L, N: ( _geo_knn L, N, false | values {pid, tid, rang, d} )
+op geo_knn_others L, N: ( _geo_knn L, N, true | values {pid, tid, rang, d} )
+
+-- DBSCAN: geo_dbscan L, eps, minpts turns points {pid, lon, lat} of layer L (pid the layer's tid, all of the
+-- layer or part of it) into {pid, cluster, core}: the clusters of density of the points given, as PostGIS's
+-- ST_ClusterDBSCAN. Two points are neighbours within eps meters (geodesic); a point is a core if it has at least minpts
+-- points within eps, itself included; the cores linked by neighbours make a cluster; a point that is not a core joins
+-- the cluster of a core neighbour (the smallest cluster number when it has several), and a point near no core is
+-- noise (cluster null). cluster is the smallest pid of the cluster's cores. Only the points given count: a point of
+-- the layer left out of the input is not a neighbour.
+-- geo_cluster_within L, eps: the groups of points linked by neighbours within eps (DBSCAN with minpts 1, as
+-- ST_ClusterWithin): every point has a cluster.
+-- Method, without loops (SuperSQL has none): the neighbours through the cells of geo_knn_points (_knn_block at the
+-- level of eps), then the connected components of the cores in 10 rounds of: a pass of messages (each core sends its
+-- number to its neighbours, each point keeps the smallest it receives), hooking (a core whose number went down passes
+-- it to the core whose number it had) and two pointer jumps (each core takes the number of the core whose number it
+-- has). 8 rounds were enough for 62,253 lakes at 2 km and for a chain of 3,000 points; each round holds about 3 KB a
+-- point (1.2 GB for the restaurants at 300 m, 2 GB for the lakes). A last pass checks that no number changes any
+-- more, or the rows of the points concerned are errors (« not converged »). Checked against all the pairs
+-- (validation/knn/validate.sh).
+
+-- points {pid, lon, lat} -> {pid, nb}: nb the pids of the points given within eps
+op _db_neighbours L, eps: (
+  values {pid, lon, lat, lv:_knn_level(eps, lat)}
+  | fork
+    ( values {to:pid, self:true, from:null} )
+    ( _knn_block L | where d::float64 <= eps * 1.0 and tid != pid | values {to:tid, self:false, from:pid} )
+  | aggregate self:=or(self), nb:=collect(from) filter (not self) by pid:=to
+  | where self
+  | values {pid, nb}
+)
+
+-- each core sends its number to its neighbours; every point keeps the smallest number among its own and those
+-- received, and before its number before the pass
+op _db_passe: (
+  fork
+    ( values {to:pid, l:label, me:this} )
+    ( where core | unnest n:=nb with label | values {to:n, l:label, me:null} )
+  | aggregate me:=any(me) filter (me is not null), l:=min(l) by to
+  | where me is not null
+  | values {pid:me.pid, core:me.core, nb:me.nb, label:l, before:me.label}
+)
+
+-- hooking: a core whose number went down sends it to the core whose number it had (the root of its tree), which keeps
+-- the smallest it receives: whole trees join, not only neighbours
+op _db_crochet: (
+  fork
+    ( values {to:pid, l:label, me:this} )
+    ( where core and before is not null and label < before | values {to:before, l:label, me:null} )
+  | aggregate me:=any(me) filter (me is not null), l:=min(l) by to
+  | where me is not null
+  | values {pid:me.pid, core:me.core, nb:me.nb, label:me.core ? l : me.label, before:me.before}
+)
+
+-- pointer jumping: each core takes the number of the core whose number it has, if smaller
+op _db_saut: (
+  fork
+    ( values {to:pid, me:this, a:null} )
+    ( where core and label != pid | values {to:label, me:null, a:pid} )
+  | aggregate me:=any(me) filter (me is not null), as:=collect(a) filter (a is not null) by to
+  | where me is not null
+  | fork
+    ( values {to:me.pid, me, l:me.label} )
+    ( values {as, l:me.label} | unnest a:=as with l | values {to:a, me:null, l} )
+  | aggregate me:=any(me) filter (me is not null), l:=min(l) by to
+  | where me is not null
+  | values {pid:me.pid, core:me.core, nb:me.nb, label:me.core ? l : me.label, before:me.before}
+)
+
+op _db_tour: ( _db_passe | _db_crochet | _db_saut | _db_saut )
+
+op geo_dbscan L, eps, minpts: (
+  values eps <= 0.0 or minpts < 1 ? error({message:"geo_dbscan: eps must be > 0 and minpts >= 1", on:{eps, minpts}}) : {pid, lon, lat}
+  | _db_neighbours L, eps
+  | values {pid, core:len(nb) + 1 >= minpts, nb, label:len(nb) + 1 >= minpts ? pid : null, before:null}
+  | _db_tour | _db_tour | _db_tour | _db_tour | _db_tour
+  | _db_tour | _db_tour | _db_tour | _db_tour | _db_tour
+  -- the check: one more pass changes no core's number
+  | _db_passe
+  | values core and label != before
+      ? error({message:"geo_dbscan: not converged after 10 rounds", on:pid})
+      : {pid, cluster:label, core}
+)
+
+op geo_cluster_within L, eps: ( geo_dbscan L, eps, 1 )

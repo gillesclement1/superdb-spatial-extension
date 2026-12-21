@@ -9,4 +9,6 @@ enable = true
 
 [output.html]
 no-section-label = true
+git-repository-url = "https://github.com/gillesclement1/superdb-spatial-extension"
+edit-url-template = "https://github.com/gillesclement1/superdb-spatial-extension/edit/main/doc/book-spatial/{path}"
 

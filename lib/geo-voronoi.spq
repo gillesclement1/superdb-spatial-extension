@@ -1,0 +1,170 @@
+-- Voronoi tessellation of the points of a layer, in Québec Lambert (EPSG:32198), after geo.spq, geo-rel.spq, st.spq,
+-- st-extra.spq and geo-knn.spq.
+--
+-- geo_voronoi L, B, R turns points {pid, lon, lat} of layer L (pid the layer's tid, prepared by geo_prepare_knn) into
+-- {pid, geometry}: the cell of each point, the part of the plane nearer to it than to any other point of the layer,
+-- as a GeoJSON Polygon in longitude and latitude. B = [lon_min, lat_min, lon_max, lat_max]: the cells are cut by the
+-- Lambert rectangle that holds this box, so that the cells of the points on the outside are closed. Distances are
+-- planar, in Lambert metres. Points at the same place get the same cell. R > 0 limits each cell to the square of
+-- side 2 R around its point (the nearest-facility zone within R metres, and a bound on the work where points are
+-- sparse); R = 0: no limit.
+-- geo_delaunay L, B gives the Delaunay triangles {pid, a, b}: the point and two neighbours whose cells meet at a
+-- vertex of the point's cell (each triangle comes once per corner).
+--
+-- Method, no loop: a vertex of the cell of p is the centre of a circle through p and two of its neighbours with no
+-- other point inside. For each point, the N nearest neighbours (geo_knn) and the 4 mirror images of p across the
+-- sides of the rectangle (their bisectors are the sides themselves): the centres of the circles through p and every
+-- pair (with R, 4 more images at 2 R, whose bisectors make the square), kept when no neighbour is nearer to the centre than p, sorted by angle around p, give the cell. The cell is
+-- exact when it lies within half the distance of the 16th neighbour (2 % of margin for the difference between the
+-- geodesic order of geo_knn and Lambert distances): no farther point can cut it. Otherwise (a cell on the outside of
+-- a cluster, stretched to the rectangle), up to 5 passes: the 48 nearest of the points within twice its radius that
+-- cut it join its neighbours; the cell is exact when none cuts it any more. A cell not proven exact is an error,
+-- never a wrong cell.
+
+-- the Lambert rectangle that holds a box in longitude and latitude: its corners and the middle of its parallels
+fn _vor_rect(b): (
+  _vor_rect2([_st_lccf(b[0], b[1]), _st_lccf(b[2], b[1]), _st_lccf(b[0], b[3]), _st_lccf(b[2], b[3]),
+              _st_lccf((b[0] + b[2]) / 2.0, b[1]), _st_lccf((b[0] + b[2]) / 2.0, b[3])])
+)
+fn _vor_rect2(q): (
+  {x0:least(q[0][0], q[1][0], q[2][0], q[3][0], q[4][0], q[5][0]), y0:least(q[0][1], q[1][1], q[2][1], q[3][1], q[4][1], q[5][1]),
+   x1:greatest(q[0][0], q[1][0], q[2][0], q[3][0], q[4][0], q[5][0]), y1:greatest(q[0][1], q[1][1], q[2][1], q[3][1], q[4][1], q[5][1])}
+)
+
+-- The cell of the origin (the point) among the points of all (relative to it, Lambert metres, {t, x, y}) is the
+-- intersection of the half-planes x . a <= |a|^2 / 2, one per point a. On the bisector of a, x = a / 2 + s (-a.y, a.x),
+-- each other point b bounds s from one side (s (d . b) <= |b|^2 / 2 - (a . b) / 2); the bisector is an edge of the
+-- cell when the largest lower bound is below the smallest upper bound, and its ends are two vertices. O(k^2) for k
+-- points, where the circles through every pair would be O(k^3).
+fn _vor_edge(a, all): (
+  _vor_edge2(a,
+    [unnest [{a, all}] | unnest b:=all with a | where b.x != a.x or b.y != a.y
+     | values {dd:a.x * b.y - a.y * b.x, c:(b.x * b.x + b.y * b.y) / 2.0 - (a.x * b.x + a.y * b.y) / 2.0, t:b.t,
+               e:1e-9 * sqrt((a.x * a.x + a.y * a.y) * (b.x * b.x + b.y * b.y)), bb:b.x * b.x + b.y * b.y}
+     | values {dd, c, t, k:dd > e ? "hi" : dd < 0.0 - e ? "lo" : c < 0.0 - 1e-6 * bb ? "out" : "par", s:abs(dd) > e ? c / dd : 0.0}
+     | where k != "par"])
+)
+fn _vor_edge2(a, bs): (
+  _vor_edge3(a, [unnest bs | where k == "lo" | sort -r s, t | head 1], [unnest bs | where k == "hi" | sort s, t | head 1],
+             len([unnest bs | where k == "out"]) > 0)
+)
+fn _vor_edge3(a, lo, hi, out): (
+  out or len(lo) == 0 or len(hi) == 0 or lo[0].s >= hi[0].s - 1e-9 ? []
+    : [{x:a.x / 2.0 - lo[0].s * a.y, y:a.y / 2.0 + lo[0].s * a.x, a:a.t, b:lo[0].t},
+       {x:a.x / 2.0 - hi[0].s * a.y, y:a.y / 2.0 + hi[0].s * a.x, a:a.t, b:hi[0].t}]
+)
+-- the vertices of the cell, sorted by angle, without repeats (each vertex ends two edges; four points on a circle)
+fn _vor_vertices(all): (
+  [unnest [{all}] | unnest a:=all with all | values _vor_edge(a, all) | unnest this
+   | values {x:round(x * 1000.0) / 1000.0, y:round(y * 1000.0) / 1000.0, a, b}
+   | aggregate a:=min(a), b:=max(b) by x, y
+   | values {x, y, a, b, w:atan2(y, x)}
+   | sort w]
+)
+
+-- rows {pid, lon, lat, ns, nn, dn} -> {pid, lon, lat, ok, px, py, v, rv}: v the vertices relative to the point
+-- (Lambert metres), rv the distance of the farthest; ns the neighbours {t, lon, lat}, nn how many the search was
+-- asked for (0: all those that can cut the cell), dn the distance of the farthest
+op _vor_cell B, R: (
+  values {pid, lon, lat, ns, nn, dn, p:_st_lccf(lon, lat), r:_vor_rect(B)}
+  | values {pid, lon, lat, ns, nn, dn, px:p[0], py:p[1], r,
+      nb:[unnest [{ns, p}] | unnest n:=ns with p | values {q:_st_lccf(n.lon, n.lat), t:n.t, p}
+          | values {t, x:q[0] - p[0], y:q[1] - p[1]} | where x * x + y * y > 1e-6]}
+  | values {pid, lon, lat, ns, px, py, nn, dn,
+      all:[...nb, {t:null, x:2.0 * (r.x0 - px), y:0.0}, {t:null, x:2.0 * (r.x1 - px), y:0.0},
+                  {t:null, x:0.0, y:2.0 * (r.y0 - py)}, {t:null, x:0.0, y:2.0 * (r.y1 - py)},
+                  ...(R > 0.0 ? [{t:null, x:2.0 * R, y:0.0}, {t:null, x:-2.0 * R, y:0.0}, {t:null, x:0.0, y:2.0 * R},
+                                 {t:null, x:0.0, y:-2.0 * R}] : [])]}
+  | values {pid, lon, lat, ns, px, py, nn, dn, v:_vor_vertices(all)}
+  | values {pid, lon, lat, ns, px, py, nn, dn, v, rv:[unnest v | values sqrt(x * x + y * y) | sort -r this | head 1][0]}
+  | values {pid, lon, lat, ns, px, py, v, rv, ok:len(v) >= 3 and nn > 0 and (dn < 0.0 or 2.0 * 1.02 * rv <= dn)}
+)
+
+-- points {pid, lon, lat} -> cells, from the N nearest neighbours (dn -1 when the layer has fewer: they are all there)
+op _vor_try L, B, R, N: (
+  values {pid, lon, lat}
+  | fork
+    ( values {pid, lon, lat, n:null} )
+    ( _geo_knn_xy L, N, true | values {pid, lon:null, lat:null, n:{t:tid, lon:tlon, lat:tlat, d}} )
+  | aggregate lon:=any(lon) filter (lon is not null), lat:=any(lat) filter (lon is not null),
+      ns:=collect(n) filter (n is not null) by pid
+  | values {pid, lon, lat, ns, nn:N, dn:len(ns) < N ? -1.0 : [unnest ns | values d | sort -r this | head 1][0]}
+  | values {pid, lon, lat, ns, nn, dn:dn < 0.0 ? dn : _vor_lambert_d(lon, lat, ns, dn)}
+  | _vor_cell B, R
+)
+-- the Lambert distance of the farthest neighbour (geo_knn orders by geodesic distance)
+fn _vor_lambert_d(lon, lat, ns, dn): (
+  [unnest [{ns, p:_st_lccf(lon, lat)}] | unnest n:=ns with p | values {q:_st_lccf(n.lon, n.lat), p}
+   | values sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1])) | sort -r this | head 1][0]
+)
+
+-- cells not sure {pid, lon, lat, ns, px, py, v, rv} -> cells: the points inside the circle of a vertex of the cell
+-- (through the point, centred on the vertex; geodesic, 3 % of margin: only those can cut the cell) that cut it (nearer than the point to one of its vertices) and
+-- are not among its neighbours yet. None: the cell is exact (ok). Otherwise the 48 nearest join the neighbours and
+-- the cell, smaller, is computed again (not ok, for another pass).
+op _vor_refine L, B, R: (
+  values {pid, lon, lat, ns, px, py, v, rv}
+  | fork
+    ( values {pid, lon, lat, me:{ns, ts:[unnest ns | values t], px, py, v, rv}, n:null} )
+    ( unnest u:=v with pid, px, py
+      | values {pid, c:_st_lcci(px + u.x, py + u.y), rad:1.03 * sqrt(u.x * u.x + u.y * u.y) + 1.0}
+      | values {pid, lon:c[0], lat:c[1], rad}
+      | _vor_block L
+      | where tid != pid
+      | values {pid, lon:null, lat:null, me:null, n:{t:tid, lon:tlon, lat:tlat, d}} )
+  | aggregate lon:=any(lon) filter (lon is not null), lat:=any(lat) filter (lon is not null),
+      me:=any(me) filter (me is not null), cand:=collect(n) filter (n is not null) by pid
+  | values {pid, lon, lat, me,
+      cut:[unnest [{cand, me}] | unnest n:=cand with me | where not (n.t in me.ts)
+           | aggregate n:=any(n), me:=any(me) by t:=n.t | values {n, me}
+           | values {n, q:_st_lccf(n.lon, n.lat), me}
+           | where _vor_cuts(q[0] - me.px, q[1] - me.py, me.v) | values n | sort d, t | head 48]}
+  | fork
+    ( where len(cut) == 0 | values {pid, lon, lat, ns:me.ns, px:me.px, py:me.py, v:me.v, rv:me.rv, ok:true} )
+    ( where len(cut) > 0 | values {pid, lon, lat, ns:[...me.ns, ...cut], nn:-1, dn:0.0} | _vor_cell B, R )
+)
+-- rows {pid, lon, lat, rad} -> {pid, tid, tlon, tlat, d}: the points of layer L within rad metres (geodesic) of
+-- (lon, lat), through the 3 x 3 cells of geo_knn_points at the level of rad (as _knn_block)
+op _vor_block L: (
+  values {pid, lon, lat, rad, lv:_knn_level(rad, lat)}
+  | values {pid, lon, lat, rad, lv, cx:_geo_cell_index(lon, -80.0, lv), cy:_geo_cell_index(lat, 44.0, lv)}
+  | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, rad, lv, cx, cy
+  | values {pid, lon, lat, rad, key:_geo_cell_key(lv, cx + o[0], cy + o[1])}
+  | join (from geo_knn_points | where layer == L) as {P, T} on P.key = T.key
+  | values {pid:P.pid, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat), rad:P.rad}
+  | where d <= rad
+  | values {pid, tid, tlon, tlat, d}
+)
+
+-- whether the point (qx, qy), relative to the cell's point, is nearer than it to a vertex of the cell
+fn _vor_cuts(qx, qy, v): (
+  len([unnest [{qx, qy, v}] | unnest u:=v with qx, qy
+       | where (u.x - qx) * (u.x - qx) + (u.y - qy) * (u.y - qy) < (u.x * u.x + u.y * u.y) * (1.0 - 1e-9) - 1e-6]) > 0
+)
+
+-- the cells in Lambert {pid, ok, px, py, v}: 16 neighbours, then up to 5 passes for the cells not sure
+op _geo_voronoi_xy L, B, R: (
+  _vor_try L, B, R::float64, 16
+  | fork ( where ok ) ( where not ok | _vor_refine L, B, R::float64
+  | fork ( where ok ) ( where not ok | _vor_refine L, B, R::float64
+  | fork ( where ok ) ( where not ok | _vor_refine L, B, R::float64
+  | fork ( where ok ) ( where not ok | _vor_refine L, B, R::float64
+  | fork ( where ok ) ( where not ok | _vor_refine L, B, R::float64 ) ) ) ) )
+)
+
+op geo_voronoi L, B, R: (
+  _geo_voronoi_xy L, B, R
+  | values ok
+      ? {pid, geometry:{type:"Polygon", coordinates:[[...[unnest [{v, px, py}] | unnest q:=v with px, py
+                                                          | values _st_lcci(px + q.x, py + q.y)],
+                                                      _st_lcci(px + v[0].x, py + v[0].y)]]}}
+      : error({message:"geo_voronoi: cell not proven exact after 5 passes", on:pid})
+)
+
+op geo_delaunay L, B: (
+  _geo_voronoi_xy L, B, 0
+  | where ok
+  | unnest q:=v with pid
+  | where q.a is not null and q.b is not null and q.a != q.b
+  | values {pid, a:least(q.a, q.b), b:greatest(q.a, q.b)}
+)
