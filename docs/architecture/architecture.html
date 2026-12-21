@@ -84,6 +84,12 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
     <div class="chips"><span class="chip"><code>geo_prepare_knn</code></span><span class="chip">N nearest: <code>geo_knn</code>, <code>geo_knn_others</code></span><span class="chip">DBSCAN: <code>geo_dbscan</code>, <code>geo_cluster_within</code></span></div></div>
   </div>
   <div class="two">
+   <div class="card con"><h2>Hulls and enclosing shapes — geo-hull.spq</h2><div class="k">needs st.spq, st-extra.spq · planar in degrees, as PostGIS geometry</div>
+    <div class="chips"><span class="chip"><code>st_convexhull</code></span><span class="chip"><code>st_minimumboundingcircle</code>, <code>st_orientedenvelope</code></span><span class="chip">largest inscribed circle: <code>geo_maximum_inscribed_circle</code></span></div></div>
+   <div class="card con"><h2>Repair — geo-repair.spq</h2><div class="k">then the overlay · ST_MakeValid (polygons)</div>
+    <div class="chips"><span class="chip">rings as they are: <code>geo_makevalid_segments</code></span><span class="chip">even-odd rule: the overlay's <code>even-odd</code></span></div></div>
+  </div>
+  <div class="two">
    <div class="card geo"><h2>Tessellations — geo-hex.spq, geo-voronoi.spq, geo-scan.spq</h2><div class="k">hexagons of s km² and Voronoi cells in Québec Lambert · planar grids as gdal_rasterize</div>
     <div class="chips"><span class="chip"><code>geo_hex_bin</code>, <code>geo_hex_cell</code></span><span class="chip"><code>geo_voronoi</code>, <code>geo_delaunay</code> (needs geo-knn.spq)</span><span class="chip"><code>geo_scan</code> → runs of cells per row</span></div></div>
    <div class="card io"><h2>GeoArrow — geoarrow.spq</h2><div class="k">GeoParquet input</div>
@@ -97,7 +103,7 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
   </div>
   <div class="mcp"><span>⇅</span>super db init · create · load — a throwaway SuperDB database, deleted at the end</div>
   <div class="card drv"><h2>Multi-step operations — scripts/</h2><div class="k">POSIX shell drivers: a sequence of queries over whole layers, each step loading a table the next one reads, repeated until nothing changes · <code>super</code> from the PATH or <code>$SUPER</code> · library from <code>../lib</code> or <code>$GEO_LIB</code></div>
-   <div class="chips"><span class="chip"><b>geo-build.sh</b> segments → MultiPolygons (<code>-dissolve</code>, <code>-polygons</code>)</span><span class="chip"><b>geo-overlay.sh</b> intersection | difference | union | symdifference of layers A and B; calls geo-build.sh for the rings</span><span class="chip"><b>geo-buffer.sh</b> D [Q]: buffers of every feature; calls geo-overlay.sh</span><span class="chip"><code>GEO_WORK</code> keeps the work files · <code>GEO_TIMES</code> times each step</span></div>
+   <div class="chips"><span class="chip"><b>geo-build.sh</b> segments → MultiPolygons (<code>-dissolve</code>, <code>-polygons</code>)</span><span class="chip"><b>geo-overlay.sh</b> intersection | difference | union | symdifference of layers A and B; calls geo-build.sh for the rings</span><span class="chip"><b>geo-buffer.sh</b> D [Q]: buffers of every feature; calls geo-overlay.sh</span><span class="chip"><b>geo-makevalid.sh</b>: repair of polygons; calls geo-overlay.sh</span><span class="chip"><code>GEO_WORK</code> keeps the work files · <code>GEO_TIMES</code> times each step</span></div>
   </div>
  </div>
  <div class="links"><div><b>→</b>values<br>(records)</div><div><b>→</b>GeoJSON<br>geometries</div><div><b>→</b>database<br>tables</div><div><b>→</b>BSUP<br>files</div></div>

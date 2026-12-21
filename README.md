@@ -75,6 +75,8 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query with `get()` (`GEO_RECURSIVE=1`): walks in chunks of 2 000 steps under SuperDB's recursion limit; degenerate groups fall back to the rounds | `geo-build.spq` |
 | `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-build.spq` |
 | `geo-buffer.spq` | Buffers: curves offset by d, kept where their winding number is positive (`scripts/geo-buffer.sh`); the union of the capsules as the reference | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (and the overlay) |
+| `geo-hull.spq` | Hulls and enclosing shapes: `st_convexhull`, `st_minimumboundingradius`, `st_minimumboundingcircle`, `st_orientedenvelope`, `geo_maximum_inscribed_circle` | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
+| `geo-repair.spq` | Repair of polygons (`ST_MakeValid`): the rings as they are, for the overlay's even-odd rule (`scripts/geo-makevalid.sh`) | `geo.spq`, `geo-rel.spq` (and the overlay) |
 | `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
 | `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
 | `geo-knn.spq` | Nearest neighbours (`geo_prepare_knn`, `geo_knn`, `geo_knn_others`) and clusters of density (`geo_dbscan`, `geo_cluster_within`) | `geo.spq` |
@@ -93,8 +95,9 @@ changes.
 | Driver | Operation |
 |---|---|
 | `scripts/geo-build.sh [-dissolve] SEGMENTS OUTPUT`, `scripts/geo-build.sh -polygons POLYGONS OUTPUT` | polygons from oriented segments (`ST_BuildArea`, `ST_Polygonize`) |
-| `scripts/geo-overlay.sh intersection\|difference\|union\|symdifference A B OUTPUT` | polygon overlay of layers A and B (`ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference`); `B` may be `-` |
+| `scripts/geo-overlay.sh intersection\|difference\|difference-by-fid\|even-odd\|union\|symdifference A B OUTPUT` | polygon overlay of layers A and B (`ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference`); `B` may be `-` |
 | `scripts/geo-buffer.sh D [Q] INPUT OUTPUT` | buffer of every feature by D metres (`ST_Buffer`, Q segments a quarter circle); D < 0 shrinks polygons |
+| `scripts/geo-makevalid.sh INPUT OUTPUT` | repair of invalid polygons (`ST_MakeValid`, polygons only); calls geo-overlay.sh |
 
 The drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` next to the script (or
 `$GEO_LIB`). `GEO_WORK=DIR` keeps the work files; `GEO_TIMES=1` (overlay) prints the time of each step.
