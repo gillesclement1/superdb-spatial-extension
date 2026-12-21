@@ -142,7 +142,7 @@ PostGIS and in SuperDB, step by step.
 | `ST_Transform` (Québec projections: EPSG 3857, 32198, 6622, 32183–32190, 2945–2952; UTM: 32601–32660, 32701–32760, 26901–26923, NAD83(CSRS) zones 7N–22N) | [st_transform](super-sql/functions/st_transform.md) |
 | `ST_Polygon`, `ST_Collect`, `ST_Extent`, `ST_NumPoints` | [collections and extent](super-sql/functions/st_collections.md) |
 | `ST_DistanceSphere`, `ST_ClosestPoint`, `ST_ShortestLine` (a point and a geometry) | [sphere distance and closest point](super-sql/functions/st_closest.md) |
-| `ST_HausdorffDistance`, `ST_MaxDistance`, `ST_LongestLine` | [comparing two geometries](super-sql/functions/st_compare.md) |
+| `ST_HausdorffDistance`, `ST_FrechetDistance`, `ST_MaxDistance`, `ST_LongestLine` | [comparing two geometries](super-sql/functions/st_compare.md) |
 | `ST_LineInterpolatePoint`, `ST_LineSubstring` | [linear referencing](super-sql/functions/st_linear_referencing.md) |
 | `ST_SnapToGrid`, `ST_Translate`, `ST_Scale`, `ST_Rotate`, `ST_Affine`, `ST_ClipByBox2D` | [affine, grid and clip](super-sql/functions/st_affine.md) |
 | `ST_GeomFromText`, `ST_GeomFromEWKT`, `ST_AsEWKT`, `ST_AsSVG`, `ST_AsKML`, `ST_AsGML`, `ST_GeoHash`, `ST_PointFromGeoHash` | [WKT, SVG, KML, GML, geohash](super-sql/functions/st_formats.md) |

@@ -85,7 +85,7 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
   </div>
   <div class="two">
    <div class="card con"><h2>Hulls and enclosing shapes — geo-hull.spq</h2><div class="k">needs st.spq, st-extra.spq · planar in degrees, as PostGIS geometry</div>
-    <div class="chips"><span class="chip"><code>st_convexhull</code></span><span class="chip"><code>st_minimumboundingcircle</code>, <code>st_orientedenvelope</code></span><span class="chip">largest inscribed circle: <code>geo_maximum_inscribed_circle</code></span><span class="chip">concave hull: <code>geo-concave.spq</code>, Delaunay triangles eroded (geo-concavehull.sh)</span><span class="chip">comparing two geometries (<code>geo-compare.spq</code>): <code>st_hausdorffdistance</code>, <code>st_maxdistance</code>, <code>st_longestline</code></span></div></div>
+    <div class="chips"><span class="chip"><code>st_convexhull</code></span><span class="chip"><code>st_minimumboundingcircle</code>, <code>st_orientedenvelope</code></span><span class="chip">largest inscribed circle: <code>geo_maximum_inscribed_circle</code></span><span class="chip">concave hull: <code>geo-concave.spq</code>, Delaunay triangles eroded (geo-concavehull.sh)</span><span class="chip">comparing two geometries (<code>geo-compare.spq</code>): <code>st_hausdorffdistance</code>, Fréchet (geo-frechet.sh), <code>st_maxdistance</code>, <code>st_longestline</code></span></div></div>
    <div class="card con"><h2>Repair — geo-repair.spq</h2><div class="k">then the overlay · ST_MakeValid (polygons)</div>
     <div class="chips"><span class="chip">rings as they are: <code>geo_makevalid_segments</code></span><span class="chip">even-odd rule: the overlay's <code>even-odd</code></span></div></div>
   </div>

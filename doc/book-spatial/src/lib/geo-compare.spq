@@ -47,3 +47,66 @@ fn st_maxdistance(mda, mdb): ( st_isempty(mda) or st_isempty(mdb) ? null : sqrt(
 -- PostGIS: ST_LongestLine(a, b): the line between them, from a to b
 fn st_longestline(lla, llb): ( st_isempty(lla) or st_isempty(llb) ? null : _cm_ll(_cm_far(lla, llb)) )
 fn _cm_ll(cll): ( {type:"LineString", coordinates:[cll.a, cll.b]} )
+
+-- ---------------------------------------------------------------- discrete Fréchet distance
+--
+-- The dynamic program of Eiter and Mannila: c[i][j] = max(d(a_i, b_j), min(c[i-1][j], c[i-1][j-1], c[i][j-1])),
+-- the answer c[n-1][m-1].  SuperSQL has no loop: a row is a prefix scan, since c[i][j] = f_j(c[i][j-1]) with
+-- f_j(x) = max(d_j, min(u_j, x)), u_j = min(c[i-1][j], c[i-1][j-1]); each f_j clamps x to [lo, hi], clamps compose into
+-- clamps, so the prefix compositions come from 12 doubling passes (rows of up to 4096 positions), and c[i][j] is the
+-- upper end of the j-th one (applied to +infinity).  The rows follow one another through nested calls (up to 1024
+-- rows: the geometry with fewer positions gives the rows).  Squared distances throughout, the root at the end.
+const _CM_INF = 1e308
+-- a clamp applied after another: [lo, hi] of y -> clamp(clamp(y, e), l)
+fn _cm_comp(cce, ccl): ( {lo:_cm_clamp(cce.lo, ccl), hi:_cm_clamp(cce.hi, ccl)} )
+fn _cm_clamp(ckx, ckc): ( greatest(ckc.lo, least(ckc.hi, ckx)) )
+-- one doubling pass: element j composed after element j - s
+fn _cm_pass(cpa, cps): (
+  [unnest [{a:cpa, s:cps}] | unnest j:=_st_range(len(a)) with a, s | values j >= s ? _cm_comp(a[j - s], a[j]) : a[j]]
+)
+fn _cm_scan(csa): (
+  _cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(_cm_pass(
+    csa, 1), 2), 4), 8), 16), 32), 64), 128), 256), 512), 1024), 2048)
+)
+-- the row i: {p (row positions), q (column positions), i, c (row i - 1, or null)} -> the same, i + 1, c row i
+fn _cm_row(crs): (
+  crs.i >= len(crs.p) ? crs
+    : {p:crs.p, q:crs.q, i:crs.i + 1, c:[unnest _cm_scan(_cm_clamps(crs)) | values this.hi]}
+)
+fn _cm_clamps(ccs): (
+  [unnest [ccs] | unnest j:=_st_range(len(q)) with p, i, c, q
+   | values {d:_cm_pd2(p[i], q[j]),
+             u:c is null ? (j == 0 ? 0.0 : _CM_INF) : least(c[j], j == 0 ? _CM_INF : c[j - 1])}
+   | values {lo:d, hi:greatest(d, u)}]
+)
+fn _cm_pd2(cpp, cpq): ( (cpp[0] - cpq[0]) * (cpp[0] - cpq[0]) + (cpp[1] - cpq[1]) * (cpp[1] - cpq[1]) )
+-- the positions in order, as GEOS takes them (all the coordinates of the geometry, rings and parts one after another)
+fn _cm_seq(csq): ( [unnest _st_pts(csq) | values [this[0]::float64, this[1]::float64]] )
+fn _cm_last(clc): ( clc[len(clc) - 1] )
+
+-- pairs {..., a, b} (two geometries) -> {..., a, b, fr}: the start of the program (the geometry with fewer positions
+-- gives the rows; rows of up to 4096 positions)
+op geo_frechet_start: (
+  values {...this, fr:_cm_start(_cm_seq(a), _cm_seq(b))}
+)
+fn _cm_start(cst, csu): (
+  len(cst) == 0 or len(csu) == 0 ? null
+    : len(cst) <= len(csu) ? _cm_check({p:cst, q:csu, i:0, c:null}) : _cm_check({p:csu, q:cst, i:0, c:null})
+)
+fn _cm_check(cck): ( len(cck.q) > 4096 ? error({message:"geo_frechet: more than 4096 positions in both geometries", on:len(cck.p)}) : cck )
+-- 16 rows of every pair
+op geo_frechet_rounds: (
+  values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)}
+  | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)}
+  | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)}
+  | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)}
+  | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)}
+  | values {...this, fr:_cm_rowq(fr)}
+)
+fn _cm_rowq(crq): ( crq is null ? null : _cm_row(crq) )
+-- whether a pair is finished
+fn geo_frechet_done(cdn): ( cdn.fr is null or cdn.fr.i >= len(cdn.fr.p) )
+-- the finished pairs -> {..., d} (null for an empty geometry), without the program
+op geo_frechet_end: (
+  values {...this, d:fr is null ? null : sqrt(_cm_last(fr.c))} | drop fr
+)
