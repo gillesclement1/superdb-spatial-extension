@@ -83,7 +83,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-knn.spq` | Nearest neighbours (`geo_prepare_knn`, `geo_knn`, `geo_knn_others`) and clusters of density (`geo_dbscan`, `geo_cluster_within`) | `geo.spq` |
 | `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`geo_voronoi`, `geo_delaunay`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-knn.spq` |
 | `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo.spq`, `geo-rel.spq` |
-| `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo.spq`, `geo-rel.spq`, `st.spq` |
+| `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo.spq`, `geo-rel.spq`, `st.spq` |
 | `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | |
 
 ## Multi-step operations (`scripts/`)

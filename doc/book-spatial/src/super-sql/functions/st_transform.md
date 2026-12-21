@@ -2,13 +2,14 @@
 
 *Functions*
 
-coordinates from one EPSG code to another, for Québec
+coordinates from one EPSG code to another: the systems of Québec, and UTM
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the
 `lib/` directory.
 
 `st_transform` converts the positions of a geometry between longitude/latitude and the projected systems used in
-Québec, in SuperSQL only (no PROJ).  It is exact to a few nanometres against PROJ on 15 000 points across Québec
+Québec, or the zones of the Universal Transverse Mercator (UTM), in SuperSQL only (no PROJ); no other projection.  For
+the systems of Québec,  It is exact to a few nanometres against PROJ on 15 000 points across Québec
 (south, Gaspésie, Îles-de-la-Madeleine, Nunavik): the transverse Mercator uses Krüger's series to the sixth order
 (Karney 2011), the Lambert conic and the Mercator their closed forms.
 
@@ -19,6 +20,14 @@ Québec, in SuperSQL only (no PROJ).  It is exact to a few nanometres against PR
 | 32198, 6622 | NAD83 / Québec Lambert, NAD83(CSRS)v2 / Québec Lambert | Lambert conic, parallels 60°N and 46°N, origin 44°N 68.5°W |
 | 32183–32190 | NAD83 / MTM zones 3–10 | transverse Mercator, k = 0.9999, false easting 304 800 m, central meridians 58.5°W to 79.5°W |
 | 2945–2952 | NAD83(CSRS) / MTM zones 3–10 | the same |
+| 32601–32660, 32701–32760 | WGS 84 / UTM zones 1N–60N, 1S–60S | transverse Mercator, k = 0.9996, false easting 500 000 m, false northing 10 000 000 m in the south, central meridian 6 × zone − 183° |
+| 26901–26923 | NAD83 / UTM zones 1N–23N | the same |
+| 3154–3157, 2955–2957, 3158–3160, 2958–2962, 3761 | NAD83(CSRS) / UTM zones 7N–10N, 11N–13N, 14N–16N, 17N–21N, 22N | the same |
+
+UTM against PROJ, on 222 points in 60 zones, north and south, up to 3° from the central meridian: within 0.12 mm
+(the series use the GRS 80 ellipsoid, whose flattening differs from WGS 84's by 1e-11) and a few nanometres for NAD83
+and NAD83(CSRS), from their own longitude and latitude.  As in PROJ, a point is projected in the zone asked for, even
+outside it (accuracy drops far from the central meridian).
 
 Datum: none is shifted.  NAD83 and NAD83(CSRS) positions are taken as WGS 84 positions, as everywhere in this
 library; the projections themselves use the GRS 80 ellipsoid, as PROJ does.  From EPSG:4326, PROJ applies a datum
@@ -52,6 +61,16 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_trans
 {type:"Point",coordinates:[-71.2,46.79999999999998]}
 ```
 
+To UTM zone 19N (Québec City) and 19S (Santiago, Chile):
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 32619), st_transform(st_point(-70.5, -33.4), 4326, 32719)"
+```
+```mdtest-output
+{type:"Point",coordinates:[332123.17033558304,5.185289256364311e+06]}
+{type:"Point",coordinates:[360505.6198961836,6.303362288226267e+06]}
+```
+
 To MTM zone 7 (NAD83(CSRS)) and Web Mercator:
 
 ```mdtest-command dir=lib
@@ -77,5 +96,5 @@ An unknown code:
 super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 2154)"
 ```
 ```mdtest-output
-error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, 32183-32190, 2945-2952)",on:2154})
+error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:2154})
 ```

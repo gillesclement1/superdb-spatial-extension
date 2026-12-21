@@ -1,4 +1,4 @@
--- More scalar functions with PostGIS names (st_*), in SuperSQL only: projections for Québec (st_transform),
+-- More scalar functions with PostGIS names (st_*), in SuperSQL only: projections for Québec and UTM (st_transform),
 -- collections and extent, closest points and sphere distances, linear referencing, affine transformations, snapping
 -- to a grid, clipping by a box, WKT/EWKT input, EWKT/SVG/KML/GML output, geohash.  Needs geo.spq, geo-rel.spq and
 -- st.spq (include them first, in that order).  Same conventions as st.spq: lower-case names, GeoJSON records in
@@ -23,6 +23,12 @@ fn _st_atanh(htx): ( 0.5 * log((1.0 + htx) / (1.0 - htx)) )
 --                                                         transverse Mercator, k 0.9999, false easting 304800,
 --                                                         central meridians 58.5W to 79.5W; Krueger series to n^6
 --                                                         (Karney 2011), accurate to a few nanometres in a zone
+--   32601-32660 WGS 84 / UTM zones 1N-60N, 32701-32760 WGS 84 / UTM zones 1S-60S, 26901-26923 NAD83 / UTM zones
+--   1N-23N, NAD83(CSRS) / UTM zones 7N-22N (3154-3157: 7-10, 2955-2957: 11-13, 3158-3160: 14-16, 2958-2962: 17-21,
+--   3761: 22)                                             transverse Mercator, k 0.9996, false easting 500000,
+--                                                         false northing 10000000 in the south, central meridian
+--                                                         6 zone - 183; the same series (GRS 80 and WGS 84 differ
+--                                                         by 0.1 mm in the flattening: below a micrometre here)
 const _ST_E = 0.08181919104281579
 const _ST_E2 = 0.006694380022900787
 const _ST_TMA = 6367449.145771048
@@ -35,9 +41,24 @@ fn _st_crs(code): (
   code == 4326 or code == 4269 or code == 4617 ? {k:"geo", l0:0.0}
     : code == 3857 or code == 900913 ? {k:"merc", l0:0.0}
     : code == 32198 or code == 6622 ? {k:"lcc", l0:-68.5}
-    : code >= 32183 and code <= 32190 ? {k:"tm", l0:-58.5 - 3.0 * (code - 32183)::float64}
-    : code >= 2945 and code <= 2952 ? {k:"tm", l0:-58.5 - 3.0 * (code - 2945)::float64}
-    : error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, 32183-32190, 2945-2952)", on:code})
+    : code >= 32183 and code <= 32190 ? _st_mtm(code - 32180)
+    : code >= 2945 and code <= 2952 ? _st_mtm(code - 2942)
+    : _st_utm_zone(code) > 0 ? _st_utm(_st_utm_zone(code), code >= 32701 and code <= 32760)
+    : error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)", on:code})
+)
+fn _st_mtm(mz): ( {k:"tm", l0:-49.5 - 3.0 * mz::float64, k0:0.9999, fe:304800.0, fn:0.0} )
+fn _st_utm(uz, us): ( {k:"tm", l0:6.0 * uz::float64 - 183.0, k0:0.9996, fe:500000.0, fn:us ? 10000000.0 : 0.0} )
+-- the UTM zone of an EPSG code, 0 when it is not one
+fn _st_utm_zone(uc): (
+  uc >= 32601 and uc <= 32660 ? uc - 32600
+    : uc >= 32701 and uc <= 32760 ? uc - 32700
+    : uc >= 26901 and uc <= 26923 ? uc - 26900
+    : uc >= 3154 and uc <= 3157 ? uc - 3147
+    : uc >= 2955 and uc <= 2957 ? uc - 2944
+    : uc >= 3158 and uc <= 3160 ? uc - 3144
+    : uc >= 2958 and uc <= 2962 ? uc - 2941
+    : uc == 3761 ? 22
+    : 0
 )
 
 -- isometric latitude of geodetic latitude (radians), GRS 80
@@ -55,22 +76,22 @@ fn _st_tauf_it3(ti3, ti3p, ti3a): (
 fn _st_lat_of_psi(lpsi): ( atan(_st_tauf(_st_sinh(lpsi))) * 180.0 / pi() )
 
 -- transverse Mercator, forward: [lon, lat] degrees -> [x, y] metres
-fn _st_tmf(tflon, tflat, tfl0): (
-  _st_tmf2((tflon - tfl0) * pi() / 180.0, _st_sinh(_st_psi(tflat * pi() / 180.0)))
+fn _st_tmf(tflon, tflat, tfc): (
+  _st_tmf2((tflon - tfc.l0) * pi() / 180.0, _st_sinh(_st_psi(tflat * pi() / 180.0)), tfc)
 )
-fn _st_tmf2(tml, tmtp): (
-  _st_tmf3(atan2(tmtp, cos(tml)), _st_asinh(sin(tml) / sqrt(tmtp * tmtp + cos(tml) * cos(tml))))
+fn _st_tmf2(tml, tmtp, tmc): (
+  _st_tmf3(atan2(tmtp, cos(tml)), _st_asinh(sin(tml) / sqrt(tmtp * tmtp + cos(tml) * cos(tml))), tmc)
 )
-fn _st_tmf3(txp, tep): ( _st_tmf4(txp, tep, exp(2.0 * tep)) )
-fn _st_tmf4(tx4, te4, tE): (
-  [304800.0 + 0.9999 * _ST_TMA * (te4
+fn _st_tmf3(txp, tep, txc): ( _st_tmf4(txp, tep, exp(2.0 * tep), txc) )
+fn _st_tmf4(tx4, te4, tE, t4c): (
+  [t4c.fe + t4c.k0 * _ST_TMA * (te4
       + 0.0008377318247285513 * cos(2.0 * tx4) * (tE - 1.0 / tE) / 2.0
       + 7.608527848149476e-07 * cos(4.0 * tx4) * (pow(tE, 2.0) - pow(tE, -2.0)) / 2.0
       + 1.1976455209422675e-09 * cos(6.0 * tx4) * (pow(tE, 3.0) - pow(tE, -3.0)) / 2.0
       + 2.4291706548410134e-12 * cos(8.0 * tx4) * (pow(tE, 4.0) - pow(tE, -4.0)) / 2.0
       + 5.711757817902035e-15 * cos(10.0 * tx4) * (pow(tE, 5.0) - pow(tE, -5.0)) / 2.0
       + 1.4911177751870803e-17 * cos(12.0 * tx4) * (pow(tE, 6.0) - pow(tE, -6.0)) / 2.0),
-   0.9999 * _ST_TMA * (tx4
+   t4c.fn + t4c.k0 * _ST_TMA * (tx4
       + 0.0008377318247285513 * sin(2.0 * tx4) * (tE + 1.0 / tE) / 2.0
       + 7.608527848149476e-07 * sin(4.0 * tx4) * (pow(tE, 2.0) + pow(tE, -2.0)) / 2.0
       + 1.1976455209422675e-09 * sin(6.0 * tx4) * (pow(tE, 3.0) + pow(tE, -3.0)) / 2.0
@@ -79,7 +100,7 @@ fn _st_tmf4(tx4, te4, tE): (
       + 1.4911177751870803e-17 * sin(12.0 * tx4) * (pow(tE, 6.0) + pow(tE, -6.0)) / 2.0)]
 )
 -- transverse Mercator, inverse: [x, y] metres -> [lon, lat] degrees
-fn _st_tmi(tix, tiy, til0): ( _st_tmi2(tiy / (0.9999 * _ST_TMA), (tix - 304800.0) / (0.9999 * _ST_TMA), til0) )
+fn _st_tmi(tix, tiy, tic): ( _st_tmi2((tiy - tic.fn) / (tic.k0 * _ST_TMA), (tix - tic.fe) / (tic.k0 * _ST_TMA), tic.l0) )
 fn _st_tmi2(ixi, ieta, il0): ( _st_tmi3(ixi, ieta, exp(2.0 * ieta), il0) )
 fn _st_tmi3(jxi, jeta, jE, jl0): (
   _st_tmi4(jxi
@@ -122,13 +143,13 @@ fn _st_merci(mix, miy): ( [mix / _ST_MERC_R * 180.0 / pi(), atan(_st_sinh(miy / 
 -- one position from CRS cs to CRS cd (records of _st_crs); a third value (altitude) is kept
 fn _st_to_ll(tlp, tlc): (
   tlc.k == "geo" ? [tlp[0]::float64, tlp[1]::float64]
-    : tlc.k == "tm" ? _st_tmi(tlp[0]::float64, tlp[1]::float64, tlc.l0)
+    : tlc.k == "tm" ? _st_tmi(tlp[0]::float64, tlp[1]::float64, tlc)
     : tlc.k == "lcc" ? _st_lcci(tlp[0]::float64, tlp[1]::float64)
     : _st_merci(tlp[0]::float64, tlp[1]::float64)
 )
 fn _st_from_ll(flp, flc): (
   flc.k == "geo" ? flp
-    : flc.k == "tm" ? _st_tmf(flp[0], flp[1], flc.l0)
+    : flc.k == "tm" ? _st_tmf(flp[0], flp[1], flc)
     : flc.k == "lcc" ? _st_lccf(flp[0], flp[1])
     : _st_mercf(flp[0], flp[1])
 )
@@ -164,7 +185,7 @@ fn st_transform(gtr, tfrom, tto): (
 )
 fn _st_known(kc): (
   kc == 4326 or kc == 4269 or kc == 4617 or kc == 3857 or kc == 900913 or kc == 32198 or kc == 6622
-    or (kc >= 32183 and kc <= 32190) or (kc >= 2945 and kc <= 2952)
+    or (kc >= 32183 and kc <= 32190) or (kc >= 2945 and kc <= 2952) or _st_utm_zone(kc) > 0
 )
 
 -- ---------------------------------------------------------------- small helpers
