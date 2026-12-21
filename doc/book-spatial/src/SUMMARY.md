@@ -40,6 +40,7 @@
         - [geo_overlay](super-sql/multi-step/geo_overlay.md)
         - [geo_buffer](super-sql/multi-step/geo_buffer.md)
         - [geo_makevalid](super-sql/multi-step/geo_makevalid.md)
+        - [geo_concavehull](super-sql/multi-step/geo_concavehull.md)
     - [Tessellations](super-sql/preparer/tessellations.md)
         - [geo_hex_bin](super-sql/operators/geo_hex.md)
         - [geo_scan](super-sql/operators/geo_scan.md)

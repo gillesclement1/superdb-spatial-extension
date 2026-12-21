@@ -136,6 +136,7 @@ PostGIS and in SuperDB, step by step.
 | `ST_Centroid` | [centroid](super-sql/functions/st_centroid.md) |
 | `ST_ConvexHull`, `ST_MinimumBoundingRadius`, `ST_MinimumBoundingCircle`, `ST_OrientedEnvelope`, `ST_MaximumInscribedCircle` | [hulls and enclosing shapes](super-sql/functions/st_hulls.md) |
 | `ST_MakeValid` (polygons) | [geo_makevalid](super-sql/multi-step/geo_makevalid.md) |
+| `ST_ConcaveHull` (without holes) | [geo_concavehull](super-sql/multi-step/geo_concavehull.md) |
 | `ST_Intersects`, `ST_Contains`, `ST_Covers`, … (one geometry, or a point) | [predicates](super-sql/functions/st_predicates.md) |
 | `ST_AsText`, `ST_AsGeoJSON` | [output as text](super-sql/functions/st_output.md) |
 | `ST_Transform` (Québec projections: EPSG 3857, 32198, 6622, 32183–32190, 2945–2952) | [st_transform](super-sql/functions/st_transform.md) |

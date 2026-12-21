@@ -1,0 +1,241 @@
+-- Concave hulls (PostGIS ST_ConcaveHull, GEOS's algorithm since 3.11), after geo.spq, geo-rel.spq, st.spq,
+-- st-extra.spq and geo-hull.spq; the rings are built by geo-build.sh (scripts/geo-concavehull.sh).
+--
+-- The Delaunay triangulation of the positions of each feature is eroded from the outside: a triangle on the border
+-- goes when its border edge is at least the target length and the hull stays one polygon without holes (the
+-- triangle has a single border edge and its third vertex is not on the border).  The target length is
+-- R (max - min) + min, over the edges of the triangulation (R = 1: the convex hull; R = 0: 0, as concave as possible),
+-- as GEOSConcaveHull.  GEOS removes the longest edges first, one at a time; here each round removes at once the
+-- triangles that this order cannot touch (below), and the rounds go on until none is left to remove.  Planar in degrees, as PostGIS on geometry.
+--
+-- The triangulation, without a loop: for each position, the Voronoi cell among its K nearest gives the triangles at
+-- that corner (the circles through it and two neighbours with no neighbour inside).  A triangle whose circle is
+-- within half the distance of the K-th neighbour is certain; the others are checked against every position of the
+-- feature.  Positions are moved by less than a tenth of the 1e-7 degree grid, the same way every time, so that four
+-- positions on one circle (a regular grid) get one diagonal, not both; the flat triangles this leaves along the
+-- border (aligned positions) are dropped.  A triangulation is accepted when every edge
+-- has one or two triangles, their number is 2 n - 2 - h (n positions, h on the border) and they cover the convex hull
+-- exactly: otherwise the feature is
+-- filled (geo_concave_fill, below), or else an error.
+
+-- the position i, moved by less than 0.1 step of the grid (grid steps, floats)
+fn _cv_pp(cvp, cvi): (
+  [cvp[0]::float64 + ((cvi * 7919) % 997)::float64 / 9970.0, cvp[1]::float64 + ((cvi * 104729) % 991)::float64 / 9910.0]
+)
+
+-- The cell of the origin among the points nb ({t, x, y}, relative): each bisector bounded by the others
+fn _cv_edge(cva, cvall): (
+  _cv_edge2(cva,
+    [unnest [{cva, cvall}] | unnest b:=cvall with cva | where b.t != cva.t
+     | values {dd:cva.x * b.y - cva.y * b.x, c:(b.x * b.x + b.y * b.y) / 2.0 - (cva.x * b.x + cva.y * b.y) / 2.0, t:b.t,
+               e:1e-12 * sqrt((cva.x * cva.x + cva.y * cva.y) * (b.x * b.x + b.y * b.y)), bb:b.x * b.x + b.y * b.y}
+     | values {dd, c, t, k:dd > e ? "hi" : dd < 0.0 - e ? "lo" : c < 0.0 ? "out" : "par", s:abs(dd) > e ? c / dd : 0.0}
+     | where k != "par"])
+)
+fn _cv_edge2(cva2, cvbs): (
+  _cv_edge3(cva2, [unnest cvbs | where k == "lo" | sort -r s, t | head 1], [unnest cvbs | where k == "hi" | sort s, t | head 1],
+            len([unnest cvbs | where k == "out"]) > 0)
+)
+-- the ends of the edge (an unbounded end gives no vertex)
+fn _cv_edge3(cva3, cvlo, cvhi, cvout): (
+  cvout or (len(cvlo) > 0 and len(cvhi) > 0 and cvlo[0].s >= cvhi[0].s) ? []
+    : [...(len(cvlo) > 0 ? [{x:cva3.x / 2.0 - cvlo[0].s * cva3.y, y:cva3.y / 2.0 + cvlo[0].s * cva3.x, a:cva3.t, b:cvlo[0].t}] : []),
+       ...(len(cvhi) > 0 ? [{x:cva3.x / 2.0 - cvhi[0].s * cva3.y, y:cva3.y / 2.0 + cvhi[0].s * cva3.x, a:cva3.t, b:cvhi[0].t}] : [])]
+)
+-- the triangles at the origin: {a, b, x, y} (x, y the centre of the circle, relative)
+fn _cv_corner(cvnb): (
+  [unnest [{cvnb}] | unnest a:=cvnb with cvnb | values _cv_edge(a, cvnb) | unnest this
+   | values {a:least(a, b), b:greatest(a, b), x, y}
+   | aggregate x:=avg(x), y:=avg(y) by a, b]
+)
+
+-- rows {fid, geometry} -> rows {fid, n, pts} (pts the positions on the grid, without repeats) and
+-- {fid, tri: {v: [i, j, k], c: [x, y], r2, sure}} (the triangles, sorted ids, once per corner)
+op _cv_corners K: (
+  values {fid, pts:_hl_ints(geometry)}
+  | values {fid, pts, n:len(pts)}
+  | fork
+    ( values {fid, n, pts, tri:null} )
+    ( where n >= 3
+      | unnest i:=_st_range(n) with fid, pts, n
+      | values {fid, i, n, pts, kk:K <= 0 ? n - 1 : least(K, n - 1), q:_cv_pp(pts[i], i)}
+      | values {fid, i, n, kk, q,
+                nb:[unnest [{pts, i, q}] | unnest j:=_st_range(len(pts)) with pts, i, q | where j != i
+                    | values {t:j, z:_cv_pp(pts[j], j), q} | values {t, x:z[0] - q[0], y:z[1] - q[1]}
+                    | values {t, x, y, d2:x * x + y * y} | sort d2, t]}
+      | values {fid, i, n, q, all:kk == n - 1, nb:nb[0:kk]}
+      | values {fid, i, n, q, all, dk:sqrt(nb[len(nb) - 1].d2), cs:_cv_corner(nb)}
+      | unnest c:=cs with fid, i, n, q, all, dk
+      | where c.a != c.b
+      | values {fid, n:null, pts:null,
+                tri:{v:[least(i, c.a), i + c.a + c.b - least(i, c.a, c.b) - greatest(i, c.a, c.b), greatest(i, c.b)],
+                     c:[q[0] + c.x, q[1] + c.y], r2:c.x * c.x + c.y * c.y,
+                     sure:all or 2.0 * sqrt(c.x * c.x + c.y * c.y) * (1.0 + 1e-9) < dk}} )
+)
+
+-- no other position strictly inside the circle of the triangle
+fn _cv_empty(cet, cepts): (
+  len([unnest [{cet, cepts}] | unnest j:=_st_range(len(cepts)) with cet, cepts
+   | where j != cet.v[0] and j != cet.v[1] and j != cet.v[2]
+   | values {z:_cv_pp(cepts[j], j), cet}
+   | where (z[0] - cet.c[0]) * (z[0] - cet.c[0]) + (z[1] - cet.c[1]) * (z[1] - cet.c[1]) < cet.r2 * (1.0 - 1e-12)
+   | values 1]) == 0
+)
+
+-- the edges of the border of the triangles ts ({k, v, p}): {u, w, k, opp, len, p1, p2}
+fn _cv_border(cbts): (
+  [unnest [{cbts}] | unnest q:=cbts with cbts | unnest j:=[0, 1, 2] with q
+   | values {u:least(q.v[j], q.v[(j + 1) % 3]), w:greatest(q.v[j], q.v[(j + 1) % 3]), k:q.k, opp:q.v[(j + 2) % 3],
+             p1:q.p[j], p2:q.p[(j + 1) % 3]}
+   | aggregate n:=count(), k:=min(k), opp:=min(opp), p1:=any(p1), p2:=any(p2) by u, w
+   | values {u, w, n, k, opp, p1, p2,
+             len:sqrt(((p2[0] - p1[0])::float64) * ((p2[0] - p1[0])::float64) + ((p2[1] - p1[1])::float64) * ((p2[1] - p1[1])::float64))}]
+)
+
+-- three positions on one line (the moved positions give such thin triangles along the border, which GEOS's exact
+-- triangulation has not): the cross product on integers, exact even when the products wrap, once the float one
+-- says it is small
+fn _cv_flat(cfp): (
+  abs((cfp[1][0] - cfp[0][0])::float64 * (cfp[2][1] - cfp[0][1])::float64
+      - (cfp[1][1] - cfp[0][1])::float64 * (cfp[2][0] - cfp[0][0])::float64) < 1e6
+  and (cfp[1][0] - cfp[0][0]) * (cfp[2][1] - cfp[0][1]) - (cfp[1][1] - cfp[0][1]) * (cfp[2][0] - cfp[0][0]) == 0
+)
+
+-- rows {fid, n, pts}, {fid, tri} -> {fid, n, pts, ok, ts: [{k, v, p}], t} (t the target length, grid steps); R the ratio
+op _cv_triangulate R: (
+  aggregate n:=max(n), pts:=any(pts) filter (pts is not null), tris:=collect(tri) filter (tri is not null) by fid
+  | values {fid, n, pts,
+            tris:[unnest [{tris}] | unnest t:=tris with tris
+                  | aggregate c:=any(t.c), r2:=any(t.r2), sure:=or(t.sure) by v:=t.v]}
+  | values {fid, n, pts, ids:[unnest [{tris, pts}] | unnest t:=tris with pts | where t.sure or _cv_empty(t, pts) | values t.v]}
+  | _cv_finish R
+)
+-- twice the area of a triangle, and of the convex hull (grid steps²): the triangles must cover the hull, a count
+-- alone would accept a triangulation that misses thin triangles along the border
+fn _cv_area2(cap): (
+  abs((cap[1][0] - cap[0][0])::float64 * (cap[2][1] - cap[0][1])::float64 - (cap[1][1] - cap[0][1])::float64 * (cap[2][0] - cap[0][0])::float64)
+)
+fn _cv_hull2(chp): ( _cv_hull3(_hl_vertices(_hl_left(chp, _hl_dedup(_hl_extremes(chp))))) )
+fn _cv_hull3(chv): (
+  len(chv) < 3 ? 0.0 : _cv_hull4(_hl_ccw(chv))
+)
+fn _cv_hull4(chr): (
+  abs([unnest [{chr}] | unnest i:=_st_range(len(chr)) with chr
+       | values chr[i][0]::float64 * chr[(i + 1) % len(chr)][1]::float64 - chr[(i + 1) % len(chr)][0]::float64 * chr[i][1]::float64
+       | aggregate s:=sum(this)][0].s)
+)
+-- rows {fid, n, pts, ids: [[i, j, k]]} -> {fid, n, pts, ok, ts, t}
+op _cv_finish R: (
+  values {fid, n, pts, ts:[unnest [{ids, pts}] | unnest k:=_st_range(len(ids)) with ids, pts
+                           | values {k, v:ids[k], p:[pts[ids[k][0]], pts[ids[k][1]], pts[ids[k][2]]]}
+                           | where not _cv_flat(p)]}
+  | values {fid, n, pts, ts, e:_cv_border(ts)}
+  | values {fid, n, pts, ts,
+            h:len([unnest e | where n == 1]), over:len([unnest e | where n > 2]),
+            lmin:[unnest e | aggregate m:=min(len)][0].m, lmax:[unnest e | aggregate m:=max(len)][0].m,
+            a:[unnest ts | values _cv_area2(p) | aggregate s:=sum(this)][0].s, ah:_cv_hull2(pts)}
+  | values {fid, n, pts, ts, ok:len(ts) > 0 and over == 0 and len(ts) == 2 * n - 2 - h and abs(a - ah) <= 1e-9 * ah,
+            t:R <= 0.0 ? 0.0 : R >= 1.0 ? 2.0 * lmax : R * (lmax - lmin) + lmin}
+)
+
+-- The triangles missing around an empty region (a ring of positions, a frame) join positions far apart.  They join
+-- positions on the border of the triangles found, or positions with no triangle: the Delaunay triangles of those
+-- positions alone, checked against every position of the feature, fill the gaps.
+-- rows {fid, n, pts, ok, ts} (not ok) -> {fid, n, pts, ok, ts, t, done}
+op geo_concave_fill R: (
+  values {fid, n, pts, ts, used:[unnest ts | unnest v | sort this | uniq]}
+  | values {fid, n, pts, ts,
+            s:[unnest [...[unnest _cv_border(ts) | where n == 1 | unnest [u, w] | values {i:this}],
+                       ...[unnest [{used, n}] | unnest i:=_st_range(n) with used | where not (i in used) | values {i}]]
+               | values i | sort this | uniq]}
+  | values {fid, n, pts, ids:[unnest ts | values v],
+            cand:[unnest [{s, pts}] | unnest i:=s with s, pts
+                  | values {i, q:_cv_pp(pts[i], i), s, pts}
+                  | values {i, q, nb:[unnest [{s, pts, i, q}] | unnest j:=s with pts, i, q | where j != i
+                                      | values {t:j, z:_cv_pp(pts[j], j), q} | values {t, x:z[0] - q[0], y:z[1] - q[1]}]}
+                  | unnest c:=_cv_corner(nb) with i, q
+                  | where c.a != c.b
+                  | values {v:[least(i, c.a), i + c.a + c.b - least(i, c.a) - greatest(i, c.b), greatest(i, c.b)],
+                            c:[q[0] + c.x, q[1] + c.y], r2:c.x * c.x + c.y * c.y}
+                  | aggregate c:=any(c), r2:=any(r2) by v]}
+  | values {fid, n, pts, ids:[...ids, ...[unnest [{cand, ids, pts}] | unnest t:=cand with ids, pts
+                                       | where not (t.v in ids) and _cv_empty(t, pts) | values t.v]]}
+  | _cv_finish R
+  | values {...this, done:not ok}
+)
+
+-- one round of erosion: rows {fid, n, ok, ts, t, done}.  The candidates: triangles with a single border edge, longer
+-- than t, whose third vertex is not on the border.  GEOS takes them one at a time, the longest first.  A candidate can
+-- go now, with others, when nothing GEOS would remove before it can change it or be changed by it: its border edge is
+-- longer than every other edge of the triangles that share a vertex with it, its own included (its other edges become
+-- border edges of its neighbours, which GEOS would remove right after it), and it is the longest of the candidates
+-- that share a vertex with it.  When no candidate is that safe, the longest of all goes (GEOS's next;
+-- equal lengths: the largest triangle first, as GEOS).
+fn _cv_len(clp1, clp2): (
+  sqrt(((clp2[0] - clp1[0])::float64) * ((clp2[0] - clp1[0])::float64) + ((clp2[1] - clp1[1])::float64) * ((clp2[1] - clp1[1])::float64))
+)
+fn _cv_step(csts, cst): ( _cv_step2(csts, cst, [unnest _cv_border(csts) | where n == 1]) )
+fn _cv_step2(c2ts, c2t, c2be): (
+  _cv_step3(c2ts, c2t, c2be, [unnest c2be | unnest [u, w] | sort this | uniq])
+)
+fn _cv_step3(c3ts, c3t, c3be, c3bv): (
+  _cv_step4(c3ts,
+    [unnest [{c3be, c3t, c3bv}] | unnest e:=c3be with c3t, c3bv
+     | aggregate n:=count(), e:=any(e), t:=any(c3t), bv:=any(c3bv) by k:=e.k
+     | where n == 1 and e.len >= t and not (e.opp in bv)
+     | values {k, len:e.len, v:[e.u, e.w, e.opp], bu:e.u, bw:e.w, ar:[unnest [{c3ts, k}] | unnest q:=c3ts with k | where q.k == k | values _cv_area2(q.p)][0]}],
+    -- the 4 longest edges of the triangles around each vertex
+    [unnest [{c3ts}] | unnest q:=c3ts with c3ts | unnest j:=[0, 1, 2] with q
+     | values {x:q.v[j], es:[unnest [{q}] | unnest i:=[0, 1, 2] with q | values {u:least(q.v[i], q.v[(i + 1) % 3]), w:greatest(q.v[i], q.v[(i + 1) % 3]),
+                                                                            len:_cv_len(q.p[i], q.p[(i + 1) % 3])}]}
+     | unnest e:=es with x
+     | aggregate es:=collect(e) by x
+     | values {x, es:[unnest es | sort -r len, u, w | uniq | head 4]}])
+)
+fn _cv_step4(c4ts, c4c, c4star): (
+  len(c4c) == 0 ? {ts:c4ts, done:true}
+    : _cv_step5(c4ts,
+        [unnest [{c4c, c4star}] | unnest c:=c4c with c4star
+         | values {c, other:[unnest [{c, c4star}] | unnest s:=c4star with c | where s.x in c.v | unnest e:=s.es with c
+                             | where not (e.u == c.bu and e.w == c.bw)
+                             | values e.len | aggregate m:=max(this)][0].m}
+         | where other is null or c.len > other
+         | values c],
+        c4c)
+)
+fn _cv_step5(c5ts, c5safe, c5c): (
+  _cv_step6(c5ts, len(c5safe) > 0
+    ? [unnest c5safe | unnest x:=v with k, len, ar | aggregate cs:=collect({len, ar, k}) by x
+       | values [unnest cs | sort -r len, -ar, k | head 1][0].k | aggregate n:=count() by k:=this | where n == 3 | values k]
+    : [unnest c5c | sort -r len, -ar, k | head 1 | values k])
+)
+fn _cv_step6(c6ts, c6rk): (
+  {ts:[unnest [{c6ts, c6rk}] | unnest q:=c6ts with c6rk | where not (q.k in c6rk) | values q], done:false}
+)
+op _cv_round: (
+  values done ? this : {...this, ..._cv_step(ts, t)}
+)
+-- eight rounds
+op geo_concave_rounds: (
+  _cv_round | _cv_round | _cv_round | _cv_round | _cv_round | _cv_round | _cv_round | _cv_round
+)
+
+-- the triangulations: rows {fid, geometry} -> {fid, n, ok, ts, t, done}; K neighbours (0: all), R the ratio
+op geo_concave_start K, R: (
+  _cv_corners K | _cv_triangulate R | values {...this, done:not ok}
+)
+
+-- the border as oriented segments, the hull on the left, for geo-build.sh: {g: fid, x1, y1, x2, y2}
+op geo_concave_segments: (
+  where ok
+  | values {fid, es:[unnest [{ts}] | unnest q:=ts with ts
+                     | values {q, ccw:(q.p[1][0] - q.p[0][0])::float64 * (q.p[2][1] - q.p[0][1])::float64
+                                      - (q.p[1][1] - q.p[0][1])::float64 * (q.p[2][0] - q.p[0][0])::float64 > 0.0}
+                     | unnest j:=[0, 1, 2] with q, ccw
+                     | values {a:ccw ? q.p[j] : q.p[(j + 1) % 3], b:ccw ? q.p[(j + 1) % 3] : q.p[j],
+                               u:least(q.v[j], q.v[(j + 1) % 3]), w:greatest(q.v[j], q.v[(j + 1) % 3])}
+                     | aggregate n:=count(), a:=any(a), b:=any(b) by u, w
+                     | where n == 1]}
+  | unnest e:=es with fid
+  | values {g:fid, x1:e.a[0], y1:e.a[1], x2:e.b[0], y2:e.b[1]}
+)

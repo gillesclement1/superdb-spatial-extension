@@ -76,6 +76,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-build.spq` |
 | `geo-buffer.spq` | Buffers: curves offset by d, kept where their winding number is positive (`scripts/geo-buffer.sh`); the union of the capsules as the reference | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (and the overlay) |
 | `geo-hull.spq` | Hulls and enclosing shapes: `st_convexhull`, `st_minimumboundingradius`, `st_minimumboundingcircle`, `st_orientedenvelope`, `geo_maximum_inscribed_circle` | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
+| `geo-concave.spq` | Concave hulls (`ST_ConcaveHull`, GEOS's algorithm): Delaunay triangles of each feature eroded from the border (`scripts/geo-concavehull.sh`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq` (and geo-build) |
 | `geo-repair.spq` | Repair of polygons (`ST_MakeValid`): the rings as they are, for the overlay's even-odd rule (`scripts/geo-makevalid.sh`) | `geo.spq`, `geo-rel.spq` (and the overlay) |
 | `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
 | `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
@@ -97,6 +98,7 @@ changes.
 | `scripts/geo-build.sh [-dissolve] SEGMENTS OUTPUT`, `scripts/geo-build.sh -polygons POLYGONS OUTPUT` | polygons from oriented segments (`ST_BuildArea`, `ST_Polygonize`) |
 | `scripts/geo-overlay.sh intersection\|difference\|difference-by-fid\|even-odd\|union\|symdifference A B OUTPUT` | polygon overlay of layers A and B (`ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference`); `B` may be `-` |
 | `scripts/geo-buffer.sh D [Q] INPUT OUTPUT` | buffer of every feature by D metres (`ST_Buffer`, Q segments a quarter circle); D < 0 shrinks polygons |
+| `scripts/geo-concavehull.sh R INPUT OUTPUT` | concave hull of every feature (`ST_ConcaveHull(geom, R)`, without holes); calls geo-build.sh |
 | `scripts/geo-makevalid.sh INPUT OUTPUT` | repair of invalid polygons (`ST_MakeValid`, polygons only); calls geo-overlay.sh |
 
 The drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` next to the script (or
@@ -150,6 +152,15 @@ all the pairs (3,000 points; about 40 s).
 
 ```sh
 sh validation/buffer/validate.sh validation/buffer/sample.jsonl /tmp/buffer-check 50
+```
+
+`validation/concave/validate.sh` checks `scripts/geo-concavehull.sh` against GEOS's concave hull (`geosop
+concaveHull`); `clouds.py` makes 30 random point sets (uniform, clustered, an L, rings, C shapes, grids). With R = 0.1
+and 0.2, all 30 hulls are equal to GEOS's:
+
+```sh
+python3 validation/concave/clouds.py 7 > /tmp/clouds.jsonl
+sh validation/concave/validate.sh /tmp/clouds.jsonl /tmp/concave-check 0.2
 ```
 
 ## Architecture diagram
