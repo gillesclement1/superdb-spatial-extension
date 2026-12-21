@@ -14,16 +14,13 @@
 # GDAL (ogr2ogr) reads the GeoPackage.  SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else
 # ../lib next to this script.
 set -eu
-H=$(cd "$(dirname "$0")" && pwd)
-S=${SUPER:-super}
-P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
-I="-I $P/geo-geocode.spq"
+. "$(dirname "$0")/geo-lib.sh"
+geo_libs geo-geocode
 usage() { echo "usage: geo-geocode.sh prepare RQA DATABASE [RQRR] | geo-geocode.sh DATABASE INPUT OUTPUT" >&2; exit 2; }
 if [ $# -ge 3 ] && [ $# -le 4 ] && [ "$1" = prepare ]; then
   R=$2 D=$3 RR=${4:-}
   [ ! -e "$D" ] || { echo "geo-geocode: $D exists" >&2; exit 1; }
-  T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
-  mkdir -p "$T"
+  geo_work
   case $R in
     *.gpkg) ogr2ogr -f CSV "$T/rqa.csv" "$R" -sql "SELECT code_municipalite, nom_municipalite, nom_arrondissement, \
 discriminant_odonyme, seqodo, numero_municipal, numero_municipal_suffixe, numero_unite, code_postal, generique_odonyme, \

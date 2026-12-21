@@ -4,7 +4,7 @@
 
 point × point and point × polygon relations
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three, in this order).  The examples run in the
+Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 

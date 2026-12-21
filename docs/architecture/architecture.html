@@ -43,7 +43,7 @@ code{font-family:"SF Mono",Menlo,monospace;font-size:.92em}
  </div>
  <div class="links"><div><b>→</b>JSON lines<br>(GeoJSON)</div><div><b>→</b>lon / lat<br>rows</div><div><b>→</b>Parquet<br>(GeoArrow)</div><div><b>→</b>GeoJSON lines<br>or GeoParquet</div></div>
  <div class="host">
-  <div class="hosth">super (a recent SuperDB build) · <code>super -I lib/geo.spq -I lib/geo-rel.spq … -c "query"</code> · files included after the files they need</div>
+  <div class="hosth">super (a recent SuperDB build) · <code>super -I lib/geo.spq -I lib/geo-rel.spq … -c "query"</code> · each file with the files it needs (lib/DEPENDS), in any order</div>
   <div class="card geo"><h2>Geodesy — geo.spq</h2><div class="k">the base of every other file · WGS 84 ellipsoid · measures in metres</div>
    <div class="chips"><span class="chip">distances (Vincenty)</span><span class="chip">areas (Karney)</span><span class="chip">boxes, points on surface</span></div></div>
   <div class="mcp"><span>⇅</span>coordinates rounded to 1e-7 degree in int64 · every orientation test exact</div>

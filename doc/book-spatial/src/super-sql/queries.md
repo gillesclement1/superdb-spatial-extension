@@ -6,9 +6,9 @@ whose declarations come from the library files.
 ## Including the Library
 
 The `-I` option of `super` reads a file of declarations before the query
-given with `-c`.  It may be repeated, and the files are read in order, so a
-file comes after the files it needs (see the table in
-[Installation](../getting-started/install.md#the-library)):
+given with `-c`.  It may be repeated; a file needs the files whose functions it
+uses, in any order (see the table in
+[Installation](../getting-started/install.md#the-library), and `lib/DEPENDS`):
 
 ```
 super -I geo.spq -I geo-rel.spq -I st.spq -c "<query>" <input>

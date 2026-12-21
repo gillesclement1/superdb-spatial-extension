@@ -19,15 +19,13 @@
 # GEO_WORK=DIR keeps the work files there; GEO_TIMES=1 prints the time of each step.  GEO_SEGMENTS=1: A is directed
 # segments {l, f, x1, y1, x2, y2} on the grid (cycles whose positive winding is the polygon, as geo-buffer.sh makes), B -.
 set -eu
-H=$(cd "$(dirname "$0")" && pwd)
-S=${SUPER:-super}
-P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
-I="-I $P/geo.spq -I $P/geo-rel.spq -I $P/geo-area.spq -I $P/geo-build.spq -I $P/geo-overlay.spq"
+. "$(dirname "$0")/geo-lib.sh"
+geo_libs geo-overlay geo-area
 [ $# -eq 4 ] || { echo "usage: geo-overlay.sh intersection|difference|difference-by-fid|even-odd|union|symdifference A B OUTPUT" >&2; exit 2; }
 OP=$1 A=$2 B=$3 O=$4
 case $OP in intersection|difference|difference-by-fid|even-odd|union|symdifference) ;; *) echo "geo-overlay: unknown operation $OP" >&2; exit 2 ;; esac
-T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
-mkdir -p "$T"; L=$T/lake; rm -rf "$L"
+geo_work
+L=$T/lake; rm -rf "$L"
 "$S" db init -q "$L"
 for t in "sid geo_oseg" "key geo_ocell" "hx geo_ohot" "pid geo_opiece" "did geo_odseg" "did geo_onet" "did geo_oside" \
          "did geo_oclass" "key geo_bands" "fid geo_boxes"; do
@@ -72,7 +70,7 @@ if [ -z "$m" ] || [ "$m" = 0 ]; then
   : > "$O"
 else
   [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  geo_overlay_$F" >&2; t0=$t; }
-  SUPER=$S GEO_LIB=$P GEO_WORK=$T/rings sh "$H/geo-build.sh" -dissolve "$T/res.bsup" "$T/poly.bsup"
+  geo_sub geo-build.sh -dissolve "$T/res.bsup" "$T/poly.bsup"
   [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  rings (geo-build.sh)" >&2; t0=$t; }
   case $OP in
     intersection) f="values {a:g.a, b:g.b, geometry} | sort a, b" ;;

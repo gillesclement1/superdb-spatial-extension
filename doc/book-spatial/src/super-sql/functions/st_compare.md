@@ -4,7 +4,7 @@
 
 the Hausdorff distance, the Fréchet distance, the largest distance and the longest line between two geometries
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-compare.spq` (in this order).  The examples run in
+Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-compare.spq`.  The examples run in
 the `lib/` directory.  Planar, in the units of the coordinates (degrees), as PostGIS on `geometry` in EPSG:4326.
 They compare every vertex of one geometry with the other: O(n m) for n and m positions, for geometries of up to a
 few thousand positions each.

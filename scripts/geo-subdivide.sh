@@ -8,24 +8,19 @@
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there.
 set -eu
-H=$(cd "$(dirname "$0")" && pwd)
-S=${SUPER:-super}
-P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
+. "$(dirname "$0")/geo-lib.sh"
 [ $# -eq 3 ] || { echo "usage: geo-subdivide.sh M INPUT OUTPUT" >&2; exit 2; }
 M=$1
 case $M in ''|*[!0-9]*) echo "geo-subdivide: M must be an integer" >&2; exit 2;; esac
 [ "$M" -ge 5 ] || { echo "geo-subdivide: M must be at least 5" >&2; exit 2; }
-T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
-mkdir -p "$T"
-L="-I $P/geo.spq -I $P/geo-rel.spq -I $P/st.spq -I $P/st-extra.spq -I $P/geo-lines.spq"
-# shellcheck disable=SC2086
-run() { "$S" $L "$@"; }
+geo_work
+geo_libs geo-lines
 # the parts, numbered: {fid, pid, geometry, done}; the pieces keep their feature's fid in the map pid -> fid
 run -o "$T/cur.bsup" -c "values {fid, geometry} | unnest g:=_sd_parts(geometry) with fid | values {fid, geometry:g}
   | count {fid, geometry, pid} | geo_subdivide_mark $M" "$2"
 run -o "$T/out.bsup" -c "where done | values {fid, geometry}" "$T/cur.bsup"
 i=0
-while n=$(run -f line -c "where not done | count()" "$T/cur.bsup") && [ -n "$n" ] && [ "$n" != 0 ]; do
+while n=$(geo_count "not done" "$T/cur.bsup") && [ -n "$n" ] && [ "$n" != 0 ]; do
   i=$((i + 1)); [ "$i" -le 30 ] || { echo "geo-subdivide: still too many positions after 30 cuts" >&2; exit 1; }
   run -o "$T/todo.bsup" -c "where not done" "$T/cur.bsup"
   # lines: clipped by the half boxes
@@ -35,7 +30,7 @@ while n=$(run -f line -c "where not done | count()" "$T/cur.bsup") && [ -n "$n" 
   : > "$T/poly.bsup"
   if [ "$(run -f line -c "count()" "$T/a.bsup")" != 0 ]; then
     run -o "$T/b.bsup" -c "values {pid:fid, geometry} | geo_subdivide_boxes" "$T/a.bsup"
-    SUPER=$S GEO_LIB=$P GEO_WORK=$T/ov$i sh "$H/geo-overlay.sh" intersection "$T/a.bsup" "$T/b.bsup" "$T/x.bsup"
+    geo_sub geo-overlay.sh intersection "$T/a.bsup" "$T/b.bsup" "$T/x.bsup"
     run -o "$T/poly.bsup" -c "where b / 2 == a | unnest g:=_sd_parts(geometry) with a | values {pid:a, geometry:g}" "$T/x.bsup"
   fi
   # the new pieces take their feature's fid and new numbers

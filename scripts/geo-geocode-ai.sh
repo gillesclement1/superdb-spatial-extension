@@ -12,17 +12,15 @@
 # Credentials: $ANTHROPIC_API_KEY, else the sign-in of Anthropic's CLI (ant auth login).  Model: $GEO_AI_MODEL, else
 # claude-opus-5-5.  Needs curl and jq.  SuperDB binary: $SUPER, else super on the PATH.
 set -eu
-H=$(cd "$(dirname "$0")" && pwd)
-S=${SUPER:-super}
+. "$(dirname "$0")/geo-lib.sh"
 M=${GEO_AI_MODEL:-claude-opus-5-5}
 API=${GEO_AI_URL:-https://api.anthropic.com/v1/messages}
 [ $# -eq 3 ] || { echo "usage: geo-geocode-ai.sh DATABASE INPUT OUTPUT" >&2; exit 2; }
 D=$1 IN=$2 O=$3
-T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
-mkdir -p "$T"
+geo_work
 # stages 1 to 3
 "$S" -o "$T/in.bsup" -c "values {id, address}" "$IN"
-sh "$H/geo-geocode.sh" "$D" "$T/in.bsup" "$T/base.bsup"
+geo_sub geo-geocode.sh "$D" "$T/in.bsup" "$T/base.bsup"
 # the addresses without any candidate
 "$S" -j -c "values {id, address, f:has_error(this) or coalesce(ok(level), null) is not null}
   | aggregate address:=any(address), done:=or(f) by id | where not done | values {id, address} | sort id" \
@@ -76,7 +74,7 @@ jq -c 'select(.street != null) | {id, address: ((if .unit then "app. \(.unit), "
 "$S" -j -c "aggregate a:=collect(this) by id | where len(a) == 2
   | values {id, address:[unnest a | where src == 're' | values address][0]}" "$T/re2.jsonl" > "$T/re3.jsonl"
 if [ ! -s "$T/re3.jsonl" ]; then cp "$T/base.bsup" "$O"; exit 0; fi
-sh "$H/geo-geocode.sh" "$D" "$T/re3.jsonl" "$T/ai.bsup"
+geo_sub geo-geocode.sh "$D" "$T/re3.jsonl" "$T/ai.bsup"
 # the rows found keep the address written, and say what the model read
 "$S" -o "$T/o1.bsup" -c "values {id, orig:address}" "$T/todo.jsonl"
 "$S" -o "$T/o2.bsup" -c "values {id, row:this}" "$T/ai.bsup"

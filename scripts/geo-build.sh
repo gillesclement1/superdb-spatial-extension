@@ -16,14 +16,13 @@
 # (lib/geo-build-rec.spq) instead of the rounds: needs a SuperDB build with get() (#7816).  The g's whose rings are
 # degenerate (a segment with two predecessors) still go to the rounds, so that the output is the same.
 set -eu
-S=${SUPER:-super}
-P=${GEO_LIB:-$(cd "$(dirname "$0")/../lib" && pwd)}
-I="-I $P/geo.spq -I $P/geo-rel.spq -I $P/geo-build.spq"
+. "$(dirname "$0")/geo-lib.sh"
+geo_libs geo-build
 # the rounds need geo-build.spq alone: compiling the other files would be paid again at each round
 IB="-I $P/geo-build.spq"
 M=segments
 case $1 in -dissolve) M=dissolve; shift ;; -polygons) M=polygons; shift ;; esac
-T=${GEO_WORK:-$(mktemp -d)}; [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
+geo_work
 L=$T/lake
 "$S" db init -q "$L"
 for t in "sid geo_bseg" "sid geo_bnode" "key geo_bands" "fid geo_boxes" "hole geo_bholes" "lab geo_brings"; do

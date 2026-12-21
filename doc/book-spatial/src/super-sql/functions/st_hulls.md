@@ -5,7 +5,7 @@
 the convex hull, the smallest enclosing circle, the smallest rectangle of any orientation, the largest circle inside
 a polygon
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq` (in this order).  The examples run in the
+Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq`.  The examples run in the
 `lib/` directory.  All four are planar, in degrees, as PostGIS on `geometry` in EPSG:4326.
 
 | Name | Kind | Returns |

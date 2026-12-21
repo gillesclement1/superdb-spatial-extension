@@ -97,6 +97,9 @@ Building polygon rings and overlaying two layers cannot be done by one SuperSQL 
 operations is a sequence of queries over whole layers, run by a small POSIX shell driver on a throwaway SuperDB
 database: each step reads the tables the previous ones loaded, and the driver repeats a step until nothing
 changes.
+`scripts/geo-lib.sh`, read by every driver, holds what they share: the binary (`$SUPER`) and library (`$GEO_LIB`),
+the work directory (`$GEO_WORK`, else a temporary one), the `-I` options of a file and of the files it needs
+(`lib/DEPENDS`), and the step repeated until no row is left to do.
 
 | Driver | Operation |
 |---|---|
@@ -138,6 +141,9 @@ MDDIR=$PWD/../src go test -count=1 ./...
 ```
 
 ## Validation (`validation/`)
+
+`sh validation/run-all.sh` runs every check in about three minutes: `lib/DEPENDS` matches the code, the copies in the
+book match `lib/` and `scripts/`, every example of the book, then the checks below.
 
 `validate.sh` checks `scripts/geo-overlay.sh` against GEOS (SpatiaLite, through GDAL): for each operation, the
 total geodesic area, the validity of the result, the area of the symmetric difference with GEOS's result, and

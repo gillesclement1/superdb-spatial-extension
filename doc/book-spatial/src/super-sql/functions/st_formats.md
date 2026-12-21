@@ -4,7 +4,7 @@
 
 text input and output, geohash
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four, in this order).  The examples run in the
+Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four).  The examples run in the
 `lib/` directory.
 
 Numbers are written as the shortest decimal that reads back the same float64, in fixed notation, with 15

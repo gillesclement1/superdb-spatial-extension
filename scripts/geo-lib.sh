@@ -1,0 +1,56 @@
+# Shared by the scripts of scripts/: read with ". geo-lib.sh", never run.  It sets
+#   H  the directory of the scripts
+#   S  the SuperDB binary: $SUPER, else super on the PATH
+#   P  the library: $GEO_LIB, else ../lib next to the scripts
+# and gives
+#   geo_work               T, the work directory: $GEO_WORK, else a temporary one removed at the end
+#   geo_libs FILE...       I, the -I options of these files of the library and of the files they need (lib/DEPENDS)
+#   run ARGS...            super with the files of I
+#   geo_count FILTER FILE  the number of rows of FILE that pass FILTER
+#   geo_repeat NAME MAX FILTER FILE QUERY
+#                          QUERY on FILE, in place, while a row passes FILTER, at most MAX times (else an error)
+#   geo_sub [VAR=VALUE...] SCRIPT ARGS...
+#                          another script of scripts/, with the same binary and library, in a work directory of its own
+H=$(cd "$(dirname "$0")" && pwd)
+S=${SUPER:-super}
+P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
+geo_work() {
+  T=${GEO_WORK:-$(mktemp -d)}
+  [ -n "${GEO_WORK:-}" ] || trap 'rm -rf "$T"' EXIT
+  mkdir -p "$T"
+}
+geo_libs() {
+  _gl_set=" $* "
+  while :; do
+    _gl_new=$_gl_set
+    for _gl_f in $_gl_set; do
+      for _gl_d in $(awk -v f="$_gl_f.spq:" '$1 == f { for (i = 2; i <= NF; i++) print $i }' "$P/DEPENDS"); do
+        case $_gl_new in *" ${_gl_d%.spq} "*) ;; *) _gl_new="$_gl_new${_gl_d%.spq} " ;; esac
+      done
+    done
+    [ "$_gl_new" != "$_gl_set" ] || break
+    _gl_set=$_gl_new
+  done
+  I=
+  for _gl_f in $_gl_set; do I="$I -I $P/$_gl_f.spq"; done
+}
+# shellcheck disable=SC2086
+run() { "$S" $I "$@"; }
+geo_count() { run -f line -c "where $1 | count()" "$2"; }
+geo_repeat() {
+  _gr_i=0
+  while _gr_n=$(geo_count "$3" "$4") && [ -n "$_gr_n" ] && [ "$_gr_n" != 0 ]; do
+    [ "$_gr_i" -lt "$2" ] || { echo "$1: no end after $2 passes" >&2; exit 1; }
+    run -o "$4.next" -c "$5" "$4"
+    mv "$4.next" "$4"
+    _gr_i=$((_gr_i + 1))
+  done
+}
+geo_sub() {
+  _gs_e=
+  while :; do case $1 in *=*) _gs_e="$_gs_e $1"; shift ;; *) break ;; esac; done
+  _gs_s=$1; shift
+  _gs_k=$((${_gs_k:-0} + 1))
+  # shellcheck disable=SC2086
+  env $_gs_e SUPER="$S" GEO_LIB="$P" GEO_WORK="$T/${_gs_s%.sh}.$_gs_k" sh "$H/$_gs_s" "$@"
+}
