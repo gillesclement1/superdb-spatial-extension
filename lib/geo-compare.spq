@@ -1,0 +1,49 @@
+-- Measures that compare two geometries vertex by vertex, as PostGIS on geometry (planar, in degrees for EPSG:4326),
+-- after geo.spq, geo-rel.spq, st.spq and st-extra.spq.  O(n m) for n and m positions: meant for geometries of up to
+-- a few thousand positions each.
+
+-- the segments of a geometry, [x1, y1, x2, y2] (floats); a point is a segment of no length
+fn _cm_segs(cmg): (
+  cmg.type == "Point" or cmg.type == "MultiPoint"
+    ? [unnest _st_pts(cmg) | values [this[0]::float64, this[1]::float64, this[0]::float64, this[1]::float64]]
+    : [unnest _st_lines(cmg) | values {r:this} | unnest i:=_st_eidx(r) with r
+       | values [r[i][0]::float64, r[i][1]::float64, r[i + 1][0]::float64, r[i + 1][1]::float64]]
+)
+-- the positions of a geometry, [x, y] (floats), without repeats
+fn _cm_pts(cmp): ( [unnest _st_pts(cmp) | values [this[0]::float64, this[1]::float64] | sort this | uniq] )
+-- the squared distance from p to the segment s
+fn _cm_d2(cdp, cds): ( _cm_d2t(cdp, cds, _cm_t(cdp, cds)) )
+fn _cm_t(ctp, cts): (
+  _cm_t2((cts[2] - cts[0]) * (cts[2] - cts[0]) + (cts[3] - cts[1]) * (cts[3] - cts[1]),
+         (ctp[0] - cts[0]) * (cts[2] - cts[0]) + (ctp[1] - cts[1]) * (cts[3] - cts[1]))
+)
+fn _cm_t2(ctl, ctd): ( ctl == 0.0 ? 0.0 : greatest(0.0, least(1.0, ctd / ctl)) )
+fn _cm_d2t(cxp, cxs, cxt): (
+  (cxs[0] + cxt * (cxs[2] - cxs[0]) - cxp[0]) * (cxs[0] + cxt * (cxs[2] - cxs[0]) - cxp[0])
+  + (cxs[1] + cxt * (cxs[3] - cxs[1]) - cxp[1]) * (cxs[1] + cxt * (cxs[3] - cxs[1]) - cxp[1])
+)
+-- the largest distance from a position of a to the linework of b (its segments; inside a polygon counts as its rings)
+fn _cm_directed(cda, cdb): (
+  sqrt([unnest [{p:_cm_pts(cda), s:_cm_segs(cdb)}] | unnest q:=p with s
+        | values [unnest [{q, s}] | unnest e:=s with q | values _cm_d2(q, e) | aggregate m:=min(this)][0].m
+        | aggregate m:=max(this)][0].m)
+)
+
+-- PostGIS: ST_HausdorffDistance(a, b) (GEOS's discrete Hausdorff distance): the largest distance from a vertex of
+-- either geometry to the linework of the other.  Planar, in the units of the coordinates (degrees).
+fn st_hausdorffdistance(hda, hdb): (
+  st_isempty(hda) or st_isempty(hdb) ? null : greatest(_cm_directed(hda, hdb), _cm_directed(hdb, hda))
+)
+
+-- the farthest pair of positions, one of a and one of b: {a, b, d2}
+fn _cm_far(cfa, cfb): (
+  [unnest [{p:_cm_pts(cfa), q:_cm_pts(cfb)}] | unnest x:=p with q | unnest y:=q with x
+   | values {a:x, b:y, d2:(x[0] - y[0]) * (x[0] - y[0]) + (x[1] - y[1]) * (x[1] - y[1])}
+   | sort -r d2, a, b | head 1][0]
+)
+-- PostGIS: ST_MaxDistance(a, b): the largest distance between a position of a and one of b (the farthest points of
+-- two geometries are vertices).  Planar, in the units of the coordinates.
+fn st_maxdistance(mda, mdb): ( st_isempty(mda) or st_isempty(mdb) ? null : sqrt(_cm_far(mda, mdb).d2) )
+-- PostGIS: ST_LongestLine(a, b): the line between them, from a to b
+fn st_longestline(lla, llb): ( st_isempty(lla) or st_isempty(llb) ? null : _cm_ll(_cm_far(lla, llb)) )
+fn _cm_ll(cll): ( {type:"LineString", coordinates:[cll.a, cll.b]} )
