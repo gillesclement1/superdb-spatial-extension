@@ -120,6 +120,7 @@ PostGIS and in SuperDB, step by step.
 | `ST_Buffer` (round ends and joins, `quad_segs`) | [geo_buffer](super-sql/multi-step/geo_buffer.md) (multi-step) |
 | `ORDER BY geom <-> point LIMIT N` (KNN) | [geo_knn, geo_knn_others](super-sql/operators/geo_knn.md) |
 | `ST_ClusterDBSCAN`, `ST_ClusterWithin` | [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md) |
+| `ST_ClusterIntersecting`, `ST_ClusterIntersectingWin`, `ST_ClusterKMeans` | [geo_cluster_intersecting, geo-kmeans.sh](super-sql/operators/geo_cluster.md) |
 | `ST_VoronoiPolygons`, `ST_DelaunayTriangles` | [geo_voronoi, geo_delaunay](super-sql/operators/geo_voronoi.md) |
 | `ST_HexagonGrid` with a count by cell | [geo_hex_bin](super-sql/operators/geo_hex.md) |
 | `ST_PointOnSurface` | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md) |

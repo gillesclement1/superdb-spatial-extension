@@ -65,6 +65,7 @@
     - [Neighbours and Clusters](super-sql/interroger/voisins.md)
         - [geo_knn](super-sql/operators/geo_knn.md)
         - [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md)
+        - [geo_components, geo_cluster_intersecting, geo-kmeans.sh](super-sql/operators/geo_cluster.md)
     - [Reading Geometries](super-sql/interroger/lire.md)
         - [Accessors](super-sql/functions/st_accessors.md)
         - [Bounding Box](super-sql/functions/st_bbox.md)

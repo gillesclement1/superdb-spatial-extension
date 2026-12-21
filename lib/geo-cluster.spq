@@ -1,0 +1,100 @@
+-- Clusters beyond density (geo-knn.spq's DBSCAN): connected components of any graph, the clusters of intersecting
+-- polygons (ST_ClusterIntersecting), and k-means (ST_ClusterKMeans).  After geo.spq, geo-rel.spq and geo-knn.spq
+-- (its rounds of components).
+
+-- ---------------------------------------------------------------- connected components
+--
+-- geo_components: rows {pid, nb} (nb the pids linked to pid, either way round, possibly empty) -> {pid, cluster}:
+-- cluster is the smallest pid of the component.  geo-knn.spq's 10 rounds (messages, hooking, pointer jumping),
+-- then a check: a row whose number would still change is an error (« not converged »).
+op geo_components: (
+  fork
+    ( values {pid, n:null} )
+    ( unnest n:=coalesce(nb, []) with pid | fork ( values {pid, n} ) ( values {pid:n, n:pid} ) )
+  | aggregate nb:=collect(n) filter (n is not null) by pid
+  | values {pid, core:true, nb:coalesce(nb, []), label:pid, before:null}
+  | _db_tour | _db_tour | _db_tour | _db_tour | _db_tour
+  | _db_tour | _db_tour | _db_tour | _db_tour | _db_tour
+  | _db_passe
+  | values label != before ? error({message:"geo_components: not converged after 10 rounds", on:pid}) : {pid, cluster:label}
+)
+
+-- geo_cluster_intersecting L: the polygons of layer L (prepared by geo_prepare, its contacts with itself loaded into
+-- geo_contacts by geo_contacts L, L) -> {pid (the fid), cluster}: polygons that intersect, from one to the next,
+-- share a cluster, the smallest fid among them.  PostGIS: ST_ClusterIntersectingWin(geom) OVER () (3.4), or the
+-- groups of the aggregate ST_ClusterIntersecting.
+op geo_cluster_intersecting L: (
+  fork
+    ( from geo_boxes | where layer == L | values {pid:fid, nb:[]} )
+    ( from geo_boxes | where layer == L
+      | join (from geo_boxes | where layer == L) as {A, B}
+        on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
+      | where A.fid < B.fid
+      | values {a:A.fid, b:B.fid}
+      | geo_relate L, L
+      | where intersects
+      | values {pid:a, nb:[b]} )
+  | geo_components
+)
+
+-- ---------------------------------------------------------------- k-means
+--
+-- Planar, on {pid, x, y} (longitude and latitude, or projected metres: st_transform first for distances in metres,
+-- as PostGIS on geometry).  Seeds by farthest-first traversal: the first is the point farthest from the centroid,
+-- each next one the point farthest from the seeds already chosen (ties to the smaller pid); then Lloyd's algorithm:
+-- the centres are the means of their points, each point joins its nearest centre (ties to the smaller cluster).
+-- A cluster left empty disappears.  The driver, geo-kmeans.sh, chains:
+--   geo_kmeans_start K        {pid, x, y} -> {pid, x, y, d, s, kk, k}: d the squared distance to the nearest seed
+--                             (to the centroid before the first), s the seed number or null, kk the seeds chosen,
+--                             k = min(K, number of points)
+--   geo_kmeans_seeds          8 more seeds (none once kk == k)
+--   geo_kmeans_assign         {pid, x, y, c, moved}: each point to its nearest seed
+--   geo_kmeans_rounds         10 rounds of Lloyd's algorithm; moved: whether the point changed in the last one
+fn _km_near(knx, kny, kcs): (
+  [unnest [{x:knx, y:kny, cs:kcs}] | unnest e:=cs with x, y
+   | values {c:e.c, d:(e.x - x) * (e.x - x) + (e.y - y) * (e.y - y)} | sort d, c | head 1][0].c
+)
+op geo_kmeans_start K: (
+  values {pid, x:x::float64, y:y::float64}
+  | fork
+    ( aggregate mx:=avg(x), my:=avg(y), n:=count() | values {j:0, mx, my, n} )
+    ( values {j:0, p:this} )
+  | join as {M, P} on M.j = P.j
+  | values {pid:P.p.pid, x:P.p.x, y:P.p.y, d:(P.p.x - M.mx) * (P.p.x - M.mx) + (P.p.y - M.my) * (P.p.y - M.my),
+            s:null, kk:0,
+            k:K > 1024 or K < 1 ? error({message:"geo_kmeans: K from 1 to 1024", on:K}) : least(K, M.n)}
+)
+-- one more seed: the point farthest from the seeds (from the centroid for the first)
+op _km_seed: (
+  fork
+    ( values {j:0, p:this} )
+    ( where s is null and kk < k | sort -r d, pid | head 1 | values {j:0, b:{pid, x, y}} )
+  | left join as {P, B} on P.j = B.j
+  | values is_error(B) or B is null ? P.p : _km_seeded(P.p, B.b)
+)
+fn _km_seeded(ksp, ksb): (
+  {pid:ksp.pid, x:ksp.x, y:ksp.y,
+   d:ksp.kk == 0 ? _km_d2(ksp, ksb) : least(ksp.d, _km_d2(ksp, ksb)),
+   s:ksp.pid == ksb.pid ? ksp.kk : ksp.s, kk:ksp.kk + 1, k:ksp.k}
+)
+fn _km_d2(kda, kdb): ( (kda.x - kdb.x) * (kda.x - kdb.x) + (kda.y - kdb.y) * (kda.y - kdb.y) )
+op geo_kmeans_seeds: ( _km_seed | _km_seed | _km_seed | _km_seed | _km_seed | _km_seed | _km_seed | _km_seed )
+op geo_kmeans_assign: (
+  fork
+    ( where s is not null | aggregate cs:=collect({c:s, x, y}) | values {j:0, cs} )
+    ( values {j:0, p:this} )
+  | join as {C, P} on C.j = P.j
+  | values {pid:P.p.pid, x:P.p.x, y:P.p.y, c:_km_near(P.p.x, P.p.y, C.cs), moved:true}
+)
+op _km_round: (
+  fork
+    ( aggregate x:=avg(x), y:=avg(y) by c | aggregate cs:=collect({c, x, y}) | values {k:0, cs} )
+    ( values {k:0, p:this} )
+  | join as {C, P} on C.k = P.k
+  | values {pid:P.p.pid, x:P.p.x, y:P.p.y, c:_km_near(P.p.x, P.p.y, C.cs), was:P.p.c}
+  | values {pid, x, y, c, moved:c != was}
+)
+op geo_kmeans_rounds: (
+  _km_round | _km_round | _km_round | _km_round | _km_round
+  | _km_round | _km_round | _km_round | _km_round | _km_round
+)
