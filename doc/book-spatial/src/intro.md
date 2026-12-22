@@ -1,41 +1,61 @@
 # Introduction
 
-The SuperDB spatial extension adds geometry to
-[SuperSQL](https://superdb.org/super-sql/intro.html): areas and distances on
-the WGS 84 ellipsoid, point in polygon, relations between polygon layers
-(the DE-9IM matrix), areas of intersection, validity, simplification, and
-more than a hundred scalar functions named after their
-[PostGIS](https://postgis.net/docs/reference.html) counterparts
-(`st_area`, `st_contains`, `st_distance`, …).
-
-It is written entirely in SuperSQL, as a library of
-[functions](https://superdb.org/super-sql/declarations/functions.html) and
-[operators](https://superdb.org/super-sql/declarations/operators.html)
-that a query includes with `super -I`.  It needs no native code, no
-external geometry library and nothing to compile; it does need a recent
-SuperDB build (see [Installation](getting-started/install.md)).
+The SuperDB spatial extension lets [SuperSQL](https://superdb.org/super-sql/intro.html)
+answer spatial questions: which region holds each point, which polygons of two
+layers meet and how, how much of a municipality lies in a flood zone, how far a
+school is from the nearest park.  It measures areas and distances on the WGS 84
+ellipsoid, locates points in polygons, relates polygon layers (the DE-9IM
+matrix), computes areas of intersection, checks validity and simplifies
+boundaries.  More than a hundred scalar functions carry the names of their
+[PostGIS](https://postgis.net/docs/reference.html) counterparts (`st_area`,
+`st_contains`, `st_distance`, …).
 
 This book documents the extension only.  For SuperDB itself, the `super`
 command, SuperSQL and its data formats, see the
 [SuperDB documentation](https://superdb.org/).
 
-Three ideas run through the extension:
-* **a geometry is a value, not a special column type.**  It is a GeoJSON
-  geometry read as an ordinary SuperDB record, whose type can be written
-  down, checked and queried like any other
-  (see [Spatial Data in the Algebraic Data Model](adm.md));
-* **work across whole layers is done by operators on streams of rows**,
-  with joins on grid keys, so the vector engine handles every polygon in
-  bulk.  Scalar functions are kept for what a scalar does cheaply: one
-  geometry, or a point against a geometry;
-* **tests are exact on a grid.**  Coordinates are rounded to a grid of
-  1e-7 degree (about 1 cm) and every orientation test runs on integers: on
-  that grid, a point that lies on a boundary is always reported on the
-  boundary.  Two positions closer than the grid step can become one.
+## How It Differs
 
-How it compares with PostGIS, function by function, is in
-[Differences with PostGIS](postgis.md).  To try it, start with
-[Getting Started](getting-started/intro.md).
+A spatial database usually adds a geometry column type, a library of native
+functions for it and a special index.  The extension adds none of these.  Three
+principles replace them, and the rest of the book follows them:
+* **Geometry as data.**  A geometry is a GeoJSON value read as an ordinary
+  SuperDB record.  Its type can be written down, checked and queried like any
+  other (see [Spatial Data in the Algebraic Data Model](adm.md)).
+* **Spatial processing as queries.**  Preparing a layer, joining two layers and
+  building new polygons are SuperSQL pipelines.  Work across whole layers is
+  done by operators on streams of rows, so the vector engine handles every
+  polygon in bulk; scalar functions are kept for one geometry at a time.
+* **Spatial indexes as tables.**  A prepared layer is a set of ordinary tables
+  of integer keys, and the spatial predicates are joins on equal keys (see
+  [Joining on a Spatial Predicate](joins.md)).
+
+One property follows from computing on integers: **tests are exact on a grid.**
+Coordinates are rounded to a grid of 1e-7 degree (about 1 cm) and every
+orientation test runs on integers.  On that grid, a point that lies on a
+boundary is always reported on the boundary.  Two positions closer than the
+grid step can become one.
+
+## How It Works
+
+The extension is a library of SuperSQL
+[functions](https://superdb.org/super-sql/declarations/functions.html) and
+[operators](https://superdb.org/super-sql/declarations/operators.html),
+written entirely in SuperSQL, that a query includes with `super -I`.  It needs
+no native code, no external geometry library and nothing to compile; it does
+need a recent SuperDB build (see [Installation](getting-started/install.md)).
+The area of a square of 0.1 degree, in square metres:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+```
+```mdtest-output
+84786180.
+```
+
+To try it, start with [Getting Started](getting-started/intro.md).  How it
+compares with PostGIS, function by function, is in
+[Differences with PostGIS](postgis.md).
 
 >[!NOTE]
 > The extension is a working prototype.  It is not part of SuperDB, and its
