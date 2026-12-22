@@ -93,7 +93,10 @@ Decisions:
   against a geometry (linear in its edges).  Polygon × polygon relations,
   validity, intersections and simplification stay
   [operators](super-sql/operators/intro.md) on tables; the scalar predicates
-  give an error that points to them.
+  give an error that points to them;
+- **text output in two dimensions**: `st_astext` and `st_asgeojson` drop a
+  third coordinate without warning, where PostGIS keeps it
+  ([output as text](super-sql/functions/st_output.md)).
 
 A scalar predicate works in a native join:
 

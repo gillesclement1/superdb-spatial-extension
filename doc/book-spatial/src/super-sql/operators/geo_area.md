@@ -21,7 +21,7 @@ Library: `geo.spq`.  PostGIS equivalent: `ST_Area(geog geography)`.
 The `geo_area` operator computes the area of each polygon on the WGS 84
 ellipsoid, in square metres.  Its input is a stream of rows with a key `pid`
 and a GeoJSON `geometry` (`Polygon` or `MultiPolygon`).  It outputs one row
-`{pid, a}` per input row.
+`{pid, a}` per `pid`: rows that share a `pid` give one row, the sum of their areas.
 
 As in PostGIS, the area is that of the surface enclosed by the outer rings,
 less that of the holes, measured on the ellipsoid rather than in the plane of

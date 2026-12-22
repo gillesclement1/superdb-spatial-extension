@@ -25,7 +25,7 @@ st_astext(g geometry) -> string
 
 PostGIS: `ST_AsText(geom)`.
 
-The Well-Known Text of the geometry, in the compact form of PostGIS: no space after commas, `MULTIPOINT((x y),(x y))`, `POINT EMPTY` for an empty geometry, `GEOMETRYCOLLECTION(...)` for a collection (not nested).  Each number is written as the shortest decimal that reads back as the same `float64`.
+The Well-Known Text of the geometry, in the compact form of PostGIS: no space after commas, `MULTIPOINT((x y),(x y))`, the type followed by `EMPTY` for an empty geometry (`POINT EMPTY`, `POLYGON EMPTY`, …), `GEOMETRYCOLLECTION(...)` for a collection (not nested).  Each number is written as the shortest decimal that reads back as the same `float64`.  A third coordinate is dropped, where PostGIS writes `POINT Z (…)`.
 
 Difference from PostGIS: PostGIS writes at most 15 significant digits; the two are identical for coordinates of 7 decimals.  Read back by another WKT reader, the text gives exactly the source geometries.
 
@@ -46,7 +46,7 @@ st_asgeojson(g geometry) -> string
 
 PostGIS: `ST_AsGeoJSON(geom)`.
 
-The GeoJSON text of the geometry, without spaces, numbers rounded to at most 9 decimals (the default of PostGIS); a GeometryCollection as `{"type":"GeometryCollection","geometries":[…]}`.
+The GeoJSON text of the geometry, without spaces, numbers rounded to at most 9 decimals (the default of PostGIS); a third coordinate is dropped, where PostGIS keeps it; a GeometryCollection as `{"type":"GeometryCollection","geometries":[…]}`.
 
 Example:
 

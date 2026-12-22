@@ -9,7 +9,10 @@ Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples r
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
 Use them to test one point against a polygon or another point: is this address in this municipality?  They take
-a Point and a Point, or a Point and a Polygon or MultiPolygon; any other pair gives an error.
+a Point and a Point, or a Point and a Polygon or MultiPolygon.  An empty Polygon or MultiPolygon gives null against a
+point (`st_intersects`, `st_disjoint`, `st_contains` and `st_covers` of the polygon, `st_within` and `st_coveredby` of
+the point); `st_contains` and `st_covers` of a point by a polygon are false, empty or not.  Any other pair gives an
+error: a line, a MultiPoint, a GeometryCollection, two polygons, an empty Point or a null value.
 
 The predicates are exact on rounded coordinates: coordinates are rounded to 1e-7 degree (about 1 cm) and the
 point-in-polygon test (crossing number over every ring) runs on integers in `int64`.  A point on the boundary is

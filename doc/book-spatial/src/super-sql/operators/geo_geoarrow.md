@@ -43,8 +43,8 @@ ogr2ogr -f Parquet -t_srs EPSG:4326 -nlt MULTIPOLYGON -lco GEOMETRY_ENCODING=GEO
 super -I geoarrow.spq -o regions.bsup -c "geo_geoarrow_rows 'MultiPolygon', 7, false" regions.parquet
 ```
 
-The coordinates are those of GeoJSONSeq, except where GDAL's text formatting rounds badly (by 1e-7 to 1e-6
-degree): the Parquet path rounds the exact value correctly.
+With `digits` 7, the coordinates are those of GeoJSONSeq: with GDAL 3.13, 8,000 positions reprojected from EPSG:32198
+were all equal to the Parquet values rounded to 7 decimals.
 
 In the other direction, from SuperDB to GDAL, write GeoJSONSeq (`super -j`): the Parquet files SuperDB writes have
 no `geo` metadata, so GDAL does not see their geometry.
