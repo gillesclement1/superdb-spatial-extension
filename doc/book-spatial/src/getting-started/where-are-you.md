@@ -49,9 +49,11 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.2, 46
 {name:"Old Town",inside:false}
 {name:"Harbour",inside:false}
 ```
-The test is exact: coordinates are compared on a grid of 1e-7 degree with
-integers, so a point on a boundary is found on the boundary every time,
-whatever the floating-point rounding of its decimal coordinates.
+The test is exact on a grid: coordinates are rounded to 1e-7 degree (about
+1 cm) and compared as integers, so a point on a boundary is found on the
+boundary every time, whatever the floating-point rounding of its decimal
+coordinates.  A point within about half a grid step of a boundary can be
+reported on it.
 
 ## How Far?
 

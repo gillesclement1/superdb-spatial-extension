@@ -9,9 +9,10 @@ Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four). 
 
 `st_transform` converts the positions of a geometry between longitude/latitude and the projected systems used in
 Québec, or the zones of the Universal Transverse Mercator (UTM), in SuperSQL only (no PROJ); no other projection.  For
-the systems of Québec,  It is exact to a few nanometres against PROJ on 15 000 points across Québec
-(south, Gaspésie, Îles-de-la-Madeleine, Nunavik): the transverse Mercator uses Krüger's series to the sixth order
-(Karney 2011), the Lambert conic and the Mercator their closed forms.
+the systems of Québec, it agrees with PROJ within a few nanometres on 15 000 points across Québec (south, Gaspésie,
+Îles-de-la-Madeleine, Nunavik): the transverse Mercator uses Krüger's series to the sixth order (Karney 2011), the
+Lambert conic and the Mercator their closed forms.  This is the numerical precision of the computation, not the
+accuracy of the positions, which depends on the datum (below).
 
 | EPSG | System | Projection |
 |---|---|---|
@@ -31,8 +32,10 @@ outside it (accuracy drops far from the central meridian).
 
 Datum: none is shifted.  NAD83 and NAD83(CSRS) positions are taken as WGS 84 positions, as everywhere in this
 library; the projections themselves use the GRS 80 ellipsoid, as PROJ does.  From EPSG:4326, PROJ applies a datum
-shift of up to 4.9 m to EPSG:32198 and 1.2 m to the MTM zones of NAD83(CSRS): `st_transform` gives PROJ's result
-from EPSG:4269 or 4617.
+shift; compared with PROJ on the points tested across Québec, the difference is about 1.5 m at most (0.05 to 0.54 m
+to Québec Lambert, about 1 m to the MTM zones of NAD83(CSRS), depending on the transformation PROJ selects).
+`st_transform` gives PROJ's result from EPSG:4269 or 4617.  For work at the metre level, transform the datum with
+another tool first.
 
 A value carries no SRID: both codes are arguments.  The other `st_` functions expect longitude and latitude: bring a
 projected geometry back with `st_transform(g, code, 4326)` first.

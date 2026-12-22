@@ -46,7 +46,7 @@ st_asgeojson(g geometry) -> string
 
 PostGIS: `ST_AsGeoJSON(geom)`.
 
-The GeoJSON text of the geometry, without spaces, numbers rounded to at most 9 decimals (the default of PostGIS).
+The GeoJSON text of the geometry, without spaces, numbers rounded to at most 9 decimals (the default of PostGIS); a GeometryCollection as `{"type":"GeometryCollection","geometries":[…]}`.
 
 Example:
 

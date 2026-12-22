@@ -13,11 +13,8 @@ Otherwise,
 
 The extension does not change how `super` works: everything in the
 [SuperDB documentation](https://superdb.org/getting-started/intro.html)
-applies.  Scalar functions run anywhere, on files or standard input.
-Operators that work across whole layers read tables prepared in a
-[SuperDB database](https://superdb.org/database/intro.html), created with
-`super db`.
-
->[!NOTE]
-> A playground that runs the examples in the browser, like SuperDB's, will
-> come with a WebAssembly build that includes the library.
+applies.  Scalar functions, and operators that handle one row at a time,
+run anywhere, on files or standard input.  Operators that relate two
+layers (which region holds each point, which polygons touch) read tables
+prepared in a [SuperDB database](https://superdb.org/database/intro.html),
+created with `super db`.

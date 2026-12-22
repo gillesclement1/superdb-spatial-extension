@@ -24,7 +24,7 @@ st_force2d(g geometry) -> geometry
 
 PostGIS: `ST_Force2D(geom)`.
 
-Drops any third value (altitude) of every position.
+Drops any third value (altitude) of every position; a GeometryCollection member by member.
 
 Example:
 
@@ -43,7 +43,7 @@ st_flipcoordinates(g geometry) -> geometry
 
 PostGIS: `ST_FlipCoordinates(geom)`.
 
-Swaps x and y in every position (latitude, longitude to longitude, latitude).
+Swaps x and y in every position (latitude, longitude to longitude, latitude); a GeometryCollection member by member.
 
 Example:
 
@@ -62,7 +62,7 @@ st_reverse(g geometry) -> geometry
 
 PostGIS: `ST_Reverse(geom)`.
 
-Reverses the order of the positions of each line or ring; points are returned as is.
+Reverses the order of the positions of each line or ring; points are returned as is; a GeometryCollection member by member.
 
 Example:
 

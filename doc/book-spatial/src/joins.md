@@ -116,15 +116,13 @@ super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 ```
 
 (`st_intersects` keeps point 2, on the boundary of both squares.)  The
-result is right, but in the current SuperDB the
+result is right, but SuperDB's
 [`and`](https://superdb.org/super-sql/expressions/logic.html) does **not**
 short-circuit: SuperDB evaluates an expression on a whole vector of rows at
 once, and the vector `and` evaluates both of its sides on every row.  The
 exact test therefore still runs on every pair, those rejected by the boxes
-included.  A change has been proposed to the SuperDB team so that `and`
-evaluates its right side only where its left side is not already false;
-with it, this form does the same work as the next one (see
-[Which Form to Use](#which-form-to-use)).
+included.  (A short-circuit `and` has been proposed to the SuperDB team; it
+is not available: see [Future Directions](intro.md#future-directions).)
 
 **Today: a conditional.**  A
 [conditional](https://superdb.org/super-sql/expressions/conditional.html)
@@ -213,13 +211,19 @@ geometry never travels with the attributes.
 
 The forms differ in how much work they do, not in their result.  The
 scalar predicate in `ON`, with or without the boxes, is a nested loop: its
-work grows with the product of the two inputs, which suits a few hundred
-points and a few polygons.  The box test spares most exact tests, but only
-when it is written as a conditional (or with the proposed short-circuit
-`and`), and it is still made for every pair.  `st_contains` itself is
-written in SuperSQL and reads all the edges of its polygon at every call.
-Prepare and locate grows with the size of the inputs, not with their
-product: for layers, prepare and locate.
+work grows as points × polygons, and each exact test reads all the edges of
+its polygon (`st_contains` is written in SuperSQL).  That suits a few
+hundred points and a few polygons.  The box test spares most exact tests,
+but only when it is written as a conditional, and it is still made for
+every pair.
+
+Prepare and locate does work in proportion to the points, to the candidate
+polygons of each point (those whose box holds it) and to the edges of each
+candidate in the point's band.  For ordinary layers, whose boxes overlap
+little and whose boundaries are not extremely detailed, that is close to
+linear in the size of the inputs; it grows when many boxes overlap (nested
+or long, thin polygons) or when boundaries carry very many edges.  For
+layers, prepare and locate.
 
 ## Polygons Against Polygons
 

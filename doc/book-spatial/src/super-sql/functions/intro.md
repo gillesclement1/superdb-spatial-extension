@@ -7,10 +7,13 @@ function handles one value at a time, so it fits anywhere an expression
 does: `values`, `where`, `SELECT`, a join condition.  Work across whole
 layers is better done with the [operators](../operators/intro.md).
 
-The `st_*` functions need `geo.spq`, `geo-rel.spq` and `st.spq`, included in
-this order; those of `st-extra.spq` need it after these three.  Measures are
-in metres on the WGS 84 ellipsoid; predicates are exact on the 1e-7 degree
-grid.
+The `st_*` functions of `st.spq` need `geo.spq`, `geo-rel.spq` and
+`st.spq`; those of `st-extra.spq` need it too; a few others are in
+`geo-formats.spq`, `geo-hull.spq`, `geo-lines.spq` and `geo-compare.spq`
+(each page names its files, and `lib/DEPENDS` what each file needs).  The
+order of the `-I` options does not matter.  Areas are in square metres,
+lengths and distances in metres, on the WGS 84 ellipsoid; predicates are
+exact on coordinates rounded to 1e-7 degree.
 
 ## st_* Functions
 
@@ -28,7 +31,7 @@ In `st.spq`:
 | [Predicates](st_predicates.md) | `st_intersects`, `st_disjoint`, `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_containsproperly`, `st_relatematch` |
 | [Output as Text](st_output.md) | `st_astext`, `st_asgeojson`, `st_asgeojson_digits` |
 
-In `st-extra.spq` (after `st.spq`):
+In `st-extra.spq` (with `st.spq`):
 
 | Category | Functions |
 |---|---|

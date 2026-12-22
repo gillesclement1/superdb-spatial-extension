@@ -36,7 +36,7 @@ st_x(p Point) -> float64
 
 PostGIS: `ST_X(point)`.
 
-The longitude of a point.
+The longitude of a point; an error for any other geometry or an empty point.
 
 Example:
 
@@ -55,7 +55,7 @@ st_y(p Point) -> float64
 
 PostGIS: `ST_Y(point)`.
 
-The latitude of a point.
+The latitude of a point; an error for any other geometry or an empty point.
 
 Example:
 
@@ -112,7 +112,7 @@ st_isempty(g geometry) -> bool
 
 PostGIS: `ST_IsEmpty(geom)`.
 
-True when the geometry has no position.
+True when the geometry has no position; for a GeometryCollection, when none of its members has one.
 
 Example:
 
@@ -131,7 +131,7 @@ st_npoints(g geometry) -> int64
 
 PostGIS: `ST_NPoints(geom)`.
 
-The number of positions, the closing position of each ring included.
+The number of positions, the closing position of each ring included; for a GeometryCollection, of all its members.
 
 Example:
 
@@ -150,7 +150,7 @@ st_numgeometries(g geometry) -> int64
 
 PostGIS: `ST_NumGeometries(geom)`.
 
-The number of parts of a collection; 1 for a single geometry.
+The number of parts of a Multi geometry, or of members of a GeometryCollection; 1 for a single geometry.
 
 Example:
 
@@ -169,7 +169,7 @@ st_geometryn(g geometry, n int) -> geometry
 
 PostGIS: `ST_GeometryN(geom, n)`.
 
-Part `n` of a collection; a single geometry is its own part 1.
+Part `n` of a Multi geometry, or member `n` of a GeometryCollection; a single geometry is its own part 1.
 
 Example:
 
@@ -302,7 +302,7 @@ st_isclosed(g geometry) -> bool
 
 PostGIS: `ST_IsClosed(geom)`.
 
-True when every line or ring ends where it starts; true for points.
+True when every line or ring ends where it starts; true for points; for a GeometryCollection, when all its members are closed.
 
 Example:
 

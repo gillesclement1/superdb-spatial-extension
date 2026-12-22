@@ -19,7 +19,7 @@ Library: `geo.spq`.  PostGIS equivalents: `ST_Multi(geom)`, `Box2D(geom)` / `ST_
 a `MultiPolygon` as it is and null as null; anything else is an error.  One geometry type per table avoids mixed
 types (`Polygon | MultiPolygon`) in the operators.
 
-<a id="geo_bbox"></a>`geo_bbox` is the bounding box of a polygon or multipolygon, as a record (null for null).
+<a id="geo_bbox"></a>`geo_bbox` is the bounding box of a polygon or multipolygon, as a record (null for null; an error for another type or an empty polygon).
 Put its fields next to the geometry (`{...this, ...geo_bbox(geometry)}`) and a test on boxes becomes four
 comparisons, which a `join` can use before an exact test.
 

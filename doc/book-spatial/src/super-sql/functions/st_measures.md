@@ -34,7 +34,7 @@ st_area(g geometry) -> float64
 
 PostGIS: `ST_Area(geog)`.
 
-The area of a polygon or multipolygon in m², holes subtracted; 0 for points and lines.  The winding of the rings does not matter.
+The area of a polygon or multipolygon in m², holes subtracted; 0 for points, lines and empty geometries; for a GeometryCollection, the sum over its members.  The winding of the rings does not matter.
 
 Example:
 
@@ -53,7 +53,7 @@ st_length(g geometry) -> float64
 
 PostGIS: `ST_Length(geog)`.
 
-The geodesic length of a line or multiline in metres; 0 for points and polygons (as PostGIS on `geography`).
+The geodesic length of a line or multiline in metres; 0 for points and polygons (as PostGIS on `geography`); for a GeometryCollection, the sum over its members.
 
 Example:
 
@@ -72,7 +72,7 @@ st_perimeter(g geometry) -> float64
 
 PostGIS: `ST_Perimeter(geog)`.
 
-The length of the rings of a polygon or multipolygon in metres, holes included; 0 for other types.
+The length of the rings of a polygon or multipolygon in metres, holes included; 0 for points and lines; for a GeometryCollection, the sum over its members.
 
 Example:
 
@@ -91,7 +91,7 @@ st_distance(a geometry, b geometry) -> float64
 
 PostGIS: `ST_Distance(geog, geog)`.
 
-The distance in metres between a point and another point (geodesic), a line, or a polygon (0 inside).  For a line or a polygon, the edges that can hold the nearest point are found on the sphere (with bounds that cover the ellipsoid), then the nearest point of each is found on the ellipsoid: from the foot of the perpendicular on the sphere, a correction in the frame of the geodesic to the point and one secant step, then the geodesic to it is measured.  On 5 000 points up to 2 100 km from the municipal polygons of Québec, the distance is within 0.01 mm of a brute-force minimum of the geodesic (PROJ `geod`) along the edges.  Two lines or two polygons give an error.
+The distance in metres between a point and another point (geodesic), a line, or a polygon (0 inside).  For a line or a polygon, the edges that can hold the nearest point are found on the sphere (with bounds that cover the ellipsoid), then the nearest point of each is found on the ellipsoid: from the foot of the perpendicular on the sphere, a correction in the frame of the geodesic to the point and one secant step, then the geodesic to it is measured.  On 5 000 points up to 2 100 km from the municipal polygons of Québec, the distance is within 0.01 mm of a brute-force minimum of the geodesic (PROJ `geod`) along the edges.  Two lines or two polygons give an error, and so do a GeometryCollection and an empty geometry.
 
 Cost: a few geodesics (Vincenty) for each edge that may be the nearest: one or two edges near the geometry, dozens for a point hundreds of kilometres away that faces a long boundary.
 

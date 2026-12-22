@@ -1,4 +1,4 @@
-# geo_geoarrow
+# geo_geoarrow_rows
 
 *Operator*
 

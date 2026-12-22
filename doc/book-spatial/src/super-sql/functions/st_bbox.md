@@ -8,7 +8,7 @@ Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples r
 `lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
-The bounding box is the smallest rectangle, in longitude and latitude, that holds every position.
+The bounding box is the smallest rectangle, in longitude and latitude, that holds every position (of every member, for a GeometryCollection).  An empty geometry has no bounding box: these functions give the error `"st: empty geometry"`.
 
 | Function | Returns |
 |---|---|

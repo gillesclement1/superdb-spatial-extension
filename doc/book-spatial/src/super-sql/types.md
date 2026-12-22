@@ -26,7 +26,18 @@ A position is `[longitude, latitude]` in degrees, WGS 84.  A third value
 [st_force2d](functions/st_editors.md) removes it.  A polygon is an array of
 rings, the outer ring first, then its holes; each ring is closed (its last
 position repeats the first).  The winding of the rings does not matter on
-input.  `GeometryCollection` is not supported.
+input.
+
+A `GeometryCollection`, `{type:"GeometryCollection",geometries:[…]}`, is
+supported by a few functions only; its members must be simple geometries
+(not collections):
+
+| Functions | With a GeometryCollection |
+|---|---|
+| WKT, EWKT, WKB, KML, GML, SVG, FlatGeobuf input and output; `st_astext`, `st_asgeojson`, `st_geometrytype` | read and written |
+| `st_area`, `st_length`, `st_perimeter` | the sum over the members |
+| `st_numgeometries`, `st_geometryn`, `st_npoints`, `st_isempty`, bounding box (`st_xmin`, …, `st_envelope`, `st_expand`), `st_geohash`, `st_force2d`, `st_flipcoordinates` | over the members |
+| every other function and operator (predicates, `st_distance`, `st_centroid`, `st_transform`, …) | an error: split the collection into its members first |
 
 Since some kinds share a record type (MultiPoint and LineString,
 MultiLineString and Polygon), the extension tells them apart by the
@@ -73,12 +84,17 @@ A function that cannot handle its input returns an
 [error value](https://superdb.org/super-sql/types/error.html) whose `on`
 field holds the input, for instance
 `error({message:"st: unsupported geometry type",on:{type:"Circle",…}})`.
+A null geometry gives `"st: null geometry"`.  An empty geometry has an
+area and a length of 0, as in PostGIS; where a function has no value to
+give (the bounding box, the distance, the geohash), it gives
+`"st: empty geometry"`.
 
-## Toward Named Types
+## Named Types
 
-Today the kind of a geometry is the string in its `type` field.  In the
-ADM, the natural representation is a sum of named types, one per kind
-(`type Polygon = {…}`), assigned when a layer is read: the kind is then
-part of the value's type, and SuperSQL can dispatch on it with type
-assertions instead of comparing strings.  This is the planned next step of
-the extension; it will not change the GeoJSON that goes in and out.
+The kind of a geometry is the string in its `type` field.  In the ADM, a
+sum of named types, one per kind (`type Polygon = {…}`), would make the
+kind part of the value's type, so that SuperSQL could dispatch on it
+instead of comparing strings (see
+[The Tag and the Type](../adm.md#the-tag-and-the-type)).  The extension
+does not use named types; this is one of its
+[possible directions](../intro.md#future-directions).

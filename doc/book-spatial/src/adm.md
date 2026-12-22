@@ -309,8 +309,8 @@ chapter's terms, the Rust `enum` of geometries, with one variant per kind
 ([Unions](https://superdb.org/super-sql/types/union.html),
 [union dispatch](https://superdb.org/super-sql/types/union.html#union-dispatch),
 [sum_type](https://superdb.org/super-sql/functions/types/sum_type.html)).
-Moving the extension from the `type` tag to named types is the next step
-of its design (see [Types](super-sql/types.md)).
+The extension does not use named types today: it reads the `type` tag
+(see [Future Directions](intro.md#future-directions)).
 
 ## Exact Coordinates
 
@@ -319,10 +319,13 @@ requires: there is no SRID (`st_transform` converts to and from projected
 systems, for input and output).  They are ordinary
 [float64 numbers](https://superdb.org/super-sql/types/numbers.html).  For
 every test of position (which side of an edge a point lies on, whether two
-edges cross), the extension rounds them to a grid of 1e-7 degree, about
-1 cm, and computes with `int64` integers.  The tests are then exact: a
-point on a boundary is on the boundary, where binary floating point may put
-it on either side.  Measures (areas, lengths, distances) are computed in
+edges cross), the extension rounds them to a grid of 1e-7 degree (1.1 cm
+north–south, less east–west away from the equator: 0.76 cm at 46.8° N)
+and computes with `int64` integers.  The tests are then exact on the
+rounded coordinates: a point on a boundary is on the boundary, where
+binary floating point may put it on either side.  The rounding itself
+moves a position by up to half a step: a point 3 mm inside a boundary can be
+reported on it.  Measures (areas, lengths, distances) are computed in
 `float64` on the WGS 84 ellipsoid.
 
 ## Further Reading in the SuperDB Book

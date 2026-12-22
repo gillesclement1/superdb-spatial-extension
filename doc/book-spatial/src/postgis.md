@@ -11,8 +11,9 @@ SuperDB's vector engine.
 **Geometries are values, not a geometry type.**  A geometry is a GeoJSON
 geometry read as a SuperDB record, for instance
 `{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}`.
-Coordinates are longitude and latitude in degrees (WGS 84; NAD83 is close
-enough at the scale of a town).  There is no SRID: `st_setsrid` does
+Coordinates are longitude and latitude in degrees (WGS 84; NAD83 positions
+are read as WGS 84 ones, a difference of about 1.5 m at most in Québec, see
+[st_transform](super-sql/functions/st_transform.md)).  There is no SRID: `st_setsrid` does
 nothing and `st_srid` returns 4326.  [`st_transform`](super-sql/functions/st_transform.md)
 converts positions to and from the projections used in Québec, but every
 other function expects longitude and latitude.
@@ -36,16 +37,24 @@ done once per layer (see
 [Prepared Tables as a Spatial Index](#prepared-tables-as-a-spatial-index)).
 Later queries read these tables.
 
-**Predicates are exact.**  Coordinates are rounded to a grid of 1e-7 degree
-(about 1 cm), as integers.  Every orientation test is then computed exactly
-in `int64`, so a point that lies on a boundary is reported as such.
+**Predicates are exact on a grid.**  Coordinates are rounded to a grid of
+1e-7 degree (about 1 cm), as integers.  Every orientation test is then
+computed exactly in `int64`, so a point that lies on a boundary of the
+rounded geometry is reported as such; two positions closer than the grid
+step can become one.
 PostGIS computes in binary floating point.  Its results can differ when a
 vertex sits exactly on an edge in decimal but not in binary.
 
 **Measurements are geodesic.**  Areas, lengths and distances are computed
 on the WGS 84 ellipsoid, like PostGIS's `geography` type, not in the plane
-of the coordinates, and always in metres.  Predicates are planar in
-longitude and latitude, like PostGIS on `geometry` with SRID 4326.
+of the coordinates: areas in square metres, lengths and distances in
+metres.  One difference: `st_distance` to a line or a polygon takes each
+edge as a straight segment in longitude and latitude, where `geography`
+takes a geodesic (see [st_distance](super-sql/functions/st_measures.md#st_distance)).
+Predicates are planar in longitude and latitude, like PostGIS on
+`geometry` with SRID 4326, and so are the functions that work in the plane
+of the coordinates (bounding box, `st_expand`, affine transformations,
+`st_snaptogrid`): they take and return degrees.  Angles are in radians.
 
 ## Prepared Tables as a Spatial Index
 
@@ -77,9 +86,9 @@ referencing, affine transformations, WKT input, SVG, KML, GML and geohash.
 Decisions:
 - **lower case only** (`st_area`, not `ST_Area`): SuperSQL user functions
   are case sensitive;
-- **measures in metres**, as PostGIS on `geography`: `st_area`,
-  `st_length`, `st_perimeter`, `st_distance` work on the WGS 84 ellipsoid,
-  with no variant in degrees;
+- **measures in metres and square metres**, as PostGIS on `geography`:
+  `st_area`, `st_length`, `st_perimeter`, `st_distance` work on the WGS 84
+  ellipsoid, with no variant in degrees;
 - **scalars only where a scalar is cheap**: one geometry, or a point
   against a geometry (linear in its edges).  Polygon × polygon relations,
   validity, intersections and simplification stay
