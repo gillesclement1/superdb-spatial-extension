@@ -18,7 +18,8 @@ $S $L -s -c '
     {f:"st_distance", k, r:st_distance(g, st_point(-71.2, 46.8))}, {f:"st_asgeojson", k, r:st_asgeojson(g)},
     {f:"st_astext", k, r:st_astext(g)}, {f:"st_force2d", k, r:st_force2d(g)},
     {f:"st_flipcoordinates", k, r:st_flipcoordinates(g)}, {f:"st_geohash", k, r:st_geohash(g)},
-    {f:"geo_bbox", k, r:geo_bbox(g)}
+    {f:"st_reverse", k, r:st_reverse(g)}, {f:"st_isclosed", k, r:st_isclosed(g)},
+    {f:"st_centroid", k, r:st_centroid(g)}, {f:"st_x", k, r:st_x(g)}, {f:"geo_bbox", k, r:geo_bbox(g)}
   | sort f, k' validation/errors/cases.sup > "${TMPDIR:-/tmp}/errors.$$.sup"
 if cmp -s "${TMPDIR:-/tmp}/errors.$$.sup" validation/errors/expected.sup; then
   rm -f "${TMPDIR:-/tmp}/errors.$$.sup"; echo "errors: same results"

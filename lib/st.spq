@@ -230,8 +230,15 @@ fn st_srid(gsr): ( 4326 )
 
 -- ---------------------------------------------------------------- accessors
 
-fn st_x(gx): ( gx.coordinates[0]::float64 )
-fn st_y(gy): ( gy.coordinates[1]::float64 )
+fn st_x(gx): ( is_error(_st_pt_chk(gx)) ? _st_pt_chk(gx) : gx.coordinates[0]::float64 )
+fn st_y(gy): ( is_error(_st_pt_chk(gy)) ? _st_pt_chk(gy) : gy.coordinates[1]::float64 )
+-- st_x, st_y: an error for anything but a non-empty Point, as PostGIS
+fn _st_pt_chk(gpc): (
+  is_error(_st_chk(gpc, false)) ? _st_chk(gpc, false)
+    : gpc.type != "Point" ? error({message:"st: a Point is expected", on:gpc})
+    : len(gpc.coordinates) == 0 ? _st_empty_err(gpc)
+    : null
+)
 fn st_geometrytype(gg): ( concat("ST_", gg.type) )
 fn st_dimension(gdim): (
   gdim.type == "Point" or gdim.type == "MultiPoint" ? 0 : _st_is_line(gdim) ? 1 : _st_is_area(gdim) ? 2
@@ -268,7 +275,13 @@ fn st_pointn(gpn, np): (
 )
 fn st_startpoint(gsp): ( st_pointn(gsp, 1) )
 fn st_endpoint(gep): ( st_pointn(gep, -1) )
-fn st_isclosed(gic): (
+-- a collection is closed when all its members are
+fn st_isclosed(gic2): (
+  is_error(_st_chk(gic2, true)) ? _st_chk(gic2, true)
+    : _st_is_gc(gic2) ? len([unnest gic2.geometries | where not _st_isclosed1(this)]) == 0
+    : _st_isclosed1(gic2)
+)
+fn _st_isclosed1(gic): (
   _st_is_line(gic) or _st_is_area(gic)
     ? len([unnest _st_lines(gic)
            | where this[0][0] != this[len(this) - 1][0] or this[0][1] != this[len(this) - 1][1]]) == 0
@@ -310,7 +323,12 @@ fn _st_flip1(gfc): (
     : error({message:"st: unsupported geometry type", on:gfc})
 )
 fn _st_rev(arr): ( [unnest arr | count {p:this, i} | sort -r i | values p] )
-fn st_reverse(grv): (
+fn st_reverse(grv2): (
+  is_error(_st_chk(grv2, true)) ? _st_chk(grv2, true)
+    : _st_is_gc(grv2) ? {type:grv2.type, geometries:[unnest grv2.geometries | values _st_reverse1(this)]}
+    : _st_reverse1(grv2)
+)
+fn _st_reverse1(grv): (
   grv.type == "LineString" ? {type:grv.type, coordinates:_st_rev(grv.coordinates)}
     : grv.type == "MultiLineString" or grv.type == "Polygon"
       ? {type:grv.type, coordinates:[unnest grv.coordinates | values [unnest this | count {p:this, i} | sort -r i | values p]]}
@@ -463,7 +481,8 @@ fn _st_lon180(lonw): ( lonw > 180.0 ? lonw - 360.0 : lonw < -180.0 ? lonw + 360.
 -- falls back to its rings as lines, a line of zero length to its positions; null for an empty geometry.  Each ring
 -- is summed from its first position (cancellation).
 fn st_centroid(gcen): (
-  st_isempty(gcen) ? null
+  is_error(_st_chk(gcen, false)) ? _st_chk(gcen, false)
+    : st_isempty(gcen) ? null
     : _st_is_area(gcen) ? _st_cen_a(_st_cen_area(gcen), gcen)
     : _st_is_line(gcen) ? _st_cen_l(_st_cen_line(_st_lines(gcen)), gcen)
     : _st_cen_p(gcen)
