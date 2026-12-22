@@ -76,6 +76,7 @@
 - [Spatial Statistics](super-sql/statistiques/intro.md)
     - [geo_weights_*, geo_spatial_lag](super-sql/operators/geo_weights.md)
     - [geo_moran, geo_lisa](super-sql/operators/geo_moran.md)
+    - [geo_moran_mc, geo_lisa_perm](super-sql/operators/geo_moran_mc.md)
     - [geo_gi, geo_gi_star](super-sql/operators/geo_gi.md)
     - [geo_eb_rate](super-sql/operators/geo_eb_rate.md)
     - [geo_mean_center, geo_std_distance, geo_std_ellipse](super-sql/operators/geo_centrography.md)

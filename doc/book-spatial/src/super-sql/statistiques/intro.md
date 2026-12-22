@@ -10,6 +10,7 @@ same numbers as R, computed in SuperSQL on the rows of a database.
 | [geo_weights_*](../operators/geo_weights.md) | operators | which units are neighbours, and with what weight | `spdep::poly2nb`, `knn2nb`, `dnearneigh`, `nb2listw` |
 | [geo_spatial_lag](../operators/geo_weights.md#geo_spatial_lag) | operator | the weighted sum of the neighbours' values | `spdep::lag.listw` |
 | [geo_moran, geo_lisa](../operators/geo_moran.md) | operators | global and local spatial autocorrelation | `spdep::moran.test`, `localmoran` |
+| [geo_moran_mc, geo_lisa_perm](../operators/geo_moran_mc.md) | operators | the same, p-values by permutation (reproducible from a seed) | `spdep::moran.mc`, `localmoran_perm` |
 | [geo_gi, geo_gi_star](../operators/geo_gi.md) | operators | hot spots and cold spots | `spdep::localG` |
 | [geo_eb_rate](../operators/geo_eb_rate.md) | operator | rates of small populations, smoothed | `spdep::EBest`, `EBlocal` |
 | [geo_mean_center, geo_std_distance, geo_std_ellipse](../operators/geo_centrography.md) | operators | centre, spread and direction of points | `aspace::calc_mnc`, `calc_sdd`, `calc_sde` |
@@ -34,9 +35,10 @@ weights are not recomputed: standardise after choosing the units, see [geo_weigh
 
 The formulas and conventions are spdep's, spatstat's and aspace's, option for option (R's defaults, unless a page
 says otherwise), and `validation/geostat/validate.sh` compares every number with R's on test data: neighbours
-identical, statistics within a relative 1e-12 or better.  p-values are analytic (the normal approximation), two-sided;
-permutation tests will come with a random number generator.  The page of each operator names the R call it
-reproduces.
+identical, statistics within a relative 1e-12 or better.  p-values are analytic (the normal approximation), two-sided,
+except those of the permutation tests: `validation/geostat/validate2.sh` checks these on the extension's own
+permutations (R applies spdep's statistic to them: the same numbers) and against R's (within the Monte Carlo
+error).  The page of each operator names the R call it reproduces.
 
 ## Example: autocorrelation of nine districts
 

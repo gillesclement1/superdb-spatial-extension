@@ -84,7 +84,9 @@ From [Spatial Statistics](super-sql/statistiques/intro.md), measured on 2026-12-
 on a laptop.
 
 On the 1 334 municipalities of Québec: queen or rook weights (`geo_weights_contig`, 7 474 pairs) 0.3 s and 250 MB;
-`geo_moran`, `geo_lisa`, `geo_gi_star` and `geo_eb_rate` 0.1 s each (R's `poly2nb` alone: 1 s).
+`geo_moran`, `geo_lisa`, `geo_gi_star` and `geo_eb_rate` 0.1 s each (R's `poly2nb` alone: 1 s).  With 999
+permutations: `geo_moran_mc` 0.3 s (9 999: 2 s; R's `moran.mc`: 1.3 s), `geo_lisa_perm` 10 s and 0.6 GB (9 999:
+100 s; R's `localmoran_perm`, in C: 2.6 s).
 
 On the 3 617 public schools: 8 nearest neighbours (`geo_weights_knn`) 0.5 s, 220 MB; neighbours within 5 km
 (`geo_weights_dist`, 111 000 pairs) 0.8 s; within 50 km (2.2 million pairs) 5 s and 0.8 GB, then `geo_moran` 3.5 s

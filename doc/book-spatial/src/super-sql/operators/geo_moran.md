@@ -59,7 +59,7 @@ infinite z.
 
 The p-values are analytic: they assume the normal approximation, which is poor for few units or skewed values,
 and they are not corrected for the number of local tests.  Permutation p-values (`moran.mc`, `localmoran_perm`)
-are not available yet.
+are given by [geo_moran_mc and geo_lisa_perm](geo_moran_mc.md).
 
 The weights are used as stored: for the usual statistic, standardise them by row (`geo_weights_row`) on the units
 analysed.

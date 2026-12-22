@@ -37,6 +37,9 @@ echo ok
 step "spatial statistics vs R"
 sh validation/geostat/validate.sh > "$X/gs.log" 2>&1 || { echo; cat "$X/gs.log"; exit 1; }
 echo ok
+step "spatial statistics vs R, 2"
+sh validation/geostat/validate2.sh > "$X/gs2.log" 2>&1 || { echo; cat "$X/gs2.log"; exit 1; }
+echo ok
 step "concave hulls vs GEOS"
 python3 -I validation/concave/clouds.py 7 > "$X/c.jsonl"
 sh validation/concave/validate.sh "$X/c.jsonl" "$X/cc" 0.2 > "$X/cc.log" 2>&1 || { echo; tail -20 "$X/cc.log"; exit 1; }

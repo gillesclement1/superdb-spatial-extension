@@ -1,0 +1,222 @@
+-- Permutation tests of spatial autocorrelation (after geo.spq, geo-knn.spq, geo-stats.spq and geo-points.spq, for
+-- the generator): Moran's I against NSIM random permutations of the values (spdep::moran.mc), local Moran against
+-- conditional permutations (spdep::localmoran_perm).
+--
+-- The permutations come from the generator of st_generatepoints (L'Ecuyer 1988, one stream per seed, by jumping
+-- ahead), not from SuperDB's random(): the same SEED gives the same permutations and the same p-values, on every
+-- build; another seed, other permutations.  R draws with its own generator: its p-values and ours differ by the
+-- Monte Carlo error (about sqrt(p (1 - p) / NSIM)), not more.
+--   op geo_moran_mc W, NSIM, SEED     rows {id, v} -> one row {n, nsim, seed, I, rank, p_greater, p_less,
+--                                     p_two_sided, mean, var}: I among NSIM permuted values, R's rank (ties
+--                                     averaged) and p-values (moran.mc, the three alternatives)
+--   op geo_lisa_perm W, NSIM, SEED    rows {id, v} -> {id, v, ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness,
+--                                     kurtosis, quadrant}: local Moran with its moments from NSIM conditional
+--                                     permutations (localmoran_perm, its defaults: draws with replacement)
+-- Draw d of the stream of SEED is u_d = _gn_u(_gn_stream(SEED), d).  The units are numbered k = 0 .. n - 1 in the
+-- order of id.
+--   geo_moran_mc: permutation p (0 .. NSIM - 1) sorts the units by u_(p n + k), then by k; the unit in place r
+--   takes the value of the r-th of that order.
+--   geo_lisa_perm: simulation p of unit k draws its C_k neighbour values (C_k its number of neighbours, in the order
+--   of j) from the n - 1 other units, with replacement: slot s takes the other unit floor(u_d (n - 1)) (counting
+--   past k), d = (k NSIM + p) Cmax + s, Cmax the largest C_k.
+-- NSIM is at most 9,999; the work grows as n × NSIM (geo_moran_mc) and n × NSIM × Cmax (geo_lisa_perm).
+
+-- ---------------------------------------------------------------- draws in bulk
+--
+-- u_d for d = b + t (b the start of a block, t the place in it): the state is 12345 a^(J + d + 1) mod m, the
+-- product of the block's start a^(J + b) and a^(t + 1), two multiplications once the powers are known.
+-- [a^(t + 1) mod m for t < len], both components
+fn _gp_pows(gppn): ( [unnest [{n:gppn}] | unnest t:=_st_range(n) with n
+                      | values {a1:_gn_pow(40014, t + 1, 2147483563), a2:_gn_pow(40692, t + 1, 2147483399)}] )
+-- the start of the block that begins at draw b of the stream of seed
+fn _gp_block(gbst, gbb): ( {s1:_gn_mul(gbst.s1, _gn_pow(40014, gbb % 2147483562, 2147483563), 2147483563),
+                            s2:_gn_mul(gbst.s2, _gn_pow(40692, gbb % 2147483398, 2147483399), 2147483399)} )
+-- the draw at place t of a block: its start and a^(t + 1)
+fn _gp_draw(gdb, gdp): ( _gn_z(_gn_mul(gdb.s1, gdp.a1, 2147483563), _gn_mul(gdb.s2, gdp.a2, 2147483399)) )
+
+-- a simulated value equal to the observed one up to rounding (relative 1e-12): a tie.  The same values in another
+-- order of summation can differ in the last bits; R compares exactly, so its rank can break a tie that is one.
+fn _gp_tie(tx, ti): ( abs(tx - ti) <= 1e-12 * greatest(abs(tx), abs(ti)) )
+
+-- ---------------------------------------------------------------- Moran's I by permutation
+
+op geo_moran_mc W, NSIM, SEED: (
+  _gs_values "geo_moran_mc"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _gs_moments
+      | sort id
+      | count {r:this, k}
+      | values {...r, k:k - 1}
+      | fork
+        -- every unit: its z, in the order of k
+        ( aggregate zs:=collect({k, z}), zz:=any(zz), n:=any(n), v2:=any(v2)
+          | values {c:0, zs:[unnest zs | sort k | values z], zz, n, v2} )
+        -- the pairs, S0 and the units with a neighbour (spdep's adjust.n)
+        ( _gs_pairs W
+          | aggregate ps:=collect({a:ri.k, b:rj.k, w}), s0:=sum(w), nnb:=count(distinct ri.k)
+          | values {c:0, ps, s0, nnb} )
+      | join as {Z, P} on Z.c = P.c
+      | values _gp_mc0({...Z, ps:P.ps, s0:P.s0, nnb:P.nnb}, NSIM, SEED)
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | unnest p:=_st_range(NSIM) with this
+          | values {p, s:_gp_mc_sum(_gp_mc_perm(_gp_block(that.st, p * that.n), that.pw, that.zs), that.ps),
+                    r:that}
+          | values {p, i:r.nnb / r.s0 * s / r.zz, r}
+          | aggregate sims:=collect(i), r:=any(r) by c:=0
+          | values _gp_mc2(r, sims) ) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort this
+)
+fn _gp_mc0(mc0r, mc0nsim, mc0seed): (
+  not _gp_int(mc0nsim) or mc0nsim < 1 or mc0nsim > 9999
+    ? error({message:"geo_moran_mc: NSIM must be an integer between 1 and 9999", on:mc0nsim})
+    : not _gp_int(mc0seed) or mc0seed < 1 ? error({message:"geo_moran_mc: the seed must be an integer >= 1", on:mc0seed})
+    : mc0r.n is null ? error({message:"geo_moran_mc: no value", on:null})
+    : mc0r.zz <= 1e-20 * mc0r.v2 ? error({message:"geo_moran_mc: all the values are equal (variance 0)", on:mc0r.n})
+    : mc0r.nnb < 1 ? error({message:"geo_moran_mc: no unit has a neighbour", on:mc0r.n})
+    : {...mc0r, nsim:mc0nsim, seed:mc0seed, st:_gn_stream(mc0seed), pw:_gp_pows(mc0r.n),
+       i:mc0r.nnb / mc0r.s0 * _gp_mc_sum(mc0r.zs, mc0r.ps) / mc0r.zz}
+)
+-- the values in the order of the keys of a permutation (ties by k)
+fn _gp_mc_perm(mpb, mppw, mpzs): (
+  [unnest [{b:mpb, pw:mppw, zs:mpzs}] | unnest k:=_st_range(len(zs)) with b, pw, zs
+   | values {u:_gp_draw(b, pw[k]), k, z:zs[k]} | sort u, k | values z]
+)
+-- Σ w z_a z_b over the pairs
+fn _gp_mc_sum(mszs, msps): (
+  coalesce([unnest [{zs:mszs, ps:msps}] | unnest e:=ps with zs | values e.w * zs[e.a] * zs[e.b]
+            | aggregate s:=sum(this) | values s][0], 0.0)
+)
+-- R's rank of the observed I among the nsim + 1 values (ties averaged) and moran.mc's p-values; the variance of the
+-- simulated values about their mean (two passes)
+fn _gp_mc2(mc2r, mc2sims): (
+  _gp_mc3(mc2r, mc2sims, [unnest [{s:mc2sims, i:mc2r.i}] | unnest x:=s with i
+                          | aggregate lt:=count() filter (x < i and not _gp_tie(x, i)), eq:=count() filter (_gp_tie(x, i)),
+                                      m:=avg(x), c:=count()
+                          | values {lt, eq, m, c}][0])
+)
+fn _gp_mc3(mc3r, mc3sims, mc3a): (
+  _gp_mc4(mc3r, mc3a, mc3a.lt + 1.0 + mc3a.eq / 2.0, mc3r.nsim + 1.0, _gp_var(mc3sims, mc3a.m))
+)
+fn _gp_mc4(mc4r, mc4a, xrank, mc4m, mc4v): (
+  {n:mc4r.nnb, nsim:mc4r.nsim, seed:mc4r.seed, I:mc4r.i, rank:xrank,
+   p_greater:(mc4m - xrank + 1.0) / mc4m, p_less:1.0 - (mc4m - xrank + 1.0) / mc4m,
+   p_two_sided:greatest(0.0, 1.0 - abs(xrank - mc4m / 2.0) / mc4m / 0.5),
+   mean:mc4a.m, var:mc4v}
+)
+-- the variance (divisor c - 1) of an array about its mean m
+fn _gp_var(gvx, gvm): (
+  [unnest [{x:gvx, m:gvm}] | unnest e:=x with m | aggregate s:=sum((e - m) * (e - m)), c:=count()
+   | values c > 1 ? s / (c - 1) : null][0]
+)
+
+-- ---------------------------------------------------------------- local Moran by conditional permutation
+
+op geo_lisa_perm W, NSIM, SEED: (
+  _gs_values "geo_lisa_perm"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _gs_moments
+      | fork
+        ( where zz <= 1e-20 * v2 | head 1 | values error({message:"geo_lisa_perm: all the values are equal (variance 0)", on:n}) )
+        ( where zz > 1e-20 * v2 )
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+      | sort id
+      | count {r:this, k}
+      | values {...r, k:k - 1}
+      -- the observed local Moran and the quadrants, as geo_lisa
+      | fork
+        ( pass )
+        ( geo_lisa W | values {id, ii, quadrant} )
+      | join as {X, L} on X.id = L.id
+      | values {...X, ii:L.ii, quadrant:L.quadrant}
+      | fork
+        ( pass )
+        -- each unit's weights, in the order of its neighbours' k
+        ( _gs_pairs W
+          | aggregate ws:=collect({k:rj.k, w}), self:=count() filter (i == j) by i
+          | values {i, ws:[unnest ws | sort k | values w], self} )
+      | left join as {X, N} on X.id = N.i
+      | values {...X, ws:coalesce(ok(N.ws), []), self:coalesce(ok(N.self), 0)}
+      | fork
+        ( values {c:0, r:this} )
+        ( aggregate zs:=collect({k, z}), cmax:=max(len(ws)), n:=count(), self:=sum(self)
+          | values _gp_lp_g([unnest zs | sort k | values z], cmax, n, NSIM, SEED, self) )
+      | join as {X, G} on X.c = G.c
+      -- invalid parameters: one error, not one per unit
+      | where not (is_error(G.g) and X.r.k > 0)
+      | values is_error(G.g) ? G.g : {...X.r, m2:X.r.zz / X.r.n, g:G.g, sk:_gp_block(G.g.st, X.r.k * G.g.nsim * G.g.cmax)}
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this) and len(ws) == 0 | values _gp_lp_island(this) )
+        ( where not is_error(this) and len(ws) > 0
+          | unnest p:=_st_range(g.nsim) with this
+          | values {r:that, x:that.z / that.m2 * _gp_lp_sum(_gp_mulst(that.sk, that.g.bp[p]), that.g.pw, that.ws, that.g.zs, that.k)}
+          | aggregate sims:=collect(x), r:=any(r) by id:=r.id
+          | values _gp_lp1(r, sims) ) ) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort id
+)
+-- the shared part: the values, Cmax, the powers a^(s + 1) (s < Cmax) and B^p = a^(p Cmax) (p < NSIM)
+fn _gp_lp_g(lgzs, lgcmax, lgn, lgnsim, lgseed, lgself): (
+  {c:0, g:not _gp_int(lgnsim) or lgnsim < 1 or lgnsim > 9999
+            ? error({message:"geo_lisa_perm: NSIM must be an integer between 1 and 9999", on:lgnsim})
+          : not _gp_int(lgseed) or lgseed < 1 ? error({message:"geo_lisa_perm: the seed must be an integer >= 1", on:lgseed})
+          : lgn < 3 ? error({message:"geo_lisa_perm: fewer than 3 units", on:lgn})
+          : lgself > 0 ? error({message:"geo_lisa_perm: a unit is its own neighbour (the permutations draw among the others: weights without the units themselves)", on:lgself})
+          : {zs:lgzs, n:lgn, cmax:greatest(lgcmax, 1), nsim:lgnsim, seed:lgseed, st:_gn_stream(lgseed),
+             pw:_gp_pows(greatest(lgcmax, 1)), bp:_gp_bpows(greatest(lgcmax, 1), lgnsim)}}
+)
+-- [{b1, b2}]: a^(p c) mod m for p < nsim
+fn _gp_bpows(bpc, bpnsim): (
+  [unnest [{c:bpc, n:bpnsim}] | unnest p:=_st_range(n) with c
+   | values {b1:_gn_pow(40014, (p * c) % 2147483562, 2147483563), b2:_gn_pow(40692, (p * c) % 2147483398, 2147483399)}]
+)
+-- a block's start times a power {b1, b2}
+fn _gp_mulst(msst, msb): ( {s1:_gn_mul(msst.s1, msb.b1, 2147483563), s2:_gn_mul(msst.s2, msb.b2, 2147483399)} )
+-- Σ_s w_s z_o(s): slot s draws the other unit o = floor(u (n - 1)), counted past k
+fn _gp_lp_sum(lsb, lspw, lsws, lszs, lsk): (
+  [unnest [{b:lsb, pw:lspw, ws:lsws, zs:lszs, k:lsk}] | unnest s:=_st_range(len(ws)) with b, pw, ws, zs, k
+   | values {w:ws[s], o:floor(_gp_draw(b, pw[s]) * (len(zs) - 1))::int64, k, zs}
+   | values w * zs[o >= k ? o + 1 : o]
+   | aggregate t:=sum(this) | values t][0]
+)
+-- localmoran_perm's columns from the simulated values (R: mean, var, rank, Pr(z != E(Ii)) Sim, Pr(folded) Sim,
+-- e1071's skewness and kurtosis, type 3)
+fn _gp_lp1(lp1r, lp1s): (
+  _gp_lp2(lp1r, lp1s, [unnest [{s:lp1s}] | unnest x:=s | aggregate m:=avg(x), c:=count() | values {m, c}][0])
+)
+fn _gp_lp2(lp2r, lp2s, lp2a): (
+  _gp_lp3(lp2r, lp2a, [unnest [{s:lp2s, m:lp2a.m, i:lp2r.ii}] | unnest x:=s with m, i
+                        | aggregate m2:=sum((x - m) * (x - m)), m3:=sum((x - m) * (x - m) * (x - m)),
+                                    m4:=sum((x - m) * (x - m) * (x - m) * (x - m)),
+                                    lt:=count() filter (x < i and not _gp_tie(x, i)), eq:=count() filter (_gp_tie(x, i)),
+                                    ge:=count() filter (x >= i or _gp_tie(x, i))
+                        | values {m2, m3, m4, lt, eq, ge}][0])
+)
+fn _gp_lp3(lp3r, lp3a, lp3b): (
+  _gp_lp4(lp3r, lp3a, lp3b, lp3a.c * 1.0, lp3b.m2 / (lp3a.c - 1.0),
+          floor(lp3b.lt + 1.0 + lp3b.eq / 2.0)::int64)
+)
+fn _gp_lp4(lp4r, lp4a, lp4b, lp4n, lp4v, lp4rank): (
+  {id:lp4r.id, v:lp4r.v, ii:lp4r.ii, e_ii:lp4a.m, var_ii:lp4v,
+   z:_gs_pos(lp4v) ? (lp4r.ii - lp4a.m) / sqrt(lp4v) : null,
+   p:_gs_pos(lp4v) ? geo_norm_p2((lp4r.ii - lp4a.m) / sqrt(lp4v)) : null,
+   p_sim:2.0 * least(1.0 - lp4rank / (lp4n + 1.0), (lp4rank - 1.0) / (lp4n + 1.0)),
+   p_folded:(least(lp4b.ge, lp4r.g.nsim - lp4b.ge) + 1.0) / (lp4n + 1.0),
+   skewness:_gs_pos(lp4b.m2) ? sqrt(lp4n) * lp4b.m3 / pow(lp4b.m2, 1.5) * pow(1.0 - 1.0 / lp4n, 1.5) : null,
+   kurtosis:_gs_pos(lp4b.m2) ? lp4n * lp4b.m4 / (lp4b.m2 * lp4b.m2) * (1.0 - 1.0 / lp4n) * (1.0 - 1.0 / lp4n) - 3.0 : null,
+   quadrant:lp4r.quadrant}
+)
+-- a unit without a neighbour: I_i 0, no simulation (R: NA)
+fn _gp_lp_island(lpir): (
+  {id:lpir.id, v:lpir.v, ii:lpir.ii, e_ii:null, var_ii:null, z:null, p:null, p_sim:null, p_folded:null, skewness:null,
+   kurtosis:null, quadrant:lpir.quadrant}
+)
