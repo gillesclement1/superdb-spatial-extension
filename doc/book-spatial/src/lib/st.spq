@@ -588,17 +588,36 @@ fn _st_gj(jtype, jc, jmul): (
 
 -- ---------------------------------------------------------------- predicates (point x point, point x polygon)
 
-fn st_intersects(ia, ib): (
-  _st_is_point(ib) ? _st_loc(ia, ib) > 0 : _st_is_point(ia) ? _st_loc(ib, ia) > 0 : _st_pair_err()
+-- the error of an argument that no predicate takes: a null value ("st: null geometry", as the measures) or an empty
+-- Point ("st: empty geometry"); null when neither argument is one.  Other unsupported pairs give _st_pair_err().
+fn _st_pq(pq0): (
+  pq0 is null ? error({message:"st: null geometry", on:pq0})
+    : kind(pq0) != "record" ? null
+    : not has(pq0, "type") ? null
+    : pq0.type != "Point" ? null
+    : len(pq0.coordinates) == 0 ? _st_empty_err(pq0)
+    : null
 )
-fn st_disjoint(ja, jb): ( not st_intersects(ja, jb) )
+fn _st_pe(pe1, pe2): ( is_error(_st_pq(pe1)) ? _st_pq(pe1) : _st_pq(pe2) )
+-- the error itself, rather than an error wrapped by the comparison
+fn _st_gt0(gtv): ( is_error(gtv) ? gtv : gtv > 0 )
+fn _st_eq1(eqv): ( is_error(eqv) ? eqv : eqv == 1 )
+fn _st_not(nv): ( is_error(nv) ? nv : not nv )
+fn _st_loc2(lc1, lc2): (
+  is_error(_st_pe(lc1, lc2)) ? _st_pe(lc1, lc2)
+    : _st_is_point(lc2) ? _st_loc(lc1, lc2) : _st_is_point(lc1) ? _st_loc(lc2, lc1) : _st_pair_err()
+)
+fn st_intersects(ia, ib): ( _st_gt0(_st_loc2(ia, ib)) )
+fn st_disjoint(ja, jb): ( _st_not(st_intersects(ja, jb)) )
 -- a point on the boundary is not contained (OGC), but it is covered
 fn st_contains(ca, cb): (
-  _st_is_point(cb) ? _st_loc(ca, cb) == 1 : _st_is_point(ca) and _st_is_area(cb) ? false : _st_pair_err()
+  is_error(_st_pe(ca, cb)) ? _st_pe(ca, cb)
+    : _st_is_point(cb) ? _st_eq1(_st_loc(ca, cb)) : _st_is_point(ca) and _st_is_area(cb) ? false : _st_pair_err()
 )
 fn st_within(wa, wb): ( st_contains(wb, wa) )
 fn st_covers(va, vb): (
-  _st_is_point(vb) ? _st_loc(va, vb) > 0 : _st_is_point(va) and _st_is_area(vb) ? false : _st_pair_err()
+  is_error(_st_pe(va, vb)) ? _st_pe(va, vb)
+    : _st_is_point(vb) ? _st_gt0(_st_loc(va, vb)) : _st_is_point(va) and _st_is_area(vb) ? false : _st_pair_err()
 )
 fn st_coveredby(ya, yb): ( st_covers(yb, ya) )
 fn st_containsproperly(pa, pb): ( st_contains(pa, pb) )

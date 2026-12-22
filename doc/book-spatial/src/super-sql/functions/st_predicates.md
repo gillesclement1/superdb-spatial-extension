@@ -12,7 +12,8 @@ Use them to test one point against a polygon or another point: is this address i
 a Point and a Point, or a Point and a Polygon or MultiPolygon.  An empty Polygon or MultiPolygon gives null against a
 point (`st_intersects`, `st_disjoint`, `st_contains` and `st_covers` of the polygon, `st_within` and `st_coveredby` of
 the point); `st_contains` and `st_covers` of a point by a polygon are false, empty or not.  Any other pair gives an
-error: a line, a MultiPoint, a GeometryCollection, two polygons, an empty Point or a null value.
+error: a line, a MultiPoint, a GeometryCollection or two polygons give `st: only point x point and point x
+polygon here…`, an empty Point `st: empty geometry` and a null value `st: null geometry`, as the measures.
 
 The predicates are exact on rounded coordinates: coordinates are rounded to 1e-7 degree (about 1 cm) and the
 point-in-polygon test (crossing number over every ring) runs on integers in `int64`.  A point on the boundary is
