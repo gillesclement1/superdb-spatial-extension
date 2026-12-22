@@ -32,7 +32,7 @@ The main files:
 | `geo-area.spq` | oriented edges and crossings; area of intersections, length in a polygon | `geo.spq`, `geo-rel.spq` | |
 | `geo-de9im.spq` | the DE-9IM matrix of polygon pairs, and the predicates derived from it | `geo-rel.spq` | `geo-area.spq`, whose `geo_prepare_area` fills the tables it reads |
 | `geo-valid.spq` | validity of polygons, with the reason | `geo-rel.spq` | |
-| `geo-simplify.spq` | Douglas-Peucker simplification of lines and polygon layers | `geo-rel.spq` | `geo.spq`, with polygon layers |
+| `geo-simplify.spq` | Douglas-Peucker simplification of lines and polygon layers | `geo-rel.spq` | |
 | `st.spq` | scalar functions with PostGIS names (`st_area`, `st_contains`, …) | `geo.spq`, `geo-rel.spq` | |
 | `st-extra.spq` | more scalar functions with PostGIS names: projections (Québec systems and UTM zones, `st_transform`), WKT input, SVG, KML, GML, geohash, affine transformations, linear referencing, … | `geo.spq`, `st.spq` (and so `geo-rel.spq`) | |
 | `geoarrow.spq` | GeoParquet (GeoArrow) input | | |

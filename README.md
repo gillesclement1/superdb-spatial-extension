@@ -10,9 +10,9 @@ validity, simplification, rasterization, polygon overlay (intersection, differen
 and about ninety scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
 `st_distance`, …).
 
-It is a library of SuperSQL functions and operators (`.spq` files), so it runs on any recent SuperDB build: no
-native function, no external geometry library, nothing to compile. Geometries are GeoJSON values, longitude then
-latitude in degrees (WGS 84).
+It is a library of SuperSQL functions and operators (`.spq` files): no native function, no external geometry
+library, nothing to compile. It runs on SuperDB built from `superdb/super-rs` at `4d8853b` or later (see below).
+Geometries are GeoJSON values, longitude then latitude in degrees (WGS 84).
 
 > The extension is a working prototype. It is not part of SuperDB, and its names and signatures may still change.
 
@@ -41,8 +41,9 @@ instead of bolting a geometry column type onto it:
 
 1. Install SuperDB's `super` command as described in the
    [SuperDB installation guide](https://superdb.org/getting-started/install.html). The library uses recent
-   SuperSQL features that are not in the v0.5.0 release: build `super` from SuperDB's main branch, for example
-   `go install github.com/superdb/super/cmd/super@e887166fd`, the build the book's examples are checked with.
+   SuperSQL features that are not in the releases up to v0.5.0: build `super` from `superdb/super-rs` at `4d8853b`
+   or later, the build the book's examples are checked with.  The Go build `e887166fd` also runs the library, but
+   reading FlatGeobuf is very slow there.
 2. Clone this repository, or copy the `lib/` directory anywhere.
 3. Include the library files a query needs with `super -I`, each file after the files it needs:
 

@@ -8,8 +8,8 @@ Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples r
 `lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
-Text output only: there is no WKT or WKB reader.  To read geometries from another format, convert them with
-GDAL first (see [GeoParquet input](../operators/geo_geoarrow.md)).
+These functions write geometries; to read WKT, WKB and other formats, see [st_formats](st_formats.md) and
+[GeoParquet input](../operators/geo_geoarrow.md).
 
 | Function | Returns |
 |---|---|

@@ -10,8 +10,9 @@ lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case 
 
 Measures are geodesic, in metres, like PostGIS on the `geography` type (`ST_Area(g::geography)`), never in the
 plane of the coordinates and never in degrees.  Areas follow Karney's algorithm (as GeographicLib), lengths and
-point-to-point distances Vincenty's inverse formula: on real data they agree with GeographicLib within 1e-7 (areas)
-and 1e-6 m (lengths).
+point-to-point distances Vincenty's inverse formula: on real data they agree with GeographicLib within 1e-7 (areas);
+lengths and distances agree with PROJ's `geod` (GeographicLib's algorithm) within about 10 µm up to 2,800 km
+(see [geo_geodesic](geo_geodesy.md)).
 
 `st_distance` is a scalar: it handles a point against another point, a line or a polygon, in time linear in the
 number of edges.  For every point of a layer against every polygon of another, use the operators

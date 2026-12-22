@@ -84,8 +84,9 @@ op geo_dp_round TOL, METRES: (
 -- vertices: no gap, no overlap.  A ring with no node is one closed chain from its smallest vertex.  Simplifying a
 -- polygon then only filters its vertices: a vertex stays if it is a node or if its chain kept it.
 -- Forced splits keep small rings from collapsing: 2 for a closed chain (or a ring with one node), 1 for the chains
--- of a ring with two nodes.  Not handled (GEOS's TopologyPreservingSimplifier is): a simplified chain that crosses
--- another one; geo-valid.spq tells which polygons it makes invalid.
+-- of a ring with two nodes.  Crossings between simplified chains and segments that sweep past a ring are found
+-- below and their chains simplified again; a chain still in conflict after the repairs is kept whole.  geo-valid.spq
+-- tells which polygons the result makes invalid, if any.
 
 fn _geo_dp_lt(a, b): ( a.X < b.X or (a.X == b.X and a.Y < b.Y) )
 fn _geo_dp_lt2(a, b, c, d): ( _geo_dp_lt(a, c) or (a.X == c.X and a.Y == c.Y and _geo_dp_lt(b, d)) )

@@ -52,7 +52,7 @@ st_closestpoint(a geometry, b geometry) -> Point
 
 PostGIS: `ST_ClosestPoint(geomA, geomB)`.
 
-The point of `a` nearest to `b`, when one of them is a point.  Edges are taken as great-circle arcs (as PostGIS on `geography`); a point inside a polygon is its own closest point.
+The point of `a` nearest to `b`, when one of them is a point.  Edges are taken as great-circle arcs (as PostGIS on `geography`); a point inside a polygon is its own closest point.  The edge models differ between functions: `st_closestpoint` and [st_linelocatepoint](st_lines.md) take great-circle arcs, [st_distance](st_measures.md) and the predicates take straight segments in longitude and latitude, and areas take geodesics.  On a long edge the models part, so the closest point can lie slightly off the boundary that the predicates see.
 
 ```mdtest-command dir=lib
 super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_closestpoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, st_point(-71.25, 46.9)), st_closestpoint({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}, st_point(-71.25, 46.95))"

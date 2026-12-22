@@ -45,6 +45,10 @@ the points, and that the cells tile the rectangle without gaps or overlaps; they
 `geo_delaunay` gives the triangles of the point and two neighbours whose cells meet at a vertex inside the rectangle
 (a triangle whose circumcentre lies outside is left out); each comes once per corner.
 
+Differences from PostGIS: `ST_DelaunayTriangles` gives the whole triangulation of the points.  `geo_delaunay`
+leaves out the triangles whose circumcentre lies outside the rectangle (often thin triangles along the convex hull)
+and those of cells not proven exact, so its triangles can leave gaps near the edge of the layer.
+
 ## Examples
 
 ---

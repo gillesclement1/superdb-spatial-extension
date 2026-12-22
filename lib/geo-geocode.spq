@@ -103,7 +103,7 @@ fn _gc_dir2(gd2s, gd2w): (
 --   gc_fsa   {fsa, muni, n}                                                   municipalities of each FSA
 --   gc_post  {pc, muni, seqodo}                                               postal codes (FSA and full) of each street
 -- key: generic, particle and specific, normalized (geo_address_key); core: the same without generic nor particles,
--- what people least often get wrong.  Coordinates as in the RQA (NAD83(CSRS), within a metre of WGS 84).
+-- what people least often get wrong.  Coordinates as in the RQA (NAD83(CSRS), about 1.5 m from WGS 84).
 const _GC_PART = ["a", "au", "aux", "chez", "d", "de", "des", "du", "en", "l", "la", "le", "les", "sur", "et"]
 fn _gc_core(gcc): (
   _gc_core2(gcc, [unnest [{p:_GC_PART, w:split(gcc, " ")}] | unnest x:=w with p

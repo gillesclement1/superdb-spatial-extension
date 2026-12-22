@@ -8,8 +8,9 @@ Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples r
 `lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
-These functions build GeoJSON geometries from numbers or from other geometries.  There is a single SRID
-(4326, longitude and latitude in degrees): `st_setsrid` returns its input and `st_srid` always returns 4326.
+These functions build GeoJSON geometries from numbers or from other geometries.  No SRID is carried with a
+geometry: coordinates are longitude and latitude in degrees, `st_setsrid` returns its input, and `st_srid` returns
+4326 by convention, even for coordinates that [st_transform](st_transform.md) put in another system.
 
 | Function | Returns |
 |---|---|
@@ -187,7 +188,7 @@ st_srid(g geometry) -> int64
 
 PostGIS: `ST_SRID(geom)`.
 
-Always 4326.
+Always 4326: the geometry does not carry its system (after `st_transform` too).
 
 Example:
 

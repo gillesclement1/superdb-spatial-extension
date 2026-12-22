@@ -73,7 +73,8 @@ Stage 2, matching, from the tables of the base in the database attached:
    on the side of that parity holds the number (the segments are oriented in the direction of increasing numbers);
    `interpolated` again, at the nearest neighbour of the same parity; `street`, the middle of the street.
 
-Coordinates as in the RQA: NAD83(CSRS), within a metre of WGS 84.
+Coordinates as in the RQA: NAD83(CSRS), about 1.5 m from WGS 84 in Québec (see
+[Projections](../functions/st_transform.md)).
 
 **Against the RQA itself.**  3,000 real addresses drawn at random, written six ways (500 each): clean; abbreviated
 without accents; with a typing error in the street name; without municipality (postal code only); without comma;

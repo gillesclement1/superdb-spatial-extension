@@ -27,7 +27,7 @@ geo_dp_round   input:  state rows with keep and drop false
                output: the next state rows, the newly kept vertices (keep), the dropped ones (drop)
 ```
 
-Library: `geo-simplify.spq` (the polygon operators also need `geo.spq` and `geo-rel.spq`).  PostGIS
+Library: `geo-simplify.spq` (after `geo-rel.spq`).  PostGIS
 equivalents: `ST_Simplify(geom, tolerance)` for lines, `ST_SimplifyPreserveTopology` and
 `ST_CoverageSimplify` for polygon layers.
 
@@ -73,8 +73,9 @@ Simplified segments can still cross one another, or swallow a small ring.  The r
   the start of another chain.
 
 The vertices dropped by those segments go back to the rounds with one forced split and the tolerance divided by 4,
-up to five times; then the segments are kept whole.  `<offs>` is the array `[0, 1, …, 4095]`.  A shell
-script runs the whole recipe: the tables, the rounds, the repair loop and the rebuild.
+up to five times; then the segments are kept whole.  `<offs>` is the array `[0, 1, …, 4095]`.  There is
+no script for the whole recipe: the examples below run its steps from the shell (the tables, the rounds, the
+rebuild and the checks), and the caller repeats the rounds and the repairs.
 
 Differences from PostGIS:
 - the rounds are queries driven by a shell loop, not one function call;
@@ -82,8 +83,9 @@ Differences from PostGIS:
   instead of `4.0`), the distance formula divides integers and the result is wrong.  Cast them first, or write
   them as decimals;
 - the polygon version is closest to `ST_CoverageSimplify` (shared boundaries simplified once), with the
-  Douglas-Peucker criterion; on a real coverage of polygons, it leaves no invalid polygon and no gap between
-  neighbours.
+  Douglas-Peucker criterion.  Shared boundaries are simplified once, so neighbours keep no gap and no overlap; the
+  repair loop removes the crossings it finds, and a chain still in conflict after five passes is kept whole.  This
+  is not a proof of validity: check the result with [geo_validate](geo_validate.md).
 
 ## Examples
 

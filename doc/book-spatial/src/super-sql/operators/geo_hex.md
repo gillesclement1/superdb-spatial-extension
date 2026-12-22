@@ -27,8 +27,10 @@ Library: `geo-hex.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.sp
 ## Description
 
 The hexagons are pointy-top, of area `<s>` km², on a grid drawn in Québec Lambert (EPSG:32198, see
-[Projections](../functions/st_transform.md)): an equal-area tessellation of southern Québec, within the Lambert
-scale (under 1 %).  The grid's origin is Lambert's (0, 0), so a hexagon keeps its `id` from one run to the next, and
+[Projections](../functions/st_transform.md)).  Lambert is conformal, not equal-area, so the area on the ground of
+a hexagon varies with latitude: exactly `<s>` km² at 46° N and 60° N (the standard parallels), 0.4 % less at 45° N,
+up to 1.5 % more near 53° N, 1.1 % less at 62° N (PROJ's areal scale of EPSG:32198).  The grid's origin is
+Lambert's (0, 0), so a hexagon keeps its `id` from one run to the next, and
 every layer binned at the same size shares the same hexagons.
 
 With side a = √(2 s / 3√3), columns are a√3 apart and rows 1.5 a apart, odd rows shifted by half a column.  The

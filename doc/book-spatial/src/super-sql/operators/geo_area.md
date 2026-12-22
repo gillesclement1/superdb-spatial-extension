@@ -34,7 +34,8 @@ Differences from PostGIS:
   examples).
 - The orientation of the rings does not matter: the first ring of each
   polygon counts positively, the others negatively.
-- Each edge contributes its geodesic trapezoid to the area (Karney's S12),
+- Each edge, taken as a geodesic (while [geo_locate](geo_locate.md) and the predicates take it straight in
+  longitude and latitude), contributes its geodesic trapezoid to the area (Karney's S12),
   computed in SuperSQL.  Edges of 0.01° or more use Vincenty's inverse
   formula for the azimuths; shorter edges use an equal-area (authalic)
   sphere.  On layers of real polygons, the results agree with a native implementation based on

@@ -24,8 +24,8 @@ rings.  Equivalents: PostGIS `ST_Intersection`, `ST_Difference`, `ST_Union` (and
 ## Description
 
 The four operations are the same machine with a different last rule.  Everything is SuperSQL: no native function,
-no GEOS, and every step is a query over whole layers (no loop over polygons, no recursive function), so they run on any
-SuperDB build.
+no GEOS, and every step is a query over whole layers (no loop over polygons, no recursive function); they run on
+SuperDB built from `superdb/super-rs` at `4d8853b` or later (see [Installation](../../getting-started/install.md)).
 
 **Why it is hard.**  Coordinates are integers on a grid of 1e-7 degree (about 1 cm): this is what makes every test
 exact.  But the point where two edges cross rarely falls on the grid, and rounding it moves both edges a little.
@@ -49,7 +49,7 @@ a hole outside its shell made an open boundary).
 
 A spike of no width, which rounding makes of the slivers that clipping leaves behind, gives two opposite pieces: a
 net count of 0, the same on both sides, and the spike disappears.  A segment is on the boundary of a result when the
-result differs on its two sides, for instance `left(a) and left(b) != right(a) and right(b)` for an intersection; it
+result differs on its two sides, for instance `(left(a) and left(b)) != (right(a) and right(b))` for an intersection; it
 goes in the direction that leaves the result on its left.  [geo_build](geo_build.md) turns these segments into
 rings, then polygons with their holes.
 
