@@ -92,7 +92,9 @@ On the 3 617 public schools: 8 nearest neighbours (`geo_weights_knn`) 0.5 s, 220
 (`geo_weights_dist`, 111 000 pairs) 0.8 s; within 50 km (2.2 million pairs) 5 s and 0.8 GB, then `geo_moran` 3.5 s
 and `geo_lisa` 0.4 s on them.  Centre, ellipse, bandwidth and Clark-Evans: 0.1 s or less.  `geo_kde` at the 25 326
 centres of a 0.02° grid over southern Québec, h = 10 km: 3.2 s.  `st_geometricmedian` of the 3 617 schools: 0.1 s;
-`st_generatepoints` of 10 000 points in a triangle: 0.7 s.
+`st_generatepoints` of 10 000 points in a triangle: 0.7 s.  Ripley's K (`geo_kest`) of the 3 617 schools in a
+rectangle, r up to 20 km in 100 steps, four corrections: 0.4 s and 270 MB; of the 484 schools of Montréal in its
+polygon, up to 3 km: 0.15 s.
 
 The memory grows with the number of pairs of the weights, about 360 bytes a pair when building them: distance bands
 wide enough to give every unit thousands of neighbours are the limit.

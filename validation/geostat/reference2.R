@@ -133,3 +133,53 @@ for (f in c("v", "events")) {
   for (i in 1:n) out(t = "lisa_perm_r", key = paste(f, ids[i]), e_ii = lp[i, 2], var_ii = lp[i, 3], p_sim = lp[i, 6],
                      p_folded = lp[i, 7])
 }
+
+# ---------------------------------------------------------------- Ripley's K and L
+suppressMessages(library(spatstat))
+pt <- rd("pts.jsonl")
+lon <- sapply(pt, function(r) r$lon); lat <- sapply(pt, function(r) r$lat)
+# planar, in Quebec Lambert (EPSG:32198) from NAD83 (EPSG:4269): the extension takes WGS 84 and NAD83 as one datum
+xy <- st_coordinates(st_transform(st_as_sf(data.frame(lon, lat), coords = c("lon", "lat"), crs = 4269), 32198))
+rmax <- 10000; nr <- 20; rr <- (0:nr) * rmax / nr
+kest_out <- function(key, X) {
+  K <- as.data.frame(Kest(X, r = rr, correction = c("none", "border", "translate", "isotropic")))
+  L <- as.data.frame(Lest(X, r = rr, correction = c("none", "border", "translate", "isotropic")))
+  # the border correction asked alone (or with "none"): spatstat's exact sum (Kborder.engine, in C).  Asked with
+  # translate or isotropic on a polygonal window, Kest takes another way (Kount), which puts each distance to the
+  # edge in a bin of r and gives other values (here up to 2 % apart)
+  K$border <- Kest(X, r = rr, correction = c("none", "border"))$border
+  L$border <- Lest(X, r = rr, correction = c("none", "border"))$border
+  # the translation and isotropic corrections: the extension gives them for a rectangle only
+  if (!is.rectangle(Window(X))) K$trans <- K$iso <- L$trans <- L$iso <- NA
+  for (k in seq_along(rr)) {
+    out(t = "kest", key = paste(key, k - 1), r = rr[k], n = npoints(X), area = area(Window(X)), theo = K$theo[k],
+        un = K$un[k], border = K$border[k], trans = K$trans[k], iso = K$iso[k],
+        l_un = L$un[k], l_border = L$border[k], l_trans = L$trans[k], l_iso = L$iso[k])
+  }
+}
+# a rectangle: the box of the points grown by 1 km (whole metres, given to the extension as they are)
+bx <- c(floor(min(xy[, 1])) - 1000, floor(min(xy[, 2])) - 1000, ceiling(max(xy[, 1])) + 1000, ceiling(max(xy[, 2])) + 1000)
+out(t = "kest_win", key = "rect", xmin = bx[1], ymin = bx[2], xmax = bx[3], ymax = bx[4])
+kest_out("rect", ppp(xy[, 1], xy[, 2], window = owin(bx[c(1, 3)], bx[c(2, 4)])))
+# a polygon in lon/lat with a hole, projected vertex by vertex (the points in the hole are left out)
+outer <- rbind(c(-71.85, 46.45), c(-70.75, 46.45), c(-70.7, 46.8), c(-70.9, 47.15), c(-71.6, 47.15), c(-71.85, 46.8), c(-71.85, 46.45))
+hole <- rbind(c(-71.3, 46.7), c(-71.3, 46.85), c(-71.1, 46.85), c(-71.1, 46.7), c(-71.3, 46.7))
+pj <- function(m) st_coordinates(st_transform(st_sfc(st_multipoint(m), crs = 4269), 32198))[, 1:2]
+po <- pj(outer); ph <- pj(hole)
+# (spatstat: the outer ring counterclockwise, the hole clockwise, as given; no closing vertex)
+Wp <- owin(poly = list(list(x = po[-1, 1], y = po[-1, 2]), list(x = ph[-1, 1], y = ph[-1, 2])))
+inW <- inside.owin(xy[, 1], xy[, 2], Wp)
+out(t = "kest_win", key = "poly", n_in = sum(inW), area = area(Wp))
+kest_out("poly", ppp(xy[inW, 1], xy[inW, 2], window = Wp))
+# a small rectangle, 2 km × 1 km, so that r passes half its diagonal, 1,118.0 m (translation and isotropic: NA from
+# there, as Kest gives them for a rectangle, through Krect.engine): 40 points in lon/lat (written here for the
+# extension), r = 0, 100, .. 1,500
+set.seed(20261222)
+sl <- round(cbind(-71.2 + runif(60, -0.013, 0.013), 46.8 + runif(60, -0.0045, 0.0045)), 7)
+sxy <- st_coordinates(st_transform(st_as_sf(data.frame(lon = sl[, 1], lat = sl[, 2]), coords = c("lon", "lat"), crs = 4269), 32198))
+sw <- owin(c(-206749, -204749), c(314995, 315995))
+ins <- inside.owin(sxy[, 1], sxy[, 2], sw)
+sl <- sl[ins, ][1:40, ]; sxy <- sxy[ins, ][1:40, ]
+for (i in 1:40) out(t = "kest_pts", key = "small", lon = sl[i, 1], lat = sl[i, 2])
+rr <- (0:15) * 1500 / 15
+kest_out("small", ppp(sxy[, 1], sxy[, 2], window = sw))

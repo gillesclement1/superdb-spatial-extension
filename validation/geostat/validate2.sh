@@ -8,12 +8,14 @@
 #   - "mc": spdep's own moran.mc and localmoran_perm with R's generator, 9,999 permutations on both sides: the
 #     p-values agree within 4 Monte Carlo standard deviations (plus 2 / 10,000), the means of the simulated I_i
 #     within 4.5;
+#   - Ripley's K and L (Kest, Lest: none, border, translate, isotropic) on a rectangle, a polygon with a hole (none and
+#     border) and a small rectangle (the limits of r): every number within a relative 1e-9;
 #   - edge cases, against expected-edge2.sup.
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 V=validation/geostat
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq"
 T=${GEOSTAT_WORK:-$(mktemp -d)}; [ -n "${GEOSTAT_WORK:-}" ] || trap 'rm -rf "$T"' EXIT; mkdir -p "$T"; rm -rf "$T/lake2"
 A="-attach $T/lake2"
 $S db init -q "$T/lake2" > /dev/null
@@ -36,10 +38,22 @@ for f in v events; do
   q -j -c "from polys | values {id, v:$f * 1.0} | geo_lisa_perm 'queen_w', 199, 7
     | values {t:'lisa_perm', key:f'$f {id}', f:{ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness, kurtosis}}"
 done
+# Ripley's K and L: a rectangle (the box of the points, from R), a polygon with a hole, a small rectangle
+PW="{type:'Polygon',coordinates:[[[-71.85,46.45],[-70.75,46.45],[-70.7,46.8],[-70.9,47.15],[-71.6,47.15],[-71.85,46.8],[-71.85,46.45]],[[-71.3,46.7],[-71.3,46.85],[-71.1,46.85],[-71.1,46.7],[-71.3,46.7]]]}"
+RW=$($S -f line -c "where t == 'kest_win' and key == 'rect' | values f'xmin:{xmin}.0, ymin:{ymin}.0, xmax:{xmax}.0, ymax:{ymax}.0'" $V/expected-r2.jsonl)
+RW="{$RW}"
+q -j -c "from pts | values {lon, lat} | geo_kest 32198, $RW, 10000.0, 20 | values {t:'kest', key:f'rect {round(r / 500.0)::int64}', f:this}"
+q -j -c "from pts | values {lon, lat} | geo_kest 32198, $PW, 10000.0, 20 | where not is_error(this) | values {t:'kest', key:f'poly {round(r / 500.0)::int64}', f:this}"
+$S $L -j -c "where t == 'kest_pts' | values {lon, lat} | geo_kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1500.0, 15
+  | values {t:'kest', key:f'small {round(r / 100.0)::int64}', f:this}" $V/expected-r2.jsonl
 } > "$T/ours2.jsonl"
+# the points outside the polygon: left out as spatstat leaves them out
+po=$(q -f line -c "from pts | values {lon, lat} | geo_kest 32198, $PW, 10000.0, 20 | where is_error(this) | count()")
+pr=$($S -f line -c "where t == 'kest_win' and key == 'poly' | values 400 - n_in" $V/expected-r2.jsonl)
+if [ "$po" = "$pr" ]; then echo "ok      geo_kest: $po points outside the polygon, as spatstat" > "$T/cmp2a.txt"; else echo "FAILED  geo_kest: $po points outside the polygon, spatstat $pr" > "$T/cmp2a.txt"; fi
 $S $L -j -c "unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours2.jsonl" > "$T/ours2-flat.jsonl"
-$S -j -c "where t in ['moran_mc', 'lisa_perm']
+$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest']
   | values {t, key, f:this}
   | unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], r:e.value}
@@ -75,6 +89,7 @@ $S -f line -c "
   | aggregate n:=count(), bad:=count() filter (not null_ok or dp > 4.0 or de > 4.5), dp:=max(dp), de:=max(de) by t
   | sort t
   | values f'{bad == 0 ? \"ok     \" : \"FAILED \"} {t} (Monte Carlo): {n} p-values, {bad} beyond the error, largest gap {round(dp * 100) / 100} sd (p), {round(de * 100) / 100} sd (E)'" >> "$T/cmp2.txt"
+cat "$T/cmp2a.txt" >> "$T/cmp2.txt"
 cat "$T/cmp2.txt"
 grep -q FAILED "$T/cmp2.txt" && failed=1
 # edge cases

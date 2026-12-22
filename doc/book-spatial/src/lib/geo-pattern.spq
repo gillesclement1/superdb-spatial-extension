@@ -1,0 +1,257 @@
+-- Point patterns in a window (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq and
+-- geo-points.spq): Ripley's K and L (spatstat::Kest, Lest).
+--
+-- The statistics are planar, as spatstat's: the points {lon, lat} are projected to EPSG (as geo_mean_center: Quebec
+-- Lambert 32198, MTM, UTM...), distances and areas in metres and m².  The window W is either a rectangle in the
+-- projected coordinates, {xmin, ymin, xmax, ymax} (spatstat's owin(c(xmin, xmax), c(ymin, ymax))), or a GeoJSON
+-- Polygon or MultiPolygon in lon/lat, projected vertex by vertex (owin(poly = ...)); holes are holes.  Points
+-- outside W are given back as errors and left out, as ppp() leaves them out.
+--   op geo_kest EPSG, W, RMAX, NR    rows {lon, lat} -> one row per r = k RMAX / NR (k = 0 .. NR): {r, n, area,
+--                                    theo, un, border, trans, iso, l_theo, l_un, l_border, l_trans, l_iso}: K(r)
+--                                    with no edge correction (un), the border correction (border), and, for a
+--                                    rectangular window only, the translation (trans) and Ripley's isotropic (iso)
+--                                    corrections; l_* = sqrt(K / π) (Lest)
+-- As spatstat:
+--   K_un(r) = A / (n (n - 1)) Σ_{i != j} 1(d_ij <= r)
+--   K_border(r) = A / n × Σ_i 1(b_i >= r) Σ_j 1(d_ij <= r) / Σ_i 1(b_i >= r), b_i the distance from i to the edge
+--                 of W (null when no point is r from the edge: R NaN)
+--   K_trans(r) = A / (n (n - 1)) Σ e_ij 1(d_ij <= r), e_ij = A / ((a - |dx|)(b - |dy|)) (a × b the rectangle),
+--                at most 100 (spatstat.options("maxedgewt"))
+--   K_iso(r) = the same with e_ij = 2π / (the length of the circle about i through j inside W, in radians), at
+--              most 100
+--   both null for r >= half the diagonal of the rectangle (spatstat's Krect.engine, which Kest uses for a rectangle
+--   and evenly spaced r)
+-- The pairs within RMAX are found on a grid of cells of side RMAX; more than 20,000,000 pairs is refused (lower RMAX).
+
+-- ---------------------------------------------------------------- the window
+
+-- {rect, xmin, ymin, xmax, ymax, area, rings: [[[x, y], ...], ...] (projected, closed)} or an error
+fn _pp_win(pwsrid, pww, pwname): (
+  is_error(_st_crs(pwsrid)) ? _st_crs(pwsrid)
+    : pww is null ? error({message:f"{pwname}: the window is null", on:null})
+    : kind(pww) == "record" and has(pww, "xmin") and has(pww, "ymin") and has(pww, "xmax") and has(pww, "ymax")
+      ? (not _gp_num(pww.xmin) or not _gp_num(pww.ymin) or not _gp_num(pww.xmax) or not _gp_num(pww.ymax)
+           or pww.xmax <= pww.xmin or pww.ymax <= pww.ymin
+           ? error({message:f"{pwname}: the rectangle must have numbers xmin < xmax and ymin < ymax", on:pww})
+           : _pp_rect(pww.xmin * 1.0, pww.ymin * 1.0, pww.xmax * 1.0, pww.ymax * 1.0))
+    : kind(pww) == "record" and has(pww, "type") and (pww.type == "Polygon" or pww.type == "MultiPolygon")
+      ? _pp_poly(pwsrid, pww, pwname)
+    : error({message:f"{pwname}: the window is a rectangle (a record of xmin, ymin, xmax, ymax) or a Polygon or MultiPolygon", on:pww})
+)
+fn _pp_rect(prx0, pry0, prx1, pry1): (
+  {rect:true, xmin:prx0, ymin:pry0, xmax:prx1, ymax:pry1, area:(prx1 - prx0) * (pry1 - pry0),
+   rings:[[[prx0, pry0], [prx1, pry0], [prx1, pry1], [prx0, pry1], [prx0, pry0]]]}
+)
+fn _pp_poly(ppsrid, ppg, ppname): (
+  _pp_poly2([unnest [{s:ppsrid, ps:ppg.type == "Polygon" ? [ppg.coordinates] : ppg.coordinates}] | unnest p:=ps with s
+             | values [unnest [{s, p}] | unnest r:=p with s
+                       | values [unnest [{s, r}] | unnest q:=r with s | values _gp_fwd(s, q[0], q[1])]]], ppname, ppg)
+)
+-- polygons of projected rings, the first of each the outer one
+fn _pp_poly2(pp2p, pp2name, pp2g): (
+  len(pp2p) == 0 or [unnest pp2p | where len(this) == 0 | count()][0] > 0
+           or [unnest pp2p | unnest this | where len(this) < 4 | count()][0] > 0
+    ? error({message:f"{pp2name}: a ring of the window has fewer than 4 positions, or the window is empty", on:pp2g})
+    : _pp_poly3([unnest pp2p | unnest this], pp2name, pp2g,
+                [unnest pp2p
+                 | values abs(_pp_ring_area(this[0])) - coalesce([unnest this[1:] | values abs(_pp_ring_area(this))
+                                                                  | aggregate s:=sum(this) | values s][0], 0.0)
+                 | aggregate s:=sum(this) | values s][0])
+)
+fn _pp_poly3(pp3r, pp3name, pp3g, pp3a): (
+  not (pp3a > 0.0) ? error({message:f"{pp3name}: the window has no area", on:pp3g})
+    : {rect:false, xmin:null, ymin:null, xmax:null, ymax:null, area:pp3a, rings:pp3r}
+)
+-- the signed area of a closed ring (shoelace), positive counterclockwise; deviations from the first position, for
+-- precision with projected coordinates in the millions of metres
+fn _pp_ring_area(prar): (
+  [unnest [{r:prar}] | unnest i:=_st_range(len(r) - 1) with r
+   | values (r[i][0] - r[0][0]) * (r[i + 1][1] - r[0][1]) - (r[i + 1][0] - r[0][0]) * (r[i][1] - r[0][1])
+   | aggregate s:=sum(this) | values s / 2.0][0]
+)
+-- inside the window (the boundary is inside), even-odd over all the rings
+fn _pp_inside(piw, pix, piy): (
+  piw.rect ? pix >= piw.xmin and pix <= piw.xmax and piy >= piw.ymin and piy <= piw.ymax
+    : _pp_bdist(piw, pix, piy) == 0.0 or [unnest [{w:piw, x:pix, y:piy}] | unnest r:=w.rings with x, y
+                                           | unnest i:=_st_range(len(r) - 1) with r, x, y
+                                           | where (r[i][1] > y) != (r[i + 1][1] > y)
+                                                   and x < r[i][0] + (y - r[i][1]) * (r[i + 1][0] - r[i][0]) / (r[i + 1][1] - r[i][1])
+                                           | count()][0] % 2 == 1
+)
+-- the distance to the edge of the window (spatstat's bdist.points)
+fn _pp_bdist(pbw, pbx, pby): (
+  pbw.rect ? least(pbx - pbw.xmin, pbw.xmax - pbx, pby - pbw.ymin, pbw.ymax - pby)
+    : [unnest [{w:pbw, x:pbx, y:pby}] | unnest r:=w.rings with x, y
+       | unnest i:=_st_range(len(r) - 1) with r, x, y
+       | values _pp_segd(x, y, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])
+       | aggregate m:=min(this) | values m][0]
+)
+-- point to segment
+fn _pp_segd(sdx, sdy, sax, say, sbx, sby): (
+  _pp_segd2(sdx - sax, sdy - say, sbx - sax, sby - say)
+)
+fn _pp_segd2(s2px, s2py, s2ux, s2uy): (
+  _pp_segd3(s2px, s2py, s2ux, s2uy,
+            s2ux * s2ux + s2uy * s2uy > 0.0 ? greatest(0.0, least(1.0, (s2px * s2ux + s2py * s2uy) / (s2ux * s2ux + s2uy * s2uy))) : 0.0)
+)
+fn _pp_segd3(s3px, s3py, s3ux, s3uy, s3t): ( sqrt((s3px - s3t * s3ux) * (s3px - s3t * s3ux) + (s3py - s3t * s3uy) * (s3py - s3t * s3uy)) )
+
+-- ---------------------------------------------------------------- the points, projected and in the window
+
+-- rows {lon, lat, ...} -> {x, y, b, win: {rect, xmin, ymin, xmax, ymax, area}} (b the distance to the edge of the
+-- window), or errors: one for each point not usable or outside the window, a single one for a window not usable
+op _pp_points EPSG, W, NAME: (
+  values lon is null or lat is null ? error({message:f"{NAME}: null coordinate", on:this})
+    : not _gp_num(lon) or not _gp_num(lat) ? error({message:f"{NAME}: the coordinates must be numbers", on:this})
+    : this
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | count {r:this, k}
+      | fork
+        ( values {c:0, r, k} )
+        ( aggregate n:=count() | values {c:0, w:_pp_win(EPSG, W, NAME)} )
+      | join as {P, G} on P.c = G.c
+      -- a window (or EPSG) not usable: one error
+      | where not (is_error(G.w) and P.k > 1)
+      | values is_error(G.w) ? G.w : {xy:_gp_fwd(EPSG, P.r.lon, P.r.lat), p:P.r, w:G.w}
+      | values is_error(this) ? this
+          : not _pp_inside(w, xy[0], xy[1]) ? error({message:f"{NAME}: a point outside the window (left out, as ppp)", on:p})
+          : {x:xy[0], y:xy[1], b:_pp_bdist(w, xy[0], xy[1]),
+             win:{rect:w.rect, xmin:w.xmin, ymin:w.ymin, xmax:w.xmax, ymax:w.ymax, area:w.area}} )
+)
+
+-- ---------------------------------------------------------------- Ripley's K and L
+
+op geo_kest EPSG, W, RMAX, NR: (
+  _pp_points EPSG, W, "geo_kest"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | sort x, y
+      | count {r:this, k}
+      | values {...r, k:k - 1}
+      | fork
+        ( values {c:0, p:this} )
+        ( aggregate n:=count(), win:=any(win) | values {c:0, n, win, chk:_pp_kchk(n, RMAX, NR)} )
+      | join as {P, G} on P.c = G.c
+      | where not (is_error(G.chk) and P.p.k > 0)
+      | values is_error(G.chk) ? G.chk : {...P.p, n:G.n, cx:floor(P.p.x / RMAX)::int64, cy:floor(P.p.y / RMAX)::int64,
+                                          kb:_pp_klast(P.p.b, RMAX * 1.0, NR)}
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this) | _pp_k2 RMAX, NR ) )
+  -- one output, in order of r (the errors after); a join may follow
+  | sort r
+)
+-- the parameters, and the number of points
+fn _pp_kchk(kcn, kcrmax, kcnr): (
+  not _gp_num(kcrmax) or not (kcrmax > 0.0) ? error({message:"geo_kest: RMAX must be a number > 0 (metres)", on:kcrmax})
+    : not _gp_int(kcnr) or kcnr < 1 or kcnr > 1000 ? error({message:"geo_kest: NR must be an integer between 1 and 1000", on:kcnr})
+    : kcn < 2 ? error({message:"geo_kest: fewer than 2 points in the window", on:kcn})
+    : true
+)
+-- r_k = k RMAX / NR (as R computes (0:nr) * rmax / nr); the first k with d <= r_k, the last k with r_k <= b
+fn _pp_rk(rkk, rkmax, rknr): ( rkk * 1.0 * rkmax / rknr )
+fn _pp_kfirst(kfd, kfmax, kfnr): ( _pp_kfirst2(kfd, kfmax, kfnr, least(kfnr + 1, ceil(kfd * kfnr / kfmax)::int64)) )
+fn _pp_kfirst2(kf2d, kf2max, kf2nr, kf2q): (
+  kf2q > 0 and _pp_rk(kf2q - 1, kf2max, kf2nr) >= kf2d ? kf2q - 1
+    : kf2q <= kf2nr and _pp_rk(kf2q, kf2max, kf2nr) < kf2d ? kf2q + 1 : kf2q
+)
+fn _pp_klast(kld, klmax, klnr): ( _pp_klast2(kld, klmax, klnr, least(klnr, floor(kld * klnr / klmax)::int64)) )
+fn _pp_klast2(kl2d, kl2max, kl2nr, kl2q): (
+  kl2q < kl2nr and _pp_rk(kl2q + 1, kl2max, kl2nr) <= kl2d ? kl2q + 1
+    : _pp_rk(kl2q, kl2max, kl2nr) > kl2d ? kl2q - 1 : kl2q
+)
+-- the translation weight (rectangle a × b) and Ripley's isotropic weight of the circle about (x, y) of radius d, at
+-- most 100 (spatstat.options("maxedgewt"))
+fn _pp_etrans(etw, etdx, etdy): (
+  least(100.0, etw.area / ((etw.xmax - etw.xmin - abs(etdx)) * (etw.ymax - etw.ymin - abs(etdy))))
+)
+fn _pp_eiso(eiw, eix, eiy, eid): (
+  eid <= 0.0 ? 1.0
+    : _pp_eiso2(eid, _pp_arc(eix - eiw.xmin, eid), _pp_arc(eiw.xmax - eix, eid), _pp_arc(eiy - eiw.ymin, eid),
+                _pp_arc(eiw.ymax - eiy, eid))
+)
+-- half the angle of the circle beyond a side at distance e (0 when the circle does not cross it)
+fn _pp_arc(are, ard): ( are < ard ? acos(are / ard) : 0.0 )
+-- the angle outside: the four arcs, less the overlap of two neighbouring arcs at a corner inside the circle
+fn _pp_eiso2(ei2d, ei2l, ei2r, ei2b, ei2t): (
+  least(100.0, 1.0 / (1.0 - (2.0 * (ei2l + ei2r + ei2b + ei2t)
+                             - greatest(0.0, ei2l + ei2b - pi() / 2.0) - greatest(0.0, ei2l + ei2t - pi() / 2.0)
+                             - greatest(0.0, ei2r + ei2b - pi() / 2.0) - greatest(0.0, ei2r + ei2t - pi() / 2.0))
+                            / (2.0 * pi())))
+)
+
+-- rows {x, y, b, win, k, n, cx, cy, kb} -> the rows of geo_kest
+op _pp_k2 RMAX, NR: (
+  fork
+    ( values {c:0, p:this} )
+    -- the number of pairs to examine (the points of the 9 cells about each point's): refused above 20,000,000
+    ( aggregate m:=count() by cx, cy
+      | fork
+        ( pass )
+        ( unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, m
+          | values {cx:cx + o[0], cy:cy + o[1], m} )
+      | join as {A, B} on A.cx = B.cx and A.cy = B.cy
+      | aggregate np:=sum(A.m * B.m) by c:=0 )
+  | join as {P, G} on P.c = G.c
+  | where not (G.np > 20000000 and P.p.k > 0)
+  | values G.np > 20000000
+      ? error({message:"geo_kest: more than 20,000,000 pairs to examine within RMAX of each other: lower RMAX", on:G.np})
+      : P.p
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        -- the points: the denominator of the border correction (the points at least r_k from the edge)
+        ( unnest e:=[{bin:0, bd:1}, {bin:kb + 1, bd:-1}] with n, win | values {bin:e.bin, un:0.0, tr:0.0, iso:0.0, bn:0, bd:e.bd, n, win} )
+        -- the ordered pairs i != j within RMAX
+        ( fork
+            ( values {cx, cy, j:this} )
+            ( unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with this
+              | values {cx:that.cx + o[0], cy:that.cy + o[1], i:that} )
+          | join as {B, A} on B.cx = A.cx and B.cy = A.cy
+          | values {i:A.i, j:B.j, dx:B.j.x - A.i.x, dy:B.j.y - A.i.y}
+          | where i.k != j.k
+          | values {i, dx, dy, d:sqrt(dx * dx + dy * dy)}
+          | where d <= RMAX
+          | values {i, dx, dy, d, kd:_pp_kfirst(d, RMAX * 1.0, NR)}
+          | unnest e:=[{bin:kd, s:1}, {bin:i.kb + 1, s:-1}] with i, dx, dy, d, kd
+          | values {bin:e.bin,
+                    un:e.s == 1 ? 1.0 : 0.0,
+                    tr:e.s == 1 and i.win.rect ? _pp_etrans(i.win, dx, dy) : 0.0,
+                    iso:e.s == 1 and i.win.rect ? _pp_eiso(i.win, i.x, i.y, d) : 0.0,
+                    bn:kd <= i.kb ? e.s : 0, bd:0, n:i.n, win:i.win} )
+      | where bin <= NR
+      | aggregate un:=sum(un), tr:=sum(tr), iso:=sum(iso), bn:=sum(bn), bd:=sum(bd), n:=any(n), win:=any(win) by bin
+      | aggregate bins:=collect({bin, un, tr, iso, bn, bd}), n:=any(n), win:=any(win) by c:=0
+      | values {n, win, a:_pp_dense(bins, NR)}
+      | unnest k:=_st_range(NR + 1) with n, win, a
+      | values _pp_krow(k, _pp_rk(k, RMAX * 1.0, NR), n, win, _pp_cum(a, k)) )
+)
+-- [{un, tr, iso, bn, bd}] for bins 0 .. NR (0 where nothing)
+fn _pp_dense(pdb, pdnr): (
+  [unnest [{b:pdb, nr:pdnr}] | unnest k:=_st_range(nr + 1) with b
+   | values {k, e:[unnest [{b, k}] | unnest e:=b with k | where e.bin == k | values e][0]}
+   | values e is null ? {un:0.0, tr:0.0, iso:0.0, bn:0, bd:0} : {un:e.un, tr:e.tr, iso:e.iso, bn:e.bn, bd:e.bd}]
+)
+-- the sums over bins 0 .. k
+fn _pp_cum(pca, pck): (
+  [unnest pca[0:pck + 1] | aggregate un:=sum(un), tr:=sum(tr), iso:=sum(iso), bn:=sum(bn), bd:=sum(bd)
+   | values {un, tr, iso, bn, bd}][0]
+)
+fn _pp_krow(krk, krr, krn, krw, krc): (
+  _pp_krow2(krr, krn, krw,
+            krw.area / (krn * (krn - 1.0)) * krc.un,
+            krc.bd > 0 ? krw.area / krn * krc.bn / krc.bd : null,
+            krw.rect and krr < sqrt((krw.xmax - krw.xmin) * (krw.xmax - krw.xmin) + (krw.ymax - krw.ymin) * (krw.ymax - krw.ymin)) / 2.0
+              ? krw.area / (krn * (krn - 1.0)) * krc.tr : null,
+            krw.rect and krr < sqrt((krw.xmax - krw.xmin) * (krw.xmax - krw.xmin) + (krw.ymax - krw.ymin) * (krw.ymax - krw.ymin)) / 2.0
+              ? krw.area / (krn * (krn - 1.0)) * krc.iso : null)
+)
+fn _pp_krow2(kr2r, kr2n, kr2w, kr2un, kr2b, kr2t, kr2i): (
+  {r:kr2r, n:kr2n, area:kr2w.area, theo:pi() * kr2r * kr2r, un:kr2un, border:kr2b, trans:kr2t, iso:kr2i,
+   l_theo:kr2r, l_un:sqrt(kr2un / pi()), l_border:kr2b is null ? null : sqrt(kr2b / pi()),
+   l_trans:kr2t is null ? null : sqrt(kr2t / pi()), l_iso:kr2i is null ? null : sqrt(kr2i / pi())}
+)

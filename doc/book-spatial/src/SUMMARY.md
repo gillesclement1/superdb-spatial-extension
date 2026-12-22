@@ -82,6 +82,7 @@
     - [geo_mean_center, geo_std_distance, geo_std_ellipse](super-sql/operators/geo_centrography.md)
     - [geo_kde, geo_kde_sum, geo_kde_bandwidth](super-sql/operators/geo_kde.md)
     - [geo_clark_evans](super-sql/operators/geo_clark_evans.md)
+    - [geo_kest](super-sql/operators/geo_kest.md)
     - [The Normal Distribution](super-sql/functions/geo_norm.md)
     - [Median, Square Grid, Random Points](super-sql/functions/st_points.md)
 - [Benchmarks](benchmarks.md)

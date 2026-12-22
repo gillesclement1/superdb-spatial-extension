@@ -23,3 +23,24 @@ lisa_perm: a null value (error), the rest tested	9
 lisa_perm: the same seed twice	true
 lisa_perm: p_sim and p_folded in (0, 1], NSIM 9	{bad:0,n:6}
 lisa_perm: no value (no row)	0
+kest: RMAX 0, NaN, '1'	error({message:"geo_kest: RMAX must be a number > 0 (metres)",on:0.})
+kest: RMAX NaN	error({message:"geo_kest: RMAX must be a number > 0 (metres)",on:NaN})
+kest: NR 0, 1001, 2.5	error({message:"geo_kest: NR must be an integer between 1 and 1000",on:0})
+kest: NR 1001	error({message:"geo_kest: NR must be an integer between 1 and 1000",on:1001})
+kest: NR 2.5	error({message:"geo_kest: NR must be an integer between 1 and 1000",on:2.5})
+kest: unknown EPSG (one error)	error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:9999})
+kest: unknown EPSG, a polygon window (one error)	error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:9999})
+kest: a window not a window (one error)	error({message:"geo_kest: the window is a rectangle (a record of xmin, ymin, xmax, ymax) or a Polygon or MultiPolygon",on:"x"})
+kest: xmin >= xmax	error({message:"geo_kest: the rectangle must have numbers xmin < xmax and ymin < ymax",on:{xmin:1.,ymin:0.,xmax:1.,ymax:2.}})
+kest: a polygon of no area	error({message:"geo_kest: the window has no area",on:{type:"Polygon",coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.3,46.7],[-71.3,46.7]]]}})
+kest: a ring of 3 positions	error({message:"geo_kest: a ring of the window has fewer than 4 positions, or the window is empty",on:{type:"Polygon",coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.3,46.7]]]}})
+kest: a point outside, a null and a string coordinate (errors), 3 left	{r:0.,n:3} {r:100.,n:3} {r:200.,n:3} error({message:"geo_kest: a point outside the window (left out, as ppp)",on:{lon:-70.,lat:46.8}}) error({message:"geo_kest: the coordinates must be numbers",on:{lon:"a",lat:46.8}}) error({message:"geo_kest: null coordinate",on:{lon:null,lat:46.8}})
+kest: a single point	error({message:"geo_kest: fewer than 2 points in the window",on:1})
+kest: no point	
+kest: two points at the same place (d = 0 counts at r = 0)	{r:0.,un:666666.6666666666,border:444444.44444444444,trans:666666.6666666666,iso:666666.6666666666} {r:100.,un:2000000.,border:1.3333333333333333e+06,trans:2.0567862025591892e+06,iso:2000000.}
+kest: the border correction with no point far enough from the edge (null; R NaN)	{r:0.,border:0.} {r:500.,border:null} {r:1000.,border:null}
+kest: r beyond half the diagonal (trans and iso null)	{r:0.,trans:0.,iso:0.} {r:600.,trans:2.2251728343120394e+06,iso:2000000.} {r:1200.,trans:null,iso:null}
+kest: a polygon window (trans and iso null)	{r:0.,n:3,un:0.,trans:null,iso:null} {r:100.,n:3,un:1.1280324511421818e+08,trans:null,iso:null}
+kest: a MultiPolygon of two squares, a point in each	{r:0.,n:2,area:169.} {r:100.,n:2,area:169.}
+kest: a point in the hole (error), one in the polygon (fewer than 2)	error({message:"geo_kest: fewer than 2 points in the window",on:1}) error({message:"geo_kest: a point outside the window (left out, as ppp)",on:{lon:-71.2,lat:46.8}})
+kest: 4,500 points at one place (more than 20,000,000 pairs: refused at once)	error({message:"geo_kest: more than 20,000,000 pairs to examine within RMAX of each other: lower RMAX",on:20250000})

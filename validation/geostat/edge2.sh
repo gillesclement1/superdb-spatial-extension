@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq"
 T=$1/edge2
 rm -rf "$T"; mkdir -p "$T"
 A="-attach $T/lake"
@@ -51,3 +51,27 @@ c "lisa_perm: a null value (error), the rest tested" "$V, {id:9,v:null} | geo_li
 c "lisa_perm: the same seed twice" "$V | geo_lisa_perm 'c', 99, 4 | aggregate s:=sum(e_ii) | values s | fork (pass) (values 0 | join ($V | geo_lisa_perm 'c', 99, 4 | aggregate s:=sum(e_ii)) on true | values right.s) | aggregate a:=collect(this) | values a[0] == a[1]"
 c "lisa_perm: p_sim and p_folded in (0, 1], NSIM 9" "$V | geo_lisa_perm 'c', 9, 3 | where id < 7 | aggregate bad:=count() filter (p_sim <= 0.0 or p_sim > 1.0 or p_folded <= 0.0 or p_folded > 1.0), n:=count()"
 c "lisa_perm: no value (no row)" "$V | where false | geo_lisa_perm 'c', 9, 1 | count()"
+# ---------------------------------------------------------------- Ripley's K
+R='{xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}'
+P3='values {lon:-71.2, lat:46.8}, {lon:-71.201, lat:46.8}, {lon:-71.2, lat:46.801}'
+c "kest: RMAX 0, NaN, '1'" "$P3 | geo_kest 32198, $R, 0.0, 4"
+c "kest: RMAX NaN" "$P3 | geo_kest 32198, $R, 0.0 / 0.0, 4"
+c "kest: NR 0, 1001, 2.5" "$P3 | geo_kest 32198, $R, 100.0, 0"
+c "kest: NR 1001" "$P3 | geo_kest 32198, $R, 100.0, 1001"
+c "kest: NR 2.5" "$P3 | geo_kest 32198, $R, 100.0, 2.5"
+c "kest: unknown EPSG (one error)" "$P3 | geo_kest 9999, $R, 100.0, 4"
+c "kest: unknown EPSG, a polygon window (one error)" "$P3 | geo_kest 9999, {type:'Polygon',coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.1,46.9],[-71.3,46.7]]]}, 100.0, 4"
+c "kest: a window not a window (one error)" "$P3 | geo_kest 32198, 'x', 100.0, 4"
+c "kest: xmin >= xmax" "$P3 | geo_kest 32198, {xmin:1.0, ymin:0.0, xmax:1.0, ymax:2.0}, 100.0, 4"
+c "kest: a polygon of no area" "$P3 | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.3,46.7],[-71.3,46.7]]]}, 100.0, 4"
+c "kest: a ring of 3 positions" "$P3 | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.3,46.7]]]}, 100.0, 4"
+c "kest: a point outside, a null and a string coordinate (errors), 3 left" "$P3, {lon:-70.0, lat:46.8}, {lon:null, lat:46.8}, {lon:'a', lat:46.8} | geo_kest 32198, $R, 200.0, 2 | values is_error(this) ? this : {r, n}"
+c "kest: a single point" "values {lon:-71.2, lat:46.8} | geo_kest 32198, $R, 100.0, 4"
+c "kest: no point" "$P3 | where false | geo_kest 32198, $R, 100.0, 4"
+c "kest: two points at the same place (d = 0 counts at r = 0)" "values {lon:-71.2, lat:46.8}, {lon:-71.2, lat:46.8}, {lon:-71.201, lat:46.8} | geo_kest 32198, $R, 100.0, 1 | values {r, un, border, trans, iso}"
+c "kest: the border correction with no point far enough from the edge (null; R NaN)" "$P3 | geo_kest 32198, $R, 1000.0, 2 | values {r, border}"
+c "kest: r beyond half the diagonal (trans and iso null)" "$P3 | geo_kest 32198, $R, 1200.0, 2 | values {r, trans, iso}"
+c "kest: a polygon window (trans and iso null)" "$P3 | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.1,46.9],[-71.3,46.9],[-71.3,46.7]]]}, 100.0, 1 | values {r, n, un, trans, iso}"
+c "kest: a MultiPolygon of two squares, a point in each" "values {lon:-71.25, lat:46.75}, {lon:-71.15, lat:46.85} | geo_kest 32198, {type:'MultiPolygon',coordinates:[[[[-71.3,46.7],[-71.2,46.7],[-71.2,46.8],[-71.3,46.8],[-71.3,46.7]]],[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.9],[-71.2,46.8]]]]}, 100.0, 1 | values {r, n, area:round(area / 1e6)}"
+c "kest: a point in the hole (error), one in the polygon (fewer than 2)" "values {lon:-71.2, lat:46.8}, {lon:-71.25, lat:46.75} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.1,46.9],[-71.3,46.9],[-71.3,46.7]],[[-71.22,46.78],[-71.22,46.82],[-71.18,46.82],[-71.18,46.78],[-71.22,46.78]]]}, 100.0, 1 | values is_error(this) ? this : {n}"
+c "kest: 4,500 points at one place (more than 20,000,000 pairs: refused at once)" "values _st_range(4500) | unnest this | values {lon:-71.2, lat:46.8} | geo_kest 32198, $R, 100.0, 4"
