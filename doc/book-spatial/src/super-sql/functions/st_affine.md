@@ -8,9 +8,7 @@ Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four). 
 `lib/` directory.
 
 These functions work in the plane of longitude and latitude, in degrees (as PostGIS on `geometry` 4326).  Each
-rewrites every position: on the 1 334 municipalities of Québec ten times (3.1 million positions), `st_translate`,
-`st_scale`, `st_rotate` and `st_affine` take about 2.3 s, `st_snaptogrid` 5.7 s and `st_clipbybox2d` 11 s
-(SpatiaLite: 0.2–2.5 s).
+rewrites every position (measures in [Benchmarks](../../benchmarks.md#st_affine)).
 
 | Function | Returns |
 |---|---|

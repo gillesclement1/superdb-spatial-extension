@@ -77,13 +77,13 @@ ambiguous gets an error value in `level` that lists the candidates; an address w
 Coordinates as in the RQA: NAD83(CSRS), about 1.5 m from WGS 84 in Québec (see
 [Projections](../functions/st_transform.md)).
 
-**Against the RQA itself.**  3,000 real addresses drawn at random, written six ways (500 each): clean; abbreviated
+**Against the RQA itself** (a measure made once; its test set is not in the repository).  3,000 real addresses drawn at random, written six ways (500 each): clean; abbreviated
 without accents; with a typing error in the street name; without municipality (postal code only); without comma;
 without generic.  2,982 within 50 m of their true position, 3 farther on the right street, no wrong street,
 7 ambiguous (several « 2e Avenue » in Montréal without postal code), 8 not found (typing errors that glue or cut
 words, such as « DeC ontrecoeur »).  300 more with a civic number
 that does not exist (the true one + 2): 299 placed, 195 of them interpolated, median 5 m from the neighbouring true
-address, 90 % within 22 m.  About 1.5 s for the 3,000.  The streets added from the RQRR rarely carry a range (most
+address, 90 % within 22 m.  (Time in [Benchmarks](../../benchmarks.md#geo_geocode).)  The streets added from the RQRR rarely carry a range (most
 have none yet): of 14 numbers drawn inside the ranges of such streets, 11 placed by `range` on the right street, 2
 ambiguous, 1 on another street that has the address.
 

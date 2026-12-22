@@ -41,8 +41,7 @@ travels doubles at each round, so 10 rounds join chains of thousands of points (
 2 km, and for a chain of 3 000 points 100 m apart, numbered at random).  A last pass checks that no number changes
 any more; otherwise the rows of the points concerned are errors (`not converged`), never a wrong cluster.
 
-Memory: about 3 KB a point a round (1.2 GB for 15 000 restaurants at 300 m).  Iteration in SuperSQL (a loop or
-recursion over tables) would end the rounds when nothing changes.
+Memory grows with the number of points and of rounds (see [Benchmarks](../../benchmarks.md#geo_dbscan)).
 
 `validation/knn/validate.sh` compares the clusters with DBSCAN computed on all the pairs, for 3 000 points (all of
 them and one in three, `<eps>` 1.5 and 20 km, `<minpts>` 1 and 4).

@@ -11,10 +11,8 @@ Fractions are of the geodesic length on the WGS 84 ellipsoid (`st_length`), as P
 point inside an edge lies on the geodesic between its ends.  `LineString` only.  The position is found by bisection
 on partial sums (a SuperSQL query has no running sum): a line of n positions costs O(n).
 
-Performance: every call measures every edge of the line with Vincenty's formula.  On 13 340 lines (the outer rings
-of the 1 334 municipalities of Québec, ten times), `st_lineinterpolatepoint` took 8.6 s
-and `st_linesubstring` 9.5 s, against 0.46 s for DuckDB to compute the geodesic lengths alone (`ST_Length_Spheroid`)
-and 0.2–0.4 s for SpatiaLite's planar functions.  Fine for a few lines or a few thousand rows, slow on whole layers.
+Performance: every call measures every edge of the line with Vincenty's formula.  Fine for a few lines or a few
+thousand rows, slow on whole layers ([Benchmarks](../../benchmarks.md#st_linear_referencing)).
 
 | Function | Returns |
 |---|---|
