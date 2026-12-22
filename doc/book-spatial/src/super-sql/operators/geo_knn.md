@@ -29,7 +29,7 @@ its layer); create them once, sorted by `key`.
 
 `geo_knn <layer>, <N>` gives, for each input point, the `<N>` points of the layer nearest to it (1 ≤ N ≤ 100):
 `rang` 1 is the nearest, `d` the geodesic distance in metres (`geo_geodesic`), ties broken by `tid`.  A layer
-of fewer than N points gives them all (within the limit below).  `geo_knn_others` is for the points of the layer itself (`pid` = `tid`):
+of fewer than N points gives them all.  `geo_knn_others` is for the points of the layer itself (`pid` = `tid`):
 a point is not its own neighbour.
 
 Two passes, no loop:
@@ -38,10 +38,11 @@ Two passes, no loop:
 2. the points of the block at the finest level whose cells hold the disk of that radius: every point nearer than
    the bound is there, and their distances, sorted, give the N nearest.
 
-The result is exact, not approximate, within one limit: the search never leaves the block of 3 × 3 cells of level 0
-around the point (cells of 32° from the origin 80° W, 44° N, so a block of 96°).  For a point in Québec the block
-runs from 112° W to 16° W and from 12° N northward; a point outside it is never found, so a point can get fewer than N
-rows from a layer of N points or more.  Within the block, the tests compare the result with all the pairs.
+When even the coarsest block (3 × 3 cells of 32°, 96° wide) holds fewer than N points, or is too small for the
+disk, every point of the layer is a candidate: a sparse layer, or a point far from the layer, costs more but still
+gets its N nearest.
+
+The result is exact, not approximate: the tests compare it with all the pairs.
 
 ## Examples
 

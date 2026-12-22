@@ -18,16 +18,19 @@
 --      latitude (and r north or south of it): the block holds the whole disk of radius r, so every point nearer than
 --      the N-th of pass 1 is a candidate; their distances, sorted, give the N nearest.
 -- Grid (geo.spq): origin (-80, 44), cells of 32 degrees at level 0, halved at each level down to level 15 (about
--- 0.001 degree); the block of level 0 (96 degrees) holds the whole of Québec.
+-- 0.001 degree).  When even the block of level 0 (96 degrees) holds fewer than N points, or is too small for the
+-- disk, every point of the layer is a candidate: slower, still exact.
 
 fn _knn_cell(l, lon, lat): ( _geo_cell_key(l, _geo_cell_index(lon, -80.0, l), _geo_cell_index(lat, 44.0, l)) )
 
 -- the finest level whose cells hold a disk of r metres around a point at latitude lat, in longitude (the narrower:
 -- at the latitude of the disk's edge farther from the equator) and in latitude; 1 % of margin for the ellipsoid
-fn _knn_level(r, lat): (
+fn _knn_level(r, lat): ( greatest(0, _knn_level_raw(r, lat)) )
+-- the same, negative when even the cells of level 0 (32 degrees) are too small for the disk
+fn _knn_level_raw(r, lat): (
   r <= 0.0 ? 15
-    : least(15, greatest(0, floor(log(32.0 / (r * 1.01 / (111320.0 * cos(least(89.0, abs(lat) + r / 110000.0) * pi() / 180.0))))
-                                  / log(2.0))::int64))
+    : least(15, floor(log(32.0 / (r * 1.01 / (111320.0 * cos(least(89.0, abs(lat) + r / 110000.0) * pi() / 180.0))))
+                      / log(2.0))::int64)
 )
 
 -- points {layer, tid, lon, lat} -> geo_knn_points and geo_knn_counts
@@ -49,26 +52,44 @@ op _knn_block L: (
   | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat)}
 )
 
+-- rows {pid, lon, lat} -> {pid, lon, lat, tid, d}: all the points of layer L, with their distance (when the blocks
+-- of the grid are too small: a sparse layer, or a point far from it)
+op _knn_all L: (
+  values {pid, lon, lat, k:0}
+  | join (from geo_knn_points | where layer == L and key == _knn_cell(0, lon, lat) | values {tid, lon, lat, k:0})
+      as {P, T} on P.k = T.k
+  | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat)}
+)
+
 -- X: leave tid == pid out (the same layer on both sides); pass 1 then looks for N + 1 points, the point among them
 op _geo_knn L, N, X: (
   values N < 1 or N > 100 ? error({message:"geo_knn: N must be between 1 and 100", on:N}) : {pid, lon, lat}
-  -- 1. the finest level with enough points in the block (level 0 at least: its block holds the whole province)
+  -- 1. the finest level with enough points in the block (none: l1 is -1, and every point of the layer is a candidate)
   | unnest l:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] with pid, lon, lat
   | values {pid, lon, lat, l, cx:_geo_cell_index(lon, -80.0, l), cy:_geo_cell_index(lat, 44.0, l)}
   | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, l, cx, cy
-  | values {pid, lon, lat, l, key:_geo_cell_key(l, cx + o[0], cy + o[1])}
-  | join (from geo_knn_counts | where layer == L) as {P, C} on P.key = C.key
-  | aggregate n:=sum(C.n) by pid:=P.pid, lon:=P.lon, lat:=P.lat, l:=P.l
-  | aggregate l1:=max(l < 1 or n >= N + (X ? 1 : 0) ? l : -1) by pid, lon, lat
-  | values {pid, lon, lat, lv:greatest(0, l1)}
-  | _knn_block L
-  | where not (X and tid == pid)
-  -- the N-th distance of the block (the farthest when it holds fewer)
-  | aggregate ds:=collect(d) by pid, lon, lat
-  | values {pid, lon, lat, r:[unnest ds | sort this | head N][-1]}
-  -- 2. the block that holds the disk of radius r
-  | values {pid, lon, lat, lv:_knn_level(r, lat)}
-  | _knn_block L
+  | values {pid, lon, lat, l, o, key:_geo_cell_key(l, cx + o[0], cy + o[1])}
+  | fork
+    ( join (from geo_knn_counts | where layer == L) as {P, C} on P.key = C.key
+      | values {pid:P.pid, lon:P.lon, lat:P.lat, l:P.l, n:C.n} )
+    -- (a point whose blocks are all empty keeps a row)
+    ( where l == 0 and o == [0, 0] | values {pid, lon, lat, l, n:0} )
+  | aggregate n:=sum(n) by pid, lon, lat, l
+  | aggregate l1:=max(n >= N + (X ? 1 : 0) ? l : -1) by pid, lon, lat
+  | fork
+    ( where l1 >= 0
+      | values {pid, lon, lat, lv:l1}
+      | _knn_block L
+      | where not (X and tid == pid)
+      -- the N-th distance of the block
+      | aggregate ds:=collect(d) by pid, lon, lat
+      | values {pid, lon, lat, r:[unnest ds | sort this | head N][-1]}
+      | values {pid, lon, lat, lr:_knn_level_raw(r, lat)} )
+    ( where l1 < 0 | values {pid, lon, lat, lr:-1} )
+  -- 2. the block that holds the disk of radius r, or the whole layer when no block does
+  | fork
+    ( where lr >= 0 | values {pid, lon, lat, lv:lr} | _knn_block L )
+    ( where lr < 0 | values {pid, lon, lat} | _knn_all L )
   | where not (X and tid == pid)
   | aggregate c:=collect({d, tid, tlon, tlat}) by pid
   | values {pid, best:[unnest c | sort d, tid | head N]}

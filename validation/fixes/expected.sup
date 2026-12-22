@@ -30,3 +30,9 @@
 {fix:"L11 chain of holes",r:{fid:2,valid:false,reason:"Interior is disconnected"}}
 {fix:"L11 chain of holes",r:{fid:3,valid:true,reason:"Valid Geometry"}}
 {fix:"L11 chain of holes",r:{fid:4,valid:false,reason:"Interior is disconnected"}}
+{fix:"L12 knn beyond the block",r:{pid:1,tid:3,rang:1,d:77463.}}
+{fix:"L12 knn beyond the block",r:{pid:1,tid:2,rang:2,d:9533953.}}
+{fix:"L12 knn beyond the block",r:{pid:1,tid:1,rang:3,d:13737577.}}
+{fix:"L12 knn beyond the block",r:{pid:2,tid:3,rang:1,d:5693697.}}
+{fix:"L12 knn beyond the block",r:{pid:2,tid:1,rang:2,d:9164668.}}
+{fix:"L12 knn beyond the block",r:{pid:2,tid:2,rang:3,d:12957809.}}

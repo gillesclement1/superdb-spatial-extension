@@ -58,5 +58,15 @@ if command -v geosop > /dev/null 2>&1; then
   while read -r fid wkt; do echo "$wkt" > "$T/h.wkt"; echo "$fid $(geosop -a "$T/h.wkt" isValid | head -1)"; done < "$T/h.txt" > "$T/geos.txt"
   cmp -s "$T/ours.txt" "$T/geos.txt" || { echo "L11: differs from GEOS"; paste "$T/ours.txt" "$T/geos.txt"; }
 fi
+# L12: geo_knn beyond the 96-degree block of level 0: a layer of three points, two of them far away (100 E; 40 S); the
+# three nearest of a point in Quebec, and of a point in Europe whose blocks are all empty (before: 1 row, and none)
+K="-attach $T/klake"
+$S db init -q "$T/klake" > /dev/null
+for t in "key geo_knn_points" "key geo_knn_counts" "tid kp"; do $S db create $K -q -orderby $t; done
+printf '%s\n' '{layer:"k",tid:1,lon:100.0,lat:10.0}' '{layer:"k",tid:2,lon:-75.0,lat:-40.0}' '{layer:"k",tid:3,lon:-70.0,lat:46.0}' \
+  | $S db $K load -q -use kp -
+$S db $K -I $B/geo.spq -I $B/geo-knn.spq -o /dev/null -c "from kp | geo_prepare_knn"
+$S db $K -I $B/geo.spq -I $B/geo-knn.spq -s -c "values {pid:1,lon:-71.0,lat:46.0}, {pid:2,lon:10.0,lat:50.0}
+  | geo_knn 'k', 3 | sort pid, rang | values {fix:'L12 knn beyond the block', r:{pid, tid, rang, d:round(d)}}" 2>&1
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi
