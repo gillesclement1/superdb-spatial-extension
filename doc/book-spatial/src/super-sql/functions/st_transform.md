@@ -1,6 +1,6 @@
 # st_transform
 
-*Functions*
+*Function*
 
 coordinates from one EPSG code to another: the systems of Québec, and UTM
 

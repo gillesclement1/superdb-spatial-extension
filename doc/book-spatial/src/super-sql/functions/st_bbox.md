@@ -16,7 +16,7 @@ The bounding box is the smallest rectangle, in longitude and latitude, that hold
 | [`st_ymin`](#st_ymin) | float64 |
 | [`st_xmax`](#st_xmax) | float64 |
 | [`st_ymax`](#st_ymax) | float64 |
-| [`st_envelope`](#st_envelope) | Polygon | Point |
+| [`st_envelope`](#st_envelope) | Polygon \| Point |
 | [`st_expand`](#st_expand) | Polygon |
 
 ## st_xmin

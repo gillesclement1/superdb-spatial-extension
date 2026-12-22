@@ -89,7 +89,7 @@ PostGIS: `ST_Split(input, blade)`, for a linear input.
 A LineString or MultiLineString cut by points (Point, MultiPoint: those lying on the line) or by a line (LineString,
 MultiLineString, or the boundary of a Polygon or MultiPolygon: wherever they cross or touch), as a
 GeometryCollection of LineStrings in the order of the input.  A blade that runs along the line is an error, as in
-PostGIS.  A polygon input is not handled yet.  Against GEOS on 60 random lines and blades: the cuts are the points
+PostGIS.  A polygon input is not handled: it gives an error.  Against GEOS on 60 random lines and blades: the cuts are the points
 of `geosop intersection`, and the pieces put end to end give the line back.
 
 ```mdtest-command dir=lib

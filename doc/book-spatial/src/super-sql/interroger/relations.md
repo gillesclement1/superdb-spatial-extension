@@ -1,5 +1,8 @@
 # Locating and Relating
 
+Which polygon holds a point, and how two polygons meet.  The operators work on whole layers prepared once
+([Preparing Layers](../preparer/index-spatial.md)); the functions test one geometry at a time.
+
 | Entry | Kind | What it answers |
 |---|---|---|
 | [geo_locate](../operators/geo_locate.md) | operator | the polygons of a layer that hold each point |

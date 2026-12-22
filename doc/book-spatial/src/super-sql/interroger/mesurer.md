@@ -1,6 +1,6 @@
 # Measuring
 
-Measures are in metres and square metres on the WGS 84 ellipsoid unless a
+How large, how long and how far.  Measures are in metres and square metres on the WGS 84 ellipsoid unless a
 page says otherwise.
 
 | Entry | Kind | What it answers |
@@ -9,6 +9,8 @@ page says otherwise.
 | [geo_intersection_area](../operators/geo_intersection_area.md) | operator | the area shared by polygons of two layers, the length of lines inside polygons |
 | [geo_* distance](../operators/geo_measures.md) | operators | the distance from points of a layer to the polygons of another |
 | [Measures](../functions/st_measures.md) | functions | areas, lengths and distances of one geometry or a pair |
+| [Comparing Two Geometries](../functions/st_compare.md) | functions | how far apart two geometries are as shapes (Hausdorff, Fréchet), their farthest points |
+| [Lines](../functions/st_lines.md) | functions | where a point falls along a line, and lines cut, noded, merged or subdivided |
 | [Geodesy](../functions/geo_geodesy.md) | functions | geodesic distance between two points, edge areas |
 | [Sphere Distance and Closest Point](../functions/st_closest.md) | functions | distances on the sphere, nearest points |
 | [Azimuth and Projection](../functions/st_azimuth.md) | functions | directions and destinations |

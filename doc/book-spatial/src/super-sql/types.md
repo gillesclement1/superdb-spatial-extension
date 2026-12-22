@@ -84,7 +84,9 @@ A function that cannot handle its input returns an
 [error value](https://superdb.org/super-sql/types/error.html) whose `on`
 field holds the input, for instance
 `error({message:"st: unsupported geometry type",on:{type:"Circle",…}})`.
-A null geometry gives `"st: null geometry"`.  An empty geometry has an
+A null geometry gives `"st: null geometry"` from the `st_*` functions.  The `geo_*` helper functions
+([geo_bbox, geo_to_multipolygon](functions/geo_geometry.md)) return null for null instead, and the operators
+[geo_area](operators/geo_area.md) and [geo_point_on_surface](operators/geo_point_on_surface.md) give no row for it.  An empty geometry has an
 area and a length of 0, as in PostGIS; where a function has no value to
 give (the bounding box, the distance, the geohash), it gives
 `"st: empty geometry"`.

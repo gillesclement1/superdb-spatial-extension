@@ -1,6 +1,6 @@
 # st_centroid
 
-*Functions*
+*Function*
 
 the centre of mass of a geometry
 

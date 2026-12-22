@@ -1,4 +1,4 @@
-# st_* constructors and collections
+# Collections and Extent
 
 *Functions*
 

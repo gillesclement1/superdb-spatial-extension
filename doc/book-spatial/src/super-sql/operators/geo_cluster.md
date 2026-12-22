@@ -23,7 +23,7 @@ Library: `geo-cluster.spq` (with `geo.spq`, `geo-rel.spq` and `geo-knn.spq`).  P
 The connected components of a graph given as rows `{pid, nb}`: `nb` lists the `pid` linked to `pid`, in either
 direction (a link given once is enough), and may be empty.  `cluster` is the smallest `pid` of the component.  The
 rounds are [geo_dbscan](geo_dbscan.md)'s (message passing, hooking, pointer jumping, 10 rounds); a row whose number
-would still change after them is an error (« not converged »).
+would still change after them is an error ("geo_components: not converged after 10 rounds").
 
 ```mdtest-command dir=lib
 super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | geo_components | sort pid"

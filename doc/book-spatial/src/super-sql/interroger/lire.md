@@ -1,5 +1,7 @@
 # Reading Geometries
 
+What a geometry is made of: its parts, its bounds, and its text forms.
+
 | Entry | Kind | What it answers |
 |---|---|---|
 | [Accessors](../functions/st_accessors.md) | functions | the parts and properties of a geometry |

@@ -43,7 +43,7 @@ that fill, narrow parts that vanish, dense wavy outlines): they agree to 1e-5 of
 
 **Distances on the ground.**  The curves are built in Québec Lambert (EPSG:32198).  It is conformal, so a disk stays a
 disk; D is multiplied by the scale of the projection at the latitude of each vertex (`geo_lambert_scale`: 1.0022 at
-45°, 0.9981 at 47°, 0.9926 at 53°).
+45°, 0.9981 at 47°, 0.9925 at 53°).
 
 **Compared with GEOS** on the 11 524 contaminated sites of Québec (points, lines, polygons): the mean gap is 0.02 % of
 the area for D = 100 m, and every buffer is a valid polygon.  The largest gaps are a nearly closed line, where the
