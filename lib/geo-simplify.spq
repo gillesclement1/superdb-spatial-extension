@@ -1,6 +1,6 @@
 -- Douglas-Peucker in SuperSQL, by rounds (no recursive function, no native function).
 --
--- A chain is a run of vertices {c, k, u, v} (k = 0 .. n-1).  The state is a lake table with one row per vertex
+-- A chain is a run of vertices {c, k, u, v} (k = 0 .. n-1).  The state is a database table with one row per vertex
 -- still to decide: the vertex, the segment [s, e] of the recursion it lies inside (s < k < e), the coordinates of
 -- the segment's ends, and fr, the number of forced splits left (to keep small rings from collapsing).  A round
 -- measures each vertex's distance to its segment (GEOS's point-to-segment distance, same formula and order), takes
@@ -220,7 +220,7 @@ op geo_dp_cells OFFS: (
   | unnest d:=OFFS[0:gy1 - gy0 + 1] with c, i, s, X1, Y1, X2, Y2, gx, gy0, gy1
   | values {key:gx * 1048576 + gy0 + d, c, i, s, X1, Y1, X2, Y2}
 )
--- geo_dp_cel (geo_dp_cells loaded in the lake: a self join of two from's builds one side only) -> the segments {c, s}
+-- geo_dp_cel (geo_dp_cells loaded in the database: a self join of two from's builds one side only) -> the segments {c, s}
 op geo_dp_conflicts: (
   from geo_dp_cel
   | join (from geo_dp_cel) as {P, Q} on P.key = Q.key

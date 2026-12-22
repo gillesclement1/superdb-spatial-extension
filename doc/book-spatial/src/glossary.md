@@ -60,7 +60,7 @@ so that a reader who knows them finds the book's word.
 | function | a scalar function (`fn`): one value in, one value out, usable in any expression; the `st_*` functions | function | — |
 | operator | a pipe stage declared with `op`: a stream of rows in, a stream of rows out; the `geo_*` operators work across whole layers | a query or a set-returning function | — |
 | multi-step operation | a recipe of several queries, run by a shell script under `scripts/` (overlay, buffer, concave hull) | one function call | — |
-| database | a SuperDB database, created by `super db init`, whose tables hold the layers and the prepared tables | database | — |
+| database | a SuperDB database, created by `super db init`, whose tables hold the layers and the prepared tables (earlier SuperDB versions called it a lake, and its tables pools) | database | — |
 | prepared tables | the tables that the `geo_prepare*` operators load from a layer (`geo_bands`, `geo_boxes`…), read by the operators that relate layers; see [Preparing Layers](super-sql/preparer/index-spatial.md) | a spatial index | spatial index |
 | working table | a table loaded by one step of a recipe for the next one (`geo9_contacts`) | a temporary table | — |
 | null, empty, error, missing | null: no value (`null`); empty: a geometry with no position; error: an [error value](https://superdb.org/super-sql/types/error.html) that says why a function could not answer (`"st: null geometry"`, `"st: unsupported geometry type"`, `"st: empty geometry"`); missing: a field absent from a record (reading it gives the error `"no such field"`, distinct from `null`) | `NULL`, empty geometry, an exception | — |

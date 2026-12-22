@@ -2,7 +2,7 @@
 
 *Operator*
 
-prepare a polygon layer into lake tables: the spatial index of the extension
+prepare a polygon layer into tables: the spatial index of the extension
 
 ## Synopsis
 

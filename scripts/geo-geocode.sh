@@ -79,7 +79,7 @@ fi
 [ $# -eq 3 ] || usage
 D=$1 IN=$2 O=$3
 [ -d "$D" ] || { echo "geo-geocode: no database $D (geo-geocode.sh prepare)" >&2; exit 1; }
-# the input goes to a pool of the database for the time of the query
+# the input goes to a table of the database for the time of the query
 Q=gc_in_$$
 "$S" db -attach "$D" create -q -orderby id "$Q"
 trap '"$S" db -attach "$D" drop -f "$Q" >/dev/null 2>&1 || true' EXIT

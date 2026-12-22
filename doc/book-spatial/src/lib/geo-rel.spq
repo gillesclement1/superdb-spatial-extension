@@ -1,6 +1,6 @@
 -- Spatial predicates for polygon layers, relational, in SuperSQL only.
 --
--- geo_prepare turns polygons {layer, fid, geometry} into rows of four lake
+-- geo_prepare turns polygons {layer, fid, geometry} into rows of four
 -- tables shared by all layers (create them once, see the book, geo_prepare):
 --   geo_rings {layer, fid, rid, x, y}            first vertex of each ring
 --   geo_edges {layer, fid, eid, rid, x1, y1, x2, y2}
@@ -17,7 +17,7 @@
 -- exact orientation tests in int64; no point is ever constructed.
 --
 -- geo_contacts LA, LB finds, once for two layers, the polygons whose
--- boundaries cross or touch, rows to load into the lake table
+-- boundaries cross or touch, rows to load into the table
 --   geo_contacts {la, lb, a, b, x, t}
 --
 -- geo_relate LA, LB then turns pairs {a, b} (fid a of layer LA, fid b of

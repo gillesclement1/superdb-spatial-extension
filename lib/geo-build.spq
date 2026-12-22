@@ -2,7 +2,7 @@
 -- constructive operations (geo-overlay.spq: intersection, difference, union): they give the segments of the result's
 -- boundary, interior on the left, on the 1e-7 degree grid; here they become rings, then polygons with their holes.
 --
--- Tables (a throwaway lake, created by scripts/geo-build.sh):
+-- Tables (a throwaway database, created by scripts/geo-build.sh):
 --   geo_bseg  {sid, g, x1, y1, x2, y2}           the segments, int64 on the grid; g the result (one MultiPolygon per g)
 --   geo_bnode {sid, g, x, y, nxt, lab, p, d}     one node per segment: its start (x, y), its successor, its ring label
 --                                                (pointer doubling), its pointer and distance (list ranking)

@@ -136,7 +136,7 @@ value do not look alike.
 
 Coordinates are longitude and latitude in degrees (WGS 84), as GeoJSON
 requires: there is no SRID (`st_transform` converts to and from projected
-systems, for input and output).  They are ordinary
+systems, for input and output).  They are ordinary database
 [float64 numbers](https://superdb.org/super-sql/types/numbers.html).  For
 every test of position (which side of an edge a point lies on, whether two
 edges cross), the extension rounds them to a grid of 1e-7 degree (1.1 cm
@@ -203,8 +203,8 @@ predicate in `on` is a nested loop, fine for small inputs; see
 
 The work the extension derives from geometries is made of values too.
 The tables that play the part of a spatial index (edges, bands, boxes,
-see [geo_prepare](super-sql/operators/geo_prepare.md)) are ordinary
-[pools](https://superdb.org/database/intro.html) of records with integer
+see [geo_prepare](super-sql/operators/geo_prepare.md)) are ordinary database
+[tables](https://superdb.org/database/intro.html) of records with integer
 coordinates, which any query can read, and the predicates are joins on
 their keys ([join](https://superdb.org/super-sql/operators/join.html),
 [JOIN in SQL](https://superdb.org/super-sql/sql/join.html)).  There is no

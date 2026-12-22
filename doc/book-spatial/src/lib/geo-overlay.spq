@@ -18,7 +18,7 @@
 -- such as a hole outside its shell, gave faces two values and an open boundary).  For a valid
 -- polygon both are 0 or 1.
 --
--- The steps are queries on tables of a lake (like geo_prepare): scripts/geo-overlay.sh runs them, then
+-- The steps are queries on tables of a database (like geo_prepare): scripts/geo-overlay.sh runs them, then
 -- scripts/geo-build.sh for the rings.  Pairs come from the cells of geo-rel.spq (never a cross join).
 -- Tables: geo_oseg (sid), geo_ocell (key), geo_ohot (hx), geo_opiece (pid), geo_odseg (did), geo_onet (did),
 -- geo_oside (did), geo_oclass (did), geo_bands (key), geo_boxes (fid).

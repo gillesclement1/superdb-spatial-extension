@@ -12,7 +12,7 @@ geo_locate <layer>
 ```
 ```
 geo_prepare_locate  input:  {layer: string, fid: int64, geometry: MultiPolygon}
-                    loads:  lake tables geo_bands, geo_boxes
+                    loads:  tables geo_bands, geo_boxes
 geo_locate          input:  {pid: any, lon: float64, lat: float64}
                     output: {pid: any, fid: int64, loc: int64}
 ```

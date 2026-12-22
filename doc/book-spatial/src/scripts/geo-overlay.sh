@@ -14,7 +14,7 @@
 #   A, B    {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super reads; B may be - (no B: union of A
 #           alone, a dissolve; A − nothing)
 #   OUTPUT  BSUP; geometry a MultiPolygon in degrees, on the 1e-7 degree grid; results that come out empty get no row
-# Snap rounding then classification by sides: see geo-overlay.spq.  The steps are queries on a throwaway lake.
+# Snap rounding then classification by sides: see geo-overlay.spq.  The steps are queries on a throwaway database.
 # SuperDB binary: $SUPER, else super on the PATH (any build).  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there; GEO_TIMES=1 prints the time of each step.  GEO_SEGMENTS=1: A is directed
 # segments {l, f, x1, y1, x2, y2} on the grid (cycles whose positive winding is the polygon, as geo-buffer.sh makes), B -.

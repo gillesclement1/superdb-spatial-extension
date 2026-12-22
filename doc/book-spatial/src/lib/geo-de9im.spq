@@ -173,7 +173,7 @@ fn geo9_containsproperly(im): (
 )
 
 -- ---------------------------------------------------------------- by stages (less memory)
--- The same matrix in five queries, each loading a lake table, so that a query's peak is its own (the branches of one
+-- The same matrix in five queries, each loading a database table, so that a query's peak is its own (the branches of one
 -- query run at once): geo9_points LA, LB -> geo9_pts; geo9_locate_points LB, 0 and geo9_locate_points LA, 1 and
 -- geo9_nlocate_points LB -> geo9_locs; geo_de9im_staged LA, LB -> {a, b, im}.  The pieces of an edge are formed from
 -- its cut points gathered in a small sorted array, not by sorting all the points and joining each to the next.
