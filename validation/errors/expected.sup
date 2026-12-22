@@ -1,0 +1,136 @@
+{f:"geo_bbox",k:"circle",r:error({message:"geo_bbox: a Polygon or a MultiPolygon is expected",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"geo_bbox",k:"empty",r:error({message:"geo_bbox: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"geo_bbox",k:"gc",r:error({message:"geo_bbox: a Polygon or a MultiPolygon is expected",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
+{f:"geo_bbox",k:"gcempty",r:error({message:"geo_bbox: a Polygon or a MultiPolygon is expected",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"geo_bbox",k:"int",r:error({message:"geo_bbox: a Polygon or a MultiPolygon is expected",on:1})}
+{f:"geo_bbox",k:"notype",r:error({message:"geo_bbox: a Polygon or a MultiPolygon is expected",on:{coordinates:[1,2]}})}
+{f:"geo_bbox",k:"null",r:null}
+{f:"geo_bbox",k:"poly",r:{xmin:-71.3,ymin:46.8,xmax:-71.2,ymax:46.9}}
+{f:"st_area",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_area",k:"empty",r:0.}
+{f:"st_area",k:"gc",r:8.478617970122528e+07}
+{f:"st_area",k:"gcempty",r:0.}
+{f:"st_area",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_area",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_area",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_area",k:"poly",r:8.478617970122528e+07}
+{f:"st_asgeojson",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_asgeojson",k:"empty",r:"{\"type\":\"Polygon\",\"coordinates\":[]}"}
+{f:"st_asgeojson",k:"gc",r:"{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[-71.2,46.8]},{\"type\":\"LineString\",\"coordinates\":[[-71.2,46.8],[-71.3,46.9]]},{\"type\":\"Polygon\",\"coordinates\":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}"}
+{f:"st_asgeojson",k:"gcempty",r:"{\"type\":\"GeometryCollection\",\"geometries\":[]}"}
+{f:"st_asgeojson",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_asgeojson",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_asgeojson",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_asgeojson",k:"poly",r:"{\"type\":\"Polygon\",\"coordinates\":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}"}
+{f:"st_astext",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_astext",k:"empty",r:"POLYGON EMPTY"}
+{f:"st_astext",k:"gc",r:"GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9),POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8)))"}
+{f:"st_astext",k:"gcempty",r:"GEOMETRYCOLLECTION EMPTY"}
+{f:"st_astext",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_astext",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_astext",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_astext",k:"poly",r:"POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8))"}
+{f:"st_distance",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_distance",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"st_distance",k:"gc",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
+{f:"st_distance",k:"gcempty",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"st_distance",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_distance",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_distance",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_distance",k:"poly",r:0.}
+{f:"st_envelope",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_envelope",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"st_envelope",k:"gc",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
+{f:"st_envelope",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"st_envelope",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_envelope",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_envelope",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_envelope",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
+{f:"st_expand",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_expand",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"st_expand",k:"gc",r:{type:"Polygon",coordinates:[[[-72.3,45.8],[-72.3,47.9],[-70.2,47.9],[-70.2,45.8],[-72.3,45.8]]]}}
+{f:"st_expand",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"st_expand",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_expand",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_expand",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_expand",k:"poly",r:{type:"Polygon",coordinates:[[[-72.3,45.8],[-72.3,47.9],[-70.2,47.9],[-70.2,45.8],[-72.3,45.8]]]}}
+{f:"st_flipcoordinates",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_flipcoordinates",k:"empty",r:{type:"Polygon",coordinates:[]}}
+{f:"st_flipcoordinates",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[46.8,-71.2]},{type:"LineString",coordinates:[[46.8,-71.2],[46.9,-71.3]]},{type:"Polygon",coordinates:[[[46.8,-71.3],[46.8,-71.2],[46.9,-71.2],[46.9,-71.3],[46.8,-71.3]]]}]}}
+{f:"st_flipcoordinates",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
+{f:"st_flipcoordinates",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_flipcoordinates",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_flipcoordinates",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_flipcoordinates",k:"poly",r:{type:"Polygon",coordinates:[[[46.8,-71.3],[46.8,-71.2],[46.9,-71.2],[46.9,-71.3],[46.8,-71.3]]]}}
+{f:"st_force2d",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_force2d",k:"empty",r:{type:"Polygon",coordinates:[]}}
+{f:"st_force2d",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}}
+{f:"st_force2d",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
+{f:"st_force2d",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_force2d",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_force2d",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_force2d",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{f:"st_geohash",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_geohash",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"st_geohash",k:"gc",r:"f2m6"}
+{f:"st_geohash",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"st_geohash",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_geohash",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_geohash",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_geohash",k:"poly",r:"f2m6"}
+{f:"st_geometryn",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_geometryn",k:"empty",r:null}
+{f:"st_geometryn",k:"gc",r:{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]}}
+{f:"st_geometryn",k:"gcempty",r:null}
+{f:"st_geometryn",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_geometryn",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_geometryn",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_geometryn",k:"poly",r:null}
+{f:"st_isempty",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_isempty",k:"empty",r:true}
+{f:"st_isempty",k:"gc",r:false}
+{f:"st_isempty",k:"gcempty",r:true}
+{f:"st_isempty",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_isempty",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_isempty",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_isempty",k:"poly",r:false}
+{f:"st_length",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_length",k:"empty",r:0.}
+{f:"st_length",k:"gc",r:13481.541514197552}
+{f:"st_length",k:"gcempty",r:0.}
+{f:"st_length",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_length",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_length",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_length",k:"poly",r:0.}
+{f:"st_npoints",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_npoints",k:"empty",r:0}
+{f:"st_npoints",k:"gc",r:8}
+{f:"st_npoints",k:"gcempty",r:0}
+{f:"st_npoints",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_npoints",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_npoints",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_npoints",k:"poly",r:5}
+{f:"st_numgeometries",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_numgeometries",k:"empty",r:1}
+{f:"st_numgeometries",k:"gc",r:3}
+{f:"st_numgeometries",k:"gcempty",r:0}
+{f:"st_numgeometries",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_numgeometries",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_numgeometries",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_numgeometries",k:"poly",r:1}
+{f:"st_perimeter",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_perimeter",k:"empty",r:0.}
+{f:"st_perimeter",k:"gc",r:37487.29453661264}
+{f:"st_perimeter",k:"gcempty",r:0.}
+{f:"st_perimeter",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_perimeter",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_perimeter",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_perimeter",k:"poly",r:37487.29453661264}
+{f:"st_xmin",k:"circle",r:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"st_xmin",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"st_xmin",k:"gc",r:-71.3}
+{f:"st_xmin",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"st_xmin",k:"int",r:error({message:"st: unsupported geometry type",on:1})}
+{f:"st_xmin",k:"notype",r:error({message:"st: unsupported geometry type",on:{coordinates:[1,2]}})}
+{f:"st_xmin",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"st_xmin",k:"poly",r:-71.3}

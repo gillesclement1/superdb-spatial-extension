@@ -814,7 +814,8 @@ fn _st_gh_fix(gfv, gflo, gfspan, gfnb, gfk): (
 -- default; another geometry the hash of the centre of its box, with as many characters as keep the box in one cell
 fn st_geohash(ggh): ( st_geohash_n(ggh, 0) )
 fn st_geohash_n(ggn, ghn): (
-  _st_is_point(ggn)
+  is_error(_st_box(ggn)) ? _st_box(ggn)
+    : _st_is_point(ggn)
     ? _st_gh(ggn.coordinates[0]::float64, ggn.coordinates[1]::float64, ghn > 0 ? ghn : 20)
     : _st_gh_box(_st_box(ggn), ghn)
 )

@@ -61,8 +61,13 @@ op geo_point_cells lon, lat: (
 -- maximum of its positions' first two values (an altitude is ignored).
 fn geo_bbox(g): (
   g is null ? null
+    : kind(g) != "record" or not has(g, "type") or not has(g, "coordinates")
+      ? error({message:"geo_bbox: a Polygon or a MultiPolygon is expected", on:g})
+    : (g.type == "Polygon" or g.type == "MultiPolygon") and len(g.coordinates) == 0
+      ? error({message:"geo_bbox: empty geometry", on:g})
     : g.type == "Polygon" ? _geo_bbox_of([unnest g.coordinates | unnest this])
-    : _geo_bbox_of([unnest g.coordinates | unnest this | unnest this])
+    : g.type == "MultiPolygon" ? _geo_bbox_of([unnest g.coordinates | unnest this | unnest this])
+    : error({message:"geo_bbox: a Polygon or a MultiPolygon is expected", on:g})
 )
 fn _geo_bbox_of(pts): (
   [unnest pts | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64),

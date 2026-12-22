@@ -20,12 +20,40 @@
 
 -- every position of a geometry, as [x, y, ...]
 fn _st_pts(gp): (
-  gp.type == "Point" ? [gp.coordinates]
+  gp is null ? error({message:"st: null geometry", on:gp})
+    : gp.type == "Point" ? [gp.coordinates]
     : gp.type == "MultiPoint" or gp.type == "LineString" ? gp.coordinates
     : gp.type == "MultiLineString" or gp.type == "Polygon" ? [unnest gp.coordinates | unnest this]
     : gp.type == "MultiPolygon" ? [unnest gp.coordinates | unnest this | unnest this]
     : error({message:"st: unsupported geometry type", on:gp})
 )
+-- Checks of the argument: _st_chk(g, gcok) is null for a geometry the function supports, else the error to return.
+-- A null, a value that is not a record, a type outside the six simple ones (and GeometryCollection when gcok, whose
+-- members must then be simple) is an error, never a silent 0 or null.
+fn _st_bad(gb0, gcok): (
+  gb0 is null ? error({message:"st: null geometry", on:gb0})
+    : kind(gb0) != "record" or not has(gb0, "type") ? error({message:"st: unsupported geometry type", on:gb0})
+    : gb0.type in ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"] ? null
+    : gcok and gb0.type == "GeometryCollection" and has(gb0, "geometries") ? null
+    : error({message:"st: unsupported geometry type", on:gb0})
+)
+fn _st_chk(gch, gcok2): ( _st_chk2(_st_bad(gch, gcok2), gch) )
+fn _st_chk2(cb, cg): (
+  is_error(cb) ? cb
+    : cg.type == "GeometryCollection" ? _st_first_err([unnest cg.geometries | values _st_bad(this, false)])
+    : null
+)
+fn _st_first_err(fe): ( _st_first_err2([unnest fe | where is_error(this)]) )
+fn _st_first_err2(fe2): ( len(fe2) > 0 ? fe2[0] : null )
+fn _st_is_gc(ggc): ( ggc.type == "GeometryCollection" )
+-- every position of a geometry or of the members of a collection
+fn _st_pts_all(gpl): ( _st_is_gc(gpl) ? [unnest gpl.geometries | unnest _st_pts(this)] : _st_pts(gpl) )
+-- the sum of a measure over the members of a collection
+fn _st_gc_sum(gsv): ( _st_gc_sum2(_st_first_err(gsv), gsv) )
+fn _st_gc_sum2(gse, gsv2): ( is_error(gse) ? gse : coalesce([unnest gsv2 | aggregate s:=sum(this) | values s][0], 0.0) )
+-- the error for an empty geometry, where a function has no value to give
+fn _st_empty_err(gee): ( error({message:"st: empty geometry", on:gee}) )
+
 -- the lines of a linear geometry, or the rings of a polygonal one, each an array of positions
 fn _st_lines(gl): (
   gl.type == "LineString" ? [gl.coordinates]
@@ -209,12 +237,18 @@ fn st_dimension(gdim): (
   gdim.type == "Point" or gdim.type == "MultiPoint" ? 0 : _st_is_line(gdim) ? 1 : _st_is_area(gdim) ? 2
     : error({message:"st: unsupported geometry type", on:gdim})
 )
-fn st_isempty(gem): ( len(_st_pts(gem)) == 0 )
-fn st_npoints(gnp): ( len(_st_pts(gnp)) )
-fn st_numgeometries(gng): ( gng.type[0:5] == "Multi" ? len(gng.coordinates) : 1 )
+fn st_isempty(gem): ( is_error(_st_chk(gem, true)) ? _st_chk(gem, true) : len(_st_pts_all(gem)) == 0 )
+fn st_npoints(gnp): ( is_error(_st_chk(gnp, true)) ? _st_chk(gnp, true) : len(_st_pts_all(gnp)) )
+fn st_numgeometries(gng): (
+  is_error(_st_chk(gng, true)) ? _st_chk(gng, true)
+    : _st_is_gc(gng) ? len(gng.geometries)
+    : gng.type[0:5] == "Multi" ? len(gng.coordinates) : 1
+)
 -- n from 1, as PostGIS; a single geometry is its own first part
 fn st_geometryn(gn, n): (
-  gn.type == "MultiPoint" ? {type:"Point", coordinates:gn.coordinates[n - 1]}
+  is_error(_st_chk(gn, true)) ? _st_chk(gn, true)
+    : _st_is_gc(gn) ? (n >= 1 and n <= len(gn.geometries) ? gn.geometries[n - 1] : null)
+    : gn.type == "MultiPoint" ? {type:"Point", coordinates:gn.coordinates[n - 1]}
     : gn.type == "MultiLineString" ? {type:"LineString", coordinates:gn.coordinates[n - 1]}
     : gn.type == "MultiPolygon" ? {type:"Polygon", coordinates:gn.coordinates[n - 1]}
     : n == 1 ? gn : null
@@ -245,21 +279,35 @@ fn st_isclosed(gic): (
 
 fn _st_xy(p1): ( [p1[0], p1[1]] )
 fn _st_yx(p2): ( [p2[1], p2[0]] )
-fn st_force2d(gf): (
+fn st_force2d(gf2): (
+  is_error(_st_chk(gf2, true)) ? _st_chk(gf2, true)
+    : _st_is_gc(gf2) ? {type:gf2.type, geometries:[unnest gf2.geometries | values _st_force2d1(this)]}
+    : _st_force2d1(gf2)
+)
+fn _st_force2d1(gf): (
   gf.type == "Point" ? {type:gf.type, coordinates:_st_xy(gf.coordinates)}
     : gf.type == "MultiPoint" or gf.type == "LineString"
       ? {type:gf.type, coordinates:[unnest gf.coordinates | values [this[0], this[1]]]}
     : gf.type == "MultiLineString" or gf.type == "Polygon"
       ? {type:gf.type, coordinates:[unnest gf.coordinates | values [unnest this | values [this[0], this[1]]]]}
-    : {type:gf.type, coordinates:[unnest gf.coordinates | values [unnest this | values [unnest this | values [this[0], this[1]]]]]}
+    : gf.type == "MultiPolygon"
+      ? {type:gf.type, coordinates:[unnest gf.coordinates | values [unnest this | values [unnest this | values [this[0], this[1]]]]]}
+    : error({message:"st: unsupported geometry type", on:gf})
 )
-fn st_flipcoordinates(gfc): (
+fn st_flipcoordinates(gfc2): (
+  is_error(_st_chk(gfc2, true)) ? _st_chk(gfc2, true)
+    : _st_is_gc(gfc2) ? {type:gfc2.type, geometries:[unnest gfc2.geometries | values _st_flip1(this)]}
+    : _st_flip1(gfc2)
+)
+fn _st_flip1(gfc): (
   gfc.type == "Point" ? {type:gfc.type, coordinates:_st_yx(gfc.coordinates)}
     : gfc.type == "MultiPoint" or gfc.type == "LineString"
       ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [this[1], this[0]]]}
     : gfc.type == "MultiLineString" or gfc.type == "Polygon"
       ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [this[1], this[0]]]]}
-    : {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [unnest this | values [this[1], this[0]]]]]}
+    : gfc.type == "MultiPolygon"
+      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [unnest this | values [this[1], this[0]]]]]}
+    : error({message:"st: unsupported geometry type", on:gfc})
 )
 fn _st_rev(arr): ( [unnest arr | count {p:this, i} | sort -r i | values p] )
 fn st_reverse(grv): (
@@ -274,24 +322,36 @@ fn st_reverse(grv): (
 
 -- ---------------------------------------------------------------- bounding box (degrees)
 
+-- of a geometry or a collection; an error for an empty one (no box), or for an unsupported value
 fn _st_box(gb): (
-  [unnest _st_pts(gb) | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64),
+  is_error(_st_chk(gb, true)) ? _st_chk(gb, true)
+    : len(_st_pts_all(gb)) == 0 ? _st_empty_err(gb)
+    : _st_box1(gb)
+)
+fn _st_box1(gb1): (
+  [unnest _st_pts_all(gb1) | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64),
                                   xmax:=max(this[0]::float64), ymax:=max(this[1]::float64)][0]
 )
-fn st_xmin(g4): ( _st_box(g4).xmin )
-fn st_ymin(g5): ( _st_box(g5).ymin )
-fn st_xmax(g6): ( _st_box(g6).xmax )
-fn st_ymax(g7): ( _st_box(g7).ymax )
+fn st_xmin(g4): ( _st_boxf(_st_box(g4), "xmin") )
+fn st_ymin(g5): ( _st_boxf(_st_box(g5), "ymin") )
+fn st_xmax(g6): ( _st_boxf(_st_box(g6), "xmax") )
+fn st_ymax(g7): ( _st_boxf(_st_box(g7), "ymax") )
+fn _st_boxf(bxf, bfn): ( is_error(bxf) ? bxf : bxf[bfn] )
 fn _st_env(bx): ( st_makeenvelope(bx.xmin, bx.ymin, bx.xmax, bx.ymax) )
-fn st_envelope(genv): ( genv.type == "Point" ? genv : _st_env(_st_box(genv)) )
+fn st_envelope(genv): ( is_error(_st_box(genv)) ? _st_box(genv) : genv.type == "Point" ? genv : _st_env(_st_box(genv)) )
 -- the box grown by d degrees on each side (geometry semantics: degrees, not metres)
-fn st_expand(gexp, d): ( _st_expand(_st_box(gexp), d) )
+fn st_expand(gexp, d): ( is_error(_st_box(gexp)) ? _st_box(gexp) : _st_expand(_st_box(gexp), d) )
 fn _st_expand(bb, dd): ( st_makeenvelope(bb.xmin - dd, bb.ymin - dd, bb.xmax + dd, bb.ymax + dd) )
 
 -- ---------------------------------------------------------------- measures (metres, WGS 84: geography semantics)
 
 -- m²: each ring |sum of S12| (Karney; the authalic sphere for edges under 0.01 degree), holes subtracted
-fn st_area(garea): (
+fn st_area(garea2): (
+  is_error(_st_chk(garea2, true)) ? _st_chk(garea2, true)
+    : _st_is_gc(garea2) ? _st_gc_sum([unnest garea2.geometries | values _st_area1(this)])
+    : _st_area1(garea2)
+)
+fn _st_area1(garea): (
   _st_is_area(garea)
     ? coalesce([unnest [unnest _st_polys(garea) | unnest [unnest this | count {r:this, j}]]
          | count {s:this.j == 1 ? 1.0 : -1.0, r:this.r, rid}
@@ -315,11 +375,26 @@ fn _st_len(ls): (
    | values s][0], 0.0)
 )
 -- as PostGIS on geography: 0 for points and polygons
-fn st_length(glen): ( _st_is_line(glen) ? _st_len(_st_lines(glen)) : 0.0 )
-fn st_perimeter(gper): ( _st_is_area(gper) ? _st_len(_st_lines(gper)) : 0.0 )
--- m: point x point (geodesic), point x line or polygon (0 inside; else to the nearest edge); others: error
+fn st_length(glen2): (
+  is_error(_st_chk(glen2, true)) ? _st_chk(glen2, true)
+    : _st_is_gc(glen2) ? _st_gc_sum([unnest glen2.geometries | values _st_length1(this)])
+    : _st_length1(glen2)
+)
+fn _st_length1(glen): ( _st_is_line(glen) ? _st_len(_st_lines(glen)) : 0.0 )
+fn st_perimeter(gper2): (
+  is_error(_st_chk(gper2, true)) ? _st_chk(gper2, true)
+    : _st_is_gc(gper2) ? _st_gc_sum([unnest gper2.geometries | values _st_perimeter1(this)])
+    : _st_perimeter1(gper2)
+)
+fn _st_perimeter1(gper): ( _st_is_area(gper) ? _st_len(_st_lines(gper)) : 0.0 )
+-- m: point x point (geodesic), point x line or polygon (0 inside; else to the nearest edge); others, collections and
+-- empty geometries: error
 fn st_distance(da, db): (
-  _st_is_point(db) ? _st_dist_pt(da, db) : _st_is_point(da) ? _st_dist_pt(db, da) : _st_pair_err()
+  is_error(_st_chk(da, false)) ? _st_chk(da, false)
+    : is_error(_st_chk(db, false)) ? _st_chk(db, false)
+    : len(_st_pts(da)) == 0 ? _st_empty_err(da)
+    : len(_st_pts(db)) == 0 ? _st_empty_err(db)
+    : _st_is_point(db) ? _st_dist_pt(da, db) : _st_is_point(da) ? _st_dist_pt(db, da) : _st_pair_err()
 )
 fn st_distancespheroid(dsa, dsb): ( st_distance(dsa, dsb) )
 fn st_dwithin(dwa, dwb, dist): ( st_distance(dwa, dwb) <= dist )
@@ -432,7 +507,8 @@ fn _st_w1(wl): ( concat("(", join([unnest wl | values _st_w0(this)], ","), ")") 
 fn _st_w2(wr): ( concat("(", join([unnest wr | values _st_w1(this)], ","), ")") )
 fn _st_w3(wm): ( concat("(", join([unnest wm | values _st_w2(this)], ","), ")") )
 fn st_astext(gwkt): (
-  gwkt.type == "GeometryCollection"
+  is_error(_st_chk(gwkt, true)) ? _st_chk(gwkt, true)
+    : gwkt.type == "GeometryCollection"
     ? (len(gwkt.geometries) == 0 ? "GEOMETRYCOLLECTION EMPTY"
        : concat("GEOMETRYCOLLECTION(", join([unnest gwkt.geometries | values _st_wkt(upper(this.type), this.type, this.coordinates)], ","), ")"))
     : _st_wkt(upper(gwkt.type), gwkt.type, gwkt.coordinates)
@@ -448,7 +524,15 @@ fn _st_wkt(wname, wtype, wc): (
 )
 -- GeoJSON text, as PostGIS ST_AsGeoJSON(geom) (9 decimals at most, no spaces); st_asgeojson_digits for another number
 fn st_asgeojson(gjs): ( st_asgeojson_digits(gjs, 9) )
-fn st_asgeojson_digits(gjd, jdig): ( _st_gj(gjd.type, gjd.coordinates, pow(10.0, jdig)) )
+fn st_asgeojson_digits(gjd, jdig): (
+  is_error(_st_chk(gjd, true)) ? _st_chk(gjd, true)
+    : _st_is_gc(gjd) and len(gjd.geometries) == 0 ? '{"type":"GeometryCollection","geometries":[]}'
+    : _st_is_gc(gjd)
+      ? concat('{"type":"GeometryCollection","geometries":[',
+               join([unnest [{a:gjd.geometries, m:pow(10.0, jdig)}] | unnest p:=a with m
+                     | values _st_gj(p.type, p.coordinates, m)], ","), "]}")
+    : _st_gj(gjd.type, gjd.coordinates, pow(10.0, jdig))
+)
 fn _st_jn(jv, jm): ( f'{round(jv::float64 * jm) / jm}' )
 fn _st_j0(jp, jm0): ( concat("[", _st_jn(jp[0], jm0), ",", _st_jn(jp[1], jm0), "]") )
 -- (a subquery cannot see the function's parameters: the multiplier travels with each element)

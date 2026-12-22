@@ -185,12 +185,14 @@ can test for it with
 super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
 ```
 ```mdtest-output
-error({message:"len: error value encountered",on:error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})})
+error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
 ```
 
-The outer error says where the failure surfaced, the inner one why, and
-the innermost value is the circle itself: a wrong subtype, an empty
-geometry and a missing value no longer look alike.
+The error says why, and its `on` field holds the circle itself.  A null
+gives `"st: null geometry"` and, where a function has no value to give
+(the bounding box or the distance of an empty geometry), an empty one gives
+`"st: empty geometry"`: a wrong subtype, an empty geometry and a missing
+value do not look alike.
 
 ### Missing Is Not Null
 
