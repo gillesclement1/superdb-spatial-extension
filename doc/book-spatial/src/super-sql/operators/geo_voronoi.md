@@ -95,6 +95,10 @@ super db -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I g
 {pid:6,sommets:4,km2:110.43}
 ```
 
+The six areas add up to 279.93 km², the area of the rectangle (about 23.3 by 12.0 km in Lambert): the cells tile it.
+The cells of the places on the outside, the Aéroport and the Université, end at the rectangle, so their areas depend
+on the box as much as on the places.
+
 ---
 
 The same, each cell limited to 1 km around its place (at most a square of 4 km²):
@@ -114,6 +118,9 @@ super db -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I g
 {pid:6,km2:4.01}
 ```
 
+The Université and the Aéroport, more than 4 km from every other place, keep the whole square: 4.01 km² rather than
+4, because the square is drawn in Lambert metres and the Lambert scale here is 0.9985.
+
 ---
 
 The Delaunay triangles, each once:
@@ -130,3 +137,6 @@ super db -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I g
 {a:2,b:3,c:4}
 {a:3,b:4,c:5}
 ```
+
+The Aéroport (6) is in no triangle: GEOS's triangulation of the six places has a fifth one, 3–5–6, whose
+circumcentre lies north of the rectangle, so it is left out (see the Differences above).

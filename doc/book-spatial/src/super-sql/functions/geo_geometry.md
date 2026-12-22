@@ -62,6 +62,10 @@ super -I geo.spq -s -c "
 {xmin:-71.3,ymin:46.8,xmax:-71.1,ymax:46.9}
 ```
 
+The extent is exact: the minimum of the minimums and the maximum of the maximums.  Like every box here, it is the
+minimum and maximum of the longitudes: a polygon that crosses the antimeridian (179.9° to -179.9°) gets a box from
+-179.9 to 179.9, nearly the whole world.
+
 ## See also
 
 - [geo_polygons, geo_box_cells, geo_point_cells](../operators/geo_utilities.md), [st_xmin, st_envelope](st_bbox.md), [st_multi](st_constructors.md#st_multi)

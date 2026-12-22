@@ -75,6 +75,9 @@ super -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates
 {fid:3,polygons:1,rings:1,km2:2.256}
 ```
 
+The disk is a polygon of 32 sides (0.0312 km², against π × 0.01 = 0.0314 for the true circle).  The hole, about
+76 m by 44 m on the ground, is filled because every point of it is within 22 m of its edge.
+
 ---
 
 Within 20 m, the hole is still there, smaller:
@@ -86,6 +89,9 @@ super -I geo.spq -I st.spq -s -c "where fid == 3 | values {fid, rings:len(geomet
 ```mdtest-output
 {fid:3,rings:2,km2:1.804}
 ```
+
+20 m is less than half the hole's 44 m height: what is left of it is about 36 m by 4.5 m (each side less 2 × 20 m).
+From 22 m on, it is filled.
 
 ---
 
@@ -102,6 +108,10 @@ super -s -c "count()" ~/b.bsup
 {fid:3,polygons:2,km2:0.161}
 0
 ```
+
+On the ground the rectangle is about 1.52 km by 1.11 km: 300 m in from its edges, 256 m are left above and below
+the centre, and the hole, grown by 300 m, reaches 322 m: a piece is left on each side of the hole.  At −600 m, more
+than half the height (556 m), nothing is left.
 
 ---
 

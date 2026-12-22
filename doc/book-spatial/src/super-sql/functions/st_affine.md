@@ -39,6 +39,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_snapt
 {type:"Polygon",coordinates:[]}
 ```
 
+1.1 and 1.2 both round to 1, so the repeated position is removed; 2.5 rounds to 2 and 3.5 to 4 (half to even).
+Every position of the 0.1 degree square rounds to (-71, 47), so its ring collapses and the polygon is dropped: a
+grid coarser than a feature erases it.
+
 ## st_translate
 
 ```
@@ -90,6 +94,9 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_rotat
 ```mdtest-output
 {type:"Point",coordinates:[-71.30000000000001,46.89999999999999]}
 ```
+
+The exact answer is (-71.3, 46.9); the last digits come from floating point (cos(π/2) is 6e-17, not 0, and
+-71.2 − (-71.3) is not exactly 0.1).  Round, or snap with `st_snaptogrid`, before comparing positions.
 
 ## st_affine
 

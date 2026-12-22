@@ -59,6 +59,9 @@ super -I geo.spq -s -c "geo_polygons | values {fid, code, type:geometry.type, xm
 {fid:2,code:"E",type:"MultiPolygon",xmin:-71.2,ymin:46.8,xmax:-71.1,ymax:46.9}
 ```
 
+The box of E, a triangle, is the box of its three vertices.  `fid` is the row number in the order the rows arrive:
+another order of the file gives other numbers, so keep the `fid` with the output rather than recomputing it.
+
 ---
 
 Points in boxes by the grid join, then the exact test ([st_covers](../functions/st_predicates.md#st_covers)):

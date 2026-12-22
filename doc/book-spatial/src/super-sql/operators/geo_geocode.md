@@ -121,6 +121,11 @@ super -s -c "sort id | values {id, street:ok(street), level, lon:ok(lon), lat:ok
 406 lies between 404 and 410 on the same side; « 400 rue Saint-Joseph » without direction could be the East or the
 West street, both with a number 400: the candidates come back instead of a guess.
 
+406 is not in the base: it is placed a third of the way from 404 to 410, on the straight line between their
+points.  The interpolation is linear in the number: it does not follow the street, and nothing checks that the
+building exists.  Address 2 has no comma, no generic and no accent, and still reaches the point of 400 rue
+Saint-Joseph Est.
+
 ## geo-geocode-ai.sh
 
 *Multi-step operation, optional*

@@ -94,6 +94,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
 {id:"-40_67",n:1}
 ```
 
+At 1 km², the Château Frontenac and the Parlement, 730 m apart, share `-192_340`, while the Gare du Palais, 880 m
+from the Château, falls in another hexagon; at 25 km², the three share `-38_68`.  The grids do not nest: a hexagon
+of 25 km² is not made of hexagons of 1 km², so counts at one size cannot be added up into the other.
+
 ---
 
 The centre of a hexagon, and the area of its outline on the ellipsoid, in km²:
@@ -113,3 +117,6 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
 ```mdtest-output
 1.003
 ```
+
+1.003, not 1: at 46.8° N, between the standard parallels, the Lambert scale is 0.9985, so a hexagon covers 0.3 %
+more ground.

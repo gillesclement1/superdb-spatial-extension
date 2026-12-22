@@ -59,6 +59,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c 
 {center:{type:"Point",coordinates:[-71.25,46.8375]},radius:0.06249999999999912}
 ```
 
+The triangle has no obtuse angle, so the circle passes through all three positions (radius 0.0625, to the last
+digits).  The radius is in degrees: at this latitude a degree of longitude is about 0.68 of a degree of latitude,
+so on the ground the shape is not a circle.
+
 ## st_orientedenvelope
 
 ```
@@ -76,6 +80,9 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c 
 ```mdtest-output
 {type:"Polygon",coordinates:[[[0.,0.],[0.9999999999999998,-0.9999999999999998],[2.999999999999999,0.9999999999999998],[1.9999999999999996,1.9999999999999996],[0.,0.]]]}
 ```
+
+The four positions are the corners of a rectangle at 45° (sides √2 and 2√2), so the envelope is that rectangle,
+of area 4 against 9 for the bounding box; the digits off by about 1e-16 come from the rotation.
 
 ## geo_maximum_inscribed_circle
 

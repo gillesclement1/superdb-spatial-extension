@@ -72,6 +72,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_trans
 {type:"Point",coordinates:[-71.2,46.79999999999998]}
 ```
 
+The round trip returns 46.79999999999998: 2e-14 degree, a few nanometres, the rounding of float64 arithmetic, far
+below the 1e-7 degree grid of the predicates.  It shows the two directions agree, not that the position is right
+to the metre: no datum is shifted.
+
 To UTM zone 19N (Québec City) and 19S (Santiago, Chile):
 
 ```mdtest-command dir=lib
@@ -81,6 +85,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_trans
 {type:"Point",coordinates:[332123.17033558304,5.185289256364311e+06]}
 {type:"Point",coordinates:[360505.6198961836,6.303362288226267e+06]}
 ```
+
+Both points lie west of the central meridian of zone 19 (69°W), so their eastings are below 500 000 m.  The
+northing of Santiago includes the false northing of the southern zones: 10 000 000 − 6 303 362 = 3 696 638 m south
+of the equator.
 
 To MTM zone 7 (NAD83(CSRS)) and Web Mercator:
 
@@ -92,6 +100,9 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_trans
 {type:"Point",coordinates:[-7.925947744481078e+06,5.909489863677088e+06]}
 ```
 
+Web Mercator metres are not ground metres: at 46.8°N they stretch distances about 1.46 times (0.1° of longitude
+is 11 132 m there, 7 634 m on the ground).
+
 The width of the square of the examples along its southern edge, in Québec Lambert (m):
 
 ```mdtest-command dir=lib
@@ -100,6 +111,11 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_trans
 ```mdtest-output
 7617.
 ```
+
+This is the difference of eastings only.  At 71.2°W, 2.7° from the central meridian of the Lambert projection, the
+parallel is tilted on the grid (the northing changes by 293 m along the edge), and the scale factor between the
+standard parallels is below 1: the edge is 7 622 m on the grid and 7 634 m on the ground (`st_length` of the edge in
+longitude and latitude).  For lengths on the ground, measure in longitude and latitude.
 
 An unknown code:
 

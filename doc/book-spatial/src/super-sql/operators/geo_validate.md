@@ -89,6 +89,10 @@ super db $I -s -c "geo_validate 'p' | sort fid"
 {fid:4,valid:false,reason:"Ring is not closed",simple:true,rep:0}
 ```
 
+The two edges of the bow tie cross at (1, 1), which is not a vertex: a self-intersection, so it is not simple
+either.  The open ring of fid 4 is invalid but still simple: simplicity looks at crossings and point counts, not at
+closure.
+
 ---
 
 SQL: the invalid polygons only.

@@ -68,6 +68,11 @@ super -I geoarrow.spq -s -c "geo_geoarrow_rows 'MultiPolygon', 7, false" ~/ga.su
 {code:"E",geometry:{type:"MultiPolygon",coordinates:[[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.8]]]]}}
 ```
 
+In row E, -71.2000000123 comes out as -71.2: 7 decimals put it on the 1e-7 degree grid, on the vertex of W, and
+`geometry_bbox` is gone.  With `rewind` false, the rings keep GDAL's order (the ring of W is clockwise).  The type
+is not read from the data: a type nested less deeply than the column leaves error values in the coordinates, and
+two types of the same depth (`Polygon` and `MultiLineString`) are not told apart.
+
 ## See also
 
 - [GDAL Parquet driver](https://gdal.org/drivers/vector/parquet.html), [GeoArrow](https://geoarrow.org)

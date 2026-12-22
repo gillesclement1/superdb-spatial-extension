@@ -73,6 +73,9 @@ super -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
 {id:1,r:2,c:0,n:1}
 ```
 
+The other centres on that edge, (2.5, 1.5), (1.5, 2.5) and (0.5, 3.5), are left out too, which is why row 3 has no
+run; a polygon on the other side of the edge would get them.
+
 ---
 
 The number of cells of each polygon (the square: 100 − 16):
@@ -85,6 +88,10 @@ super -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
 {id:1,cells:6}
 {id:2,cells:84}
 ```
+
+The triangle, of area 8, gets 6 cells: a cell counts whole or not at all, by its centre, so the count only
+approaches the area, the less so for small or thin polygons.  The square's 84 is exact because its edges lie
+between the centres.
 
 ---
 

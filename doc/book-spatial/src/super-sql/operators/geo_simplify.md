@@ -161,6 +161,9 @@ super db -s -c "from geo_dp_ch | values {fr, chain:[unnest ch | values [x, y]]} 
 {fr:1,chain:[[0.,0.],[1.,0.02],[2.,-0.02],[3.,0.01],[4.,0.]]}
 ```
 
+The shared boundary is one chain, although fid 2 walks it the other way (from (4, 0) to (0, 0)): the canonical
+direction makes the two walks one.
+
 The rounds on the chains, then the rebuilt polygons:
 
 ```mdtest-command dir=lib

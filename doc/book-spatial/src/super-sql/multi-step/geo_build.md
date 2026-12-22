@@ -109,6 +109,10 @@ super -s -c "values geometry.coordinates" ~/d.bsup
 [[[[0.,0.],[0.002,0.],[0.004,0.],[0.004,0.002],[0.002,0.002],[0.,0.002],[0.,0.]]]]
 ```
 
+The output is in degrees (20,000 grid units are 0.002 degree).  The ends of the cancelled side, (0.002, 0) and
+(0.002, 0.002), stay as vertices: cancelling removes segments, it does not merge the collinear ones left on either
+side.
+
 ---
 
 A round trip: a square with a hole keeps its hole:

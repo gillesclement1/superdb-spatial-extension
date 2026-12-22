@@ -34,6 +34,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s 
 {mvt:0x1a2c78020a06706c61636573120c120200001801220409b81e021a046e616d6522090a075175c3a9626563288020}
 ```
 
+Decoded, the tile holds one point feature with the property `name` « Québec », at (1948, 1) on the grid of 4096;
+GDAL reads it back at about -71.19999, 46.80000.  Positions are snapped to that grid: at zoom 10 a unit is about
+9.6 Web Mercator metres, so the tile keeps the position to that step, not to the precision of the input.
+
 ## geo_asflatgeobuf
 
 *Operator*
@@ -66,6 +70,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s 
 {name:"Québec",pop:549459,geometry:{type:"Point",coordinates:[-71.2,46.8]}}
 {name:"Lévis",pop:149683,geometry:{type:"Point",coordinates:[-71.18,46.75]}}
 ```
+
+The round trip gives the rows back with the same values and types (`pop` stays int64, the accents survive): the
+writer and the reader agree.  It does not show that other tools read the file the same way (the comparison with
+GDAL above does), and what the writer leaves out is not restored: an altitude or a nested field is lost.
 
 ## See also
 

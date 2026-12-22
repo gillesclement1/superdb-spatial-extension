@@ -91,6 +91,9 @@ super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:2,reversed:[[-71.2,46.8],[-71.25,46.85],[-71.3,46.8]]}
 ```
 
+Only the order of the positions changes: the length and the shape are the same.  On the square (id 1), the ring
+would turn clockwise, against the winding of RFC 7946 (outer rings counter-clockwise).
+
 ## See also
 
 - PostGIS [Geometry Editors](https://postgis.net/docs/reference.html#Geometry_Editors)

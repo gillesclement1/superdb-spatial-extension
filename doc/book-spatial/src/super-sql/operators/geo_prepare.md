@@ -109,6 +109,11 @@ geo_boxes 2
 {eid:16777220,x1:-713000000,y1:469000000,x2:-713000000,y2:468000000}
 ```
 
+Each square gives one ring and four edges; the coordinates are the degrees times 10^7.  Each 0.1° edge crosses
+about 61 cells of 2^14 units (0.0016384°), hence 62 rows per edge in `geo_cells`: the size of that table grows with
+the length of the edges, not only their number.  The rank counts the vertices of the whole query, so the edges of
+fid 2 are 2 × 2^24 + 6 to + 9: the numbers are unique, not consecutive per polygon.
+
 ---
 
 The same layer prepared in two batches of `fid`, one query each (here `geo_prepare_locate`, all that
@@ -129,6 +134,10 @@ super db -s -c "from geo_boxes | sort fid"
 {layer:"regions",fid:1,x0:-713000000,y0:468000000,x1:-712000000,y1:469000000}
 {layer:"regions",fid:2,x0:-712000000,y0:468000000,x1:-711000000,y1:469000000}
 ```
+
+The boxes are those a single query gives, since each polygon is prepared whole in one batch.  A `fid` prepared
+twice has its rows twice in the tables: geo_locate and the point-in-polygon steps of the area operators keep each
+box and band once, but not every operator is built for it, so the batches must not overlap.
 
 ## See also
 

@@ -63,6 +63,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {fid, wk
 {fid:2,wkt:"LINESTRING(-71.3 46.9,-71.2 46.9)"}
 ```
 
+All ten positions are vertices of the hull, none left inside; the polygon is GEOS's `ConcaveHull` at 0 (the same
+ring, run the other way).  R = 0 still gives one polygon without holes: a triangle whose third vertex is already on
+the border stays.
+
 ---
 
 With `R = 1`, the convex hull:
@@ -74,6 +78,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "where fid == 1 | values {points
 ```mdtest-output
 {points:7,km2:81.419}
 ```
+
+The 7 positions are the 4 corners of the 0.12 by 0.08 degree rectangle, the closing one, and the two places on its
+bottom side, (-71.26, 46.80) and (-71.22, 46.80): unlike [st_convexhull](../functions/st_hulls.md#st_convexhull),
+which drops aligned positions, the hull keeps them, as GEOS does.
 
 ## See also
 

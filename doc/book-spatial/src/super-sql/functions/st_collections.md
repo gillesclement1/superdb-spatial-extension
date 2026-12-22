@@ -81,6 +81,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {k:'a', 
 {k:"b",g:{type:"MultiPoint",coordinates:[[5.,6.]]}}
 ```
 
+Group `b`, with a single point, still gives a `MultiPoint`: the Multi type comes from all the geometries having the
+same single type, however many there are.  A `Point` and a `MultiPoint` make a `GeometryCollection`, not one
+`MultiPoint`; and the positions are only gathered, so overlapping polygons stay overlapping (nothing is dissolved).
+
 ## st_extent
 
 ```

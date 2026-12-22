@@ -46,6 +46,10 @@ super -I geoarrow.spq -s -c "
 {code:"W",geometry:{type:"MultiPolygon",coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}
 ```
 
+The same five positions come back in the opposite order: only the winding changed.  The first ring of each
+polygon is taken as the outer ring and the others as holes, as GeoArrow stores them; a ring of zero area is left
+as it is, and the other types are not rewound.
+
 ## See also
 
 - [geo_geoarrow_rows](../operators/geo_geoarrow.md), [st_astext, st_asgeojson](st_output.md)

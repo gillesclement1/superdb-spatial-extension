@@ -53,6 +53,10 @@ super -s -c "values {fid, polygons:len(geometry.coordinates), points:[unnest geo
 {fid:3,polygons:1,points:[5]}
 ```
 
+`points` counts the positions of each outer ring, the closing one included: two triangles, two squares, one square.
+The bow tie's crossing, (0.005, 0.005), becomes a vertex of both triangles, as in GEOS; a crossing that falls
+between grid points is rounded to the 1e-7 degree grid.  The spike from (0.01, 0.01) to (0.02, 0.01) is gone.
+
 ## See also
 
 - [geo_validate](../operators/geo_validate.md), which finds the invalid polygons

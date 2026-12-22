@@ -108,6 +108,9 @@ super -s -c "values {a, b, ring:geometry.coordinates[0][0]}" ~/i.bsup
 {a:2,b:7,ring:[[0.002,0.001],[0.003,0.001],[0.003,0.002],[0.002,0.002],[0.002,0.001]]}
 ```
 
+Each row is the quarter of B over one square of A; the two share the side x = 0.002, since each pair is built on
+its own and nothing dissolves them.  The top half of B meets no polygon of A, so it is in no row.
+
 ---
 
 What is left of each square of A:
@@ -145,6 +148,10 @@ super -s -c "unnest geometry.coordinates | values len(this[0]) - 1" ~/x.bsup
 10
 5
 ```
+
+The counts are the vertices of each polygon.  A without B is a U of 8 corners, plus the end (0.002, 0) of A's
+common side and the point (0.002, 0.001) where that side met B; the top of B has 4 corners plus (0.002, 0.002).
+The two polygons touch at (0.001, 0.002) and (0.003, 0.002) only.
 
 ---
 

@@ -39,6 +39,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_centroid({type:'Poly
 [{type:"Point",coordinates:[-71.24999999999999,46.849999999999994]},{type:"Point",coordinates:[-71.25000000000001,46.825]}]
 ```
 
+The hole is centred in the square, so the centroid is the centre of the square, which lies in the hole.  The line's
+two segments have the same length, so its centroid is the mean of their midpoints, (-71.275, 46.825) and
+(-71.225, 46.825), below the apex at 46.85: neither centroid is on its geometry.
+
 ## In SQL
 
 The same functions in a SQL query, on this file:
@@ -58,6 +62,9 @@ super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:2,c:[-71.25000000000001,46.825]}
 {id:3,c:[-71.25,46.85]}
 ```
+
+Without its hole the square gives -71.25 exactly, where the example above gave -71.24999999999999: the last digit
+depends on the sums, so compare centroids with a tolerance, not for equality.
 
 ## See also
 

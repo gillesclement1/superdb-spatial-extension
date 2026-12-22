@@ -56,6 +56,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 
 The centroid (1.5, 1.36) falls in the notch, outside the polygon; the point on surface (0.5, 2) is inside.
 
+The scan line is y = 2, halfway between the vertex latitudes 1 and 3 on either side of the box's centre (1.5); it
+crosses both arms in sections of width 1, and of equal sections the leftmost wins.  Only being inside is guaranteed,
+not a distance from the boundary: where the widest section is narrow, the point lies close to an edge.
+
 ---
 
 SQL:
