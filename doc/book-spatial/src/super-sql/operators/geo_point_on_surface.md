@@ -2,7 +2,7 @@
 
 *Operator*
 
-a point surely inside each polygon
+a point inside each polygon, for a label or a marker
 
 ## Synopsis
 

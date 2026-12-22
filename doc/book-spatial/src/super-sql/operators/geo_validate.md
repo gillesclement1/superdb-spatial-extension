@@ -54,7 +54,8 @@ Differences from PostGIS:
 - when several rules are broken, the reason is the most serious in the fixed order of the table, where GEOS gives
   the first it meets;
 - whether a ring is inside another is decided by the first of 6 test points (3 positions, 3 edge midpoints) not on
-  the other ring; all 6 on it leaves it undecided.
+  the other ring.  When all 6 lie on it, the case is undecided and resolved without an error: a hole counts as
+  inside its shell, and a ring as not inside another.
 
 ## Examples
 

@@ -32,7 +32,7 @@ st_geomfromgeojson(json string) -> geometry
 
 PostGIS: `ST_GeomFromGeoJSON(text)`.
 
-Parses a GeoJSON geometry given as text.  A GeoJSON file read by `super` needs no parsing: its geometries are already values.
+Parses a GeoJSON geometry given as text.  A GeoJSON file read by `super` needs no parsing: its geometries are already values.  Nothing is checked: an unknown `type` comes back as it is (the functions that read it later give an error), and coordinates written as integers (`[-71,46]`) stay `int64`.
 
 Example:
 

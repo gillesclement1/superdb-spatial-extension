@@ -27,9 +27,11 @@ Library: `geo.spq`.  PostGIS equivalent: `ST_Distance(geog, geog)` for whole lay
 <a id="geo_point_distance"></a>For the distance from every point of a layer to the polygons of another, the
 operators work on rows:
 - `geo_edge_rows` lists the edges of every polygon, with `cy`, the latitude of the centre of its box;
-- `geo_near_boxes` keeps, for each point, the polygons that may be the nearest: in a plane where longitudes are
-  scaled by the cosine of the latitude, a polygon whose distance to the box is more than twice the smallest bound
-  of another box cannot be the nearest;
+- `geo_near_boxes` keeps, for each point, the polygons that may be the nearest, from their boxes alone.  A
+  polygon touches every side of its box, so it is no farther than the nearest of the four sides' far ends (an
+  upper bound), and no nearer than the box itself (a lower bound).  A polygon is dropped when its lower bound is
+  more than twice the smallest upper bound among the point's polygons; the factor 2 covers the gap between the
+  flat measure used here (longitudes scaled by the cosine of the latitude) and the geodesic;
 - `geo_point_distance` takes each point against every edge of a polygon, finds the nearest point of the edges in
   a local plane, and measures the geodesic to it with the function [geo_geodesic](../functions/geo_geodesy.md#geo_geodesic): 0 inside
   (even-odd rule).

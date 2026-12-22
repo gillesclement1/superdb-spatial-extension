@@ -31,7 +31,7 @@ address yet in the RQA (« Référentiel québécois du réseau routier, MRNF, C
 
 *Functions*
 
-Stage 1, normalisation.  `geo_address_key` folds a name: lower case, no accents, no punctuation, the usual
+Normalisation, the first step.  `geo_address_key` folds a name: lower case, no accents, no punctuation, the usual
 abbreviations written out (« St » saint, « boul » boulevard, « ch » chemin, « mtée » montée…), ordinals as numbers
 (« 1re » 1).  `geo_address_parse` splits a civic address written freely:
 
@@ -55,7 +55,8 @@ super -I geo-geocode.spq -s -c "values geo_address_parse('app. 4, 1234 boul. St-
 
 *Operator*
 
-Stage 2, matching, from the tables of the base in the database attached:
+Matching, the second step, from the tables of the base in the database attached.  An address whose street is
+ambiguous gets an error value in `level` that lists the candidates; an address with no candidate gives no row.
 
 1. **The municipality**: the name written (a municipality, a borough or a former name), else the last words of the
    street, else the municipalities of the FSA.  The municipality written wins: the streets found from the postal code
@@ -124,7 +125,7 @@ West street, both with a number 400: the candidates come back instead of a guess
 
 *Multi-step operation, optional*
 
-Stage 4: the addresses for which the base finds no candidate are given to a language model (Claude, through the
+A last, optional step: the addresses for which the base finds no candidate are given to a language model (Claude, through the
 Messages API of Anthropic, with a JSON schema for the answer) that only rewrites each one into its parts: civic
 number, suffix, unit, street as officially written, municipality, postal code.  The model never gives a position:
 its rewrite is geocoded again against the base, and kept only when the base finds it, with `how` « ai: » followed by

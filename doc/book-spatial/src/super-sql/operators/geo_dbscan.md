@@ -47,6 +47,13 @@ recursion over tables) would end the rounds when nothing changes.
 `validation/knn/validate.sh` compares the clusters with DBSCAN computed on all the pairs, for 3 000 points (all of
 them and one in three, `<eps>` 1.5 and 20 km, `<minpts>` 1 and 4).
 
+Differences from PostGIS:
+- `<eps>` is in metres, geodesic; `ST_ClusterDBSCAN` works on `geometry`, so its `eps` is in the units of the
+  coordinates (degrees for longitude and latitude);
+- `cluster` is the smallest `pid` of the cluster's cores, not a number from 0 in the order of the rows;
+- a point that is not a core and is near the cores of several clusters always joins the one with the smallest
+  number.
+
 ## Examples
 
 ---

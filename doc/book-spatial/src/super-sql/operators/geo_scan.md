@@ -43,7 +43,9 @@ centre that lies exactly on a boundary.
 
 Differences from GDAL:
 - the output is runs, not a raster file: aggregate them, join them, or write them where you need them;
-- where polygons overlap, each one gets its runs; to burn as GDAL does (the last feature wins), sort by `id`;
+- where polygons overlap, each one gets its runs, so a cell can be counted twice.  Sorting by `id` only orders
+  them; to burn as GDAL does (the last feature wins), expand the runs to cells (`c` to `c + n - 1` on row `r`) and
+  keep, for each cell, the largest `id`;
 - `ALL_TOUCHED` (every cell an edge touches) is not offered.
 
 ## Examples

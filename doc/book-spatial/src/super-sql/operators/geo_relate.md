@@ -33,8 +33,9 @@ whose boxes meet, into `{a, b, intersects, within}`:
 - `within` is true when a lies inside b, boundary contacts allowed (`ST_Within(a, b)`).
 
 When the boundaries do not cross, the answer comes from locating a vertex of each ring in the other polygon.  The
-one case left undecided is a ring lying entirely on the other polygon's boundary: `within` is then null.  Use
-[geo_de9im_staged](geo_de9im.md) for the full DE-9IM matrix and the other predicates.
+one case left undecided is a ring lying entirely on the other polygon's boundary: `within` is then null.  Despite its
+name, `geo_relate` does not return a DE-9IM matrix, as PostGIS `ST_Relate` does: use
+[geo_de9im_staged](geo_de9im.md) for the full matrix and the other predicates.
 
 Pairs may be given in batches (pairs of a range of `fid` of `<la>`), one query each, to bound memory.
 

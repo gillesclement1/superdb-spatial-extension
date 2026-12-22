@@ -24,6 +24,10 @@ Library: `geo-rel.spq` (`geo_prepare`, `geo_prepare_locate`), `geo-area.spq` (`g
 
 ## Description
 
+Use these operators once per layer, before any operator that relates layers ([geo_locate](geo_locate.md),
+[geo_relate](geo_relate.md), [geo_de9im_staged](geo_de9im.md), [geo_intersection_area](geo_intersection_area.md),
+[geo_validate](geo_validate.md)): each of those reads the tables, not the geometries.
+
 The operators between layers do not read the geometries: they read tables, prepared once per layer, that hold
 each polygon already broken down into what the tests need.  This plays the part of a spatial index in PostGIS
 (see [Prepared tables as a spatial index](../../postgis.md#prepared-tables-as-a-spatial-index)).
@@ -31,6 +35,14 @@ each polygon already broken down into what the tests need.  This plays the part 
 Each preparation operator reads rows `{layer, fid, geometry}` and loads its tables.  The tables are shared by
 all layers (every row carries its `layer`), and must be created beforehand with `super db create`.
 Coordinates are rounded to 1e-7 degree and stored as `int64`.
+
+The input must be:
+- a MultiPolygon in `geometry` (a MultiLineString for `geo_prepare_lines`): a Polygon fails with the error
+  "indexed entity is not indexable"; [geo_to_multipolygon](../functions/geo_geometry.md) and
+  [geo_polygons](geo_utilities.md) convert a layer;
+- an integer `fid`, unique in the layer;
+- at most 2^24 (16.7 million) vertices per query: the edge numbers are `fid` × 2^24 plus the vertex's rank in the
+  query's input.  A larger layer is prepared in batches of `fid` (below).
 
 | Operator | Tables it loads | Used by |
 |---|---|---|

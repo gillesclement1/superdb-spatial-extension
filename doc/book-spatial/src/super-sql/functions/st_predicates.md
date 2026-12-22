@@ -2,14 +2,19 @@
 
 *Functions*
 
-point × point and point × polygon relations
+point × point and point × polygon relations, for one point at a time
 
 Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
-The predicates are exact: coordinates are rounded to 1e-7 degree (about 1 cm) and the point-in-polygon test
-(crossing number over every ring) runs on integers in `int64`.  A point on the boundary is reported as such.  They
+Use them to test one point against a polygon or another point: is this address in this municipality?  They take
+a Point and a Point, or a Point and a Polygon or MultiPolygon; any other pair gives an error.
+
+The predicates are exact on rounded coordinates: coordinates are rounded to 1e-7 degree (about 1 cm) and the
+point-in-polygon test (crossing number over every ring) runs on integers in `int64`.  A point on the boundary is
+reported as such.  Two points closer than the grid step are the same point: `st_intersects` of two points 1e-9
+degree apart is true.  They
 are planar in longitude and latitude, as PostGIS on `geometry`.
 
 They are scalars for one point against one polygon: each call reads every edge of the polygon.  A pair of polygons gives an error that points to the operators
