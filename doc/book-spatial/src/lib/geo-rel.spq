@@ -45,6 +45,10 @@ let GEO_SEQ = materialized (values _GEO_SEQ_C)
 
 fn _geo_int(v): ( round(v * GEO_SCALE)::int64 )
 fn _geo_band_key(fid, l, c): ( (fid * 32 + l) * 1048576 + c )
+-- an edge as (x1, y1) -> (x2, y2) with its lower end first (the lower-left one for a horizontal edge): the crossing tests
+-- of _geo_locate, _geo_plocate and _geo9_nlocate do not depend on the direction, so an edge loaded twice into
+-- geo_bands (a layer prepared by two operators, or twice) becomes two equal rows, and distinct keeps one
+fn _geo_edge_sw(sx1, sy1, sx2, sy2): ( sy1 > sy2 or (sy1 == sy2 and sx1 > sx2) )
 fn _geo_orient(ax, ay, bx, by, cx, cy): ( (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) )
 fn _geo_sgn(v): ( v > 0 ? 1 : v < 0 ? -1 : 0 )
 fn _geo_inbox(x, y, x1, y1, x2, y2): ( x >= least(x1, x2) and x <= greatest(x1, x2) and y >= least(y1, y2) and y <= greatest(y1, y2) )
@@ -155,7 +159,10 @@ op _geo_locate L: (
   unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y
   | values {pid, fid, g, X, Y, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
   | join (from geo_bands | where layer == L) as {P, E} on P.key = E.key
-  | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2,
+            w:_geo_edge_sw(E.x1, E.y1, E.x2, E.y2)}
+  | values {pid, fid, g, X, Y, x1:w ? x2 : x1, y1:w ? y2 : y1, x2:w ? x1 : x2, y2:w ? y1 : y2}
+  | distinct this
   | where Y >= 2 * least(y1, y2) and Y <= 2 * greatest(y1, y2) and X <= 2 * greatest(x1, x2)
   | values {pid, fid, g, X, x1, x2, y2gt:y2 > y1, cy:(2 * y1 > Y) != (2 * y2 > Y),
             det:(x2 - x1) * (Y - 2 * y1) - (y2 - y1) * (X - 2 * x1)}
@@ -191,7 +198,7 @@ op geo_locate L: (
   values {pid, x:_geo_int(lon), y:_geo_int(lat)}
   | unnest l:=GEO_SEQ[0:21] with pid, x, y
   | values {pid, x, y, cell:_geo_grid_key(l, x, y)}
-  | join (from geo_boxes | where layer == L | _geo_box_cells) as {P, B} on P.cell = B.cell
+  | join (from geo_boxes | where layer == L | distinct this | _geo_box_cells) as {P, B} on P.cell = B.cell
   | where P.x >= B.x0 and P.x <= B.x1 and P.y >= B.y0 and P.y <= B.y1
   | values {pid:P.pid, fid:B.fid, g:0, X:2 * P.x, Y:2 * P.y}
   | _geo_locate L

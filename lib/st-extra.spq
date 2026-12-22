@@ -211,7 +211,8 @@ fn _st_pts_any(gpa): (
 
 -- PostGIS: ST_Polygon(aLineString, srid).  A closed line of 4 positions or more becomes the outer ring of a polygon;
 -- the SRID is accepted and ignored, as st_setsrid (a value carries no SRID).
-fn st_polygon(gpo, posrid): (
+fn st_polygon(gpo, posrid): ( is_error(_st_chk(gpo, false)) ? _st_chk(gpo, false) : _st_polygon_u(gpo, posrid) )
+fn _st_polygon_u(gpo, posrid): (
   gpo.type != "LineString" ? error({message:"st_polygon: a LineString expected", on:gpo})
     : len(gpo.coordinates) < 4 or not st_isclosed(gpo)
       ? error({message:"st_polygon: the line must be closed and have 4 positions or more", on:gpo})
@@ -245,7 +246,8 @@ fn st_extent(gxarr): (
    | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64), xmax:=max(this[0]::float64), ymax:=max(this[1]::float64)][0]
 )
 -- PostGIS: ST_NumPoints(g): the positions of a LineString, null for any other type (st_npoints counts them all)
-fn st_numpoints(gnpt): ( gnpt.type == "LineString" ? len(gnpt.coordinates) : null )
+fn st_numpoints(gnpt): ( is_error(_st_chk(gnpt, false)) ? _st_chk(gnpt, false) : _st_numpoints_u(gnpt) )
+fn _st_numpoints_u(gnpt): ( gnpt.type == "LineString" ? len(gnpt.coordinates) : null )
 
 -- ---------------------------------------------------------------- sphere distance
 
@@ -290,6 +292,11 @@ fn _st_one_point_err(fname): (
 -- PostGIS: ST_DistanceSphere(a, b): metres on the sphere of radius (2a + b) / 3 (6371008.7714 m); edges are great
 -- circle arcs; a point inside a polygon is at 0 (point in polygon planar in longitude/latitude, as st_intersects)
 fn st_distancesphere(dpa, dpb): (
+  is_error(_st_chk(dpa, false)) ? _st_chk(dpa, false) : is_error(_st_chk(dpb, false)) ? _st_chk(dpb, false)
+    : st_isempty(dpa) ? _st_empty_err(dpa) : st_isempty(dpb) ? _st_empty_err(dpb)
+    : _st_distancesphere_u(dpa, dpb)
+)
+fn _st_distancesphere_u(dpa, dpb): (
   _st_is_point(dpb) ? _st_sph_pt(dpa, dpb) : _st_is_point(dpa) ? _st_sph_pt(dpb, dpa)
     : _st_one_point_err("st_distancesphere")
 )
@@ -346,11 +353,17 @@ fn _st_cp2(ncp): ( st_point(ncp.qx, ncp.qy) )
 -- nearest edge and the point on it are found on the sphere (great-circle arcs, as PostGIS on geography); a point
 -- inside a polygon is its own closest point.
 fn st_closestpoint(cpa, cpb): (
+  is_error(_st_chk(cpa, false)) ? _st_chk(cpa, false) : is_error(_st_chk(cpb, false)) ? _st_chk(cpb, false)
+    : st_isempty(cpa) ? _st_empty_err(cpa) : st_isempty(cpb) ? _st_empty_err(cpb)
+    : _st_closestpoint_u(cpa, cpb)
+)
+fn _st_closestpoint_u(cpa, cpb): (
   _st_is_point(cpb) ? _st_cp(cpa, cpb) : _st_is_point(cpa) ? cpa : _st_one_point_err("st_closestpoint")
 )
 -- PostGIS: ST_ShortestLine(a, b): the line from st_closestpoint(a, b) to st_closestpoint(b, a)
 fn st_shortestline(sla, slb): (
-  {type:"LineString", coordinates:[st_closestpoint(sla, slb).coordinates, st_closestpoint(slb, sla).coordinates]}
+  is_error(st_closestpoint(sla, slb)) ? st_closestpoint(sla, slb)
+    : {type:"LineString", coordinates:[st_closestpoint(sla, slb).coordinates, st_closestpoint(slb, sla).coordinates]}
 )
 
 -- ---------------------------------------------------------------- linear referencing (geodesic, as PostGIS on geography)
@@ -408,7 +421,8 @@ fn _st_lsub2(l2c, lsa, lsb): (
 
 -- ---------------------------------------------------------------- affine transformations (planar, in degrees)
 
-fn _st_aff(gaf, aa, ab, ad, ae, axo, ayo): (
+fn _st_aff(gaf, aa, ab, ad, ae, axo, ayo): ( is_error(_st_chk(gaf, false)) ? _st_chk(gaf, false) : st_isempty(gaf) ? gaf : _st_aff_u(gaf, aa, ab, ad, ae, axo, ayo) )
+fn _st_aff_u(gaf, aa, ab, ad, ae, axo, ayo): (
   _st_map(gaf, {k:"aff", a:aa::float64, b:ab::float64, d:ad::float64, e:ae::float64, xoff:axo::float64, yoff:ayo::float64})
 )
 -- PostGIS: ST_Affine(g, a, b, d, e, xoff, yoff): x' = a x + b y + xoff, y' = d x + e y + yoff (the 2D form; an
@@ -447,7 +461,8 @@ fn _st_dedup(ddr): (
 -- no coordinates.  A size of 0 leaves that axis as it is.
 fn st_snaptogrid(gsn, snsz): ( st_snaptogrid_origin(gsn, 0.0, 0.0, snsz, snsz) )
 fn st_snaptogrid_xy(gsx, ssx, ssy): ( st_snaptogrid_origin(gsx, 0.0, 0.0, ssx, ssy) )
-fn st_snaptogrid_origin(gso, sox, soy, sosx, sosy): (
+fn st_snaptogrid_origin(gso, sox, soy, sosx, sosy): ( is_error(_st_chk(gso, false)) ? _st_chk(gso, false) : st_isempty(gso) ? gso : _st_snaptogrid_origin_u(gso, sox, soy, sosx, sosy) )
+fn _st_snaptogrid_origin_u(gso, sox, soy, sosx, sosy): (
   _st_gclean(_st_map(gso, {k:"grid", ox:sox::float64, oy:soy::float64, sx:sosx::float64, sy:sosy::float64}))
 )
 fn _st_gclean(gcn): (
@@ -542,7 +557,8 @@ fn _st_clip_seg(csg): ( csg.ok and (csg.p[0] != csg.q[0] or csg.p[1] != csg.q[1]
 -- where a concave polygon leaves and comes back), but its area is right.  Lines: the pieces inside; one piece
 -- keeps a LineString, several make a MultiLineString.  Points: those in the box (edges included).  An empty result
 -- keeps its type with no coordinates.  Planar in longitude/latitude.
-fn st_clipbybox2d(gcb, cbx): ( _st_clipg(gcb, _st_cbox(cbx)) )
+fn st_clipbybox2d(gcb, cbx): ( is_error(_st_chk(gcb, false)) ? _st_chk(gcb, false) : st_isempty(gcb) ? gcb : _st_clipbybox2d_u(gcb, cbx) )
+fn _st_clipbybox2d_u(gcb, cbx): ( _st_clipg(gcb, _st_cbox(cbx)) )
 fn _st_clipg(gcg, bcg): (
   gcg.type == "Point" ? (_st_inb(gcg.coordinates, bcg) ? gcg : {type:"Point", coordinates:[]})
     : gcg.type == "MultiPoint"

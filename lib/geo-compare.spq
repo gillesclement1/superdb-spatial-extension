@@ -32,6 +32,10 @@ fn _cm_directed(cda, cdb): (
 -- PostGIS: ST_HausdorffDistance(a, b) (GEOS's discrete Hausdorff distance): the largest distance from a vertex of
 -- either geometry to the linework of the other.  Planar, in the units of the coordinates (degrees).
 fn st_hausdorffdistance(hda, hdb): (
+  is_error(_st_chk(hda, false)) ? _st_chk(hda, false) : is_error(_st_chk(hdb, false)) ? _st_chk(hdb, false)
+    : _st_hausdorffdistance_u(hda, hdb)
+)
+fn _st_hausdorffdistance_u(hda, hdb): (
   st_isempty(hda) or st_isempty(hdb) ? null : greatest(_cm_directed(hda, hdb), _cm_directed(hdb, hda))
 )
 
@@ -43,9 +47,17 @@ fn _cm_far(cfa, cfb): (
 )
 -- PostGIS: ST_MaxDistance(a, b): the largest distance between a position of a and one of b (the farthest points of
 -- two geometries are vertices).  Planar, in the units of the coordinates.
-fn st_maxdistance(mda, mdb): ( st_isempty(mda) or st_isempty(mdb) ? null : sqrt(_cm_far(mda, mdb).d2) )
+fn st_maxdistance(mda, mdb): (
+  is_error(_st_chk(mda, false)) ? _st_chk(mda, false) : is_error(_st_chk(mdb, false)) ? _st_chk(mdb, false)
+    : _st_maxdistance_u(mda, mdb)
+)
+fn _st_maxdistance_u(mda, mdb): ( st_isempty(mda) or st_isempty(mdb) ? null : sqrt(_cm_far(mda, mdb).d2) )
 -- PostGIS: ST_LongestLine(a, b): the line between them, from a to b
-fn st_longestline(lla, llb): ( st_isempty(lla) or st_isempty(llb) ? null : _cm_ll(_cm_far(lla, llb)) )
+fn st_longestline(lla, llb): (
+  is_error(_st_chk(lla, false)) ? _st_chk(lla, false) : is_error(_st_chk(llb, false)) ? _st_chk(llb, false)
+    : _st_longestline_u(lla, llb)
+)
+fn _st_longestline_u(lla, llb): ( st_isempty(lla) or st_isempty(llb) ? null : _cm_ll(_cm_far(lla, llb)) )
 fn _cm_ll(cll): ( {type:"LineString", coordinates:[cll.a, cll.b]} )
 
 -- ---------------------------------------------------------------- discrete Fréchet distance

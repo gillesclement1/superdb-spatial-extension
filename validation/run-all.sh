@@ -22,6 +22,9 @@ echo ok
 step "st_* on unsupported input"
 sh validation/errors/validate.sh > "$X/err.log" 2>&1 || { echo; tail -20 "$X/err.log"; exit 1; }
 echo ok
+step "fixed defects"
+sh validation/fixes/validate.sh > "$X/fix.log" 2>&1 || { echo; tail -20 "$X/fix.log"; exit 1; }
+echo ok
 step "knn, clusters"
 sh validation/knn/validate.sh > "$X/knn.log" 2>&1 || { echo; tail -20 "$X/knn.log"; exit 1; }
 echo ok

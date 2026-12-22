@@ -51,7 +51,10 @@ op _geo9_nlocate L: (
   unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y, nx, ny
   | values {pid, fid, g, X, Y, nx, ny, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
   | join (from geo_bands | where layer == L) as {P, E} on P.key = E.key
-  | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, nx:P.nx, ny:P.ny, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, nx:P.nx, ny:P.ny, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2,
+            w:_geo_edge_sw(E.x1, E.y1, E.x2, E.y2)}
+  | values {pid, fid, g, X, Y, nx, ny, x1:w ? x2 : x1, y1:w ? y2 : y1, x2:w ? x1 : x2, y2:w ? y1 : y2}
+  | distinct this
   | where Y >= 2 * least(y1, y2) and Y <= 2 * greatest(y1, y2) and X <= 2 * greatest(x1, x2) and y1 != y2
   | values {pid, fid, g, up:y2 > y1,
             cy:(2 * y1 > Y or (2 * y1 == Y and ny < 0)) != (2 * y2 > Y or (2 * y2 == Y and ny < 0)),
@@ -65,8 +68,8 @@ op _geo9_nlocate L: (
 -- the pairs {a, b} whose boxes meet and whose boundaries do not cross properly
 op _geo9_pairs_nx LA, LB: (
   fork
-    ( from geo_boxes | where layer == LA
-      | join (from geo_boxes | where layer == LB) as {A, B}
+    ( from geo_boxes | where layer == LA | distinct this
+      | join (from geo_boxes | where layer == LB | distinct this) as {A, B}
           on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
       | values {a:A.fid, b:B.fid, x:false} )
     ( from geo9_contacts | where la == LA and lb == LB | aggregate x:=or(x) by a, b )
@@ -79,8 +82,8 @@ op _geo9_pairs_nx LA, LB: (
 op geo_de9im LA, LB: (
   fork
     -- the pairs whose boxes meet
-    ( from geo_boxes | where layer == LA
-      | join (from geo_boxes | where layer == LB) as {A, B}
+    ( from geo_boxes | where layer == LA | distinct this
+      | join (from geo_boxes | where layer == LB | distinct this) as {A, B}
           on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
       | values {a:A.fid, b:B.fid, x:false, col:false, t:false, aIn:false, aOut:false, same:false, opp:false,
                 bIn:false, bOut:false} )
@@ -164,7 +167,10 @@ fn geo9_covers(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[
 fn geo9_coveredby(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") and im[2:3] == "F" and im[5:6] == "F" )
 fn geo9_overlaps(im): ( im[0:1] == "2" and im[2:3] == "2" and im[6:7] == "2" )
 fn geo9_equals(im): ( im[0:1] != "F" and im[2:3] == "F" and im[5:6] == "F" and im[6:7] == "F" and im[7:8] == "F" )
-fn geo9_containsproperly(im): ( im[0:1] != "F" and im[1:2] == "F" and im[6:7] == "F" and im[7:8] == "F" )
+-- PostGIS ST_ContainsProperly: T**FF*FF* (b meets neither the boundary nor the exterior of a; II not empty)
+fn geo9_containsproperly(im): (
+  im[0:1] != "F" and im[3:4] == "F" and im[4:5] == "F" and im[6:7] == "F" and im[7:8] == "F"
+)
 
 -- ---------------------------------------------------------------- by stages (less memory)
 -- The same matrix in five queries, each loading a lake table, so that a query's peak is its own (the branches of one
@@ -226,8 +232,8 @@ op geo9_nlocate_points LB: (
 -- -> {a, b, im} from geo9_contacts, geo9_pts and geo9_locs
 op geo_de9im_staged LA, LB: (
   fork
-    ( from geo_boxes | where layer == LA
-      | join (from geo_boxes | where layer == LB) as {A, B}
+    ( from geo_boxes | where layer == LA | distinct this
+      | join (from geo_boxes | where layer == LB | distinct this) as {A, B}
           on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
       | values {a:A.fid, b:B.fid, x:false, col:false, t:false, aIn:false, aOut:false, same:false, opp:false,
                 bIn:false, bOut:false} )

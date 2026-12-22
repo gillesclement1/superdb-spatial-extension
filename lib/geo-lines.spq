@@ -159,9 +159,9 @@ fn _gl_node2(gn2l, gn2n): (
 -- PostGIS: ST_Split(input, blade) for a linear input: a LineString or MultiLineString cut by points (Point,
 -- MultiPoint: those lying on the line) or by a line (LineString, MultiLineString, or the boundary of a Polygon or
 -- MultiPolygon: wherever they cross or touch), as a GeometryCollection of LineStrings in the order of the input.  A
--- blade that runs along the line is an error, as in PostGIS.  A polygon input is split by geo-split.sh.
+-- blade that runs along the line is an error, as in PostGIS.  A polygon input is an error.
 fn st_split(gsp, bsp): (
-  _st_is_area(gsp) ? error({message:"st_split: a polygon input is split by scripts/geo-split.sh", on:gsp})
+  _st_is_area(gsp) ? error({message:"st_split: a line or a multiline is expected (a polygon is not split)", on:gsp})
     : bsp.type == "Point" or bsp.type == "MultiPoint" ? _gl_split(_gl_lines(gsp), [], _gl_fpts(bsp))
     : _gl_split_l(_gl_lines(gsp), _gl_segs(_gl_blade(bsp)), bsp)
 )

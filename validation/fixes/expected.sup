@@ -1,0 +1,27 @@
+{fix:"L1 containsproperly inside",r:true}
+{fix:"L1 containsproperly equal",r:false}
+{fix:"L3 minimumboundingcircle rings",r:<[[[float64]]]>}
+{fix:"L3 minimumboundingcircle area > 0",r:true}
+{fix:"L4 flipcoordinates keeps z",r:{type:"Point",coordinates:[2.,1.,3.]}}
+{fix:"L5 convexhull of a collection",r:true}
+{fix:"L5 orientedenvelope of a collection",r:true}
+{fix:"L5 closestpoint of an empty line",r:error({message:"st: empty geometry",on:{type:"LineString",coordinates:[]}})}
+{fix:"L5 shortestline of two lines",r:true}
+{fix:"L5 hausdorffdistance of a collection",r:true}
+{fix:"L5 distancesphere of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L6 geometrytype of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L6 geometrytype of an unknown type",r:true}
+{fix:"L6 numinteriorrings of an empty polygon",r:0}
+{fix:"L6 exteriorring of an empty polygon",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{fix:"L6 distance from a multipoint",r:111.}
+{fix:"L6 dimension of a collection",r:2}
+{fix:"L7 multi of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L7 translate of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L7 clipbybox2d of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L7 numpoints of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L7 polygon of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L8 split of a polygon",r:error({message:"st_split: a line or a multiline is expected (a polygon is not split)",on:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}})}
+{fix:"L2 locate after two preparations",r:{pid:1,fid:1,loc:1}}
+{fix:"L2 locate after two preparations",r:{pid:2,fid:1,loc:2}}
+{fix:"L9 concavehull",r:{fid:1,error:true}}
+{fix:"L9 concavehull",r:{fid:2,error:false}}

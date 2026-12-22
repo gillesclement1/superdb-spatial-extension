@@ -25,9 +25,9 @@ op geo_components: (
 -- groups of the aggregate ST_ClusterIntersecting.
 op geo_cluster_intersecting L: (
   fork
-    ( from geo_boxes | where layer == L | values {pid:fid, nb:[]} )
-    ( from geo_boxes | where layer == L
-      | join (from geo_boxes | where layer == L) as {A, B}
+    ( from geo_boxes | where layer == L | distinct this | values {pid:fid, nb:[]} )
+    ( from geo_boxes | where layer == L | distinct this
+      | join (from geo_boxes | where layer == L | distinct this) as {A, B}
         on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
       | where A.fid < B.fid
       | values {a:A.fid, b:B.fid}

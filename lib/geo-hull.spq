@@ -68,7 +68,8 @@ fn _hl_close(hcr): ( [...hcr, hcr[0]] )
 fn _hl_deg(hdq): ( [hdq[0]::float64 / GEO_SCALE, hdq[1]::float64 / GEO_SCALE] )
 
 -- the convex hull of a geometry: a Polygon, or a LineString / Point when every point is on one line
-fn st_convexhull(hg): (
+fn st_convexhull(hg): ( is_error(_st_chk(hg, false)) ? _st_chk(hg, false) : _st_convexhull_u(hg) )
+fn _st_convexhull_u(hg): (
   st_isempty(hg) ? null : _hl_hull(_hl_ints(hg))
 )
 fn _hl_hull(hp): (
@@ -131,7 +132,8 @@ fn _hl_mbc5(hmall, hmk): (
 )
 
 -- {center: Point, radius: degrees}, as PostGIS ST_MinimumBoundingRadius
-fn st_minimumboundingradius(hbg): ( st_isempty(hbg) ? null : _hl_mbr(_hl_ints(hbg)) )
+fn st_minimumboundingradius(hbg): ( is_error(_st_chk(hbg, false)) ? _st_chk(hbg, false) : _st_minimumboundingradius_u(hbg) )
+fn _st_minimumboundingradius_u(hbg): ( st_isempty(hbg) ? null : _hl_mbr(_hl_ints(hbg)) )
 fn _hl_mbr(hbp): (
   len(hbp) == 1 ? {center:{type:"Point", coordinates:_hl_deg(hbp[0])}, radius:0.0}
     : _hl_mbr3(hbp, _hl_vertices(_hl_left(hbp, _hl_dedup(_hl_extremes(hbp)))))
@@ -142,16 +144,22 @@ fn _hl_mbr2(hbc): ( {center:{type:"Point", coordinates:hbc.c}, radius:sqrt(hbc.r
 -- the circle as a polygon of 4 q sides (q 48 in PostGIS by default)
 fn st_minimumboundingcircle(hcg, hcq): ( _hl_circle(st_minimumboundingradius(hcg), hcq) )
 fn _hl_circle(hcr2, hcq2): (
-  hcr2 == null ? null
-    : {type:"Polygon", coordinates:[[unnest [{hcr2, hcq2}] | unnest j:=[..._st_range(4 * hcq2), 0] with hcr2, hcq2
-                                     | values [hcr2.center.coordinates[0] + hcr2.radius * cos(j * pi() / (2.0 * hcq2)),
-                                               hcr2.center.coordinates[1] + hcr2.radius * sin(j * pi() / (2.0 * hcq2))]]]}
+  hcr2 is null ? null
+    : {type:"Polygon", coordinates:[_hl_circle_ring(hcr2, hcq2)]}
+)
+-- (the ring in a function of its own: written inline, [[unnest …]] read as one array of positions, not an array of
+-- one ring)
+fn _hl_circle_ring(hcr3, hcq3): (
+  [unnest [{hcr3, hcq3}] | unnest j:=[..._st_range(4 * hcq3), 0] with hcr3, hcq3
+   | values [hcr3.center.coordinates[0] + hcr3.radius * cos(j * pi() / (2.0 * hcq3)),
+             hcr3.center.coordinates[1] + hcr3.radius * sin(j * pi() / (2.0 * hcq3))]]
 )
 
 -- The smallest rectangle of any orientation (ST_OrientedEnvelope): one of its sides lies on an edge of the hull
 -- (Freeman and Shapira), so each edge of the hull is tried: the hull's extent along the edge and across it.
 -- O(h²) for h vertices of the hull.  Fewer than 3 vertices: the segment, or the point.
-fn st_orientedenvelope(heg): ( st_isempty(heg) ? null : _hl_oe(_hl_ints(heg)) )
+fn st_orientedenvelope(heg): ( is_error(_st_chk(heg, false)) ? _st_chk(heg, false) : _st_orientedenvelope_u(heg) )
+fn _st_orientedenvelope_u(heg): ( st_isempty(heg) ? null : _hl_oe(_hl_ints(heg)) )
 fn _hl_oe(hep): (
   len(hep) == 1 ? {type:"Point", coordinates:_hl_deg(hep[0])}
     : _hl_oe2(hep, _hl_vertices(_hl_left(hep, _hl_dedup(_hl_extremes(hep)))))

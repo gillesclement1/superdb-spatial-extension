@@ -152,7 +152,7 @@ op geo_overlay_sides L: (
   | values {did, X:ax + bx, Y:ay + by, x:(ax + bx) / 2, y:(ay + by) / 2, s:ay != by ? (by > ay ? 1 : -1) : -1}
   | unnest lv:=GEO_SEQ[0:21] with did, X, Y, x, y, s
   | values {did, X, Y, s, cell:_geo_grid_key(lv, x, y)}
-  | join (from geo_boxes | where layer == L | _geo_box_cells) as {P, B} on P.cell = B.cell
+  | join (from geo_boxes | where layer == L | distinct this | _geo_box_cells) as {P, B} on P.cell = B.cell
   | where P.X >= 2 * B.x0 and P.X <= 2 * B.x1 and P.Y >= 2 * B.y0 and P.Y <= 2 * B.y1
   | values {pid:P.did, fid:B.fid, g:0, X:P.X, Y:P.Y, s:P.s}
   | distinct this

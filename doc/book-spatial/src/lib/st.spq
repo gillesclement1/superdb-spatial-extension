@@ -201,7 +201,10 @@ fn _st_dist_cands2(c2x, c2y, c2e, c2m): (
    | aggregate d:=min(this) | values d][0]
 )
 fn _st_dist_pt(gd, pd): (
-  _st_is_point(gd) ? geo_geodesic(pd.coordinates[0], pd.coordinates[1], gd.coordinates[0], gd.coordinates[1])::float64
+  gd.type == "MultiPoint"
+    ? [unnest [{c:gd.coordinates, p:pd.coordinates}] | unnest q:=c with p
+       | values geo_geodesic(p[0], p[1], q[0], q[1])::float64 | aggregate m:=min(this) | values m][0]
+    : _st_is_point(gd) ? geo_geodesic(pd.coordinates[0], pd.coordinates[1], gd.coordinates[0], gd.coordinates[1])::float64
     : _st_is_area(gd) and _st_locate(gd, pd.coordinates[0], pd.coordinates[1]) > 0 ? 0.0
     : _st_dist_edges(gd, pd.coordinates[0], pd.coordinates[1])
 )
@@ -219,8 +222,10 @@ fn st_makeenvelope(xmin, ymin, xmax, ymax): (
 )
 fn st_makeline(la, lb): ( {type:"LineString", coordinates:[la.coordinates, lb.coordinates]} )
 fn st_makepolygon(ring): ( {type:"Polygon", coordinates:[ring.coordinates]} )
-fn st_multi(gm): (
-  gm.type == "Point" ? {type:"MultiPoint", coordinates:[gm.coordinates]}
+fn st_multi(gm): ( is_error(_st_chk(gm, true)) ? _st_chk(gm, true) : _st_multi_u(gm) )
+fn _st_multi_u(gm): (
+  st_isempty(gm) and gm.type[0:5] != "Multi" and gm.type != "GeometryCollection" ? {type:concat("Multi", gm.type), coordinates:[]}
+    : gm.type == "Point" ? {type:"MultiPoint", coordinates:[gm.coordinates]}
     : gm.type == "LineString" ? {type:"MultiLineString", coordinates:[gm.coordinates]}
     : gm.type == "Polygon" ? {type:"MultiPolygon", coordinates:[gm.coordinates]}
     : gm
@@ -239,8 +244,14 @@ fn _st_pt_chk(gpc): (
     : len(gpc.coordinates) == 0 ? _st_empty_err(gpc)
     : null
 )
-fn st_geometrytype(gg): ( concat("ST_", gg.type) )
-fn st_dimension(gdim): (
+fn st_geometrytype(gg): ( is_error(_st_chk(gg, true)) ? _st_chk(gg, true) : _st_geometrytype_u(gg) )
+fn _st_geometrytype_u(gg): ( concat("ST_", gg.type) )
+fn st_dimension(gdim2): (
+  is_error(_st_chk(gdim2, true)) ? _st_chk(gdim2, true)
+    : _st_is_gc(gdim2) ? coalesce([unnest gdim2.geometries | values _st_dimension1(this) | aggregate m:=max(this) | values m][0], 0)
+    : _st_dimension1(gdim2)
+)
+fn _st_dimension1(gdim): (
   gdim.type == "Point" or gdim.type == "MultiPoint" ? 0 : _st_is_line(gdim) ? 1 : _st_is_area(gdim) ? 2
     : error({message:"st: unsupported geometry type", on:gdim})
 )
@@ -260,9 +271,15 @@ fn st_geometryn(gn, n): (
     : gn.type == "MultiPolygon" ? {type:"Polygon", coordinates:gn.coordinates[n - 1]}
     : n == 1 ? gn : null
 )
-fn st_exteriorring(ger): ( ger.type == "Polygon" ? {type:"LineString", coordinates:ger.coordinates[0]} : null )
-fn st_numinteriorrings(gnr): ( gnr.type == "Polygon" ? len(gnr.coordinates) - 1 : null )
-fn st_interiorringn(gir, nr): (
+fn st_exteriorring(ger): ( is_error(_st_chk(ger, false)) ? _st_chk(ger, false) : _st_exteriorring_u(ger) )
+fn _st_exteriorring_u(ger): (
+  ger.type != "Polygon" ? null : len(ger.coordinates) == 0 ? _st_empty_err(ger)
+    : {type:"LineString", coordinates:ger.coordinates[0]}
+)
+fn st_numinteriorrings(gnr): ( is_error(_st_chk(gnr, false)) ? _st_chk(gnr, false) : _st_numinteriorrings_u(gnr) )
+fn _st_numinteriorrings_u(gnr): ( gnr.type == "Polygon" ? greatest(len(gnr.coordinates) - 1, 0) : null )
+fn st_interiorringn(gir, nr): ( is_error(_st_chk(gir, false)) ? _st_chk(gir, false) : _st_interiorringn_u(gir, nr) )
+fn _st_interiorringn_u(gir, nr): (
   gir.type == "Polygon" and nr >= 1 and nr < len(gir.coordinates)
     ? {type:"LineString", coordinates:gir.coordinates[nr]} : null
 )
@@ -291,7 +308,7 @@ fn _st_isclosed1(gic): (
 -- ---------------------------------------------------------------- editors (positions)
 
 fn _st_xy(p1): ( [p1[0], p1[1]] )
-fn _st_yx(p2): ( [p2[1], p2[0]] )
+fn _st_yx(p2): ( [p2[1], p2[0], ...p2[2:]] )
 fn st_force2d(gf2): (
   is_error(_st_chk(gf2, true)) ? _st_chk(gf2, true)
     : _st_is_gc(gf2) ? {type:gf2.type, geometries:[unnest gf2.geometries | values _st_force2d1(this)]}
@@ -315,11 +332,11 @@ fn st_flipcoordinates(gfc2): (
 fn _st_flip1(gfc): (
   gfc.type == "Point" ? (len(gfc.coordinates) == 0 ? gfc : {type:gfc.type, coordinates:_st_yx(gfc.coordinates)})
     : gfc.type == "MultiPoint" or gfc.type == "LineString"
-      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [this[1], this[0]]]}
+      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values _st_yx(this)]}
     : gfc.type == "MultiLineString" or gfc.type == "Polygon"
-      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [this[1], this[0]]]]}
+      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values _st_yx(this)]]}
     : gfc.type == "MultiPolygon"
-      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [unnest this | values [this[1], this[0]]]]]}
+      ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [unnest this | values [unnest this | values _st_yx(this)]]]}
     : error({message:"st: unsupported geometry type", on:gfc})
 )
 fn _st_rev(arr): ( [unnest arr | count {p:this, i} | sort -r i | values p] )
