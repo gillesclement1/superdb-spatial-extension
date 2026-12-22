@@ -43,7 +43,7 @@ values {h:geo_hex_cell(lon, lat, 1), categorie} | aggregate n:=count() by c:=h.c
 ```
 
 Hexagons are one tessellation among others: [geo_scan](geo_scan.md) gives the cells of a square or hexagonal grid
-that lie in polygons (rasterization); Voronoi and Delaunay tessellations are not offered yet.
+that lie in polygons (rasterization), and [geo_voronoi](geo_voronoi.md) the Voronoi cells and Delaunay triangles of points.
 
 ## Examples
 
