@@ -45,9 +45,10 @@ fn geo_norm_sf(nsx): (
 fn geo_norm_cdf(ncx): ( ncx is null ? null : _gs_nan(ncx) ? ncx : ncx >= 0.0 ? 1.0 - _gs_q(ncx * 1.0) : _gs_q(0.0 - ncx) )
 -- the two-sided p-value of z: 2 P(Z > |z|)
 fn geo_norm_p2(npz): ( npz is null ? null : _gs_nan(npz) ? npz : 2.0 * _gs_q(abs(npz * 1.0)) )
--- true for NaN, on every engine.  IEEE 754 makes NaN unequal to itself and unordered, as Go's SuperDB does; the
--- Rust engine (super-rs) orders NaN above every number but +Inf and makes it equal to itself, so `x != x` alone
--- misses it there, and `x > 0` lets it through.  Test with _gs_nan, and write guards as `x > 0.0 and not _gs_nan(x)`.
+-- true for NaN, whatever the build.  SuperDB orders NaN above the numbers (but +Inf) and makes it equal to itself, as
+-- Postgres does (since super #7687); older builds follow IEEE 754 (NaN unequal to itself, unordered).  `x != x`
+-- alone misses NaN on current builds, and `x > 0` lets it through: test with _gs_nan, and write guards as
+-- `x > 0.0 and not _gs_nan(x)`.
 fn _gs_nan(nanx): ( nanx != nanx or (nanx > 1.7976931348623157e308 and nanx != 1.0 / 0.0) )
 -- a variance that can be used: above 0, not NaN
 fn _gs_pos(posv): ( posv > 0.0 and not _gs_nan(posv) )

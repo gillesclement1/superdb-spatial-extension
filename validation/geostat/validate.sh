@@ -92,7 +92,7 @@ q -j -c "from pts | sort tid | values {p:_gp_fwd(32198, lon, lat), w:w * 1.0}
   | values {t:'median', wid:'', key:'pts', f:{x:a.coordinates[0], y:a.coordinates[1]}},
             {t:'median', wid:'', key:'pts weighted', f:{x:b.coordinates[0], y:b.coordinates[1]}}"
 } > "$T/ours.jsonl"
-# NaN (R writes null for it) found by _gs_nan: `x != x` alone misses NaN on the Rust engine
+# NaN (R writes null for it) found by _gs_nan: SuperDB makes NaN equal to itself, as Postgres (since super #7687)
 $S $L -j -c "unnest e:=flatten(f) with t, wid, key
   | values {t, wid, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours.jsonl" > "$T/ours-flat.jsonl"
 $S -j -c "where t not in ['nb', 'ce_in', 'kde_in', 'kde_check', 'xy', 'ce_in']
