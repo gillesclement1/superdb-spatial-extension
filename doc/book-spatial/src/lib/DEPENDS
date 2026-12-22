@@ -5,6 +5,7 @@ geo.spq:
 st-extra.spq: geo.spq st.spq
 st.spq: geo-rel.spq geo.spq
 geo-area.spq: geo-rel.spq geo.spq
+geo-autocorr.spq: geo-stats.spq
 geo-buffer.spq: geo-rel.spq st-extra.spq
 geo-build-rec.spq:
 geo-build.spq: geo-rel.spq geo.spq

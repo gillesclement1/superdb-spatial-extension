@@ -223,3 +223,35 @@ for (d in c(1, 2, 3, 5, 10, 24, 99, 399, 1000, 9999)) for (q in c(1e-6, 0.01, 0.
   x <- qchisq(q, d)
   out(t = "chisq", key = sprintf("%d %g", d, q), x = x, df = d, sf = pchisq(x, d, lower.tail = FALSE), cdf = pchisq(x, d))
 }
+
+# ---------------------------------------------------------------- Geary's C, join counts, Lee's L
+lwqb <- nb2listw(nbq, style = "B", zero.policy = TRUE)
+for (wn in c("queen_w", "queen")) {
+  lw <- if (wn == "queen_w") lwq else lwqb
+  for (f in c("v", "events")) {
+    x <- if (f == "v") v else ev
+    a <- geary.test(x, lw, randomisation = TRUE, zero.policy = TRUE, alternative = "two.sided")
+    b <- geary.test(x, lw, randomisation = FALSE, zero.policy = TRUE, alternative = "two.sided")
+    a1 <- geary.test(x, lw, randomisation = TRUE, zero.policy = TRUE)
+    b1 <- geary.test(x, lw, randomisation = FALSE, zero.policy = TRUE)
+    out(t = "geary", key = paste(wn, f), C = a$estimate[[1]], EC = a$estimate[[2]], VC_rand = a$estimate[[3]],
+        VC_norm = b$estimate[[3]], z_rand = a$statistic[[1]], z_norm = b$statistic[[1]], p_rand = a$p.value,
+        p_norm = b$p.value, p_rand_greater = a1$p.value, p_norm_greater = b1$p.value)
+  }
+  # three categories of v (h above 8, m above 5, l), and two of events (even, odd)
+  cats <- list(c3 = factor(ifelse(v > 8, "h", ifelse(v > 5, "m", "l"))), c2 = factor(ifelse(ev %% 2 == 0, "even", "odd")))
+  for (cn in names(cats)) {
+    jg <- joincount.test(cats[[cn]], lw, zero.policy = TRUE)
+    jt <- joincount.test(cats[[cn]], lw, zero.policy = TRUE, alternative = "two.sided")
+    lev <- levels(cats[[cn]])
+    for (k in seq_along(lev)) out(t = "joincount", key = paste(wn, cn, lev[k]), jc = jg[[k]]$estimate[[1]], E = jg[[k]]$estimate[[2]],
+                                  V = jg[[k]]$estimate[[3]], z = jg[[k]]$statistic[[1]], p_greater = jg[[k]]$p.value, p = jt[[k]]$p.value)
+  }
+  for (f in c("events", "pop")) {
+    y <- if (f == "events") ev else pop * 1
+    a <- lee.test(v, y, lw, zero.policy = TRUE, alternative = "two.sided")
+    a1 <- lee.test(v, y, lw, zero.policy = TRUE)
+    out(t = "lee", key = paste(wn, f), L = a$estimate[[1]], EL = a$estimate[[2]], VL = a$estimate[[3]], z = a$statistic[[1]],
+        p = a$p.value, p_greater = a1$p.value)
+  }
+}

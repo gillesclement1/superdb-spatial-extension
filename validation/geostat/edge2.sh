@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq"
 T=$1/edge2
 rm -rf "$T"; mkdir -p "$T"
 A="-attach $T/lake"
@@ -86,3 +86,19 @@ c "quadrat: a point outside (error), 3 in 2 x 1 (2 and 1)" "$P3, {lon:-70.0, lat
 c "quadrat: an L-shaped polygon, 2 x 2 (the empty corner quadrat left out: 3 quadrats, df 2), a point in each" "values {lon:-71.28, lat:46.72}, {lon:-71.15, lat:46.72}, {lon:-71.28, lat:46.88} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.1,46.78],[-71.25,46.78],[-71.25,46.9],[-71.3,46.9],[-71.3,46.7]]]}, 2, 2 | values {n, tiles, df, quadrats:[unnest quadrats | values {i, j, observed}]}"
 c "chisq: null, df 0, df -1, x < 0, x 0, x Inf, NaN" "values geo_chisq_sf(null, 3), geo_chisq_sf(1.0, 0), geo_chisq_sf(1.0, -1), geo_chisq_sf(-1.0, 3), geo_chisq_cdf(0.0, 3), geo_chisq_sf(1.0 / 0.0, 3), geo_chisq_sf(0.0 / 0.0, 3)"
 c "chisq: df 2 is exp(-x / 2) (x = 4: 0.1353352832366127)" "values geo_chisq_sf(4.0, 2)"
+# ---------------------------------------------------------------- Geary, join counts, Lee
+c "geary: islands 7 and 8 left out of n" "$V | geo_geary 'c' | values {n, n_islands, C:round(C * 1e9) / 1e9}"
+c "geary: six times 0.1 (variance 0)" "$T01 | geo_geary 'c'"
+c "geary: a null and a NaN value (errors), the rest tested" "$V, {id:9,v:null}, {id:10,v:0.0 / 0.0} | geo_geary 'c' | values is_error(this) ? this : {n}"
+c "geary: fewer than 4 ids with a neighbour" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:7,v:5.} | geo_geary 'c'"
+c "geary: unknown weights" "$V | geo_geary 'nothing'"
+c "geary: 1e9 + small values, as the small values (centred)" "values {id:1,v:1000000001.},{id:2,v:1000000002.},{id:3,v:1000000004.},{id:4,v:1000000003.},{id:5,v:1000000006.},{id:6,v:1000000005.} | geo_geary 'c' | values round(C * 1e12) / 1e12 | fork (pass) (values 0 | join (values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_geary 'c') on true | values round(right.C * 1e12) / 1e12) | aggregate a:=collect(this) | values a[0] == a[1]"
+c "joincount: a null, a NaN and a record category (errors)" "$V, {id:9,v:null}, {id:10,v:0.0 / 0.0}, {id:11,v:{a:1}} | values {id, v:v is null ? null : kind(v) == 'record' or _ga_isnan(v) ? v : v > 3.0 ? 'a' : 'b'} | geo_joincount 'c' | values is_error(this) ? this : {v, n_v, jc}"
+c "joincount: a category of one unit (jc 0, as spdep)" "values {id:1,v:'a'},{id:2,v:'b'},{id:3,v:'b'},{id:4,v:'b'},{id:5,v:'b'},{id:6,v:'b'} | geo_joincount 'c' | values {v, n_v, jc, E}"
+c "joincount: numbers and bools as categories" "values {id:1,v:true},{id:2,v:true},{id:3,v:false},{id:4,v:false},{id:5,v:true},{id:6,v:true} | geo_joincount 'c' | values {v, n_v, jc}"
+c "joincount: no pair among the rows" "values {id:7,v:'a'},{id:20,v:'b'} | geo_joincount 'c'"
+c "lee: x constant (variance 0)" "values {id:1,x:1.,y:1.},{id:2,x:1.,y:2.},{id:3,x:1.,y:3.},{id:4,x:1.,y:4.} | geo_lee 'c'"
+c "lee: a null, a string and a NaN (errors), the rest tested" "values {id:1,x:1.,y:2.},{id:2,x:2.,y:1.},{id:3,x:4.,y:3.},{id:4,x:3.,y:5.},{id:5,x:6.,y:4.},{id:6,x:5.,y:6.},{id:7,x:null,y:1.},{id:8,x:'a',y:1.},{id:9,x:1.,y:0.0 / 0.0} | geo_lee 'c' | values is_error(this) ? this : {n, L:round(L * 1e9) / 1e9}"
+c "lee: 3 units" "values {id:1,x:1.,y:2.},{id:2,x:2.,y:1.},{id:3,x:4.,y:3.} | geo_lee 'c'"
+c "lee: no unit with a neighbour" "values {id:7,x:1.,y:2.},{id:20,x:2.,y:1.},{id:21,x:4.,y:3.},{id:22,x:3.,y:3.} | geo_lee 'c'"
+c "lee: x = y (L is Moran-like, positive here)" "values {id:1,x:1.,y:1.},{id:2,x:2.,y:2.},{id:3,x:4.,y:4.},{id:4,x:3.,y:3.},{id:5,x:6.,y:6.},{id:6,x:5.,y:5.} | geo_lee 'c' | values {n, L:round(L * 1e9) / 1e9}"

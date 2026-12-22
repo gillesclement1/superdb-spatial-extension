@@ -11,6 +11,9 @@ same numbers as R, computed in SuperSQL on the rows of a database.
 | [geo_spatial_lag](../operators/geo_weights.md#geo_spatial_lag) | operator | the weighted sum of the neighbours' values | `spdep::lag.listw` |
 | [geo_moran, geo_lisa](../operators/geo_moran.md) | operators | global and local spatial autocorrelation | `spdep::moran.test`, `localmoran` |
 | [geo_moran_mc, geo_lisa_perm](../operators/geo_moran_mc.md) | operators | the same, p-values by permutation (reproducible from a seed) | `spdep::moran.mc`, `localmoran_perm` |
+| [geo_geary](../operators/geo_geary.md) | operator | autocorrelation from the differences between neighbours | `spdep::geary.test` |
+| [geo_joincount](../operators/geo_joincount.md) | operator | units of the same category side by side | `spdep::joincount.test` |
+| [geo_lee](../operators/geo_lee.md) | operator | two values varying together across neighbourhoods | `spdep::lee.test` |
 | [geo_gi, geo_gi_star](../operators/geo_gi.md) | operators | hot spots and cold spots | `spdep::localG` |
 | [geo_eb_rate](../operators/geo_eb_rate.md) | operator | rates of small populations, smoothed | `spdep::EBest`, `EBlocal` |
 | [geo_mean_center, geo_std_distance, geo_std_ellipse](../operators/geo_centrography.md) | operators | centre, spread and direction of points | `aspace::calc_mnc`, `calc_sdd`, `calc_sde` |

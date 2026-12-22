@@ -54,3 +54,18 @@ quadrat: a point outside (error), 3 in 2 x 1 (2 and 1)	{n:3,tiles:2,X2:0.3333333
 quadrat: an L-shaped polygon, 2 x 2 (the empty corner quadrat left out: 3 quadrats, df 2), a point in each	{n:3,tiles:3,df:2,quadrats:[{i:0,j:0,observed:1},{i:0,j:1,observed:1},{i:1,j:0,observed:1}]}
 chisq: null, df 0, df -1, x < 0, x 0, x Inf, NaN	null null null 1. 0. 0. NaN
 chisq: df 2 is exp(-x / 2) (x = 4: 0.1353352832366127)	0.1353352832366127
+geary: islands 7 and 8 left out of n	{n:6,n_islands:2,C:0.166666667}
+geary: six times 0.1 (variance 0)	error({message:"geo_geary: all the values are equal (variance 0)",on:6})
+geary: a null and a NaN value (errors), the rest tested	{n:6} error({message:"geo_geary: null value",on:9}) error({message:"geo_geary: a number is expected (NaN)",on:{id:10,v:NaN}})
+geary: fewer than 4 ids with a neighbour	error({message:"geo_geary: fewer than 4 ids with a neighbour",on:3})
+geary: unknown weights	error({message:"geo_geary: fewer than 4 ids with a neighbour",on:0})
+geary: 1e9 + small values, as the small values (centred)	true
+joincount: a null, a NaN and a record category (errors)	{v:"a",n_v:4,jc:1.} {v:"b",n_v:4,jc:1.} error({message:"geo_joincount: null category",on:9}) error({message:"geo_joincount: a category is a string, a number or a bool",on:{id:10,v:NaN}}) error({message:"geo_joincount: a category is a string, a number or a bool",on:{id:11,v:{a:1}}})
+joincount: a category of one unit (jc 0, as spdep)	{v:"a",n_v:1,jc:0.,E:0.} {v:"b",n_v:5,jc:4.,E:3.3333333333333335}
+joincount: numbers and bools as categories	{v:false,n_v:2,jc:1.} {v:true,n_v:4,jc:2.}
+joincount: no pair among the rows	error({message:"geo_joincount: fewer than 4 ids with a neighbour",on:0})
+lee: x constant (variance 0)	error({message:"geo_lee: x or y has all its values equal (variance 0)",on:4})
+lee: a null, a string and a NaN (errors), the rest tested	{n:6,L:0.285714286} error({message:"geo_lee: null value",on:7}) error({message:"geo_lee: x and y must be numbers (not NaN)",on:{id:9,x:1.,y:NaN}}) error({message:"geo_lee: x and y must be numbers (not NaN)",on:{id:8,x:"a",y:1.}})
+lee: 3 units	error({message:"geo_lee: fewer than 4 units",on:3})
+lee: no unit with a neighbour	error({message:"geo_lee: no unit has a neighbour",on:4})
+lee: x = y (L is Moran-like, positive here)	{n:6,L:0.504761905}

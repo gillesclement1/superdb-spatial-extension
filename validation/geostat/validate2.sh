@@ -10,6 +10,7 @@
 #     within 4.5;
 #   - Ripley's K and L (Kest, Lest: none, border, translate, isotropic) on a rectangle, a polygon with a hole (none and
 #     border) and a small rectangle (the limits of r): every number within a relative 1e-9;
+#   - geary.test, joincount.test and lee.test on the queen weights (binary and by row): within a relative 1e-9;
 #   - quadrat.test on the rectangle and the polygon (the polygon against the exact areas of GEOS; spatstat's own,
 #     rounded by polyclip, within 1e-6) and pchisq over a grid of df: within a relative 1e-9;
 #   - edge cases, against expected-edge2.sup.
@@ -17,7 +18,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 V=validation/geostat
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq"
 T=${GEOSTAT_WORK:-$(mktemp -d)}; [ -n "${GEOSTAT_WORK:-}" ] || trap 'rm -rf "$T"' EXIT; mkdir -p "$T"; rm -rf "$T/lake2"
 A="-attach $T/lake2"
 $S db init -q "$T/lake2" > /dev/null
@@ -58,6 +59,17 @@ for a in "rect 5x4|$RW, 5, 4" "rect 1x2|$RW, 1, 2" "poly 4x3|$PW, 4, 3" "poly 6x
               min_expected:[unnest quadrats | aggregate s:=min(expected) | values s][0]}}
     | fork (pass) (where key == 'poly 4x3' or key == 'poly 6x6' | values {...this, t:'quadrat_sp', key:f'{key} spatstat'})"
 done
+# Geary's C, join counts, Lee's L, on the queen weights binary and standardised
+for wn in queen_w queen; do
+  for f in v events; do
+    q -j -c "from polys | values {id, v:$f * 1.0} | geo_geary '$wn' | values {t:'geary', key:'$wn $f', f:{C, EC, VC_rand, VC_norm, z_rand, z_norm, p_rand, p_norm, p_rand_greater, p_norm_greater}}"
+  done
+  q -j -c "from polys | values {id, v:v > 8.0 ? 'h' : v > 5.0 ? 'm' : 'l'} | geo_joincount '$wn' | values {t:'joincount', key:f'$wn c3 {v}', f:{jc, E, V, z, p_greater, p}}"
+  q -j -c "from polys | values {id, v:events % 2 == 0 ? 'even' : 'odd'} | geo_joincount '$wn' | values {t:'joincount', key:f'$wn c2 {v}', f:{jc, E, V, z, p_greater, p}}"
+  for f in events pop; do
+    q -j -c "from polys | values {id, x:v, y:$f} | geo_lee '$wn' | values {t:'lee', key:'$wn $f', f:{L, EL, VL, z, p, p_greater}}"
+  done
+done
 # the chi-squared distribution
 $S $L -j -c "where t == 'chisq' | values {t, key, f:{sf:geo_chisq_sf(x, df), cdf:geo_chisq_cdf(x, df)}}" $V/expected-r2.jsonl
 } > "$T/ours2.jsonl"
@@ -67,7 +79,7 @@ pr=$($S -f line -c "where t == 'kest_win' and key == 'poly' | values 400 - n_in"
 if [ "$po" = "$pr" ]; then echo "ok      geo_kest: $po points outside the polygon, as spatstat" > "$T/cmp2a.txt"; else echo "FAILED  geo_kest: $po points outside the polygon, spatstat $pr" > "$T/cmp2a.txt"; fi
 $S $L -j -c "unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours2.jsonl" > "$T/ours2-flat.jsonl"
-$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq'] or (t == 'quadrat' and not grep('spatstat', key))
+$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq', 'geary', 'joincount', 'lee'] or (t == 'quadrat' and not grep('spatstat', key))
   | values {t, key, f:this}
   | unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], r:e.value}
