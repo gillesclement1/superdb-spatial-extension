@@ -74,5 +74,12 @@ $S db $K -I $B/geo.spq -I $B/geo-knn.spq -s -c "values {pid:1,lon:-71.0,lat:46.0
 $S -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {fix:'L13 WKB of NaN and infinities',
   r:{nan:st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}), inf:st_asbinary({type:'Point',coordinates:[1e308 * 10.0, -1e308 * 10.0]}),
      back:st_geomfromwkb(st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}))}}" 2>&1
+# L14: WKB of -0.0 (sign kept), of the smallest numbers and the subnormals (2^1074 was +Inf: "cannot cast to int64"):
+# _wb_hf64 against Python's struct.pack('<d') on 400 doubles (validation/fixes/f64.jsonl: powers of 2 and their
+# neighbours from 2^-1074 to 2^1023, random bit patterns, coordinates; before: 18 different or errors)
+$S -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {ok:_wb_hf64(x) == hex}
+  | aggregate n:=count(), bad:=count() filter (is_error(ok) or not ok)
+  | values {fix:'L14 WKB of -0.0 and subnormals', r:{n, bad,
+     neg0:st_asbinary({type:'Point',coordinates:[-0.0, 5e-324]})}}" validation/fixes/f64.jsonl 2>&1
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

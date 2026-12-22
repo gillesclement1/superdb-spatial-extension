@@ -37,7 +37,7 @@ PostGIS: `ST_AsBinary(geom)`, `ST_AsEWKB(geom)`, `ST_AsHEXEWKB(geom)`.
 ISO WKB in little-endian byte order (NDR): types 1 to 7, and 1001 to 1007 when the positions carry an altitude.
 EWKB adds the SRID 4326 (flag `0x20000000`, and `0x80000000` for an altitude), as PostGIS does for a geometry in
 EPSG:4326; `st_ashexewkb` writes it in upper-case hex digits.  An empty point is written with NaN coordinates, and
-a NaN or infinite coordinate as IEEE 754 writes it, as PostGIS does.
+a NaN or infinite coordinate, -0.0 and the subnormal numbers as IEEE 754 writes them, as PostGIS does.
 Against SpatiaLite's `AsBinary` on 120 geometries of the six types: the same bytes.
 
 ```mdtest-command dir=lib

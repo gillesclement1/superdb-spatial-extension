@@ -30,23 +30,27 @@ fn _wb_f64p(wps, wpe, wpm): (
 )
 -- little-endian hex of an unsigned 32-bit integer
 fn _wb_hu32(whn): ( f"{_WB_HEX[whn % 256]}{_WB_HEX[(whn / 256) % 256]}{_WB_HEX[(whn / 65536) % 256]}{_WB_HEX[(whn / 16777216) % 256]}" )
--- little-endian hex of a float64: exponent e with 1 <= |x| / 2^e < 2, mantissa |x| 2^(52 - e) - 2^52 (exact).
--- NaN and the infinities as IEEE 754 writes them, as PostGIS does (POINT(1 NaN)).  NaN is tested by _wb_nan, which
--- holds whatever the build: SuperDB orders NaN above the numbers and makes it equal to itself, as Postgres does
--- (since super #7687); older builds follow IEEE 754.
+-- little-endian hex of a float64: exponent e with 1 <= |x| / 2^e < 2, mantissa |x| 2^(52 - e) - 2^52 (exact); below
+-- 2^-1022 (subnormal), exponent 0 and mantissa |x| 2^1074.  The powers of 2 go in two halves (_wb_scale): 2^1074
+-- alone is +Inf.  -0.0 keeps its sign (1 / -0.0 is -Inf).  NaN and the infinities as IEEE 754 writes them, as
+-- PostGIS does (POINT(1 NaN)).  NaN is tested by _wb_nan, which holds whatever the build: SuperDB orders NaN above
+-- the numbers and makes it equal to itself, as Postgres does (since super #7687); older builds follow IEEE 754.
 fn _wb_nan(wnx): ( wnx != wnx or (wnx > 1.7976931348623157e308 and wnx != 1.0 / 0.0) )
 fn _wb_hf64(whx): (
   _wb_nan(whx) ? "000000000000f87f"
     : whx > 1.7976931348623157e308 ? "000000000000f07f"
     : whx < -1.7976931348623157e308 ? "000000000000f0ff"
-    : whx == 0.0 ? "0000000000000000" : _wb_hf64e(whx < 0.0, abs(whx), floor(log(abs(whx)) / log(2.0))::int64)
+    : whx == 0.0 ? (1.0 / whx < 0.0 ? "0000000000000080" : "0000000000000000")
+    : _wb_hf64e(whx < 0.0, abs(whx), floor(log(abs(whx)) / log(2.0))::int64)
 )
+-- x 2^k, exact while the result is a normal number: k in two halves, each power finite
+fn _wb_scale(wsx, wsk): ( wsx * pow(2.0, (wsk / 2)::float64) * pow(2.0, (wsk - wsk / 2)::float64) )
 fn _wb_hf64e(wes, wea, wee0): (
-  _wb_hf64m(wes, wea, wea * pow(2.0, (0 - wee0)::float64) >= 2.0 ? wee0 + 1 : wea * pow(2.0, (0 - wee0)::float64) < 1.0 ? wee0 - 1 : wee0)
+  _wb_hf64m(wes, wea, _wb_scale(wea, 0 - wee0) >= 2.0 ? wee0 + 1 : _wb_scale(wea, 0 - wee0) < 1.0 ? wee0 - 1 : wee0)
 )
 fn _wb_hf64m(wms, wma, wme): (
-  wme < -1022 ? _wb_hbytes(wms, 0, (wma * pow(2.0, 537.0) * pow(2.0, 537.0))::int64)
-    : _wb_hbytes(wms, wme + 1023, (wma * pow(2.0, (52 - wme)::float64))::int64 - 4503599627370496)
+  wme < -1022 ? _wb_hbytes(wms, 0, _wb_scale(wma, 1074)::int64)
+    : _wb_hbytes(wms, wme + 1023, _wb_scale(wma, 52 - wme)::int64 - 4503599627370496)
 )
 fn _wb_hbytes(wbs, wbe, wbm): (
   f"{_WB_HEX[wbm % 256]}{_WB_HEX[(wbm / 256) % 256]}{_WB_HEX[(wbm / 65536) % 256]}{_WB_HEX[(wbm / 16777216) % 256]}{_WB_HEX[(wbm / 4294967296) % 256]}{_WB_HEX[(wbm / 1099511627776) % 256]}{_WB_HEX[(wbe % 16) * 16 + wbm / 281474976710656]}{_WB_HEX[(wbs ? 128 : 0) + wbe / 16]}"
