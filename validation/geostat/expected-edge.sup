@@ -7,8 +7,16 @@ moran: variance 0	error({message:"geo_moran: all the values are equal (variance 
 moran: fewer than 4 ids with a neighbour	error({message:"geo_moran: fewer than 4 ids with a neighbour",on:3})
 moran: no value	error({message:"geo_moran: fewer than 4 ids with a neighbour",on:0})
 moran: unknown weights	error({message:"geo_moran: fewer than 4 ids with a neighbour",on:0})
+moran: six times 0.1 (no exact binary value: variance 0 all the same)	error({message:"geo_moran: all the values are equal (variance 0)",on:6})
+moran: a NaN value is an error	{n:6} error({message:"geo_moran: a number is expected (NaN)",on:{id:9,v:NaN}})
+moran: 0, 100, 0, 0 on the pairs 1-3, 2-4 (variance under randomisation < 0: z and p null; R NaN)	{I:-0.3333333333333333,VI_rand:-9.71445146547012e-17,z_rand:null,p_rand:null,z_norm:0.,p_norm:1.}
 lisa: the island 7	{id:7,v:9.,ii:0.,e_ii:0.,var_ii:0.,z:null,p:null,quadrant:"HL"}
 lisa: variance 0	error({message:"geo_lisa: all the values are equal (variance 0)",on:1}) error({message:"geo_lisa: all the values are equal (variance 0)",on:2})
+lisa: six times 0.1	error({message:"geo_lisa: all the values are equal (variance 0)",on:1}) error({message:"geo_lisa: all the values are equal (variance 0)",on:2}) error({message:"geo_lisa: all the values are equal (variance 0)",on:3}) error({message:"geo_lisa: all the values are equal (variance 0)",on:4}) error({message:"geo_lisa: all the values are equal (variance 0)",on:5}) error({message:"geo_lisa: all the values are equal (variance 0)",on:6})
+gi_star: six times 0.1 (variance 0: z and p null)	{id:1,z:null,p:null} {id:2,z:null,p:null} {id:3,z:null,p:null} {id:4,z:null,p:null} {id:5,z:null,p:null} {id:6,z:null,p:null}
+gi: six times 0.1	{id:1,z:null,p:null} {id:2,z:null,p:null} {id:3,z:null,p:null} {id:4,z:null,p:null} {id:5,z:null,p:null} {id:6,z:null,p:null}
+gi_star: 1e9 + (3, 1, 4, ...): centred variance (R: -2.104204 -1.046952 0.263025 -1.530161)	-2.104204 -1.046952 0.263025 -1.530161
+gi: 1e9 + (3, 1, 4, ...) (R on 3, 1, 4, ...: -2.060233 -0.534159 0.374594 -1.093755; on 1e9 + ...: NaN, Inf)	-2.060233 -0.534159 0.374594 -1.093755
 gi: the island 7 (z and p null)	{id:7,v:9.,g:0.,e_g:0.,var_g:0.,z:null,p:null}
 gi_star: the island 7 (itself only)	{id:7,g:0.28125,z:2.041241452}
 eb: pop 0, events < 0, null	error({message:"geo_eb_rate: null events or pop",on:3}) error({message:"geo_eb_rate: events must be >= 0",on:{id:2,events:-1}}) error({message:"geo_eb_rate: pop must be > 0",on:{id:1,pop:0}})
@@ -19,29 +27,41 @@ dist: two points at the same place, inverse distance	{i:1,j:2,w:error({message:"
 dist: binary	{wid:"x",i:1,j:2,w:1.} {wid:"x",i:1,j:3,w:1.} {wid:"x",i:3,j:1,w:1.} {wid:"x",i:3,j:2,w:1.}
 knn: k larger than the layer	{wid:"x",i:1,j:2,w:1.} {wid:"x",i:1,j:3,w:1.}
 mean_center: one point	{n:1,lon:-71.,lat:46.}
-mean_center: weights summing to 0, a null coordinate, a negative weight	error({message:"geo_mean_center: the weights sum to 0",on:0}) error({message:"geo_mean_center: the weight must be >= 0",on:{g:2,lon:-71.,lat:46.,w:-1.}}) error({message:"geo_mean_center: null coordinate",on:{g:1,lon:null,lat:46.,w:1.}})
+mean_center: weights summing to 0, a null coordinate, a negative weight	error({message:"geo_mean_center: the weights sum to 0",on:0}) error({message:"geo_mean_center: the weight w must be a number >= 0",on:{g:2,lon:-71.,lat:46.,w:-1.}}) error({message:"geo_mean_center: null coordinate",on:{g:1,lon:null,lat:46.,w:1.}})
 mean_center: unknown SRID	error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:1234})
 mean_center: two groups	{g:"a",n:2,w_sum:4.,x:-71.15,y:46.150000000000006} {g:"b",n:1,w_sum:1.,x:-72.,y:47.}
 std_distance: two points	error({message:"geo_std_distance: fewer than 3 points",on:0})
 std_ellipse: three points on a line of latitude in degrees (Σx'y' = 0: theta 90)	{theta:90.,sigma_x:1.2246467991473515e-16,sigma_y:2.0000000000000004,major:"y"}
+std_ellipse: three points on a meridian (Σx'y' = 0, Σx'² < Σy'²: tan θ 0 / 0, theta 90)	{theta:90.,sigma_x:2.0000000000000004,sigma_y:1.2246467991473515e-16,major:"x"}
+mean_center: a longitude as text, w missing, a NaN latitude	error({message:"geo_mean_center: the weight w must be a number >= 0",on:{g:1,lon:-71.,lat:46.}}) error({message:"geo_mean_center: the coordinates must be numbers",on:{g:2,lon:-71.,lat:NaN,w:1.}}) error({message:"geo_mean_center: the coordinates must be numbers",on:{g:0,lon:"-71",lat:46.,w:1.}})
 bandwidth: one point	error({message:"geo_kde_bandwidth: fewer than 2 points",on:0})
 bandwidth: an unknown method	error({message:"geo_kde_bandwidth: the method is \"scott\" or \"silverman\"",on:"nrd"})
-kde_sum: h 0	error({message:"geo_kde_sum: H must be > 0",on:0.})
+kde_sum: h 0	error({message:"geo_kde_sum: H must be a number > 0",on:0.})
 kde_sum: a null distance	error({message:"geo_kde_sum: null distance or weight",on:{cid:1,d:null,w:1.}})
+kde_sum: a negative distance, a distance as text, a weight as text, h NaN	error({message:"geo_kde_sum: the distance d must be a number >= 0",on:{cid:1,d:-1.,w:1.}}) error({message:"geo_kde_sum: the weight w must be a number",on:{cid:3,d:1.,w:"1"}}) error({message:"geo_kde_sum: the distance d must be a number >= 0",on:{cid:2,d:"1",w:1.}})
+kde_sum: h NaN	error({message:"geo_kde_sum: H must be a number > 0",on:NaN})
 kde: a centre with no point within h	{cid:1,lon:-60.,lat:50.,n:0,density:0.}
 kde: at a point, h 1 km (3 / π per km², twice: two points there, one at 776 m)	{n:3,density:2.062605078}
 clark_evans: one point	error({message:"geo_clark_evans: fewer than 2 points",on:1})
-clark_evans: area 0	error({message:"geo_clark_evans: the area A must be > 0",on:0.})
+clark_evans: area 0	error({message:"geo_clark_evans: the area A must be a number > 0",on:0.})
 clark_evans: no perimeter (no Donnelly correction)	{n:2,r:0.4242640687119285,r_donnelly:null}
+clark_evans: a negative distance, a distance as text	{n:2,d_obs:1.5,d_exp:3.5355339059327378,r:0.4242640687119285,z:-1.5576380788282358,p:0.11931906665766571,r_donnelly:null,z_donnelly:null,p_donnelly:null} error({message:"geo_clark_evans: the distance d must be a number >= 0",on:{d:-1.}}) error({message:"geo_clark_evans: the distance d must be a number >= 0",on:{d:"2"}})
+clark_evans: area NaN	error({message:"geo_clark_evans: the area A must be a number > 0",on:NaN})
+clark_evans: a negative perimeter	error({message:"geo_clark_evans: the perimeter P must be null or a number >= 0",on:-1.})
 median: a Point, an empty MultiPoint, a line	{type:"Point",coordinates:[1.,2.]} {type:"Point",coordinates:[]} error({message:"st_geometricmedian: a MultiPoint is expected",on:{type:"LineString",coordinates:[[0.,0.],[1.,1.]]}})
 median: negative weight, all weights 0, a weight missing	error({message:"st_geometricmedian: negative weight",on:{type:"MultiPoint",coordinates:[[0.,0.],[1.,1.]]}}) error({message:"st_geometricmedian: no point with a positive weight",on:{type:"MultiPoint",coordinates:[[0.,0.],[1.,1.]]}}) error({message:"geo_geometric_median: one weight per point is expected",on:[1.]})
 median: no convergence in 1 step, fail true then false	error({message:"st_geometricmedian: no convergence",on:{tolerance:1e-12,max_iter:1}}) {type:"Point",coordinates:[38.197353572564126,38.197353572564126]}
-median: max_iter beyond 1,000; a negative tolerance	error({message:"st_geometricmedian: max_iter must be between 0 and 1000",on:1001}) error({message:"st_geometricmedian: the tolerance must be positive",on:-1.})
+median: max_iter beyond 1,000; a negative tolerance	error({message:"st_geometricmedian: max_iter must be between 0 and 1000",on:1001}) error({message:"st_geometricmedian: the tolerance must be a number >= 0",on:-1.})
 square_grid: size 0 (no row)	0
+square_grid: size NaN (no row)	0
 square_grid: an empty geometry (no row)	0
 square_grid: a point on a grid line, negative coordinates	{i:-1,j:-1,cell:{type:"Polygon",coordinates:[[[-1.,-1.],[-1.,0.],[0.,0.],[0.,-1.],[-1.,-1.]]]}}
-generatepoints: seed 0, npoints 0, a line	error({message:"st_generatepoints: the seed must be >= 1",on:0}) {type:"MultiPoint",coordinates:[]} error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected",on:{type:"LineString",coordinates:[[0.,0.],[1.,1.]]}})
+generatepoints: seed 0, npoints 0, a line	error({message:"st_generatepoints: the seed must be an integer >= 1",on:0}) {type:"MultiPoint",coordinates:[]} error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected",on:{type:"LineString",coordinates:[[0.,0.],[1.,1.]]}})
 generatepoints: the same seed twice, another seed	true false
 generatepoints: 2,000 points, all inside, count	{inside:true,n:2000}
 generatepoints: a square with a hole of half its area, 1,000 points (none in the hole)	{hole:false,n:1000}
-norm: null and NaN	null 1. 1.
+norm: null; NaN gives NaN (on every engine); 0	null NaN NaN NaN 1.
+generatepoints: npoints 2.5, seed 1.5, seed as text	error({message:"st_generatepoints: npoints must be an integer >= 0",on:2.5}) error({message:"st_generatepoints: the seed must be an integer >= 1",on:1.5}) error({message:"st_generatepoints: the seed must be an integer >= 1",on:"1"})
+generatepoints: neighbouring seeds unrelated (draws of seed 3 against frac(2 × draws of seed 1), 1,000 draws)	{same:0,m1:0.504,m3:0.495}
+generatepoints: two squares of areas 1 and 4, 1,000 points (in proportion to the area)	{small:210,large:790}
+generatepoints: a sliver along a diagonal (refused, not minutes of work)	error({message:"st_generatepoints: the polygon fills too little of its bounding box: more than 524,288 candidates would be drawn; ask fewer points, or split the polygon",on:{npoints:100,candidates:25000250}})

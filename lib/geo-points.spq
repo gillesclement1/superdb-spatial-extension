@@ -32,19 +32,36 @@
 --   op geo_square_grid SIZE           rows {geometry} -> {...row, i, j, cell}: ST_SquareGrid(size, geometry)
 --   st_generatepoints(g, npoints, seed)               ST_GeneratePoints with a seed: a MultiPoint of npoints
 --                                     points in a Polygon or MultiPolygon, from a documented deterministic generator
---                                     (not PostGIS's numbers)
+--                                     (L'Ecuyer's, one stream per seed, independent of random(); not PostGIS's
+--                                     numbers)
 
 -- ---------------------------------------------------------------- projection
 
 fn _gp_fwd(fwsrid, fwlon, fwlat): ( _st_from_ll([fwlon * 1.0, fwlat * 1.0], _st_crs(fwsrid)) )
 fn _gp_inv(ivsrid, ivx, ivy): ( _st_to_ll([ivx, ivy], _st_crs(ivsrid)) )
 
--- rows {g, lon, lat, w} -> {g, x, y, w}, or an error for a null coordinate, a negative or null weight, an unknown
--- SRID
+-- a number (an integer or a float, not NaN), and an integer
+fn _gp_num(gnumv): (
+  kind(gnumv) == "primitive"
+    and (typeof(gnumv) == <float64> or typeof(gnumv) == <int64> or typeof(gnumv) == <float32> or typeof(gnumv) == <int32>
+         or typeof(gnumv) == <uint64> or typeof(gnumv) == <uint32> or typeof(gnumv) == <int16> or typeof(gnumv) == <uint16>
+         or typeof(gnumv) == <int8> or typeof(gnumv) == <uint8>)
+    and not _gs_nan(gnumv::float64)
+)
+fn _gp_int(gintv): (
+  kind(gintv) == "primitive"
+    and (typeof(gintv) == <int64> or typeof(gintv) == <int32> or typeof(gintv) == <uint64> or typeof(gintv) == <uint32>
+         or typeof(gintv) == <int16> or typeof(gintv) == <uint16> or typeof(gintv) == <int8> or typeof(gintv) == <uint8>)
+)
+
+-- rows {g, lon, lat, w} -> {g, x, y, w}, or an error for a null or non-numeric coordinate, a missing, null, negative
+-- or non-numeric weight, an unknown SRID
 op _gp_xy SRID, NAME: (
   values lon is null or lat is null ? error({message:f"{NAME}: null coordinate", on:this})
+    : not _gp_num(lon) or not _gp_num(lat) ? error({message:f"{NAME}: the coordinates must be numbers", on:this})
     : is_error(_st_crs(SRID)) ? _st_crs(SRID)
-    : w is null or w < 0.0 ? error({message:f"{NAME}: the weight must be >= 0", on:this})
+    : not has(this, "w") or w is null or not _gp_num(w) or w < 0.0
+      ? error({message:f"{NAME}: the weight w must be a number >= 0", on:this})
     : {g, xy:_gp_fwd(SRID, lon, lat), w:w * 1.0}
   | values is_error(this) ? this : {g, x:xy[0], y:xy[1], w}
 )
@@ -113,9 +130,9 @@ fn _gp_sde(sdsrid, sdr): (
   _gp_sde2(sdsrid, sdr, (sdr.sxx - sdr.syy + sqrt((sdr.sxx - sdr.syy) * (sdr.sxx - sdr.syy) + 4.0 * sdr.sxy * sdr.sxy))
                          / (2.0 * sdr.sxy))
 )
--- (tan θ infinite when Σx'y' is 0: θ = 90, as R's atan(Inf))
+-- (Σx'y' 0: tan θ is +Inf, θ = 90 as R's atan(Inf), or 0 / 0 when Σx'² < Σy'², where aspace fails: θ = 90 too)
 fn _gp_sde2(sd2srid, sd2r, sdtan): (
-  _gp_sde3(sd2srid, sd2r, sdtan != sdtan ? 90.0 : sdtan < 0.0 ? 180.0 + atan(sdtan) * 180.0 / pi() : atan(sdtan) * 180.0 / pi())
+  _gp_sde3(sd2srid, sd2r, _gs_nan(sdtan) ? 90.0 : sdtan < 0.0 ? 180.0 + atan(sdtan) * 180.0 / pi() : atan(sdtan) * 180.0 / pi())
 )
 fn _gp_sde3(sd3srid, sd3r, sdth): ( _gp_sde4(sd3srid, sd3r, sdth, sin(sdth * pi() / 180.0), cos(sdth * pi() / 180.0)) )
 fn _gp_sde4(sd4srid, sd4r, sd4th, sds, sdc): (
@@ -184,8 +201,10 @@ fn _gp_bw3(bw3r, bws): ( {g:bw3r.g, n:bw3r.n, sigma:bws, h:2.0 * sqrt(2.0) * bws
 -- the quartic kernel of support kh at the distance kd, per m²
 fn _gp_quartic(kd, kh): ( kd < kh ? 3.0 / (pi() * kh * kh) * (1.0 - kd * kd / (kh * kh)) * (1.0 - kd * kd / (kh * kh)) : 0.0 )
 op geo_kde_sum H: (
-  values H <= 0.0 ? error({message:"geo_kde_sum: H must be > 0", on:H})
+  values not _gp_num(H) or H <= 0.0 ? error({message:"geo_kde_sum: H must be a number > 0", on:H})
     : d is null or w is null ? error({message:"geo_kde_sum: null distance or weight", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"geo_kde_sum: the distance d must be a number >= 0", on:this})
+    : not _gp_num(w) ? error({message:"geo_kde_sum: the weight w must be a number", on:this})
     : {cid, k:w * _gp_quartic(d * 1.0, H * 1.0), inside:d < H}
   | fork
     ( where is_error(this) )
@@ -197,7 +216,10 @@ op geo_kde_sum H: (
 )
 
 op geo_kde L, H: (
-  values H <= 0.0 ? error({message:"geo_kde: H must be > 0", on:H}) : {cid, lon, lat}
+  values not _gp_num(H) or H <= 0.0 ? error({message:"geo_kde: H must be a number > 0", on:H})
+    : lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
+      ? error({message:"geo_kde: the coordinates of a centre must be numbers", on:this})
+    : {cid, lon, lat}
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -224,12 +246,15 @@ op geo_kde L, H: (
 -- correction (spatstat: rectangular windows only; here any region of perimeter P): d_exp + (0.0514 + 0.0412 /
 -- sqrt(n)) P / n in place of d_exp.
 op geo_clark_evans A, P: (
-  values d is null ? error({message:"geo_clark_evans: null distance", on:this}) : {d:d * 1.0}
+  values d is null ? error({message:"geo_clark_evans: null distance", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"geo_clark_evans: the distance d must be a number >= 0", on:this})
+    : {d:d * 1.0}
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | aggregate n:=count(), s:=sum(d)
-      | values A is null or A <= 0.0 ? error({message:"geo_clark_evans: the area A must be > 0", on:A})
+      | values A is null or not _gp_num(A) or A <= 0.0 ? error({message:"geo_clark_evans: the area A must be a number > 0", on:A})
+          : P is not null and (not _gp_num(P) or P < 0.0) ? error({message:"geo_clark_evans: the perimeter P must be null or a number >= 0", on:P})
           : n < 2 ? error({message:"geo_clark_evans: fewer than 2 points", on:n})
           : _gp_ce(n * 1.0, s / n, A * 1.0, P) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
@@ -263,8 +288,9 @@ fn geo_geometric_median(gwg, gww, gwtol, gwmax, gwfail): (
   is_error(_st_chk(gwg, false)) ? _st_chk(gwg, false)
     : gwg.type == "Point" ? gwg
     : gwg.type != "MultiPoint" ? error({message:"st_geometricmedian: a MultiPoint is expected", on:gwg})
-    : gwmax is null or gwmax < 0 or gwmax > 1000 ? error({message:"st_geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
-    : gwtol is not null and gwtol < 0.0 ? error({message:"st_geometricmedian: the tolerance must be positive", on:gwtol})
+    : gwmax is null or not _gp_int(gwmax) or gwmax < 0 or gwmax > 1000 ? error({message:"st_geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
+    : gwtol is not null and (not _gp_num(gwtol) or gwtol < 0.0)
+      ? error({message:"st_geometricmedian: the tolerance must be a number >= 0", on:gwtol})
     : gww is not null and len(gww) != len(gwg.coordinates)
       ? error({message:"geo_geometric_median: one weight per point is expected", on:gww})
     : len(gwg.coordinates) == 0 ? {type:"Point", coordinates:[]}
@@ -336,7 +362,7 @@ fn _gm_step3(gs3c, gs3a, gnx, gny, gdsq): (
 -- double precision: a bound that lies on a grid line within that rounding can give one more row or column there.
 op geo_square_grid SIZE: (
   values {r:this, b:_gp_bbox(geometry)}
-  | where SIZE > 0.0 and not is_error(b) and b is not null
+  | where _gp_num(SIZE) and SIZE > 0.0 and not is_error(b) and b is not null
   | values {r, i0:floor(b.xmin / SIZE)::int64, i1:floor(b.xmax / SIZE)::int64, j0:floor(b.ymin / SIZE)::int64,
             j1:floor(b.ymax / SIZE)::int64}
   | values (i1 - i0 + 1) * (j1 - j0 + 1) > 1048576
@@ -367,55 +393,87 @@ fn _gp_bbox2(bbp): (
 
 -- ---------------------------------------------------------------- PostGIS: ST_GeneratePoints
 --
--- npoints points drawn uniformly in the bounding box of a Polygon or MultiPolygon (in degrees, as PostGIS on a
--- geometry), kept when inside or on the boundary, the first npoints in the order of the draws.  The generator is
--- L'Ecuyer's combined linear congruential generator (Comm. ACM 31, 1988, 742-749): s1 ← 40014 s1 mod 2147483563,
--- s2 ← 40692 s2 mod 2147483399, z = (s1 - s2) mod 2147483562 (0 becomes 2147483562), u = z / 2147483563; the
--- k-th draw is computed directly (40014^k mod m by squaring), so any draw costs 31 steps.  Start: s1 = 1 + seed
--- mod 2147483562, s2 = 1 + seed mod 2147483398, then 16 steps skipped (draws right after a small seed are close
--- to 1).  Draw 2k gives x, draw 2k + 1 gives y of candidate k.  The same seed gives the same points; the points
--- are not PostGIS's (its generator is another one).  Candidates go by batches of ceil(1.25 npoints × box area /
--- polygon area) + 16, at most 20 batches and 1,048,576 candidates per batch.
+-- npoints points drawn uniformly in a Polygon or MultiPolygon, planar, on the coordinates as they are (in degrees, as
+-- PostGIS on a geometry: uniform in degrees, not on the ground; project first for points uniform in area).  Each
+-- candidate k takes three draws: draw 3k chooses a polygon of the MultiPolygon with a probability proportional to its
+-- area, draws 3k + 1 and 3k + 2 give x and y in the bounding box of that polygon; it is kept when inside it or on its
+-- boundary (holes excluded), the first npoints kept in the order of k.  Candidates go by batches of
+-- ceil(1.25 npoints × Σ box areas / Σ areas) + 16, at most 20 batches; when that estimate is above 524,288
+-- candidates (a thin or ragged polygon that fills little of its box; about 25 s of work), an error rather than
+-- minutes of work.
+--
+-- The generator is L'Ecuyer's combined linear congruential generator (Comm. ACM 31, 1988, 742-749), independent of
+-- SuperDB's random(): s1 ← 40014 s1 mod 2147483563, s2 ← 40692 s2 mod 2147483399, z = (s1 - s2) mod 2147483562
+-- (0 becomes 2147483562), u = z / 2147483563.  Each seed has its own stream, by jumping ahead as L'Ecuyer and
+-- Côté's package does (ACM TOMS 17, 1991): from s1 = s2 = 12345, the stream of seed starts seed × 2^40 steps further,
+-- so the streams of seeds 1 to 2^21 do not overlap within 2^40 draws, and neighbouring seeds are not related.  The
+-- k-th draw of a stream is the state after k + 1 steps, computed directly: a^e mod m by squaring, e reduced modulo
+-- m - 1 (Fermat: m is prime), so any draw costs about 31 multiplications.  The same seed gives the same points, on
+-- every engine; the points are not PostGIS's (its generator is another one).  It is good for sampling and tests,
+-- not for cryptography.
 fn st_generatepoints(stgeneratepoints_gng, gnn, gnseed): (
   is_error(_st_chk(stgeneratepoints_gng, false)) ? _st_chk(stgeneratepoints_gng, false)
     : not _st_is_area(stgeneratepoints_gng) ? error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected", on:stgeneratepoints_gng})
-    : gnn is null or gnn < 0 ? error({message:"st_generatepoints: npoints must be >= 0", on:gnn})
-    : gnseed is null or gnseed < 1 ? error({message:"st_generatepoints: the seed must be >= 1", on:gnseed})
+    : gnn is null or not _gp_int(gnn) or gnn < 0 ? error({message:"st_generatepoints: npoints must be an integer >= 0", on:gnn})
+    : gnseed is null or not _gp_int(gnseed) or gnseed < 1 ? error({message:"st_generatepoints: the seed must be an integer >= 1", on:gnseed})
     : gnn == 0 or len(_st_pts(stgeneratepoints_gng)) == 0 ? {type:"MultiPoint", coordinates:[]}
-    : _gn_go(stgeneratepoints_gng, gnn, gnseed, _gp_bbox(stgeneratepoints_gng), _gn_area(stgeneratepoints_gng))
+    : _gn_go(stgeneratepoints_gng, gnn::int64, _gn_stream(gnseed::int64), _gn_parts(stgeneratepoints_gng))
 )
--- planar area (shoelace, in square degrees) of a Polygon or MultiPolygon: each outer ring less its holes
-fn _gn_area(gag): (
-  coalesce([unnest (gag.type == "Polygon" ? [gag.coordinates] : gag.coordinates)
-            | values len(this) == 0 ? 0.0 : _gn_ring(this[0]) - coalesce([unnest this[1:] | values _gn_ring(this) | aggregate s:=sum(this) | values s][0], 0.0)
-            | aggregate s:=sum(this) | values s][0], 0.0)
+-- the polygons of positive area: [{p (a Polygon), a (planar area), b (bounding box), c (cumulative share of the
+-- area, the last one 1)}]
+fn _gn_parts(gpg): ( _gn_parts2([unnest _st_polys(gpg) | values {p:{type:"Polygon", coordinates:this}, a:_gn_parea(this)}
+                                   | where a > 0.0 | values {p, a, b:_gp_bbox(p)}]) )
+fn _gn_parts2(gp2): (
+  [unnest [{q:gp2, t:coalesce([unnest gp2 | aggregate s:=sum(a) | values s][0], 0.0)}]
+   | unnest k:=_st_range(len(q)) with q, t
+   | values {p:q[k].p, a:q[k].a, b:q[k].b,
+             c:k == len(q) - 1 ? 1.0 : [unnest q[0:k + 1] | aggregate s:=sum(a) | values s][0] / t}]
+)
+-- planar area (shoelace, in square degrees) of the rings of a polygon: the outer ring less its holes
+fn _gn_parea(gpr): (
+  len(gpr) == 0 ? 0.0 : _gn_ring(gpr[0]) - coalesce([unnest gpr[1:] | values _gn_ring(this) | aggregate s:=sum(this) | values s][0], 0.0)
 )
 -- the area of a ring, whatever its orientation
 fn _gn_ring(grr): (
   abs(coalesce([unnest [{r:grr}] | unnest k:=_st_eidx(r) with r
        | values r[k][0] * r[k + 1][1] - r[k + 1][0] * r[k][1] | aggregate s:=sum(this) | values s / 2.0][0], 0.0))
 )
-fn _gn_go(gog, gon, goseed, gob, goa): (
-  goa <= 0.0 or gob.xmax == gob.xmin or gob.ymax == gob.ymin
-    ? error({message:"st_generatepoints: the polygon has no area", on:gog})
-    : _gn_batch(gog, gon, {s1:1 + goseed % 2147483562, s2:1 + goseed % 2147483398}, gob,
-                least(1048576, ceil(1.25 * gon * (gob.xmax - gob.xmin) * (gob.ymax - gob.ymin) / goa)::int64 + 16), 0, [], 0)
+fn _gn_go(gog, gon, gos, gop): (
+  len(gop) == 0 ? error({message:"st_generatepoints: the polygon has no area", on:gog})
+    : _gn_go2(gog, gon, gos, gop,
+              1.25 * gon * [unnest gop | aggregate s:=sum((b.xmax - b.xmin) * (b.ymax - b.ymin)) / sum(a) | values s][0])
 )
-fn _gn_batch(gbg, gbn, gbs, batch_gbb, gbsize, gbstart, gbacc, gbround): (
+fn _gn_go2(go2g, go2n, go2s, go2p, gocand): (
+  gocand > 524288.0
+    ? error({message:"st_generatepoints: the polygon fills too little of its bounding box: more than 524,288 candidates would be drawn; ask fewer points, or split the polygon",
+             on:{npoints:go2n, candidates:ceil(gocand)::int64}})
+    : _gn_batch(go2g, go2n, go2s, go2p, least(1048576, ceil(gocand)::int64 + 16), 0, [], 0)
+)
+fn _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart, gbacc, gbround): (
   len(gbacc) >= gbn ? {type:"MultiPoint", coordinates:gbacc[0:gbn]}
     : gbround >= 20 ? error({message:"st_generatepoints: too few points inside after 20 batches", on:gbg})
-    : _gn_batch(gbg, gbn, gbs, batch_gbb, gbsize, gbstart + gbsize,
-                [...gbacc, ...[unnest [{g:gbg, s:gbs, b:batch_gbb, k0:gbstart, ks:_st_range(gbsize)}]
-                               | unnest k:=ks with g, s, b, k0
-                               | values {g, p:[b.xmin + _gn_u(s, 2 * (k0 + k)) * (b.xmax - b.xmin),
-                                               b.ymin + _gn_u(s, 2 * (k0 + k) + 1) * (b.ymax - b.ymin)]}
-                               | where _st_locate(g, p[0], p[1]) > 0
+    : _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart + gbsize,
+                [...gbacc, ...[unnest [{q:gbp, s:gbs, k0:gbstart, ks:_st_range(gbsize)}]
+                               | unnest k:=ks with q, s, k0
+                               | values {q, s, k:k0 + k, u:_gn_u(s, 3 * (k0 + k))}
+                               | values {part:_gn_pick(q, u), s, k}
+                               | values {part, p:[part.b.xmin + _gn_u(s, 3 * k + 1) * (part.b.xmax - part.b.xmin),
+                                                   part.b.ymin + _gn_u(s, 3 * k + 2) * (part.b.ymax - part.b.ymin)]}
+                               | where _st_locate(part.p, p[0], p[1]) > 0
                                | values p]],
                 gbround + 1)
 )
--- the k-th draw (k >= 0: the state after k + 17 steps; the first 16, close to the seed, are skipped)
-fn _gn_u(gus, guk): ( _gn_z(_gn_mul(_gn_pow(40014, guk + 17, 2147483563), gus.s1, 2147483563),
-                            _gn_mul(_gn_pow(40692, guk + 17, 2147483399), gus.s2, 2147483399)) )
+-- the first part whose cumulative share reaches u
+fn _gn_pick(gpkq, gpku): ( [unnest [{q:gpkq, u:gpku}] | unnest e:=q with u | where e.c >= u | head 1 | values e][0] )
+-- the start of the stream of a seed: 12345 × a^(seed × 2^40) mod m, the exponent modulo m - 1 (2^40 mod
+-- 2147483562 = 44032, 2^40 mod 2147483398 = 128000)
+fn _gn_stream(gsseed): (
+  {s1:_gn_mul(_gn_pow(40014, _gn_mul(gsseed % 2147483562, 44032, 2147483562), 2147483563), 12345, 2147483563),
+   s2:_gn_mul(_gn_pow(40692, _gn_mul(gsseed % 2147483398, 128000, 2147483398), 2147483399), 12345, 2147483399)}
+)
+-- the k-th draw of a stream (k >= 0): the state after k + 1 steps
+fn _gn_u(gus, guk): ( _gn_z(_gn_mul(_gn_pow(40014, (guk + 1) % 2147483562, 2147483563), gus.s1, 2147483563),
+                            _gn_mul(_gn_pow(40692, (guk + 1) % 2147483398, 2147483399), gus.s2, 2147483399)) )
 fn _gn_z(gz1, gz2): ( _gn_z2(((gz1 - gz2) % 2147483562 + 2147483562) % 2147483562) )
 fn _gn_z2(gzz): ( (gzz == 0 ? 2147483562 : gzz) / 2147483563.0 )
 -- a × b mod m, a and b < m < 2^31: the product fits in int64

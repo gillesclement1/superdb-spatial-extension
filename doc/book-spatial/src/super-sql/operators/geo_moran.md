@@ -36,7 +36,10 @@ randomisation (`VI_rand`, which uses the kurtosis of the values), each with its 
 `S0` is the sum of the weights, `S1` the sum of `w_ij² + w_ij w_ji`, `S2` the sum over the units of (row sum +
 column sum)²: the constants of moran.test.  As spdep with `adjust.n = TRUE`, `n` counts the units that have a
 neighbour among the rows (`n_islands` the others), while the mean, `z` and the kurtosis use all the values.  An
-error is returned when all the values are equal, or when fewer than 4 units have a neighbour.
+error is returned when all the values are equal (Σz² at most 1e-20 Σv²: ten times 0.1 is constant, even though its
+sum of squared deviations is not exactly 0 in binary), or when fewer than 4 units have a neighbour.  When a
+variance of I is not above 0 (under randomisation, a strong kurtosis on few units can make it negative), its z and
+p are null; R gives NaN.
 
 **`geo_lisa`** splits I among the units (Anselin's local Moran, with spdep's defaults: the conditional
 randomisation of Sokal, Oden and Thomson, `mlvar = TRUE`):
@@ -60,6 +63,12 @@ are not available yet.
 
 The weights are used as stored: for the usual statistic, standardise them by row (`geo_weights_row`) on the units
 analysed.
+
+**Units without a value.**  Leave them out before standardising the weights: `moran.test(…, na.action = na.omit)`
+and the other functions of spdep standardise the rows again on the units kept, this library uses the weights as
+stored.  Filter the units (`where v is not null`), build or restrict the matrix to them, then `geo_weights_row`;
+a null or NaN value given to the statistic is left out and given back as an error row, but the weights of its
+neighbours still count it in their row sums.
 
 ## Examples
 

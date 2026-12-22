@@ -36,8 +36,18 @@ z = (Σ_j w_ij x_j - EG) / sqrt(VG)
 with `W_i` and `S1_i` the sums of the unit's weights and squared weights, s² with divisor n.  `g` is the lag
 divided by the sum of the values (without `x_i` for Gi), `e_g` and `var_g` its expectation and variance, `p`
 two-sided.  A positive z is a hot spot (high values around the unit), a negative one a cold spot.  `z` and `p`
-are null when the variance is 0 (an island for Gi; for G*i, a unit whose neighbours are all the units).  The
-values should be positive counts or amounts: G is a share of their total.
+are null when the variance is 0 (an island for Gi; for G*i, a unit whose neighbours are all the units; or values
+that are all equal).  The values should be positive counts or amounts: G is a share of their total.
+
+The means, variances and `lag - EG` are computed from the deviations of the values to the smallest of them, not
+from Σx² - n x̄²: values such as 1e9 + 3, 1e9 + 1, … keep all their digits (spdep's localG gives NaN and Inf for
+some units there, and the same z as the extension once 1e9 is subtracted).
+
+**Units without a value.**  Leave them out before standardising the weights: `moran.test(…, na.action = na.omit)`
+and the other functions of spdep standardise the rows again on the units kept, this library uses the weights as
+stored.  Filter the units (`where v is not null`), build or restrict the matrix to them, then `geo_weights_row`;
+a null or NaN value given to the statistic is left out and given back as an error row, but the weights of its
+neighbours still count it in their row sums.
 
 ## Examples
 

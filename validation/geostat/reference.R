@@ -134,14 +134,25 @@ for (x in c(-40, -38, -10, -6, -5.6568, -3, -1.96, -0.6744, -0.3, 0, 1e-17, 0.3,
 
 # ---------------------------------------------------------------- L'Ecuyer's generator (st_generatepoints), step by step, the
 # first 16 draws skipped
+# L'Ecuyer 1988 with one stream per seed: computed here another way than in geo-points.spq (Schrage's product,
+# exact in doubles; the jump a^(2^40) by 40 squarings, then its power seed; then step by step)
+mulmod <- function(a, s, m) { q <- m %/% a; r <- m %% a; k <- s %/% q; s <- a * (s - k * q) - k * r; if (s < 0) s + m else s }
+mm <- function(x, y, m) {  # x * y mod m for x, y < m < 2^31, by halves of y
+  yh <- y %/% 65536; yl <- y %% 65536
+  ((x * yh) %% m * 65536 %% m + x * yl %% m) %% m
+}
+powm <- function(a, e, m) { r <- 1; while (e > 0) { if (e %% 2 == 1) r <- mm(r, a, m); a <- mm(a, a, m); e <- e %/% 2 }; r }
 lec <- function(seed, n) {
-  s1 <- 1 + seed %% 2147483562; s2 <- 1 + seed %% 2147483398; u <- numeric(n + 16)
-  for (k in 1:(n + 16)) {
-    s1 <- (40014 * s1) %% 2147483563; s2 <- (40692 * s2) %% 2147483399
+  j1 <- 40014; j2 <- 40692
+  for (t in 1:40) { j1 <- mm(j1, j1, 2147483563); j2 <- mm(j2, j2, 2147483399) }
+  s1 <- mm(powm(j1, seed, 2147483563), 12345, 2147483563); s2 <- mm(powm(j2, seed, 2147483399), 12345, 2147483399)
+  u <- numeric(n)
+  for (k in 1:n) {
+    s1 <- mulmod(40014, s1, 2147483563); s2 <- mulmod(40692, s2, 2147483399)
     z <- (s1 - s2) %% 2147483562; if (z == 0) z <- 2147483562
     u[k] <- z / 2147483563
   }
-  u[17:(n + 16)]
+  u
 }
 for (seed in c(1, 42, 123456789)) { u <- lec(seed, 1001); for (k in c(0, 1, 2, 9, 500, 1000)) out(t = "lecuyer", key = sprintf("%d %d", seed, k), u = u[k + 1]) }
 

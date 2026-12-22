@@ -36,7 +36,8 @@ measures them in the plane of a projection: on the 3,617 schools of Québec in Q
 differ from the geodesic ones by -0.7 % to +0.8 % (0.2 % on average), the scale of the projection.  Duplicate
 points give distances of 0, which pull `r` down: they are clusters of one place.  The study area matters as much
 as the points: the same points in a larger region look more clustered.  Fewer than 2 distances, or an area that is
-not above 0, give an error.
+not above 0, give an error; a distance that is null, negative or not a number, an error row, left out; a perimeter
+must be null or a number of at least 0.
 
 ## Examples
 

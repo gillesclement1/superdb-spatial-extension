@@ -20,7 +20,8 @@ lower.tail = FALSE)`.  SuperDB has no `erf`.
 W. J. Cody's rational approximations (1969), with the coefficients and the three ranges of R's `pnorm`
 (`nmath/pnorm.c`): the same values as R to the last bit on the values tested, a relative error near 1e-16, also
 far in the tails (`geo_norm_sf(30)` is 4.9e-198, where `1 - geo_norm_cdf(30)` would be 0).  0 beyond 38.47.
-A null gives null and NaN gives NaN.  The statistics of [Spatial Statistics](../statistiques/intro.md) use them for
+A null gives null and NaN gives NaN, on every engine (the Rust engine makes NaN equal to itself and orders it above
+the numbers: the test does not rely on `x != x` alone).  The statistics of [Spatial Statistics](../statistiques/intro.md) use them for
 their p-values.
 
 ## Examples

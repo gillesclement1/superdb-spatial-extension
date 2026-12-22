@@ -88,19 +88,32 @@ st_generatepoints(g Polygon | MultiPolygon, npoints int64, seed int64) -> MultiP
 PostGIS: `ST_GeneratePoints(g, npoints, seed)`.
 
 `npoints` points drawn at random, uniformly in the plane of the coordinates, inside the polygon or on its boundary
-(holes excluded).  The same seed (1 or more) gives the same points; there is no seed-less form, SuperDB having no
-random source.  The generator is not PostGIS's, so the points differ from PostGIS's for the same seed: it is
-L'Ecuyer's combined generator (1988), `s1 ← 40014 s1 mod 2147483563`, `s2 ← 40692 s2 mod 2147483399`, `u = ((s1 -
-s2) mod 2147483562) / 2147483563`, started from `s1 = 1 + seed mod 2147483562`, `s2 = 1 + seed mod 2147483398`, the
-first 16 draws skipped, draw `2k` giving x and `2k + 1` y of candidate `k` in the bounding box; candidates outside
-are dropped, in batches, until `npoints` are kept.  Draw `k` is computed directly (`40014^k mod m` by squaring),
-not by running the sequence.  It is good enough for sampling and for tests; it is not a cryptographic generator.
-`npoints` 0 gives an empty MultiPoint; seed below 1, a geometry other than a polygon, or a polygon without area,
-an error.
+(holes excluded).  Uniform in the coordinates: in degrees, a square degree near the pole is smaller on the ground
+than at the equator, so points in longitude and latitude are denser on the ground toward the pole; project the
+polygon first ([st_transform](st_transform.md)) for points uniform in area, then project the points back.
+
+Each candidate `k` takes three draws: draw `3k` chooses a polygon of a MultiPolygon with a probability
+proportional to its area, draws `3k + 1` and `3k + 2` give x and y in the bounding box of that polygon, and the
+candidate is kept when it falls inside that polygon; the first `npoints` kept, in the order of `k`.  Candidates go
+by batches sized from the share of the boxes the polygons fill; a polygon that fills so little of its box (a
+sliver along a diagonal) that more than 524,288 candidates would be needed gives an error at once, rather than
+minutes of work: ask fewer points, or split it.
+
+The same seed (an integer, 1 or more) gives the same points, on every engine; there is no seed-less form.  The
+generator is not PostGIS's, so the points differ from PostGIS's for the same seed, and it is not SuperDB's
+`random()` either, so that the points of a seed stay the same whatever becomes of that function: it is L'Ecuyer's
+combined generator (1988), `s1 ← 40014 s1 mod 2147483563`, `s2 ← 40692 s2 mod 2147483399`, `u = ((s1 - s2) mod
+2147483562) / 2147483563` (0 counts as 2147483562).  Each seed has its own stream, split off by jumping ahead as in
+L'Ecuyer and Côté's package (1991): from `s1 = s2 = 12345`, the stream of a seed starts `seed × 2^40` steps
+further, so neighbouring seeds give unrelated points and the streams of seeds 1 to 2,097,152 do not overlap
+within 2^40 draws.  Draw `k` of a stream is computed directly (`40014^(k + 1) mod m` by squaring), not by running
+the sequence.  It is good enough for sampling and for tests; it is not a cryptographic generator.  `npoints` 0
+gives an empty MultiPoint; a seed or `npoints` that is not an integer, a seed below 1, a geometry other than a
+polygon, or a polygon without area, an error.
 
 ```mdtest-command dir=lib
 super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_generatepoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}, 3, 42)"
 ```
 ```mdtest-output
-{type:"MultiPoint",coordinates:[[-71.20521405746378,46.88006832837397],[-71.2029300404941,46.81625759763731],[-71.21777883037515,46.835727744287276]]}
+{type:"MultiPoint",coordinates:[[-71.22457817354666,46.85140042820434],[-71.23694294436842,46.80277741171237],[-71.22501453972713,46.85360995454567]]}
 ```

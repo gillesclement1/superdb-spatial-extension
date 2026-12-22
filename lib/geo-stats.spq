@@ -10,13 +10,18 @@
 --   op geo_weights_contig W, Q        polygons {id, geometry} -> {wid, i, j, w:1.}: polygons that share a vertex
 --                                     (Q true: queen) or two (Q false: rook), as spdep::poly2nb
 --   op geo_weights_knn W, L, K        points {pid, lon, lat} of layer L (geo_prepare_knn) -> the K nearest others,
---                                     as spdep::knearneigh + knn2nb (not symmetric)
+--                                     as spdep::knearneigh + knn2nb (not symmetric); ties at the K-th distance
+--                                     (a regular grid) are broken differently from spdep: the K-th neighbour can differ
 --   op geo_weights_dist W, L, D1, D2, A   the points of layer L at a geodesic distance in [D1, D2] metres, as
---                                     spdep::dnearneigh; w = 1 when A is 0, d^-A otherwise (nb2listwdist "idw")
+--                                     spdep::dnearneigh; w = 1 when A is 0, d^-A otherwise (nb2listwdist "idw"),
+--                                     d in metres: spdep's d is in km for longitude/latitude, its weights 1000^A
+--                                     times ours (the same after row standardisation)
 --   op geo_weights_self W             rows {id} -> {wid, i:id, j:id, w:1.}: each id its own neighbour (include.self)
 --   op geo_weights_row                rows {wid, i, j, w} -> w / (sum of the row's w): row standardisation (style "W")
 -- Statistics, on rows {id, v} (v a number) and the weights W among them (pairs whose i or j is not among the rows
--- are left out; a null v is left out and given back as an error):
+-- are left out; a null or NaN v is left out and given back as an error).  The weights are used as stored: R
+-- standardises again the rows of the units kept (na.omit, subset), this library does not; filter the units first,
+-- then geo_weights_row.  Values are constant (variance 0) when Σ(v - mean)² <= 1e-20 Σv².
 --   op geo_spatial_lag W              -> {id, v, lag, nn}: lag = sum of w v_j over the neighbours, nn their count
 --                                     (spdep::lag.listw, zero.policy = TRUE: 0 for an island)
 --   op geo_moran W                    -> one row: global Moran's I, expectation, variances under normality and
@@ -32,13 +37,20 @@
 --
 -- geo_norm_sf(x) = P(Z > x) and geo_norm_cdf(x) = P(Z <= x) for a standard normal Z: W. J. Cody's rational
 -- Chebyshev approximations (Math. Comp. 23, 1969, 631-637), coefficients and ranges as in R's pnorm (nmath/pnorm.c,
--- pnorm_both), relative error near 1e-16; 0 beyond 38.4674 standard deviations.  SuperDB has no erf().
+-- pnorm_both), relative error near 1e-16; 0 beyond 38.4674 standard deviations.  SuperDB has no erf().  NaN gives
+-- NaN, null gives null.
 fn geo_norm_sf(nsx): (
-  nsx is null ? null : nsx != nsx ? nsx : nsx >= 0.0 ? _gs_q(nsx * 1.0) : 1.0 - _gs_q(0.0 - nsx)
+  nsx is null ? null : _gs_nan(nsx) ? nsx : nsx >= 0.0 ? _gs_q(nsx * 1.0) : 1.0 - _gs_q(0.0 - nsx)
 )
-fn geo_norm_cdf(ncx): ( ncx is null ? null : ncx != ncx ? ncx : ncx >= 0.0 ? 1.0 - _gs_q(ncx * 1.0) : _gs_q(0.0 - ncx) )
+fn geo_norm_cdf(ncx): ( ncx is null ? null : _gs_nan(ncx) ? ncx : ncx >= 0.0 ? 1.0 - _gs_q(ncx * 1.0) : _gs_q(0.0 - ncx) )
 -- the two-sided p-value of z: 2 P(Z > |z|)
-fn geo_norm_p2(npz): ( npz is null ? null : npz != npz ? npz : 2.0 * _gs_q(abs(npz * 1.0)) )
+fn geo_norm_p2(npz): ( npz is null ? null : _gs_nan(npz) ? npz : 2.0 * _gs_q(abs(npz * 1.0)) )
+-- true for NaN, on every engine.  IEEE 754 makes NaN unequal to itself and unordered, as Go's SuperDB does; the
+-- Rust engine (super-rs) orders NaN above every number but +Inf and makes it equal to itself, so `x != x` alone
+-- misses it there, and `x > 0` lets it through.  Test with _gs_nan, and write guards as `x > 0.0 and not _gs_nan(x)`.
+fn _gs_nan(nanx): ( nanx != nanx or (nanx > 1.7976931348623157e308 and nanx != 1.0 / 0.0) )
+-- a variance that can be used: above 0, not NaN
+fn _gs_pos(posv): ( posv > 0.0 and not _gs_nan(posv) )
 -- P(Z > y) for y >= 0
 fn _gs_q(q_qy): (
   q_qy <= 0.67448975 ? 0.5 - _gs_q1(q_qy)
@@ -112,7 +124,7 @@ op geo_weights_knn W, L, K: (
 )
 
 op geo_weights_dist W, L, D1, D2, A: (
-  values D2 <= 0.0 or D1 < 0.0 or D1 > D2 or A < 0.0
+  values _gs_nan(D1 * 1.0) or _gs_nan(D2 * 1.0) or _gs_nan(A * 1.0) or D2 <= 0.0 or D1 < 0.0 or D1 > D2 or A < 0.0
       ? error({message:"geo_weights_dist: 0 <= D1 <= D2, D2 > 0 and A >= 0 are expected", on:{d1:D1, d2:D2, a:A}})
       : {pid, lon, lat, lr:_knn_level_raw(D2 * 1.0, lat)}
   | fork
@@ -150,6 +162,7 @@ op _gs_values NAME: (
     : kind(v) != "primitive" or (typeof(v) != <float64> and typeof(v) != <int64> and typeof(v) != <float32>
                                 and typeof(v) != <int32> and typeof(v) != <uint64> and typeof(v) != <uint32>)
       ? error({message:f"{NAME}: a number is expected", on:{id, v}})
+    : _gs_nan(v::float64) ? error({message:f"{NAME}: a number is expected (NaN)", on:{id, v}})
     : {id, v:v::float64}
 )
 
@@ -164,13 +177,22 @@ op _gs_pairs W: (
   | values {i:P.i, j:P.j, w:P.w, ri:X, rj:P.rj}
 )
 
--- rows {id, v} -> {id, v, z, n, m, zz, z4, ...}: z = v - mean, zz and z4 the sums of z² and z⁴ over all the rows
+-- rows {id, v} -> {id, v, z, n, m, v2, zz, z4, ...}: z = v - mean (from the values less the smallest), zz and z4
+-- the sums of z² and z⁴ over all the rows, v2 the sum of v² (the values are constant when zz <= 1e-20 v2: rounding
+-- can leave zz a little above 0 when the constant has no exact binary value, as 0.1)
 op _gs_moments: (
   fork
     ( values {k:0, r:this} )
-    ( aggregate n:=count(), s:=sum(v) | values {k:0, n, m:s / n} )
+    ( aggregate n:=count(), v2:=sum(v * v), ref:=min(v) | values {k:0, n, v2, ref} )
   | join as {X, G} on X.k = G.k
-  | values {...X.r, z:X.r.v - G.m, n:G.n, m:G.m}
+  | values {...X.r, n:G.n, v2:G.v2, ref:G.ref}
+  -- z from the values less the smallest one, exact for close values: s / n of large values (1e9 + small numbers)
+  -- is off by its rounding, and every z with it
+  | fork
+    ( values {k:0, r:this} )
+    ( aggregate c:=sum(v - ref) / count() | values {k:0, c} )
+  | join as {X, G} on X.k = G.k
+  | values {...X.r, z:(X.r.v - X.r.ref) - G.c, m:X.r.ref + G.c}
   | fork
     ( values {k:0, r:this} )
     ( aggregate zz:=sum(z * z), z4:=sum(z * z * z * z) | values {k:0, zz, z4} )
@@ -222,9 +244,9 @@ op geo_moran W: (
         ( fork ( pass ) ( values {ri:j, rj:i, wr:w} )
           | left join as {P, R} on P.i = R.ri and P.j = R.rj
           | values {w:P.w, w2:P.w * P.w + P.w * coalesce(ok(R.wr), 0.0), zij:P.w * P.ri.z * P.rj.z,
-                    n:P.ri.n, zz:P.ri.zz, z4:P.ri.z4}
-          | aggregate s0:=sum(w), s1:=sum(w2), c:=sum(zij), nall:=any(n), zz:=any(zz), z4:=any(z4)
-          | values {k:0, s0, s1, c, nall, zz, z4} )
+                    n:P.ri.n, zz:P.ri.zz, z4:P.ri.z4, v2:P.ri.v2}
+          | aggregate s0:=sum(w), s1:=sum(w2), c:=sum(zij), nall:=any(n), zz:=any(zz), z4:=any(z4), v2:=any(v2)
+          | values {k:0, s0, s1, c, nall, zz, z4, v2} )
         -- S2 and the number of ids with a neighbour
         ( unnest e:=[{k:i, w:w, out:true}, {k:j, w:w, out:false}]
           | aggregate rc:=sum(e.w), nout:=or(e.out) by node:=e.k
@@ -235,9 +257,9 @@ op geo_moran W: (
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort this
 )
--- the statistic from {s0, s1, s2, c, nall, zz, z4, nnb}
+-- the statistic from {s0, s1, s2, c, nall, zz, z4, v2, nnb}
 fn _gs_moran(moran_mo): (
-  moran_mo.zz == 0.0 ? error({message:"geo_moran: all the values are equal (variance 0)", on:moran_mo.nall})
+  moran_mo.zz <= 1e-20 * moran_mo.v2 ? error({message:"geo_moran: all the values are equal (variance 0)", on:moran_mo.nall})
     : moran_mo.nnb < 4 ? error({message:"geo_moran: fewer than 4 ids with a neighbour", on:moran_mo.nnb})
     : _gs_moran2(moran_mo, moran_mo.nnb * 1.0, moran_mo.nall * moran_mo.z4 / (moran_mo.zz * moran_mo.zz), -1.0 / (moran_mo.nnb - 1.0))
 )
@@ -250,8 +272,9 @@ fn _gs_moran2(moran2_mo, moran2_n, K, moran2_EI): (
 )
 fn _gs_moran3(moran3_mo, moran3_n, moran3_EI, I, vn, vr): (
   {n:moran3_mo.nnb, n_islands:moran3_mo.nall - moran3_mo.nnb, I, EI:moran3_EI, VI_norm:vn, VI_rand:vr,
-   z_norm:(I - moran3_EI) / sqrt(vn), z_rand:(I - moran3_EI) / sqrt(vr),
-   p_norm:geo_norm_p2((I - moran3_EI) / sqrt(vn)), p_rand:geo_norm_p2((I - moran3_EI) / sqrt(vr)),
+   z_norm:_gs_pos(vn) ? (I - moran3_EI) / sqrt(vn) : null, z_rand:_gs_pos(vr) ? (I - moran3_EI) / sqrt(vr) : null,
+   p_norm:_gs_pos(vn) ? geo_norm_p2((I - moran3_EI) / sqrt(vn)) : null,
+   p_rand:_gs_pos(vr) ? geo_norm_p2((I - moran3_EI) / sqrt(vr)) : null,
    s0:moran3_mo.s0, s1:moran3_mo.s1, s2:moran3_mo.s2}
 )
 
@@ -283,7 +306,7 @@ op geo_lisa W: (
   | sort id
 )
 fn _gs_lisa(lisa_lr, lisa_lm): (
-  lisa_lr.zz == 0.0 ? error({message:"geo_lisa: all the values are equal (variance 0)", on:lisa_lr.id})
+  lisa_lr.zz <= 1e-20 * lisa_lr.v2 ? error({message:"geo_lisa: all the values are equal (variance 0)", on:lisa_lr.id})
     : _gs_lisa2(lisa_lr, lisa_lm, lisa_lr.zz / lisa_lr.n)
 )
 fn _gs_lisa2(lisa2_lr, lisa2_lm, m2): (
@@ -293,7 +316,7 @@ fn _gs_lisa2(lisa2_lr, lisa2_lm, m2): (
 )
 fn _gs_lisa3(lisa3_lr, lisa3_lm, ii, e, vi): (
   {id:lisa3_lr.id, v:lisa3_lr.v, ii, e_ii:e, var_ii:vi,
-   z:vi > 0.0 ? (ii - e) / sqrt(vi) : null, p:vi > 0.0 ? geo_norm_p2((ii - e) / sqrt(vi)) : null,
+   z:_gs_pos(vi) ? (ii - e) / sqrt(vi) : null, p:_gs_pos(vi) ? geo_norm_p2((ii - e) / sqrt(vi)) : null,
    quadrant:f"{lisa3_lr.v > lisa3_lr.m ? 'H' : 'L'}{lisa3_lr.lag > lisa3_lm ? 'H' : 'L'}"}
 )
 
@@ -311,38 +334,41 @@ op _gs_g W, STAR, NAME: (
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
-      | fork
-        ( values {k:0, r:this} )
-        ( aggregate n:=count(), s:=sum(v), s2:=sum(v * v) | values {k:0, n, s, s2} )
-      | join as {X, G} on X.k = G.k
-      | values {...X.r, n:G.n, s:G.s, s2:G.s2}
+      | _gs_moments
+      | values {id, v, z, n, s:m * n, m, ss:zz, v2}
       | fork
         ( pass )
         ( _gs_pairs W
           | where STAR or i != j
-          | aggregate lag:=sum(w * rj.v), wi:=sum(w), s1i:=sum(w * w), hs:=or(i == j) by i )
+          | aggregate lag:=sum(w * rj.v), lagz:=sum(w * rj.z), wi:=sum(w), s1i:=sum(w * w), hs:=or(i == j) by i )
       | left join as {X, A} on X.id = A.i
-      | values _gs_g1(X, coalesce(ok(A.lag), 0.0), coalesce(ok(A.wi), 0.0), coalesce(ok(A.s1i), 0.0),
+      | values _gs_g1({...X, lagz:coalesce(ok(A.lagz), 0.0)}, coalesce(ok(A.lag), 0.0), coalesce(ok(A.wi), 0.0), coalesce(ok(A.s1i), 0.0),
                       coalesce(ok(A.hs), false), STAR) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort id
 )
 -- G*i without a pair (i, i) in W: the default weight 1 of i itself
 fn _gs_g1(g1_gr, g1_lag, g1_wi, g1_s1i, hs, g1_star): (
-  g1_star and not hs ? _gs_g2(g1_gr, g1_lag + g1_gr.v, g1_wi + 1.0, g1_s1i + 1.0, g1_star) : _gs_g2(g1_gr, g1_lag, g1_wi, g1_s1i, g1_star)
+  g1_star and not hs ? _gs_g2({...g1_gr, lagz:g1_gr.lagz + g1_gr.z}, g1_lag + g1_gr.v, g1_wi + 1.0, g1_s1i + 1.0, g1_star) : _gs_g2(g1_gr, g1_lag, g1_wi, g1_s1i, g1_star)
 )
+-- the mean and the variance from the centred values (ss = Σ (v - m)², as _gs_moments), not from Σv² - n m², which
+-- loses every digit when the values are large and close (1e9 + small numbers).  Gi: the others' mean
+-- m - (v - m) / (n - 1) and sum of squares ss - n / (n - 1) (v - m)².  A variance <= 1e-20 Σv² / n is 0.  The
+-- numerator of z, lag - W_i x̄, from the centred values too: Σ w (v_j - m) - W_i (x̄ - m), x̄ - m 0 for G*i and
+-- -(v - m) / (n - 1) for Gi.
 fn _gs_g2(g2_gr, g2_lag, g2_wi, g2_s1i, g2_star): (
-  g2_star ? _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.s / g2_gr.n, g2_gr.s2 / g2_gr.n - (g2_gr.s / g2_gr.n) * (g2_gr.s / g2_gr.n), g2_gr.s, g2_star)
-    : _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, (g2_gr.s - g2_gr.v) / (g2_gr.n - 1.0),
-             (g2_gr.s2 - g2_gr.v * g2_gr.v) / (g2_gr.n - 1.0) - ((g2_gr.s - g2_gr.v) / (g2_gr.n - 1.0)) * ((g2_gr.s - g2_gr.v) / (g2_gr.n - 1.0)),
+  g2_star ? _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.m, 0.0, _gs_var0(g2_gr.ss / g2_gr.n, g2_gr), g2_gr.s, g2_star)
+    : _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.m - g2_gr.z / (g2_gr.n - 1.0), 0.0 - g2_gr.z / (g2_gr.n - 1.0),
+             _gs_var0(greatest(0.0, g2_gr.ss - g2_gr.n / (g2_gr.n - 1.0) * g2_gr.z * g2_gr.z) / (g2_gr.n - 1.0), g2_gr),
              g2_gr.s - g2_gr.v, g2_star)
 )
-fn _gs_g3(g3_gr, g3_lag, g3_wi, g3_s1i, g3_n, xb, s2, g3_xs, g3_star): (
-  _gs_g4(g3_gr, g3_lag, g3_wi * xb, s2 * (g3_star ? (g3_n * g3_s1i - g3_wi * g3_wi) / (g3_n - 1.0) : ((g3_n - 1.0) * g3_s1i - g3_wi * g3_wi) / (g3_n - 2.0)), g3_xs)
+fn _gs_var0(var0_s2, var0_gr): ( var0_s2 <= 1e-20 * var0_gr.v2 / var0_gr.n ? 0.0 : var0_s2 )
+fn _gs_g3(g3_gr, g3_lag, g3_wi, g3_s1i, g3_n, xb, xbd, s2, g3_xs, g3_star): (
+  _gs_g4(g3_gr, g3_lag, g3_wi * xb, g3_gr.lagz - g3_wi * xbd, s2 * (g3_star ? (g3_n * g3_s1i - g3_wi * g3_wi) / (g3_n - 1.0) : ((g3_n - 1.0) * g3_s1i - g3_wi * g3_wi) / (g3_n - 2.0)), g3_xs)
 )
-fn _gs_g4(g4_gr, g4_lag, eg, vg, g4_xs): (
+fn _gs_g4(g4_gr, g4_lag, eg, gdev, vg, g4_xs): (
   {id:g4_gr.id, v:g4_gr.v, g:g4_lag / g4_xs, e_g:eg / g4_xs, var_g:vg / (g4_xs * g4_xs),
-   z:vg > 0.0 ? (g4_lag - eg) / sqrt(vg) : null, p:vg > 0.0 ? geo_norm_p2((g4_lag - eg) / sqrt(vg)) : null}
+   z:_gs_pos(vg) ? gdev / sqrt(vg) : null, p:_gs_pos(vg) ? geo_norm_p2(gdev / sqrt(vg)) : null}
 )
 
 -- ---------------------------------------------------------------- empirical Bayes rates

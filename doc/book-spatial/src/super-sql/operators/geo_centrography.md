@@ -46,8 +46,8 @@ the spread is the spread on the map.
 
 The denominators `Σw - 2` (n - 2 without weights) and the √2 of the ellipse are aspace's and CrimeStat's choices;
 ArcGIS divides by n and has no √2: multiply by `sqrt((n - 2) / n)` and divide sigma by √2 to compare.  Fewer than 3
-points, or weights summing to 2 or less, give an error for the group; a negative or null weight, a null coordinate,
-an error for the row.  When `Σx'y'` is 0 and `Σx'² < Σy'²`, tan θ is 0 / 0: aspace fails, here θ is 90.
+points, or weights summing to 2 or less, give an error for the group; a missing, null, negative or non-numeric
+weight, a null, NaN or non-numeric coordinate (a longitude as text), an error for the row.  When `Σx'y'` is 0 and `Σx'² < Σy'²`, tan θ is 0 / 0: aspace fails, here θ is 90.
 
 ## Examples
 

@@ -77,7 +77,7 @@ $S $L -j -c "values {d} | geo_clark_evans $($S -f line -c "values f'{area}, {per
   | values {t:'ce', wid:'', key:'', f:{r, p, r_donnelly, p_donnelly, se:1.0 / z * (r - 1.0), se_donnelly:1.0 / z_donnelly * (r_donnelly - 1.0)}}" "$T/ce_in.jsonl"
 $S $L -j -c "values {t, wid:'', key, f:{sf:geo_norm_sf(key::float64), cdf:geo_norm_cdf(key::float64), p2:geo_norm_p2(key::float64)}}" "$T/pnorm.jsonl"
 $S $L -j -c "values {t, wid:'', key, s:split(key, ' ')}
-  | values {t, wid, key, f:{u:_gn_u({s1:1 + s[0]::int64 % 2147483562, s2:1 + s[0]::int64 % 2147483398}, s[1]::int64)}}" "$T/lecuyer.jsonl"
+  | values {t, wid, key, f:{u:_gn_u(_gn_stream(s[0]::int64), s[1]::int64)}}" "$T/lecuyer.jsonl"
 q -j -c "values {t:'median', wid:'', key:'postgis example',
   f:{x:st_geometricmedian({type:'MultiPoint',coordinates:[[10,10],[10,40],[40,10],[190,190]]}, null, 1000, false).coordinates[0],
      y:st_geometricmedian({type:'MultiPoint',coordinates:[[10,10],[10,40],[40,10],[190,190]]}, null, 1000, false).coordinates[1]}}"
@@ -92,7 +92,9 @@ q -j -c "from pts | sort tid | values {p:_gp_fwd(32198, lon, lat), w:w * 1.0}
   | values {t:'median', wid:'', key:'pts', f:{x:a.coordinates[0], y:a.coordinates[1]}},
             {t:'median', wid:'', key:'pts weighted', f:{x:b.coordinates[0], y:b.coordinates[1]}}"
 } > "$T/ours.jsonl"
-$S -j -c "unnest e:=flatten(f) with t, wid, key | values {t, wid, key, field:e.path[0], a:e.value != e.value ? null : e.value}" "$T/ours.jsonl" > "$T/ours-flat.jsonl"
+# NaN (R writes null for it) found by _gs_nan: `x != x` alone misses NaN on the Rust engine
+$S $L -j -c "unnest e:=flatten(f) with t, wid, key
+  | values {t, wid, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours.jsonl" > "$T/ours-flat.jsonl"
 $S -j -c "where t not in ['nb', 'ce_in', 'kde_in', 'kde_check', 'xy', 'ce_in']
   | values {t, wid:has(this, 'wid') ? this.wid : '',
             key:has(this, 'key') ? this.key : t == 'centre' ? f'{this.weighted}' : t == 'sde_pos' ? f'{this.weighted} {this.k}' : has(this, 'id') ? f'{this.id}' : t == 'kde' ? f'{this.cid}' : '',
@@ -112,6 +114,9 @@ $S -f line -c "
   | values f'{bad == 0 ? \"ok     \" : \"FAILED \"} {t}: {n} numbers, {bad} different, largest relative gap {rel}'" > "$T/cmp.txt"
 cat "$T/cmp.txt"
 grep -q FAILED "$T/cmp.txt" && failed=1
+# R's own check: density.ppp at the points equals the sum of evaluate2Dkernel, the kernel compared above
+kc=$($S -f line -c "where t == 'kde_check' | values max_rel <= 1e-12 ? f'ok      kde_check: density.ppp = the quartic kernel summed, gap {max_rel}' : f'FAILED  kde_check: gap {max_rel}'" $V/expected-r.jsonl)
+echo "$kc"; case $kc in FAILED*) failed=1;; esac
 # every R number has its counterpart
 nr=$($S -f line -c "count()" "$T/r-flat.jsonl"); nm=$($S -f line -c "from '$T/r-flat.jsonl' | join (from '$T/ours-flat.jsonl') as {R, O} on R.t = O.t and R.wid = O.wid and R.key = O.key and R.field = O.field | count()")
 if [ "$nr" = "$nm" ]; then echo "ok      all $nr numbers of R compared"; else echo "FAILED  $nr numbers of R, $nm compared"; failed=1; fi

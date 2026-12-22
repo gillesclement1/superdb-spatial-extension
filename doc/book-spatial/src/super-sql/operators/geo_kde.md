@@ -45,7 +45,8 @@ any points: the centres of [hexagons](geo_hex.md) or of [squares](../functions/s
 points themselves, addresses.
 
 **`geo_kde_sum <h>`** is the sum itself, on rows `{cid, d, w}` given by the caller: a weighted density (each point
-counted `w` times), or distances from another source.
+counted `w` times), or distances from another source.  A distance that is null, negative or not a number, or a
+weight that is not a number, gives an error row, left out; `<h>` must be a number above 0.
 
 The kernel is spatstat's `"quartic"` kernel: spatstat's `sigma` is the standard deviation of the kernel, and the
 support of the quartic kernel of standard deviation σ is `h = 2 √2 σ` (`density.ppp(X, sigma = h / (2 * sqrt(2)),

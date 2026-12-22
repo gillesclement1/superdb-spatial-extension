@@ -34,7 +34,7 @@ weights are not recomputed: standardise after choosing the units, see [geo_weigh
 
 The formulas and conventions are spdep's, spatstat's and aspace's, option for option (R's defaults, unless a page
 says otherwise), and `validation/geostat/validate.sh` compares every number with R's on test data: neighbours
-identical, statistics within a relative 1e-13 or better.  p-values are analytic (the normal approximation), two-sided;
+identical, statistics within a relative 1e-12 or better.  p-values are analytic (the normal approximation), two-sided;
 permutation tests will come with a random number generator.  The page of each operator names the R call it
 reproduces.
 

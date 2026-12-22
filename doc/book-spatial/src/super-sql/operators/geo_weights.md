@@ -51,12 +51,14 @@ the same lines (municipalities, census areas) have shared vertices.  Weights 1.
 **`geo_weights_knn <wid>, <layer>, <k>`**: the `<k>` nearest other points of the layer (1 ≤ k ≤ 100), from
 [geo_knn_others](geo_knn.md), weights 1.  The relation is not symmetric.  spdep measures great-circle distances
 (`longlat = TRUE`), the extension geodesic ones on the ellipsoid: two neighbours at nearly the same distance (a few
-millimetres apart) can swap ranks, and the k-th one then differs.
+millimetres apart) can swap ranks, and the k-th one then differs.  On a regular grid, several neighbours are at
+exactly the same distance: which of them is the k-th is a tie that spdep and the extension break differently.
 
 **`geo_weights_dist <wid>, <layer>, <d1>, <d2>, <alpha>`**: the other points of the layer at a geodesic distance
 between `<d1>` and `<d2>` metres, bounds included (`dnearneigh(…, d1, d2)` in kilometres, `bounds = c("GE",
-"LE")`).  `<alpha>` 0 gives weights 1; above 0, the inverse distance `d^-alpha` (two points at the same place
-then give an error row: an infinite weight).  The number of pairs grows as the square of the distance in dense
+"LE")`).  `<alpha>` 0 gives weights 1; above 0, the inverse distance `d^-alpha` with `d` in metres (two points at
+the same place then give an error row: an infinite weight).  spdep's `nb2listwdist(…, type = "idw", longlat =
+TRUE)` measures in kilometres: its weights are 1000^alpha times these, and the same once standardised by row.  The number of pairs grows as the square of the distance in dense
 areas: 2.2 million pairs for the 3,617 schools of Québec at 50 km (5 s, 0.8 GB).
 
 **`geo_weights_self <wid>`**: rows `{id}` give each id as its own neighbour (`include.self`), weight 1, to load
@@ -65,7 +67,8 @@ with a matrix before [geo_gi_star](geo_gi.md) with standardised weights.
 **`geo_weights_row`**: each weight divided by the sum of the weights of its row (style `"W"`); a row that sums to
 0 keeps weights 0.  Rename the result (`values {...this, wid:'…'}`) before loading it.  The statistics use the
 weights as stored: when a statistic runs on part of the units, the pairs to the others are left out and the rows no
-longer sum to 1 (R would standardise the subset again): build and standardise the matrix on the units analysed.
+longer sum to 1 (R would standardise the subset again): build and standardise the matrix on the units analysed,
+after leaving out the units without a value.
 
 **`geo_spatial_lag <wid>`**: for each row `{id, v}`, `lag` the sum of `w × v` over its neighbours among the
 rows, `nn` their number (0 and 0 for an island, as `lag.listw(…, zero.policy = TRUE)`).  With row-standardised
