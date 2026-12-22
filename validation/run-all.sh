@@ -14,6 +14,9 @@ echo ok
 step "parameters in subqueries"
 python3 -I validation/params/check.py lib > "$X/params.log" 2>&1 || { echo; cat "$X/params.log"; exit 1; }
 echo ok
+step "diagrams up to date"
+python3 -I doc/book-spatial/diagrams/make.py "$X/img" && for f in "$X"/img/*.svg; do cmp -s "$f" "doc/book-spatial/src/images/$(basename "$f")" || { echo; echo "$(basename "$f") differs: run python3 -I doc/book-spatial/diagrams/make.py"; exit 1; }; done
+echo ok
 step "copies in the book"
 for f in lib/*.spq lib/DEPENDS scripts/*.sh; do
   cmp -s "$f" "doc/book-spatial/src/$f" || { echo "doc/book-spatial/src/$f differs from $f"; exit 1; }

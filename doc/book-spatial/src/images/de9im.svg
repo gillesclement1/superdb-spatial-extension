@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" role="img" aria-label="The DE-9IM matrix of two overlapping squares">
+<title>The DE-9IM matrix of two overlapping squares</title>
+<style>
+.bg{fill:#f6f8fa;stroke:#d0d7de}
+text{fill:#1f2328;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.t{font-size:15px;font-weight:600} .s{font-size:11.5px;fill:#57606a} .m{font-family:ui-monospace,Menlo,Consolas,monospace}
+.poly{fill:#2f81f7;fill-opacity:.16;stroke:#0969da;stroke-width:2}
+.polyb{fill:#bf8700;fill-opacity:.16;stroke:#9a6700;stroke-width:2}
+.hole{fill:#f6f8fa;stroke:#0969da;stroke-width:2}
+.edge{stroke:#0969da;stroke-width:2.5} .hi{stroke:#cf222e;stroke-width:3.5}
+.box{fill:none;stroke:#8250df;stroke-width:2;stroke-dasharray:6 4}
+.grid{fill:none;stroke:#afb8c1;stroke-width:1}
+.cell{fill:#8250df;fill-opacity:.14;stroke:#8250df;stroke-width:1}
+.band{fill:#1a7f37;fill-opacity:.10;stroke:#1a7f37;stroke-width:1}
+.bandhi{fill:#1a7f37;fill-opacity:.28;stroke:#1a7f37;stroke-width:1.5}
+.ray{stroke:#cf222e;stroke-width:2;stroke-dasharray:5 4;fill:none}
+.pt{fill:#cf222e} .v{fill:#0969da} .x{fill:#cf222e;stroke:#cf222e}
+.cellm{fill:#ffffff;stroke:#8c959f} .cellt{fill:#ddf4ff;stroke:#0969da}
+@media (prefers-color-scheme: dark){
+.bg{fill:#161b22;stroke:#30363d} text{fill:#e6edf3} .s{fill:#9198a1}
+.poly{fill:#4493f8;stroke:#4493f8} .polyb{fill:#d29922;stroke:#d29922} .hole{fill:#161b22;stroke:#4493f8}
+.edge{stroke:#4493f8} .hi{stroke:#ff7b72} .box{stroke:#ab7df8} .grid{stroke:#484f58}
+.cell{fill:#ab7df8;stroke:#ab7df8} .band{fill:#3fb950;stroke:#3fb950} .bandhi{fill:#3fb950;stroke:#3fb950}
+.ray{stroke:#ff7b72} .pt{fill:#ff7b72} .v{fill:#4493f8} .x{fill:#ff7b72;stroke:#ff7b72}
+.cellm{fill:#0d1117;stroke:#484f58} .cellt{fill:#0c2d6b;stroke:#4493f8}
+}
+</style>
+<rect class="bg" x="0.5" y="0.5" width="759" height="329" rx="8"/>
+<text x="20" y="30" class="t" text-anchor="start">DE-9IM: how the interior, boundary and exterior of a and b meet</text>
+<path class="poly" d="M60 80 L200 80 L200 220 L60 220 Z"/>
+<path class="polyb" d="M130 150 L270 150 L270 290 L130 290 Z"/>
+<text x="70" y="100" text-anchor="start">a</text>
+<text x="255" y="280" text-anchor="start">b</text>
+<text x="60" y="315" class="s" text-anchor="start">two squares that overlap</text>
+<text x="411" y="78" class="s" text-anchor="middle">Interior b</text>
+<text x="473" y="78" class="s" text-anchor="middle">Boundary b</text>
+<text x="535" y="78" class="s" text-anchor="middle">Exterior b</text>
+<text x="370" y="125" class="s" text-anchor="end">Interior a</text>
+<rect class="cellt" x="380" y="90" width="62" height="62"/>
+<text x="411" y="127" class="t m" text-anchor="middle">2</text>
+<rect class="cellt" x="442" y="90" width="62" height="62"/>
+<text x="473" y="127" class="t m" text-anchor="middle">1</text>
+<rect class="cellt" x="504" y="90" width="62" height="62"/>
+<text x="535" y="127" class="t m" text-anchor="middle">2</text>
+<text x="370" y="187" class="s" text-anchor="end">Boundary a</text>
+<rect class="cellt" x="380" y="152" width="62" height="62"/>
+<text x="411" y="189" class="t m" text-anchor="middle">1</text>
+<rect class="cellt" x="442" y="152" width="62" height="62"/>
+<text x="473" y="189" class="t m" text-anchor="middle">0</text>
+<rect class="cellt" x="504" y="152" width="62" height="62"/>
+<text x="535" y="189" class="t m" text-anchor="middle">1</text>
+<text x="370" y="249" class="s" text-anchor="end">Exterior a</text>
+<rect class="cellt" x="380" y="214" width="62" height="62"/>
+<text x="411" y="251" class="t m" text-anchor="middle">2</text>
+<rect class="cellt" x="442" y="214" width="62" height="62"/>
+<text x="473" y="251" class="t m" text-anchor="middle">1</text>
+<rect class="cellt" x="504" y="214" width="62" height="62"/>
+<text x="535" y="251" class="t m" text-anchor="middle">2</text>
+<text x="380" y="300" class="m" text-anchor="start">read row by row: "212101212"</text>
+<text x="380" y="318" class="s" text-anchor="start">2 an area, 1 a line, 0 a point, F nothing in common</text>
+</svg>

@@ -52,6 +52,8 @@ The input must be:
 | `geo_prepare_lines` | `geo_aedges` (with the geodesic length `s12` of each edge), `geo_acells` | [geo_length_in](geo_intersection_area.md#geo_length_in) |
 | `geo_prepare_valid` | `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands`, `geo_vpairs` | [geo_validate](geo_validate.md) |
 
+![One polygon with a hole, drawn three times: its edges and the first vertex of each ring; its bounding box over the grid that a point joins on; its horizontal bands, with the band of a point and the three crossings to the east that make it inside](../../images/geo-prepare-tables.svg)
+
 The tables:
 - `geo_rings {layer, fid, rid, x, y}`: the first vertex of each ring;
 - `geo_edges {layer, fid, eid, rid, x1, y1, x2, y2}`: every edge;

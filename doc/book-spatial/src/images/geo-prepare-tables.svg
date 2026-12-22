@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" width="860" height="400" role="img" aria-label="The tables of geo_prepare: edges and rings, boxes and the grid, bands">
+<title>The tables of geo_prepare: edges and rings, boxes and the grid, bands</title>
+<style>
+.bg{fill:#f6f8fa;stroke:#d0d7de}
+text{fill:#1f2328;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.t{font-size:15px;font-weight:600} .s{font-size:11.5px;fill:#57606a} .m{font-family:ui-monospace,Menlo,Consolas,monospace}
+.poly{fill:#2f81f7;fill-opacity:.16;stroke:#0969da;stroke-width:2}
+.polyb{fill:#bf8700;fill-opacity:.16;stroke:#9a6700;stroke-width:2}
+.hole{fill:#f6f8fa;stroke:#0969da;stroke-width:2}
+.edge{stroke:#0969da;stroke-width:2.5} .hi{stroke:#cf222e;stroke-width:3.5}
+.box{fill:none;stroke:#8250df;stroke-width:2;stroke-dasharray:6 4}
+.grid{fill:none;stroke:#afb8c1;stroke-width:1}
+.cell{fill:#8250df;fill-opacity:.14;stroke:#8250df;stroke-width:1}
+.band{fill:#1a7f37;fill-opacity:.10;stroke:#1a7f37;stroke-width:1}
+.bandhi{fill:#1a7f37;fill-opacity:.28;stroke:#1a7f37;stroke-width:1.5}
+.ray{stroke:#cf222e;stroke-width:2;stroke-dasharray:5 4;fill:none}
+.pt{fill:#cf222e} .v{fill:#0969da} .x{fill:#cf222e;stroke:#cf222e}
+.cellm{fill:#ffffff;stroke:#8c959f} .cellt{fill:#ddf4ff;stroke:#0969da}
+@media (prefers-color-scheme: dark){
+.bg{fill:#161b22;stroke:#30363d} text{fill:#e6edf3} .s{fill:#9198a1}
+.poly{fill:#4493f8;stroke:#4493f8} .polyb{fill:#d29922;stroke:#d29922} .hole{fill:#161b22;stroke:#4493f8}
+.edge{stroke:#4493f8} .hi{stroke:#ff7b72} .box{stroke:#ab7df8} .grid{stroke:#484f58}
+.cell{fill:#ab7df8;stroke:#ab7df8} .band{fill:#3fb950;stroke:#3fb950} .bandhi{fill:#3fb950;stroke:#3fb950}
+.ray{stroke:#ff7b72} .pt{fill:#ff7b72} .v{fill:#4493f8} .x{fill:#ff7b72;stroke:#ff7b72}
+.cellm{fill:#0d1117;stroke:#484f58} .cellt{fill:#0c2d6b;stroke:#4493f8}
+}
+</style>
+<rect class="bg" x="0.5" y="0.5" width="859" height="399" rx="8"/>
+<text x="20" y="30" class="t" text-anchor="start">geo_prepare: one polygon becomes rows of ordinary tables</text>
+<path class="poly" d="M50 130 L170 110 L210 190 L140 260 L60 230 Z"/>
+<path class="hole" d="M110 170 L150 165 L145 205 L112 208 Z"/>
+<line class="edge" x1="50" y1="130" x2="170" y2="110"/>
+<line class="edge" x1="170" y1="110" x2="210" y2="190"/>
+<line class="edge" x1="210" y1="190" x2="140" y2="260"/>
+<line class="edge" x1="140" y1="260" x2="60" y2="230"/>
+<line class="edge" x1="60" y1="230" x2="50" y2="130"/>
+<circle class="v" cx="50" cy="130" r="5"/>
+<line class="edge" x1="110" y1="170" x2="150" y2="165"/>
+<line class="edge" x1="150" y1="165" x2="145" y2="205"/>
+<line class="edge" x1="145" y1="205" x2="112" y2="208"/>
+<line class="edge" x1="112" y1="208" x2="110" y2="170"/>
+<circle class="v" cx="110" cy="170" r="5"/>
+<text x="20" y="60" class="m" text-anchor="start">geo_rings, geo_edges</text>
+<text x="20" y="305" class="s" text-anchor="start">one row per edge (x1, y1, x2, y2),</text>
+<text x="20" y="321" class="s" text-anchor="start">one row per ring (its first vertex: the dot);</text>
+<text x="20" y="337" class="s" text-anchor="start">coordinates as int64 in units of 1e-7 degree</text>
+<rect class="grid" x="300" y="80" width="50" height="50"/>
+<rect class="grid" x="300" y="130" width="50" height="50"/>
+<rect class="grid" x="300" y="180" width="50" height="50"/>
+<rect class="grid" x="300" y="230" width="50" height="50"/>
+<rect class="grid" x="350" y="80" width="50" height="50"/>
+<rect class="grid" x="350" y="130" width="50" height="50"/>
+<rect class="grid" x="350" y="180" width="50" height="50"/>
+<rect class="grid" x="350" y="230" width="50" height="50"/>
+<rect class="grid" x="400" y="80" width="50" height="50"/>
+<rect class="grid" x="400" y="130" width="50" height="50"/>
+<rect class="grid" x="400" y="180" width="50" height="50"/>
+<rect class="grid" x="400" y="230" width="50" height="50"/>
+<rect class="grid" x="450" y="80" width="50" height="50"/>
+<rect class="grid" x="450" y="130" width="50" height="50"/>
+<rect class="grid" x="450" y="180" width="50" height="50"/>
+<rect class="grid" x="450" y="230" width="50" height="50"/>
+<path class="poly" d="M330 130 L450 110 L490 190 L420 260 L340 230 Z"/>
+<path class="hole" d="M390 170 L430 165 L425 205 L392 208 Z"/>
+<rect class="box" x="330" y="110" width="160" height="150"/>
+<rect class="cell" x="450" y="130" width="50" height="50"/>
+<circle class="pt" cx="460" cy="170" r="5"/>
+<text x="468" y="164" text-anchor="start">P</text>
+<text x="300" y="60" class="m" text-anchor="start">geo_boxes</text>
+<text x="300" y="305" class="s" text-anchor="start">the box of each polygon (dashed); a point and</text>
+<text x="300" y="321" class="s" text-anchor="start">a box meet through a grid cell key (a join</text>
+<text x="300" y="337" class="s" text-anchor="start">on equal keys), then the box test, exact</text>
+<rect class="band" x="580" y="95" width="250" height="30"/>
+<rect class="band" x="580" y="125" width="250" height="30"/>
+<rect class="bandhi" x="580" y="155" width="250" height="30"/>
+<rect class="band" x="580" y="185" width="250" height="30"/>
+<rect class="band" x="580" y="215" width="250" height="30"/>
+<rect class="band" x="580" y="245" width="250" height="30"/>
+<path class="poly" d="M610 130 L730 110 L770 190 L700 260 L620 230 Z"/>
+<path class="hole" d="M670 170 L710 165 L705 205 L672 208 Z"/>
+<line class="ray" x1="650" y1="180" x2="830" y2="180"/>
+<circle class="pt" cx="650" cy="180" r="5"/>
+<text x="646" y="172" text-anchor="end">P</text>
+<circle class="x" cx="765" cy="180" r="4"/>
+<circle class="x" cx="708.125" cy="180" r="4"/>
+<circle class="x" cx="670.526" cy="180" r="4"/>
+<text x="580" y="60" class="m" text-anchor="start">geo_bands</text>
+<text x="580" y="305" class="s" text-anchor="start">the edges of each polygon, by horizontal band;</text>
+<text x="580" y="321" class="s" text-anchor="start">the band of P (darker) holds the edges at its</text>
+<text x="580" y="337" class="s" text-anchor="start">latitude: 3 crossings to the east, odd: inside</text>
+<text x="20" y="378" class="s" text-anchor="start">geo_locate joins points to geo_boxes, then to geo_bands: it never reads a geometry. geo_cells (edges by square cell) serves the joins between edges of two layers.</text>
+</svg>

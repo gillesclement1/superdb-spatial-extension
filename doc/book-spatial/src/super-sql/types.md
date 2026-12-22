@@ -78,6 +78,8 @@ nine characters (`F`, `0`, `1`, `2`), in the order of PostGIS's
 `geo9_*` predicates take such a string
 (see [geo_de9im_staged](operators/geo_de9im.md)).
 
+![Two overlapping squares a and b, and their DE-9IM matrix 212101212: rows for the interior, boundary and exterior of a, columns for those of b](../images/de9im.svg)
+
 ## Errors
 
 A function that cannot handle its input returns an
