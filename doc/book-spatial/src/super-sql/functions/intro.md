@@ -52,6 +52,8 @@ Scalar helpers of the library, used on their own or with the [operators](../oper
 | [Polygon Helpers](geo_geometry.md) | `geo_to_multipolygon`, `geo_bbox` | `geo.spq` |
 | [DE-9IM Predicates](geo9_predicates.md) | `geo9_intersects`, `geo9_disjoint`, `geo9_touches`, `geo9_overlaps`, `geo9_equals`, `geo9_within`, `geo9_contains`, `geo9_covers`, `geo9_coveredby`, `geo9_containsproperly` | `geo-de9im.spq` |
 | [geo_from_geoarrow](geo_from_geoarrow.md) | `geo_from_geoarrow` | `geoarrow.spq` |
+| [The Normal Distribution](geo_norm.md) | `geo_norm_cdf`, `geo_norm_sf`, `geo_norm_p2` | `geo-stats.spq` |
+| [Median, Square Grid, Random Points](st_points.md) | `st_geometricmedian`, `geo_geometric_median`, `st_generatepoints` | `geo-points.spq` |
 
 ## Aggregate Functions
 

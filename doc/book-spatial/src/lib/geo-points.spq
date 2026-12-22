@@ -1,0 +1,427 @@
+-- Statistics of point patterns (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq and st-extra.spq): centre,
+-- dispersion, kernel density, nearest-neighbour index; and three functions of PostGIS that the extension lacked:
+-- the geometric median, a square grid, random points in a polygon.
+--
+-- Centre and dispersion, on rows {g, lon, lat, w}: g a group (one result per group: give the same value to all the
+-- rows for one result), w a weight (1.0 for none).  The computation is planar, in the projected CRS of EPSG code
+-- SRID (st_transform's codes: 32198 Québec Lambert, UTM, MTM; 4326 for degrees as they are); the centre is given back
+-- in longitude/latitude too.  Same formulas as R's aspace (CrimeStat's conventions: n - 2, or the sum of the weights
+-- - 2, in the denominators; √2 on the axes of the ellipse).
+--   op geo_mean_center SRID           -> {g, n, w_sum, x, y, lon, lat}                           (aspace::calc_mnc)
+--   op geo_std_distance SRID          -> {g, n, x, y, lon, lat, sdd, area}                       (aspace::calc_sdd)
+--   op geo_std_ellipse SRID           -> {g, n, x, y, lon, lat, sigma_x, sigma_y, theta, major, area,
+--                                         eccentricity, geometry}                                 (aspace::calc_sde)
+-- Kernel density, quartic kernel of support h metres (geodesic distances), with no edge correction:
+--   K(d) = 3 / (π h²) (1 - d² / h²)² for d < h, 0 beyond; the same kernel as spatstat's density.ppp(kernel =
+--   "quartic", sigma = h / (2 √2)): spatstat's sigma is the standard deviation of the kernel.
+--   op geo_kde_bandwidth SRID, METHOD rows {g, lon, lat} -> {g, n, sigma, h}: sigma by Scott's rule
+--                                     (METHOD "scott": spatstat::bw.scott.iso) or Silverman's (METHOD "silverman":
+--                                     stats::bw.nrd0 on each axis), the geometric mean of the two axes; h = 2 √2 sigma
+--   op geo_kde L, H                   centres {cid, lon, lat} -> {cid, lon, lat, n, density}: the points of layer L
+--                                     (geo_prepare_knn) within H metres, density in points per km²
+--   op geo_kde_sum H                  rows {cid, d, w} (a centre, the distance in metres to a point, its weight)
+--                                     -> {cid, n, density}: the sum of w K(d), per km²
+-- Nearest neighbours:
+--   op geo_clark_evans A, P           rows {d} (the distance in metres from each point to its nearest neighbour, as
+--                                     geo_knn_others L, 1 gives) -> {n, d_obs, d_exp, r, z, p, r_donnelly,
+--                                     z_donnelly, p_donnelly}: Clark and Evans' index for a region of area A m² and
+--                                     perimeter P m (P null: no Donnelly correction) (spatstat::clarkevans.test)
+-- PostGIS (planar, on the coordinates as they are, as PostGIS on a geometry in EPSG:4326):
+--   st_geometricmedian(g, tol, max_iter, fail)        ST_GeometricMedian (Weiszfeld, Vardi and Zhang's step)
+--   geo_geometric_median(g, ws, tol, max_iter, fail)  the same with a weight for each point (PostGIS: the M values)
+--   op geo_square_grid SIZE           rows {geometry} -> {...row, i, j, cell}: ST_SquareGrid(size, geometry)
+--   st_generatepoints(g, npoints, seed)               ST_GeneratePoints with a seed: a MultiPoint of npoints
+--                                     points in a Polygon or MultiPolygon, from a documented deterministic generator
+--                                     (not PostGIS's numbers)
+
+-- ---------------------------------------------------------------- projection
+
+fn _gp_fwd(fwsrid, fwlon, fwlat): ( _st_from_ll([fwlon * 1.0, fwlat * 1.0], _st_crs(fwsrid)) )
+fn _gp_inv(ivsrid, ivx, ivy): ( _st_to_ll([ivx, ivy], _st_crs(ivsrid)) )
+
+-- rows {g, lon, lat, w} -> {g, x, y, w}, or an error for a null coordinate, a negative or null weight, an unknown
+-- SRID
+op _gp_xy SRID, NAME: (
+  values lon is null or lat is null ? error({message:f"{NAME}: null coordinate", on:this})
+    : is_error(_st_crs(SRID)) ? _st_crs(SRID)
+    : w is null or w < 0.0 ? error({message:f"{NAME}: the weight must be >= 0", on:this})
+    : {g, xy:_gp_fwd(SRID, lon, lat), w:w * 1.0}
+  | values is_error(this) ? this : {g, x:xy[0], y:xy[1], w}
+)
+
+-- ---------------------------------------------------------------- centre and dispersion
+
+op geo_mean_center SRID: (
+  _gp_xy SRID, "geo_mean_center"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | aggregate n:=count(), ws:=sum(w), sx:=sum(w * x), sy:=sum(w * y) by g
+      | values ws <= 0.0 ? error({message:"geo_mean_center: the weights sum to 0", on:g})
+          : {g, n, w_sum:ws, x:sx / ws, y:sy / ws, ll:_gp_inv(SRID, sx / ws, sy / ws)}
+      | values is_error(this) ? this : {g, n, w_sum, x, y, lon:ll[0], lat:ll[1]} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort g
+)
+
+-- rows {g, x, y, w} -> the same with the weighted centre of the group: cx, cy, n, ws
+op _gp_centre: (
+  fork
+    ( pass )
+    ( aggregate n:=count(), ws:=sum(w), sx:=sum(w * x), sy:=sum(w * y) by g )
+  | join as {R, C} on R.g = C.g
+  | values {...R, n:C.n, ws:C.ws, cx:C.sx / C.ws, cy:C.sy / C.ws}
+)
+
+op geo_std_distance SRID: (
+  _gp_xy SRID, "geo_std_distance"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _gp_centre
+      | aggregate s:=sum(w * ((x - cx) * (x - cx) + (y - cy) * (y - cy))), n:=any(n), ws:=any(ws), cx:=any(cx),
+                  cy:=any(cy) by g
+      | values n < 3 ? error({message:"geo_std_distance: fewer than 3 points", on:g})
+          : ws <= 2.0 ? error({message:"geo_std_distance: the weights sum to 2 or less", on:g})
+          : {g, n, x:cx, y:cy, ll:_gp_inv(SRID, cx, cy), sdd:sqrt(s / (ws - 2.0))}
+      | values is_error(this) ? this : {g, n, x, y, lon:ll[0], lat:ll[1], sdd, area:pi() * sdd * sdd} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort g
+)
+
+-- aspace::calc_sde: with x', y' the deviations from the centre and the sums weighted,
+--   tan θ = (Σx'² - Σy'² + sqrt((Σx'² - Σy'²)² + 4 (Σx'y')²)) / (2 Σx'y'), θ in degrees (+ 180 when negative),
+--   σx = √2 sqrt((Σx'² cos²θ - 2 Σx'y' sin θ cos θ + Σy'² sin²θ) / (Σw - 2)),
+--   σy = √2 sqrt((Σx'² sin²θ + 2 Σx'y' sin θ cos θ + Σy'² cos²θ) / (Σw - 2)).
+-- The outline is aspace's: 360 positions, φ = 2π k / 359, r = σx σy / sqrt(B² + (A² - B²) sin²φ) with A and B the
+-- larger and smaller σ, turned by 90 - θ degrees, the last position made equal to the first.
+op geo_std_ellipse SRID: (
+  _gp_xy SRID, "geo_std_ellipse"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _gp_centre
+      | aggregate sxx:=sum(w * (x - cx) * (x - cx)), syy:=sum(w * (y - cy) * (y - cy)),
+                  sxy:=sum(w * (x - cx) * (y - cy)), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g
+      | values n < 3 ? error({message:"geo_std_ellipse: fewer than 3 points", on:g})
+          : ws <= 2.0 ? error({message:"geo_std_ellipse: the weights sum to 2 or less", on:g})
+          : _gp_sde(SRID, {g, n, ws, cx, cy, sxx, syy, sxy}) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort g
+)
+fn _gp_sde(sdsrid, sdr): (
+  _gp_sde2(sdsrid, sdr, (sdr.sxx - sdr.syy + sqrt((sdr.sxx - sdr.syy) * (sdr.sxx - sdr.syy) + 4.0 * sdr.sxy * sdr.sxy))
+                         / (2.0 * sdr.sxy))
+)
+-- (tan θ infinite when Σx'y' is 0: θ = 90, as R's atan(Inf))
+fn _gp_sde2(sd2srid, sd2r, sdtan): (
+  _gp_sde3(sd2srid, sd2r, sdtan != sdtan ? 90.0 : sdtan < 0.0 ? 180.0 + atan(sdtan) * 180.0 / pi() : atan(sdtan) * 180.0 / pi())
+)
+fn _gp_sde3(sd3srid, sd3r, sdth): ( _gp_sde4(sd3srid, sd3r, sdth, sin(sdth * pi() / 180.0), cos(sdth * pi() / 180.0)) )
+fn _gp_sde4(sd4srid, sd4r, sd4th, sds, sdc): (
+  _gp_sde5(sd4srid, sd4r, sd4th,
+    sqrt(2.0) * sqrt((sd4r.sxx * sdc * sdc - 2.0 * sd4r.sxy * sds * sdc + sd4r.syy * sds * sds) / (sd4r.ws - 2.0)),
+    sqrt(2.0) * sqrt((sd4r.sxx * sds * sds + 2.0 * sd4r.sxy * sds * sdc + sd4r.syy * sdc * sdc) / (sd4r.ws - 2.0)))
+)
+fn _gp_sde5(sd5srid, sd5r, sd5th, sgx, sgy): (
+  {g:sd5r.g, n:sd5r.n, x:sd5r.cx, y:sd5r.cy, lon:_gp_inv(sd5srid, sd5r.cx, sd5r.cy)[0],
+   lat:_gp_inv(sd5srid, sd5r.cx, sd5r.cy)[1], sigma_x:sgx, sigma_y:sgy, theta:sd5th,
+   major:sgx > sgy ? "x" : "y", area:pi() * sgx * sgy,
+   eccentricity:sqrt(1.0 - least(sgx, sgy) * least(sgx, sgy) / (greatest(sgx, sgy) * greatest(sgx, sgy))),
+   geometry:_gp_sde_ring(sd5srid, {cx:sd5r.cx, cy:sd5r.cy, sx:sgx, sy:sgy, a:greatest(sgx, sgy),
+                                    b:least(sgx, sgy), al:(90.0 - sd5th) * pi() / 180.0})}
+)
+fn _gp_sde_ring(srsrid, sre): (
+  _gp_close([unnest [{k:_st_range(360), e:sre, s:srsrid}] | unnest k:=k with e, s | values _gp_sde_pos(s, e, k)])
+)
+fn _gp_sde_pos(spsrid, spe, spk): ( _gp_sde_pos2(spsrid, spe, 2.0 * pi() * spk / 359.0) )
+fn _gp_sde_pos2(sqsrid, sqe, sqphi): (
+  _gp_sde_pos3(sqsrid, sqe, sqphi, sqe.sx * sqe.sy / sqrt(sqe.b * sqe.b + (sqe.a - sqe.b) * (sqe.a + sqe.b) * sin(sqphi) * sin(sqphi)))
+)
+fn _gp_sde_pos3(srpsrid, srpe, srpphi, srpr): (
+  _gp_inv(srpsrid,
+    srpr * cos(srpphi) * cos(srpe.al) - srpr * sin(srpphi) * sin(srpe.al) + srpe.cx,
+    srpr * cos(srpphi) * sin(srpe.al) + srpr * sin(srpphi) * cos(srpe.al) + srpe.cy)
+)
+fn _gp_close(clpos): ( {type:"Polygon", coordinates:[[...clpos[0:len(clpos) - 1], clpos[0]]]} )
+
+-- ---------------------------------------------------------------- kernel density
+
+op geo_kde_bandwidth SRID, METHOD: (
+  values {g, lon, lat, w:1.0}
+  | _gp_xy SRID, "geo_kde_bandwidth"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | aggregate n:=count(), sx:=sum(x), sy:=sum(y), xs:=collect(x), ys:=collect(y) by g
+      | values n < 2 ? error({message:"geo_kde_bandwidth: fewer than 2 points", on:g})
+          : METHOD != "scott" and METHOD != "silverman"
+            ? error({message:"geo_kde_bandwidth: the method is \"scott\" or \"silverman\"", on:METHOD})
+          : _gp_bw(METHOD == "scott", {g, n, xs:[unnest xs | sort this], ys:[unnest ys | sort this], mx:sx / n, my:sy / n}) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort g
+)
+-- the standard deviation (n - 1) of sorted values vs around their mean vm
+fn _gp_sd(sdv, sdm): ( sqrt([unnest [{a:sdv, m:sdm}] | unnest x:=a with m | aggregate s:=sum((x - m) * (x - m)), c:=count() | values s / (c - 1)][0]) )
+-- R's quantile type 7 of sorted values
+fn _gp_q7(q7v, q7p): ( _gp_q7b(q7v, (len(q7v) - 1) * q7p) )
+fn _gp_q7b(q7bv, q7h): ( q7bv[floor(q7h)::int64] + (q7h - floor(q7h)) * (q7bv[least(floor(q7h)::int64 + 1, len(q7bv) - 1)] - q7bv[floor(q7h)::int64]) )
+-- stats::bw.nrd0: 0.9 min(sd, IQR / 1.34) n^-1/5 (when IQR is 0: sd; when both are 0, |x[1]| or 1)
+fn _gp_nrd0(n0v, n0sd): ( _gp_nrd0b(n0v, n0sd, (_gp_q7(n0v, 0.75) - _gp_q7(n0v, 0.25)) / 1.34) )
+fn _gp_nrd0b(n1v, n1sd, n1h): (
+  0.9 * (n1h > 0.0 ? least(n1sd, n1h) : n1sd > 0.0 ? n1sd : abs(n1v[0]) > 0.0 ? abs(n1v[0]) : 1.0)
+    * pow(len(n1v) * 1.0, -0.2)
+)
+fn _gp_bw(bwscott, bwr): ( _gp_bw2(bwscott, bwr, _gp_sd(bwr.xs, bwr.mx), _gp_sd(bwr.ys, bwr.my)) )
+fn _gp_bw2(bw2scott, bw2r, bsx, bsy): (
+  _gp_bw3(bw2r, bw2scott
+    -- bw.scott(isotropic = TRUE): exp(mean(log(pmax(sd, eps)))) n^(-1/6)
+    ? exp((log(greatest(bsx, 2.220446049250313e-16)) + log(greatest(bsy, 2.220446049250313e-16))) / 2.0) * pow(bw2r.n * 1.0, -1.0 / 6.0)
+    : sqrt(_gp_nrd0(bw2r.xs, bsx) * _gp_nrd0(bw2r.ys, bsy)))
+)
+fn _gp_bw3(bw3r, bws): ( {g:bw3r.g, n:bw3r.n, sigma:bws, h:2.0 * sqrt(2.0) * bws} )
+
+-- the quartic kernel of support kh at the distance kd, per m²
+fn _gp_quartic(kd, kh): ( kd < kh ? 3.0 / (pi() * kh * kh) * (1.0 - kd * kd / (kh * kh)) * (1.0 - kd * kd / (kh * kh)) : 0.0 )
+op geo_kde_sum H: (
+  values H <= 0.0 ? error({message:"geo_kde_sum: H must be > 0", on:H})
+    : d is null or w is null ? error({message:"geo_kde_sum: null distance or weight", on:this})
+    : {cid, k:w * _gp_quartic(d * 1.0, H * 1.0), inside:d < H}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | aggregate n:=count() filter (inside), s:=sum(k) by cid
+      | values {cid, n, density:s * 1000000.0} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort cid
+)
+
+op geo_kde L, H: (
+  values H <= 0.0 ? error({message:"geo_kde: H must be > 0", on:H}) : {cid, lon, lat}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        ( pass )
+        ( values {pid:cid, lon, lat, lr:_knn_level_raw(H * 1.0, lat)}
+          | fork
+            ( where lr >= 0 | values {pid, lon, lat, lv:lr} | _knn_block L )
+            ( where lr < 0 | values {pid, lon, lat} | _knn_all L )
+          | values {cid:pid, d:d::float64}
+          | where d < H * 1.0
+          | aggregate n:=count(), s:=sum(_gp_quartic(d, H * 1.0)) by cid
+          | values {cid, n, density:s * 1000000.0} )
+      | left join as {C, K} on C.cid = K.cid
+      | values {cid:C.cid, lon:C.lon, lat:C.lat, n:coalesce(ok(K.n), 0), density:coalesce(ok(K.density), 0.0)} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort cid
+)
+
+-- ---------------------------------------------------------------- Clark and Evans
+--
+-- spatstat.explore::clarkevans.test (asymptotic): d_obs the mean of the distances, d_exp = 1 / (2 sqrt(n / A)),
+-- r = d_obs / d_exp, standard error sqrt((4 - π) A / (4π)) / n / d_exp, z = (r - 1) / se, p two-sided.  Donnelly's
+-- correction (spatstat: rectangular windows only; here any region of perimeter P): d_exp + (0.0514 + 0.0412 /
+-- sqrt(n)) P / n in place of d_exp.
+op geo_clark_evans A, P: (
+  values d is null ? error({message:"geo_clark_evans: null distance", on:this}) : {d:d * 1.0}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | aggregate n:=count(), s:=sum(d)
+      | values A is null or A <= 0.0 ? error({message:"geo_clark_evans: the area A must be > 0", on:A})
+          : n < 2 ? error({message:"geo_clark_evans: fewer than 2 points", on:n})
+          : _gp_ce(n * 1.0, s / n, A * 1.0, P) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort this
+)
+fn _gp_ce(cen, ceobs, cea, cep): (
+  _gp_ce2(cen, ceobs, 1.0 / (2.0 * sqrt(cen / cea)), sqrt((4.0 - pi()) * cea / (4.0 * pi())) / cen, cep)
+)
+fn _gp_ce2(ce2n, ce2obs, ceexp, cese, ce2p): (
+  _gp_ce3(ce2n, ce2obs, ceexp, cese,
+    ce2p is null ? null : ceexp + (0.0514 + 0.0412 / sqrt(ce2n)) * ce2p / ce2n)
+)
+fn _gp_ce3(ce3n, ce3obs, ce3exp, ce3se, cedon): (
+  {n:ce3n::int64, d_obs:ce3obs, d_exp:ce3exp, r:ce3obs / ce3exp, z:(ce3obs / ce3exp - 1.0) / (ce3se / ce3exp),
+   p:geo_norm_p2((ce3obs / ce3exp - 1.0) / (ce3se / ce3exp)),
+   r_donnelly:cedon is null ? null : ce3obs / cedon,
+   z_donnelly:cedon is null ? null : (ce3obs / cedon - 1.0) / (ce3se / cedon),
+   p_donnelly:cedon is null ? null : geo_norm_p2((ce3obs / cedon - 1.0) / (ce3se / cedon))}
+)
+
+-- ---------------------------------------------------------------- PostGIS: ST_GeometricMedian
+--
+-- PostGIS's lwmpoint_median, step for step (liblwgeom/lwgeom_median.c), in 2D: the start is the weighted centroid;
+-- each step is Weiszfeld's, over the points farther than DBL_EPSILON (distances divided by the weights), with Vardi
+-- and Zhang's correction when the current point is one of the points; it stops when the weighted sum of the
+-- distances goes down by less than tol, or after max_iter steps.  tol null: 1e-6 × the smaller side of the bounding
+-- box, at least 1e-8 (PostGIS's default).  fail true: an error when max_iter steps did not converge.  Points of zero
+-- weight are left out.  max_iter at most 1,000 here (the steps are recursive calls).  A Point gives itself.
+fn st_geometricmedian(gmg, gmtol, gmmax, gmfail): ( geo_geometric_median(gmg, null, gmtol, gmmax, gmfail) )
+fn geo_geometric_median(gwg, gww, gwtol, gwmax, gwfail): (
+  is_error(_st_chk(gwg, false)) ? _st_chk(gwg, false)
+    : gwg.type == "Point" ? gwg
+    : gwg.type != "MultiPoint" ? error({message:"st_geometricmedian: a MultiPoint is expected", on:gwg})
+    : gwmax is null or gwmax < 0 or gwmax > 1000 ? error({message:"st_geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
+    : gwtol is not null and gwtol < 0.0 ? error({message:"st_geometricmedian: the tolerance must be positive", on:gwtol})
+    : gww is not null and len(gww) != len(gwg.coordinates)
+      ? error({message:"geo_geometric_median: one weight per point is expected", on:gww})
+    : len(gwg.coordinates) == 0 ? {type:"Point", coordinates:[]}
+    : _gm_start(_gm_points(gwg.coordinates, gww), gwtol, gwmax, gwfail is not null and gwfail, gwg)
+)
+-- [{x, y, m}], weights null: 1; negative weight: an error; zero weight: left out
+fn _gm_points(gmpc, gmpw): (
+  [unnest [{c:gmpc, w:gmpw}] | unnest k:=_st_range(len(c)) with c, w
+   | values {x:c[k][0] * 1.0, y:c[k][1] * 1.0, m:w is null ? 1.0 : w[k] * 1.0}
+   | where m < 0.0 or m > 2.220446049250313e-16]
+)
+fn _gm_start(start_gsp, gstol, gsmax, gsfail, start_gsg): (
+  len([unnest start_gsp | where m < 0.0]) > 0 ? error({message:"st_geometricmedian: negative weight", on:start_gsg})
+    : len(start_gsp) == 0 ? error({message:"st_geometricmedian: no point with a positive weight", on:start_gsg})
+    : _gm_start2(start_gsp, gstol is null ? _gm_deftol(start_gsp) : gstol * 1.0, gsmax, gsfail, start_gsg,
+                 [unnest start_gsp | aggregate sx:=sum(x * m), sy:=sum(y * m), sm:=sum(m) | values {x:sx / sm, y:sy / sm}][0])
+)
+fn _gm_deftol(gdp): (
+  [unnest gdp | aggregate a:=max(x) - min(x), b:=max(y) - min(y) | values greatest(1e-8, 1e-6 * least(a, b))][0]
+)
+fn _gm_start2(gs2p, gs2tol, gs2max, gs2fail, gs2g, gs2c): (
+  _gm_end(_gm_iter(gs2p, gs2c, _gm_sum(gs2p, gs2c), 0, gs2max, gs2tol), gs2max, gs2fail, gs2g, gs2tol)
+)
+fn _gm_end(gei, gemax, gefail, geg, getol): (
+  gefail and gei.iter >= gemax
+    ? error({message:"st_geometricmedian: no convergence", on:{tolerance:getol, max_iter:gemax}})
+    : {type:"Point", coordinates:[gei.c.x, gei.c.y]}
+)
+-- the weighted sum of the distances from c: sum of d × m
+fn _gm_sum(gsump, gsumc): ( [unnest [{p:gsump, c:gsumc}] | unnest q:=p with c | aggregate s:=sum(sqrt((q.x - c.x) * (q.x - c.x) + (q.y - c.y) * (q.y - c.y)) * q.m) | values s][0] )
+-- one step: {iter, c}
+fn _gm_iter(gip, iter_gic, gisum, giter, gimax, gitol): (
+  giter >= gimax ? {iter:giter, c:iter_gic} : _gm_iter2(gip, iter_gic, gisum, giter, gimax, gitol, _gm_step(gip, iter_gic))
+)
+fn _gm_iter2(gi2p, gi2c, gi2sum, gi2ter, gi2max, gi2tol, gnext): (
+  gnext.stop ? {iter:gi2ter, c:gi2c}
+    : _gm_iter3(gi2p, gi2c, gi2sum, gi2ter, gi2max, gi2tol, gnext.c, _gm_sum(gi2p, gnext.c))
+)
+fn _gm_iter3(gi3p, gi3c, gi3sum, gi3ter, gi3max, gi3tol, gi3n, gi3nsum): (
+  gi3sum - gi3nsum < gi3tol ? {iter:gi3ter, c:gi3c} : _gm_iter(gi3p, gi3n, gi3nsum, gi3ter + 1, gi3max, gi3tol)
+)
+-- Weiszfeld's next point from c, with Vardi and Zhang's correction when c is one of the points; stop: no movement
+fn _gm_step(gstp, gstc): (
+  _gm_step2(gstc, [unnest [{p:gstp, c:gstc}] | unnest q:=p with c
+    | values {x:q.x, y:q.y, d:sqrt((q.x - c.x) * (q.x - c.x) + (q.y - c.y) * (q.y - c.y)) / q.m, cx:c.x, cy:c.y}
+    | aggregate nx:=sum(d > 2.220446049250313e-16 ? x / d : 0.0), ny:=sum(d > 2.220446049250313e-16 ? y / d : 0.0),
+                den:=sum(d > 2.220446049250313e-16 ? 1.0 / d : 0.0), hit:=or(not (d > 2.220446049250313e-16)),
+                dx:=sum(d > 2.220446049250313e-16 ? (x - cx) / d : 0.0), dy:=sum(d > 2.220446049250313e-16 ? (y - cy) / d : 0.0)
+    | values {nx, ny, den, hit, dx, dy}][0])
+)
+fn _gm_step2(gs2c0, step2_gsa): (
+  step2_gsa.den < 2.220446049250313e-16 ? {stop:true, c:gs2c0}
+    : _gm_step3(gs2c0, step2_gsa, step2_gsa.nx / step2_gsa.den, step2_gsa.ny / step2_gsa.den, sqrt(step2_gsa.dx * step2_gsa.dx + step2_gsa.dy * step2_gsa.dy))
+)
+fn _gm_step3(gs3c, gs3a, gnx, gny, gdsq): (
+  gs3a.hit and gdsq > 2.220446049250313e-16
+    ? {stop:false, c:{x:(1.0 - greatest(0.0, 1.0 / gdsq)) * gnx + greatest(0.0, 1.0 / gdsq) * gs3c.x,
+                      y:(1.0 - greatest(0.0, 1.0 / gdsq)) * gny + greatest(0.0, 1.0 / gdsq) * gs3c.y}}
+    : {stop:false, c:{x:gnx, y:gny}}
+)
+
+-- ---------------------------------------------------------------- PostGIS: ST_SquareGrid
+--
+-- As PostGIS's square_grid_state: the squares of side SIZE of the grid whose origin is (0, 0), from column
+-- floor(xmin / SIZE) to floor(xmax / SIZE) and row floor(ymin / SIZE) to floor(ymax / SIZE) of the bounding box of
+-- the geometry, columns then rows; each square is the polygon (i, j) to (i + 1, j + 1) times SIZE, clockwise from its
+-- lower left corner, as lwpoly_construct_envelope.  SIZE <= 0 or an empty geometry: no row (as PostGIS).  At most
+-- 1,048,576 squares per geometry.  PostGIS takes the bounding box in single precision (rounded outwards), this one in
+-- double precision: a bound that lies on a grid line within that rounding can give one more row or column there.
+op geo_square_grid SIZE: (
+  values {r:this, b:_gp_bbox(geometry)}
+  | where SIZE > 0.0 and not is_error(b) and b is not null
+  | values {r, i0:floor(b.xmin / SIZE)::int64, i1:floor(b.xmax / SIZE)::int64, j0:floor(b.ymin / SIZE)::int64,
+            j1:floor(b.ymax / SIZE)::int64}
+  | values (i1 - i0 + 1) * (j1 - j0 + 1) > 1048576
+      ? error({message:"geo_square_grid: more than 1,048,576 squares", on:r})
+      : {r, i0, j0, nj:j1 - j0 + 1, k:_st_range((i1 - i0 + 1) * (j1 - j0 + 1))}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | unnest k:=k with r, i0, j0, nj
+      | values {r, i:i0 + k / nj, j:j0 + k % nj}
+      | values {...r, i, j, cell:_gp_square(SIZE * 1.0, i, j)} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort i, j
+)
+fn _gp_square(sqs, sqi, sqj): (
+  {type:"Polygon", coordinates:[[[sqs * sqi, sqs * sqj], [sqs * sqi, sqs * (sqj + 1)], [sqs * (sqi + 1), sqs * (sqj + 1)],
+                                 [sqs * (sqi + 1), sqs * sqj], [sqs * sqi, sqs * sqj]]]}
+)
+-- the bounding box of any geometry; null for an empty one
+fn _gp_bbox(bbg): (
+  is_error(_st_chk(bbg, true)) ? _st_chk(bbg, true) : _gp_bbox2(_st_pts_any(bbg))
+)
+fn _gp_bbox2(bbp): (
+  len(bbp) == 0 ? null
+    : [unnest bbp | aggregate xmin:=min(this[0] * 1.0), ymin:=min(this[1] * 1.0), xmax:=max(this[0] * 1.0),
+                              ymax:=max(this[1] * 1.0)][0]
+)
+
+-- ---------------------------------------------------------------- PostGIS: ST_GeneratePoints
+--
+-- npoints points drawn uniformly in the bounding box of a Polygon or MultiPolygon (in degrees, as PostGIS on a
+-- geometry), kept when inside or on the boundary, the first npoints in the order of the draws.  The generator is
+-- L'Ecuyer's combined linear congruential generator (Comm. ACM 31, 1988, 742-749): s1 ← 40014 s1 mod 2147483563,
+-- s2 ← 40692 s2 mod 2147483399, z = (s1 - s2) mod 2147483562 (0 becomes 2147483562), u = z / 2147483563; the
+-- k-th draw is computed directly (40014^k mod m by squaring), so any draw costs 31 steps.  Start: s1 = 1 + seed
+-- mod 2147483562, s2 = 1 + seed mod 2147483398, then 16 steps skipped (draws right after a small seed are close
+-- to 1).  Draw 2k gives x, draw 2k + 1 gives y of candidate k.  The same seed gives the same points; the points
+-- are not PostGIS's (its generator is another one).  Candidates go by batches of ceil(1.25 npoints × box area /
+-- polygon area) + 16, at most 20 batches and 1,048,576 candidates per batch.
+fn st_generatepoints(stgeneratepoints_gng, gnn, gnseed): (
+  is_error(_st_chk(stgeneratepoints_gng, false)) ? _st_chk(stgeneratepoints_gng, false)
+    : not _st_is_area(stgeneratepoints_gng) ? error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected", on:stgeneratepoints_gng})
+    : gnn is null or gnn < 0 ? error({message:"st_generatepoints: npoints must be >= 0", on:gnn})
+    : gnseed is null or gnseed < 1 ? error({message:"st_generatepoints: the seed must be >= 1", on:gnseed})
+    : gnn == 0 or len(_st_pts(stgeneratepoints_gng)) == 0 ? {type:"MultiPoint", coordinates:[]}
+    : _gn_go(stgeneratepoints_gng, gnn, gnseed, _gp_bbox(stgeneratepoints_gng), _gn_area(stgeneratepoints_gng))
+)
+-- planar area (shoelace, in square degrees) of a Polygon or MultiPolygon: each outer ring less its holes
+fn _gn_area(gag): (
+  coalesce([unnest (gag.type == "Polygon" ? [gag.coordinates] : gag.coordinates)
+            | values len(this) == 0 ? 0.0 : _gn_ring(this[0]) - coalesce([unnest this[1:] | values _gn_ring(this) | aggregate s:=sum(this) | values s][0], 0.0)
+            | aggregate s:=sum(this) | values s][0], 0.0)
+)
+-- the area of a ring, whatever its orientation
+fn _gn_ring(grr): (
+  abs(coalesce([unnest [{r:grr}] | unnest k:=_st_eidx(r) with r
+       | values r[k][0] * r[k + 1][1] - r[k + 1][0] * r[k][1] | aggregate s:=sum(this) | values s / 2.0][0], 0.0))
+)
+fn _gn_go(gog, gon, goseed, gob, goa): (
+  goa <= 0.0 or gob.xmax == gob.xmin or gob.ymax == gob.ymin
+    ? error({message:"st_generatepoints: the polygon has no area", on:gog})
+    : _gn_batch(gog, gon, {s1:1 + goseed % 2147483562, s2:1 + goseed % 2147483398}, gob,
+                least(1048576, ceil(1.25 * gon * (gob.xmax - gob.xmin) * (gob.ymax - gob.ymin) / goa)::int64 + 16), 0, [], 0)
+)
+fn _gn_batch(gbg, gbn, gbs, batch_gbb, gbsize, gbstart, gbacc, gbround): (
+  len(gbacc) >= gbn ? {type:"MultiPoint", coordinates:gbacc[0:gbn]}
+    : gbround >= 20 ? error({message:"st_generatepoints: too few points inside after 20 batches", on:gbg})
+    : _gn_batch(gbg, gbn, gbs, batch_gbb, gbsize, gbstart + gbsize,
+                [...gbacc, ...[unnest [{g:gbg, s:gbs, b:batch_gbb, k0:gbstart, ks:_st_range(gbsize)}]
+                               | unnest k:=ks with g, s, b, k0
+                               | values {g, p:[b.xmin + _gn_u(s, 2 * (k0 + k)) * (b.xmax - b.xmin),
+                                               b.ymin + _gn_u(s, 2 * (k0 + k) + 1) * (b.ymax - b.ymin)]}
+                               | where _st_locate(g, p[0], p[1]) > 0
+                               | values p]],
+                gbround + 1)
+)
+-- the k-th draw (k >= 0: the state after k + 17 steps; the first 16, close to the seed, are skipped)
+fn _gn_u(gus, guk): ( _gn_z(_gn_mul(_gn_pow(40014, guk + 17, 2147483563), gus.s1, 2147483563),
+                            _gn_mul(_gn_pow(40692, guk + 17, 2147483399), gus.s2, 2147483399)) )
+fn _gn_z(gz1, gz2): ( _gn_z2(((gz1 - gz2) % 2147483562 + 2147483562) % 2147483562) )
+fn _gn_z2(gzz): ( (gzz == 0 ? 2147483562 : gzz) / 2147483563.0 )
+-- a × b mod m, a and b < m < 2^31: the product fits in int64
+fn _gn_mul(gma, gmb, gmm): ( gma * gmb % gmm )
+-- a^e mod m by squaring, e >= 0
+fn _gn_pow(pow_gpa, gpe, gpm): (
+  gpe == 0 ? 1 : gpe % 2 == 1 ? _gn_mul(pow_gpa, _gn_pow(pow_gpa, gpe - 1, gpm), gpm) : _gn_pow2(_gn_pow(pow_gpa, gpe / 2, gpm), gpm)
+)
+fn _gn_pow2(gp2a, gp2m): ( _gn_mul(gp2a, gp2a, gp2m) )

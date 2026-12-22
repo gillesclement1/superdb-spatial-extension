@@ -1,0 +1,126 @@
+# geo_kde, geo_kde_sum, geo_kde_bandwidth
+
+*Operators*
+
+Kernel density of points (quartic kernel), at any set of centres, and two rules for the bandwidth
+
+## Synopsis
+
+```
+geo_kde <layer>, <h>
+geo_kde_sum <h>
+geo_kde_bandwidth <srid>, <method>
+```
+```
+geo_kde            input:  {cid: any, lon: float64, lat: float64}   (the centres)
+                   output: {cid, lon, lat, n: int64, density: float64}
+geo_kde_sum        input:  {cid: any, d: float64, w: float64}      (a centre, the distance to a point, its weight)
+                   output: {cid, n: int64, density: float64}
+geo_kde_bandwidth  input:  {g: any, lon: float64, lat: float64}
+                   output: {g, n, sigma: float64, h: float64}
+```
+
+Library: `geo-points.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
+`geo-stats.spq`); the layer of `geo_kde` is prepared by [geo_prepare_knn](geo_knn.md).  Equivalents in R:
+`spatstat.explore::density.ppp(X, sigma, kernel = "quartic", edge = FALSE)`, `bw.scott.iso`, `stats::bw.nrd0`.
+PostGIS has no kernel density (`ST_InterpolateRaster` interpolates values, it does not estimate a density).
+
+## Description
+
+The density at a centre is the sum, over the points within `<h>` metres, of the quartic kernel (Silverman's
+biweight in two dimensions):
+
+```
+K(d) = 3 / (π h²) × (1 - d² / h²)²   for d < h, 0 beyond
+```
+
+in points per km².  Each point adds a bump of volume 1, highest at the point and 0 at `<h>`: the densities of a
+fine grid of centres sum, times the cell area, to the number of points (less what falls outside the grid).  The
+distances are geodesic, on the ellipsoid.  There is no edge correction: near the edge of the region, the density
+is lower than it would be if the points went on beyond it.
+
+**`geo_kde <layer>, <h>`** gives the density at each centre: the points come from the grid of `geo_knn_points`,
+the cells around each centre at the level of `<h>`.  A centre with no point within `<h>` gets 0.  The centres are
+any points: the centres of [hexagons](geo_hex.md) or of [squares](../functions/st_points.md#geo_square_grid), the
+points themselves, addresses.
+
+**`geo_kde_sum <h>`** is the sum itself, on rows `{cid, d, w}` given by the caller: a weighted density (each point
+counted `w` times), or distances from another source.
+
+The kernel is spatstat's `"quartic"` kernel: spatstat's `sigma` is the standard deviation of the kernel, and the
+support of the quartic kernel of standard deviation σ is `h = 2 √2 σ` (`density.ppp(X, sigma = h / (2 * sqrt(2)),
+kernel = "quartic")`).
+
+**`geo_kde_bandwidth <srid>, <method>`** gives a bandwidth per group from the spread of the points, in the plane
+of `<srid>` (see [geo_mean_center](geo_centrography.md)): `sigma` by Scott's rule (`"scott"`: `bw.scott.iso`,
+the geometric mean of the standard deviations of x and y times n^-1/6) or Silverman's (`"silverman"`: `bw.nrd0`
+on each axis, 0.9 min(sd, IQR / 1.34) n^-1/5, then their geometric mean), and `h = 2 √2 sigma`, the support of the
+quartic kernel with that standard deviation.  These rules aim at one smooth bump; for clustered points they give a
+large `h` that blurs the clusters: try smaller values, and choose the one whose map tells the story without
+inventing it.
+
+## Examples
+
+---
+
+```mdtest-input lieux.json
+{"tid":1,"nom":"Château Frontenac","lon":-71.2056,"lat":46.8118,"w":3}
+{"tid":2,"nom":"Parlement","lon":-71.2141,"lat":46.8087,"w":2}
+{"tid":3,"nom":"Gare du Palais","lon":-71.2140,"lat":46.8173,"w":2}
+{"tid":4,"nom":"Musée des beaux-arts","lon":-71.2245,"lat":46.8008,"w":1}
+{"tid":5,"nom":"Université Laval","lon":-71.2757,"lat":46.7818,"w":5}
+{"tid":6,"nom":"Aéroport","lon":-71.3933,"lat":46.7911,"w":1}
+{"tid":7,"nom":"Limoilou","lon":-71.2280,"lat":46.8300,"w":2}
+{"tid":8,"nom":"Sainte-Foy","lon":-71.2900,"lat":46.7700,"w":2}
+{"tid":9,"nom":"Charlesbourg","lon":-71.2700,"lat":46.8600,"w":2}
+{"tid":10,"nom":"Beauport","lon":-71.1900,"lat":46.8600,"w":2}
+{"tid":11,"nom":"Lévis","lon":-71.1800,"lat":46.8000,"w":3}
+{"tid":12,"nom":"Saint-Augustin","lon":-71.4500,"lat":46.7400,"w":1}
+```
+
+The bandwidths of the twelve places by the two rules:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:0, lon, lat} | geo_kde_bandwidth 32198, 'scott' | values {method:'scott', sigma:round(sigma), h:round(h)}" ~/lieux.json
+super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:0, lon, lat} | geo_kde_bandwidth 32198, 'silverman' | values {method:'silverman', sigma:round(sigma), h:round(h)}" ~/lieux.json
+```
+```mdtest-output
+{method:"scott",sigma:3210.,h:9079.}
+{method:"silverman",sigma:1649.,h:4665.}
+```
+
+---
+
+Prepare the places as a layer of a database, then the density at the centres of squares of 0.01 degree over the
+city, h = 3 km; the three densest:
+
+```mdtest-command dir=lib
+super db init -q ~/lake
+for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use lieux ~/lieux.json
+super db -attach ~/lake -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {geometry:{type:'Polygon',coordinates:[[[-71.46,46.73],[-71.17,46.73],[-71.17,46.87],[-71.46,46.87],[-71.46,46.73]]]}} | geo_square_grid 0.01 | values {cid:f'{i} {j}', lon:(i + 0.5) * 0.01, lat:(j + 0.5) * 0.01} | geo_kde 'lieux', 3000.0 | sort -r density | head 3 | values {cid, n, density:round(density * 1000) / 1000}"
+```
+```mdtest-output
+{cid:"-7122 4681",n:5,density:0.373}
+{cid:"-7122 4680",n:6,density:0.343}
+{cid:"-7123 4681",n:5,density:0.333}
+```
+
+The square centred on (-71.215, 46.815), by the Parliament and the station, has five places within 3 km and a density
+of 0.37 per km²; the twelve places spread evenly over the city's 485 km² would give 0.025.  `cid` is the column and
+row of the square (`i` and `j` of geo_square_grid).
+
+---
+
+A weighted density with `geo_kde_sum`: the distances from one centre to the places, each place counted with its
+weight:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from lieux | values {cid:'parlement', d:geo_geodesic(-71.2141, 46.8087, lon, lat), w:w * 1.0} | geo_kde_sum 3000.0 | values {cid, n, density:round(density * 1000) / 1000}"
+```
+```mdtest-output
+{cid:"parlement",n:6,density:0.76}
+```
+
+The places near the Parliament weigh 2 or 3: the weighted density, 0.76 per km², is about twice the unweighted one.

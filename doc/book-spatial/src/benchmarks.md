@@ -76,3 +76,22 @@ Memory: about 3 KB a point a round (1.2 GB for 15 000 restaurants at 300 m).
 From [Geocoding](super-sql/operators/geo_geocode.md).
 
 About 1.5 s for the 3,000 addresses of the test against the RQA.
+
+<a id="statistics"></a>
+## Spatial Statistics
+
+From [Spatial Statistics](super-sql/statistiques/intro.md), measured on 2026-12-22 with the Rust build of SuperDB,
+on a laptop.
+
+On the 1 334 municipalities of Québec: queen or rook weights (`geo_weights_contig`, 7 474 pairs) 0.3 s and 250 MB;
+`geo_moran`, `geo_lisa`, `geo_gi_star` and `geo_eb_rate` 0.1 s each (R's `poly2nb` alone: 1 s).
+
+On the 3 617 public schools: 8 nearest neighbours (`geo_weights_knn`) 0.5 s, 220 MB; neighbours within 5 km
+(`geo_weights_dist`, 111 000 pairs) 0.8 s; within 50 km (2.2 million pairs) 5 s and 0.8 GB, then `geo_moran` 3.5 s
+and `geo_lisa` 0.4 s on them.  Centre, ellipse, bandwidth and Clark-Evans: 0.1 s or less.  `geo_kde` at the 25 326
+centres of a 0.02° grid over southern Québec, h = 10 km: 3.2 s.  `st_geometricmedian` of the 3 617 schools: 0.1 s;
+`st_generatepoints` of 10 000 points in a triangle: 0.7 s.
+
+The memory grows with the number of pairs of the weights, about 360 bytes a pair when building them: distance bands
+wide enough to give every unit thousands of neighbours are the limit.
+

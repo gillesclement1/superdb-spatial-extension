@@ -135,6 +135,8 @@ PostGIS and in SuperDB, step by step.
 | `ST_ClusterIntersecting`, `ST_ClusterIntersectingWin`, `ST_ClusterKMeans` | [geo_cluster_intersecting, geo-kmeans.sh](super-sql/operators/geo_cluster.md) |
 | `ST_VoronoiPolygons`, `ST_DelaunayTriangles` | [geo_voronoi, geo_delaunay](super-sql/operators/geo_voronoi.md) |
 | `ST_HexagonGrid` with a count by cell | [geo_hex_bin](super-sql/operators/geo_hex.md) |
+| `ST_SquareGrid`, `ST_GeometricMedian`, `ST_GeneratePoints` (with a seed) | [geo_square_grid, st_geometricmedian, st_generatepoints](super-sql/functions/st_points.md) |
+| none: spatial weights, Moran's I, LISA, Getis-Ord Gi*, empirical Bayes rates, centrography, kernel density, Clark-Evans (R's spdep, spatstat, aspace) | [Spatial Statistics](super-sql/statistiques/intro.md) |
 | `ST_PointOnSurface` | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md) |
 | `ST_Distance(geography)`, points to polygons | [geo_edge_rows, geo_near_boxes, geo_point_distance](super-sql/operators/geo_measures.md) |
 | `ST_Distance(geography)`, two points; the internals of `ST_Area(geography)` | [geo_geodesic, geo_edge_area](super-sql/functions/geo_geodesy.md) |
