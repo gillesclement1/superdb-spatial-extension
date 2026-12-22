@@ -73,14 +73,13 @@ A valid square, a bow tie, a square whose hole lies outside it, and a ring that 
 ```mdtest-command dir=lib
 I="-I geo-rel.spq -I geo-valid.spq"
 super db init -q ~/lake
-super db attach -q ~/lake
 for t in "fid geo_vrings" "fid geo_vedges" "key geo_vcells" "key geo_vbands" "fid geo_vpairs" "fid p"; do
-  super db create -q -orderby $t
+  super db -attach ~/lake create -q -orderby $t
 done
-super db load -q -use p ~/p.json
-super db $I -o /dev/null -c "from p | values {layer:'p', fid, geometry} | geo_prepare_valid"
-super db $I -o /dev/null -c "geo_valid_pairs 'p', 0, 5 | load geo_vpairs"
-super db $I -s -c "geo_validate 'p' | sort fid"
+super db -attach ~/lake load -q -use p ~/p.json
+super db -attach ~/lake $I -o /dev/null -c "from p | values {layer:'p', fid, geometry} | geo_prepare_valid"
+super db -attach ~/lake $I -o /dev/null -c "geo_valid_pairs 'p', 0, 5 | load geo_vpairs"
+super db -attach ~/lake $I -s -c "geo_validate 'p' | sort fid"
 ```
 ```mdtest-output
 {fid:1,valid:true,reason:"Valid Geometry",simple:true,rep:0}
@@ -98,7 +97,7 @@ closure.
 SQL: the invalid polygons only.
 
 ```mdtest-command dir=lib
-super db -I geo-rel.spq -I geo-valid.spq -s -c "
+super db -attach ~/lake -I geo-rel.spq -I geo-valid.spq -s -c "
   SELECT fid, reason FROM (geo_validate 'p') WHERE NOT valid ORDER BY fid"
 ```
 ```mdtest-output

@@ -68,10 +68,9 @@ Create a database and prepare the places as layer `lieux`:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
-for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db create -q -orderby $t; done
-super db load -q -use lieux ~/lieux.json
-super db -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use lieux ~/lieux.json
+super db -attach ~/lake -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
 ```
 ```mdtest-output
 ```
@@ -81,7 +80,7 @@ super db -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'
 The cell of each place in a box around Québec City: its number of vertices and its area in km²:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
   from lieux | values {pid:tid, lon, lat}
   | geo_voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 0
   | values {pid, sommets:len(geometry.coordinates[0]) - 1, km2:round(st_area(geometry) / 10000.0) / 100.0} | sort pid"
@@ -104,7 +103,7 @@ on the box as much as on the places.
 The same, each cell limited to 1 km around its place (at most a square of 4 km²):
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
   from lieux | values {pid:tid, lon, lat}
   | geo_voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 1000
   | values {pid, km2:round(st_area(geometry) / 10000.0) / 100.0} | sort pid"
@@ -126,7 +125,7 @@ The Université and the Aéroport, more than 4 km from every other place, keep t
 The Delaunay triangles, each once:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
   from lieux | values {pid:tid, lon, lat}
   | geo_delaunay 'lieux', [-71.45, 46.75, -71.15, 46.85]
   | values [unnest [pid, a, b] | sort this] | values {a:this[0], b:this[1], c:this[2]} | sort a, b, c | uniq"

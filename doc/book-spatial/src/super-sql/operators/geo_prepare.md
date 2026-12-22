@@ -86,16 +86,15 @@ Two adjacent squares, prepared as layer `regions`:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
 for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "fid regions"; do
-  super db create -q -orderby $t
+  super db -attach ~/lake create -q -orderby $t
 done
-super db load -q -use regions ~/regions.json
-super db -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare"
+super db -attach ~/lake load -q -use regions ~/regions.json
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare"
 for t in geo_rings geo_edges geo_cells geo_bands geo_boxes; do
-  echo "$t $(super db -f line -c "from $t | aggregate count()")"
+  echo "$t $(super db -attach ~/lake -f line -c "from $t | aggregate count()")"
 done
-super db -s -c "from geo_edges | where fid == 1 | values {eid, x1, y1, x2, y2} | sort eid"
+super db -attach ~/lake -s -c "from geo_edges | where fid == 1 | values {eid, x1, y1, x2, y2} | sort eid"
 ```
 ```mdtest-output
 geo_rings 2
@@ -121,14 +120,13 @@ The same layer prepared in two batches of `fid`, one query each (here `geo_prepa
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
-super db attach -q ~/lake2
-for t in "key geo_bands" "fid geo_boxes" "fid regions"; do super db create -q -orderby $t; done
-super db load -q -use regions ~/regions.json
+for t in "key geo_bands" "fid geo_boxes" "fid regions"; do super db -attach ~/lake2 create -q -orderby $t; done
+super db -attach ~/lake2 load -q -use regions ~/regions.json
 for r in "0 2" "2 3"; do
   set -- $r
-  super db -I geo-rel.spq -o /dev/null -c "from regions | where fid >= $1 and fid < $2 | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+  super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "from regions | where fid >= $1 and fid < $2 | values {layer:'regions', fid, geometry} | geo_prepare_locate"
 done
-super db -s -c "from geo_boxes | sort fid"
+super db -attach ~/lake2 -s -c "from geo_boxes | sort fid"
 ```
 ```mdtest-output
 {layer:"regions",fid:1,x0:-713000000,y0:468000000,x1:-712000000,y1:469000000}

@@ -99,20 +99,19 @@ A line of ten vertices, simplified with a tolerance of 0.5:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
-super db create -q -orderby c st0
+super db -attach ~/lake create -q -orderby c st0
 super -I geo-simplify.spq -o ~/st0.bsup -c "geo_dp_start" ~/line.json
-super db load -q -use st0 ~/st0.bsup
+super db -attach ~/lake load -q -use st0 ~/st0.bsup
 r=0
 while :; do
   n=$((r + 1))
-  super db create -q -orderby c st$n
-  super db -I geo-simplify.spq -o /dev/null -c "
+  super db -attach ~/lake create -q -orderby c st$n
+  super db -attach ~/lake -I geo-simplify.spq -o /dev/null -c "
     from st$r | where not keep and not drop | geo_dp_round 0.5, false | load st$n" 2>/dev/null || break
   r=$n
 done
 echo "rounds: $r"
-super db -s -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done)
+super db -attach ~/lake -s -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done)
   | values {k, u, v} | sort k"
 ```
 ```mdtest-output
@@ -140,20 +139,19 @@ The chains: the shared boundary (from node (0, 0) to node (4, 0)), and the rest 
 ```mdtest-command dir=lib
 I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 super db init -q ~/lakep
-super db attach -q ~/lakep
 for t in "fid geo_dp_v" "fid geo_dp_deg" "fid geo_dp_ch" "c geo_dp_keep" "fid geo_dp_pts" "c geo_dp_drop" \
          "c geo_dp_lp" "key geo_dp_cel" "c st0"; do
-  super db create -q -orderby $t
+  super db -attach ~/lakep create -q -orderby $t
 done
 super $I -o ~/v.bsup -c "values {fid, geometry} | geo_dp_vertices" ~/two.json
-super db load -q -use geo_dp_v ~/v.bsup
-super db $I -o /dev/null -c "from geo_dp_v | geo_dp_degrees | load geo_dp_deg"
-super db $I -o /dev/null -c "
+super db -attach ~/lakep load -q -use geo_dp_v ~/v.bsup
+super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_v | geo_dp_degrees | load geo_dp_deg"
+super db -attach ~/lakep $I -o /dev/null -c "
   fork (from geo_dp_v) (from geo_dp_deg)
   | join as {V, D} on V.X = D.X and V.Y = D.Y
   | values {...V, node:D.deg != 2}
   | geo_dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
-super db -s -c "from geo_dp_ch | values {fr, chain:[unnest ch | values [x, y]]} | sort chain"
+super db -attach ~/lakep -s -c "from geo_dp_ch | values {fr, chain:[unnest ch | values [x, y]]} | sort chain"
 ```
 ```mdtest-output
 {fr:1,chain:[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.]]}
@@ -168,19 +166,19 @@ The rounds on the chains, then the rebuilt polygons:
 
 ```mdtest-command dir=lib
 I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
-super db $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | geo_dp_start | load st0"
+super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | geo_dp_start | load st0"
 r=0
 while :; do
   n=$((r + 1))
-  super db create -q -orderby c st$n
-  super db $I -o /dev/null -c "from st$r | where not keep and not drop | geo_dp_round 0.1, false | load st$n" 2>/dev/null || break
+  super db -attach ~/lakep create -q -orderby c st$n
+  super db -attach ~/lakep $I -o /dev/null -c "from st$r | where not keep and not drop | geo_dp_round 0.1, false | load st$n" 2>/dev/null || break
   r=$n
 done
-super db -o /dev/null -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done) | values {c, k} | load geo_dp_keep"
-super db -o /dev/null -c "fork $(for i in $(seq 1 $r); do printf '(from st%d | where drop) ' $i; done)
+super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done) | values {c, k} | load geo_dp_keep"
+super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 1 $r); do printf '(from st%d | where drop) ' $i; done)
   | values {c, s, e, k, u, v, su, sv, eu, ev} | load geo_dp_drop"
-super db $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pts"
-super db $I -s -c "geo_dp_rebuild | sort fid"
+super db -attach ~/lakep $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pts"
+super db -attach ~/lakep $I -s -c "geo_dp_rebuild | sort fid"
 ```
 ```mdtest-output
 {fid:1,geometry:{type:"MultiPolygon",coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}}
@@ -197,10 +195,10 @@ The repair checks on the result: no segment crosses another, none swallows a rin
 ```mdtest-command dir=lib
 I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 OFFS="[$(seq -s, -f %.0f 0 4095 | sed 's/,$//')]"
-super db $I -o /dev/null -c "geo_dp_segments | geo_dp_cells $OFFS | load geo_dp_cel"
-super db $I -o /dev/null -c "geo_dp_loops | load geo_dp_lp"
-echo "crossings: $(super db $I -f line -c 'geo_dp_conflicts | aggregate count()')"
-echo "swallowed: $(super db $I -f line -c "geo_dp_swallow $OFFS | aggregate count()")"
+super db -attach ~/lakep $I -o /dev/null -c "geo_dp_segments | geo_dp_cells $OFFS | load geo_dp_cel"
+super db -attach ~/lakep $I -o /dev/null -c "geo_dp_loops | load geo_dp_lp"
+echo "crossings: $(super db -attach ~/lakep $I -f line -c 'geo_dp_conflicts | aggregate count()')"
+echo "swallowed: $(super db -attach ~/lakep $I -f line -c "geo_dp_swallow $OFFS | aggregate count()")"
 ```
 ```mdtest-output
 crossings: 0

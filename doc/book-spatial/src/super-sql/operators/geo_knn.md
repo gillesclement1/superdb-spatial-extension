@@ -65,12 +65,11 @@ Create a database and prepare the places as layer `lieux`:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
-for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux" "pid ecoles"; do super db create -q -orderby $t; done
-super db load -q -use lieux ~/lieux.json
-super db load -q -use ecoles ~/ecoles.json
-super db -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
-super db -s -c "from geo_knn_counts | count()"
+for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux" "pid ecoles"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use lieux ~/lieux.json
+super db -attach ~/lake load -q -use ecoles ~/ecoles.json
+super db -attach ~/lake -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -s -c "from geo_knn_counts | count()"
 ```
 ```mdtest-output
 50
@@ -84,7 +83,7 @@ place, fewer than 96 because nearby places share their cells at the coarser leve
 The two places nearest to each school, with the distance in metres:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-knn.spq -s -c "from ecoles | geo_knn 'lieux', 2 | values {pid, tid, rang, d:round(d)}"
+super db -attach ~/lake -I geo.spq -I geo-knn.spq -s -c "from ecoles | geo_knn 'lieux', 2 | values {pid, tid, rang, d:round(d)}"
 ```
 ```mdtest-output
 {pid:1,tid:1,rang:1,d:361.}
@@ -101,7 +100,7 @@ distance: each school gets its N rows however far the places are, so filter on `
 The nearest other place to each place:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {pid, tid, d:round(d)}"
+super db -attach ~/lake -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {pid, tid, d:round(d)}"
 ```
 ```mdtest-output
 {pid:1,tid:2,d:735.}

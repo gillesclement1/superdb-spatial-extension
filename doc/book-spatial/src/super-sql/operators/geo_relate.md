@@ -64,18 +64,17 @@ Prepare both layers, then find their contacts:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
 for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" \
          "fid regions" "fid zones"; do
-  super db create -q -orderby $t
+  super db -attach ~/lake create -q -orderby $t
 done
-super db load -q -use regions ~/regions.json
-super db load -q -use zones ~/zones.json
+super db -attach ~/lake load -q -use regions ~/regions.json
+super db -attach ~/lake load -q -use zones ~/zones.json
 for l in regions zones; do
-  super db -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
+  super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
 done
-super db -I geo-rel.spq -o /dev/null -c "geo_contacts 'zones', 'regions' | load geo_contacts"
-super db -s -c "from geo_contacts | values {a, b, x, t} | sort a, b"
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'zones', 'regions' | load geo_contacts"
+super db -attach ~/lake -s -c "from geo_contacts | values {a, b, x, t} | sort a, b"
 ```
 ```mdtest-output
 {a:1,b:1,x:true,t:false}
@@ -90,7 +89,7 @@ boundary, and zone 3, far away, have none; `geo_relate` decides such pairs from 
 Pipe syntax: every pair whose boxes meet (from the table `geo_boxes`), then the predicates.
 
 ```mdtest-command dir=lib
-super db -I geo-rel.spq -s -c "
+super db -attach ~/lake -I geo-rel.spq -s -c "
   from geo_boxes | where layer == 'zones'
   | join (from geo_boxes | where layer == 'regions') as {Z, M}
     on Z.x0 <= M.x1 and Z.x1 >= M.x0 and Z.y0 <= M.y1 and Z.y1 >= M.y0
@@ -114,7 +113,7 @@ After an operator that itself contains joins, write the last join as `fork (pass
 the form `join (from regions) as {R, M}` is refused there ("join requires two upstream parallel query paths").
 
 ```mdtest-command dir=lib
-super db -I geo-rel.spq -s -c "
+super db -attach ~/lake -I geo-rel.spq -s -c "
   SELECT z.fid AS a, m.fid AS b
   FROM geo_boxes AS z JOIN geo_boxes AS m
     ON z.x0 <= m.x1 AND z.x1 >= m.x0 AND z.y0 <= m.y1 AND z.y1 >= m.y0

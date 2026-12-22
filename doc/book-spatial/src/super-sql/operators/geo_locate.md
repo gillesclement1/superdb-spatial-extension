@@ -75,12 +75,11 @@ Create a database, load the layers, and prepare the polygons as layer `regions`:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
-for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db create -q -orderby $t; done
-super db load -q -use regions ~/regions.json
-super db load -q -use pts ~/pts.json
-super db -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
-super db -s -c "from geo_boxes"
+for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use regions ~/regions.json
+super db -attach ~/lake load -q -use pts ~/pts.json
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+super db -attach ~/lake -s -c "from geo_boxes"
 ```
 ```mdtest-output
 {layer:"regions",fid:1,x0:-713000000,y0:468000000,x1:-712000000,y1:469000000}
@@ -97,7 +96,7 @@ Pipe syntax: point 2 is on the boundary of both squares, point 3 is in
 neither.
 
 ```mdtest-command dir=lib
-super db -I geo-rel.spq -s -c "from pts | geo_locate 'regions' | sort pid, fid"
+super db -attach ~/lake -I geo-rel.spq -s -c "from pts | geo_locate 'regions' | sort pid, fid"
 ```
 ```mdtest-output
 {pid:1,fid:1,loc:1}
@@ -115,7 +114,7 @@ SQL: the name of the region of each point, interior only (as
 `ST_Contains`):
 
 ```mdtest-command dir=lib
-super db -I geo-rel.spq -s -c "
+super db -attach ~/lake -I geo-rel.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM (FROM pts | geo_locate 'regions') AS p
   JOIN regions AS m ON p.fid = m.fid

@@ -48,11 +48,10 @@ inside West, on the shared side, outside both, inside East.
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
-for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db create -q -orderby $t; done
-super db load -q -use regions ~/regions.json
-super db load -q -use pts ~/pts.json
-super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use regions ~/regions.json
+super db -attach ~/lake load -q -use pts ~/pts.json
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p JOIN regions AS m
     ON st_contains(m.geometry, st_point(p.lon, p.lat))
@@ -79,7 +78,7 @@ write it.
 **As in PostGIS: `AND`.**  The form a PostGIS user writes, in SQL:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
   JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
@@ -98,7 +97,7 @@ super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 and in pipe syntax:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   from pts
   | join (from regions | values {name, geometry,
                              x0:st_xmin(geometry), x1:st_xmax(geometry),
@@ -130,7 +129,7 @@ evaluates each branch only on the rows that take it, so the exact test only runs
 In SQL, with `CASE`:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
   JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
@@ -149,7 +148,7 @@ super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 and in pipe syntax, with `? :`:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   from pts
   | join (from regions | values {name, geometry,
                              x0:st_xmin(geometry), x1:st_xmax(geometry),
@@ -190,8 +189,8 @@ the predicate into joins on keys:
    equality join.
 
 ```mdtest-command dir=lib
-super db -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
-super db -I geo-rel.spq -s -c "
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+super db -attach ~/lake -I geo-rel.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM (FROM pts | geo_locate 'regions') AS p
   JOIN regions AS m ON p.fid = m.fid
@@ -266,18 +265,17 @@ Layer `zones`: a rectangle across both squares (1), a small square inside West
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
-super db attach -q ~/lake2
 for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" \
          "fid regions" "fid zones"; do
-  super db create -q -orderby $t
+  super db -attach ~/lake2 create -q -orderby $t
 done
-super db load -q -use regions ~/regions.json
-super db load -q -use zones ~/zones.json
+super db -attach ~/lake2 load -q -use regions ~/regions.json
+super db -attach ~/lake2 load -q -use zones ~/zones.json
 for l in regions zones; do
-  super db -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
+  super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
 done
-super db -I geo-rel.spq -o /dev/null -c "geo_contacts 'zones', 'regions' | load geo_contacts"
-super db -I geo-rel.spq -s -c "
+super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "geo_contacts 'zones', 'regions' | load geo_contacts"
+super db -attach ~/lake2 -I geo-rel.spq -s -c "
   SELECT z.fid AS a, m.fid AS b
   FROM geo_boxes AS z JOIN geo_boxes AS m
     ON z.x0 <= m.x1 AND z.x1 >= m.x0 AND z.y0 <= m.y1 AND z.y1 >= m.y0

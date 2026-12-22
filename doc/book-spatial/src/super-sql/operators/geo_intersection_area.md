@@ -79,18 +79,17 @@ Layer `rd`: a road that crosses both squares.
 ```mdtest-command dir=lib
 I="-I geo.spq -I geo-rel.spq -I geo-area.spq"
 super db init -q ~/lake
-super db attach -q ~/lake
 for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo_across" "fid regions" "fid zones" "fid rd"; do
-  super db create -q -orderby $t
+  super db -attach ~/lake create -q -orderby $t
 done
-for l in regions zones rd; do super db load -q -use $l ~/$l.json; done
+for l in regions zones rd; do super db -attach ~/lake load -q -use $l ~/$l.json; done
 for l in regions zones; do
-  super db $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+  super db -attach ~/lake $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
 done
-super db $I -o /dev/null -c "from rd | values {layer:'rd', fid, geometry} | geo_prepare_lines"
-super db $I -o /dev/null -c "geo_crossings 'zones', 'regions' | load geo_across"
-super db $I -o /dev/null -c "geo_crossings 'rd', 'regions' | load geo_across"
-super db $I -s -c "geo_intersection_area 'zones', 'regions' | values {a, b, ha:round(m2 / 100.0) / 100.0} | sort a, b"
+super db -attach ~/lake $I -o /dev/null -c "from rd | values {layer:'rd', fid, geometry} | geo_prepare_lines"
+super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'zones', 'regions' | load geo_across"
+super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'rd', 'regions' | load geo_across"
+super db -attach ~/lake $I -s -c "geo_intersection_area 'zones', 'regions' | values {a, b, ha:round(m2 / 100.0) / 100.0} | sort a, b"
 ```
 ```mdtest-output
 {a:1,b:1,ha:2543.59}
@@ -105,7 +104,7 @@ Zone 1 is cut in two halves by the shared side; zone 2 lies entirely inside West
 <a id="geo_area_shares"></a>The shares, for an area-weighted interpolation (pipe syntax):
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
   geo_area_shares 'zones', 'regions'
   | values {a, b, pa:round(pa * 1000.0) / 1000.0, pb:round(pb * 1000.0) / 1000.0}
   | sort a, b"
@@ -125,7 +124,7 @@ interpolation loses its share.
 <a id="geo_length_in"></a>The length of the road in each region, in SQL:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
   SELECT b AS region, round(m) AS metres
   FROM (geo_length_in 'rd', 'regions')
   ORDER BY region"

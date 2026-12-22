@@ -63,14 +63,13 @@ Squares 1 and 2 touch along a side, 2 and 3 overlap; 5 lies inside 4:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-super db attach -q ~/lake
 for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" "fid blobs"; do
-  super db create -q -orderby $t
+  super db -attach ~/lake create -q -orderby $t
 done
-super db load -q -use blobs ~/blobs.json
-super db -I geo-rel.spq -o /dev/null -c "from blobs | values {layer:'b', fid, geometry} | geo_prepare"
-super db -I geo-rel.spq -o /dev/null -c "geo_contacts 'b', 'b' | load geo_contacts"
-super db -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'b' | sort pid"
+super db -attach ~/lake load -q -use blobs ~/blobs.json
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from blobs | values {layer:'b', fid, geometry} | geo_prepare"
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'b', 'b' | load geo_contacts"
+super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'b' | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}

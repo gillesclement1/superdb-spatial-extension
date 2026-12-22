@@ -104,22 +104,21 @@ The stages, with the layers loaded as tables `la` and `lb`:
 ```mdtest-command dir=lib
 I="-I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
 super db init -q ~/lake9
-super db attach -q ~/lake9
 for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" \
          "a geo9_pts" "a geo9_locs" "fid la" "fid lb"; do
-  super db create -q -orderby $t
+  super db -attach ~/lake9 create -q -orderby $t
 done
-super db load -q -use la ~/a.json
-super db load -q -use lb ~/b.json
+super db -attach ~/lake9 load -q -use la ~/a.json
+super db -attach ~/lake9 load -q -use lb ~/b.json
 for l in la lb; do
-  super db $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+  super db -attach ~/lake9 $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
 done
-super db $I -o /dev/null -c "geo9_contacts 'la', 'lb' | load geo9_contacts"
-super db $I -o /dev/null -c "geo9_points 'la', 'lb' | load geo9_pts"
-super db $I -o /dev/null -c "geo9_locate_points 'lb', 0 | load geo9_locs"
-super db $I -o /dev/null -c "geo9_locate_points 'la', 1 | load geo9_locs"
-super db $I -o /dev/null -c "geo9_nlocate_points 'lb' | load geo9_locs"
-super db $I -s -c "geo_de9im_staged 'la', 'lb' | sort b"
+super db -attach ~/lake9 $I -o /dev/null -c "geo9_contacts 'la', 'lb' | load geo9_contacts"
+super db -attach ~/lake9 $I -o /dev/null -c "geo9_points 'la', 'lb' | load geo9_pts"
+super db -attach ~/lake9 $I -o /dev/null -c "geo9_locate_points 'lb', 0 | load geo9_locs"
+super db -attach ~/lake9 $I -o /dev/null -c "geo9_locate_points 'la', 1 | load geo9_locs"
+super db -attach ~/lake9 $I -o /dev/null -c "geo9_nlocate_points 'lb' | load geo9_locs"
+super db -attach ~/lake9 $I -s -c "geo_de9im_staged 'la', 'lb' | sort b"
 ```
 ```mdtest-output
 {a:1,b:1,im:"212101212"}
@@ -138,7 +137,7 @@ point, gives `FF2FF1212` (disjoint).
 The same matrices in one query, with `geo_de9im`:
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "geo_de9im 'la', 'lb' | sort b"
+super db -attach ~/lake9 -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "geo_de9im 'la', 'lb' | sort b"
 ```
 ```mdtest-output
 {a:1,b:1,im:"212101212"}
@@ -153,7 +152,7 @@ super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "geo_d
 Pipe syntax: the predicates from the matrices.
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super db -attach ~/lake9 -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
   geo_de9im_staged 'la', 'lb'
   | sort b
   | values {b, touches:geo9_touches(im), overlaps:geo9_overlaps(im),
@@ -176,7 +175,7 @@ SQL: the pairs where a contains b.  As in PostGIS, a polygon contains an
 equal polygon.
 
 ```mdtest-command dir=lib
-super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super db -attach ~/lake9 -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
   SELECT a, b, im
   FROM (geo_de9im_staged 'la', 'lb')
   WHERE geo9_contains(im)
