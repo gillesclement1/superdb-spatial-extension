@@ -33,7 +33,30 @@ $S db $A -I $B/geo-rel.spq -s -c "from p | geo_locate 'r' | sort pid | values {f
 # L9: the concave hull of a GeometryCollection is an error, the other features are built
 printf '%s\n' '{"fid":1,"geometry":{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[0,0]}]}}' \
   '{"fid":2,"geometry":{"type":"MultiPoint","coordinates":[[0,0],[1,0],[1,1],[0,1],[0.5,0.5]]}}' > "$T/cv.json"
-SUPER=$S GEO_LIB=$PWD/$B sh "$B/../scripts/geo-concavehull.sh" 1 "$T/cv.json" "$T/cv.bsup" > /dev/null 2>&1 || echo '{fix:"L9 concavehull",r:"script failed"}'
+SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 1 "$T/cv.json" "$T/cv.bsup" > /dev/null 2>&1 || echo '{fix:"L9 concavehull",r:"script failed"}'
 [ -s "$T/cv.bsup" ] && $S -s -c "values {fix:'L9 concavehull', r:{fid, error:is_error(geometry)}}" "$T/cv.bsup"
+# L10: equal edge lengths (a lattice): the largest triangle goes first, as GEOS (the tie-break read a name its
+# subquery could not see, and never acted); the hull's area in m², which equals GEOS's concaveHull 0.3 on this cloud
+echo '{"fid":1,"geometry":{"type":"MultiPoint","coordinates":[[-71.0,46.0],[-70.99,46.02],[-71.0,46.04],[-71.0,46.08],[-70.99,46.1],[-70.98,46.0],[-70.97,46.06],[-70.98,46.08],[-70.96,46.0],[-70.95,46.02],[-70.96,46.04],[-70.95,46.06],[-70.96,46.08],[-70.95,46.1],[-70.94,46.0],[-70.93,46.02],[-70.94,46.04],[-70.93,46.06],[-70.93,46.1],[-70.92,46.0],[-70.91,46.02],[-70.91,46.06],[-70.92,46.08],[-70.91,46.1],[-70.9,46.04],[-70.89,46.06],[-70.9,46.08],[-70.89,46.1],[-70.88,46.0],[-70.88,46.04],[-70.88,46.08]]}}' > "$T/lat.json"
+SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 0.3 "$T/lat.json" "$T/lat.bsup" > /dev/null 2>&1 || echo '{fix:"L10 concavehull ties",r:"script failed"}'
+[ -s "$T/lat.bsup" ] && $S $L -s -c "values {fix:'L10 concavehull ties', r:round(st_area(geometry))}" "$T/lat.bsup"
+# L11: holes touching in a chain (each hole touches the next at one point).  fid 1: 20 holes, apart from the shell:
+# valid, as GEOS; fid 2: the same chain touching the shell at both ends: the interior is disconnected; fid 3 and 4:
+# the same with 40 holes, in random order.  The 12 propagation steps followed chains of 6 rings only, and declared
+# fid 1 and 3 disconnected.  With geosop on the PATH, its isValid must agree.
+V="-attach $T/vlake"
+$S db init -q "$T/vlake" > /dev/null
+for t in "fid geo_vrings" "fid geo_vedges" "key geo_vcells" "key geo_vbands" "fid geo_vpairs" "fid h"; do $S db create $V -q -orderby $t; done
+$S db $V load -q -use h validation/fixes/holes.jsonl
+$S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -o /dev/null -c "from h | values {layer:'h', fid, geometry} | geo_prepare_valid"
+$S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -o /dev/null -c "geo_valid_pairs 'h', 0, 100 | load geo_vpairs"
+$S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -s -c "geo_validate 'h' | sort fid | values {fix:'L11 chain of holes', r:{fid, valid, reason}}" 2>&1
+if command -v geosop > /dev/null 2>&1; then
+  $S -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -f line \
+     -c "sort fid | values f'{fid} {st_astext(st_geometryn(geometry, 1))}'" validation/fixes/holes.jsonl > "$T/h.txt"
+  $S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -f line -c "geo_validate 'h' | sort fid | values f'{fid} {valid}'" > "$T/ours.txt"
+  while read -r fid wkt; do echo "$wkt" > "$T/h.wkt"; echo "$fid $(geosop -a "$T/h.wkt" isValid | head -1)"; done < "$T/h.txt" > "$T/geos.txt"
+  cmp -s "$T/ours.txt" "$T/geos.txt" || { echo "L11: differs from GEOS"; paste "$T/ours.txt" "$T/geos.txt"; }
+fi
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

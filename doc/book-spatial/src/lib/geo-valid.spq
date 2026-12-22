@@ -205,16 +205,25 @@ op _geo_iv_locate L: (
   | where loc > 0
 )
 
--- one label propagation step on the graph of rings and touch points {n, l}: n "r<rid>" or "p<x>,<y>", l the least
--- rid reached (edges from geo_vpairs)
+-- one step of connected components on the graph of rings {n, l}: n a rid, l the least rid reached so far; edges: two
+-- rings that touch (geo_vpairs).  Three moves, each keeping the least label: a ring takes the labels of its neighbours;
+-- for each edge (u, v), the ring named by the label of u takes the label of v (hooking: whole trees merge at once);
+-- a ring takes the label of the ring its label names (jumping: paths halve).  As in Shiloach-Vishkin, the number of
+-- steps needed grows with the logarithm of the number of rings, whatever their order.
 op _geo_iv_round L: (
   fork
     ( pass )
     ( join (from geo_vpairs | where layer == L and kind == "touch"
-            -- (no fork inside a join's subquery: the four directed edges of a touch by unnest)
-            | unnest [{u:f"r{ra}", v:f"p{x},{y}"}, {u:f"r{rb}", v:f"p{x},{y}"},
-                      {u:f"p{x},{y}", v:f"r{ra}"}, {u:f"p{x},{y}", v:f"r{rb}"}]) as {N, E} on N.n = E.u
+            | unnest [{u:ra, v:rb}, {u:rb, v:ra}]) as {N, E} on N.n = E.u
       | values {n:E.v, l:N.l} )
+    ( fork
+        ( join (from geo_vpairs | where layer == L and kind == "touch"
+                | unnest [{u:ra, v:rb}, {u:rb, v:ra}]) as {N, E} on N.n = E.u
+          | values {v:E.v, lu:N.l} )
+        ( pass )
+      | join as {X, P} on X.v = P.n
+      | values {n:X.lu, l:P.l} )
+    ( fork ( pass ) ( pass ) | join as {A, B} on A.l = B.n | values {n:A.n, l:B.l} )
   | aggregate l:=min(l) by n
 )
 
@@ -240,20 +249,19 @@ op geo_validate L: (
             ( aggregate e:=count() by fid, part | values {fid, part, e, v:0, c:0} )
             ( fork ( values {fid, part, n} ) ( values {fid, part, n:m} ) | distinct this
               | aggregate v:=count() by fid, part | values {fid, part, e:0, v, c:0} ) )
-        -- components: label propagation, 12 steps (chains of up to 6 rings)
+        -- components: 32 steps of _geo_iv_round
         ( from geo_vpairs | where layer == L and kind == "touch"
-          | fork
-            ( values {n:f"r{ra}", l:ra, r:ra} ) ( values {n:f"r{rb}", l:rb, r:rb} )
-            ( values {n:f"p{x},{y}", l:9223372036854775807, r:-1} )
+          | fork ( values {n:ra, l:ra} ) ( values {n:rb, l:rb} )
           | distinct this
-          | fork
-            ( values {n, l}
-              | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
-              | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
-              | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L )
-            ( where r >= 0 | values {n, r} )
-          | join as {N, R} on N.n = R.n
-          | values {r:R.r, l:N.l}
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
+          | values {r:n, l}
           | fork ( pass ) ( from geo_vrings | where layer == L | values {rid, fid, part} )
           | join as {N, R} on N.r = R.rid
           | values {fid:R.fid, part:R.part, l:N.l} | distinct this

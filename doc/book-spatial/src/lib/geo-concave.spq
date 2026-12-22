@@ -180,10 +180,11 @@ fn _cv_step2(c2ts, c2t, c2be): (
 )
 fn _cv_step3(c3ts, c3t, c3be, c3bv): (
   _cv_step4(c3ts,
-    [unnest [{c3be, c3t, c3bv}] | unnest e:=c3be with c3t, c3bv
-     | aggregate n:=count(), e:=any(e), t:=any(c3t), bv:=any(c3bv) by k:=e.k
+    [unnest [{c3be, c3t, c3bv, c3ts}] | unnest e:=c3be with c3t, c3bv, c3ts
+     | aggregate n:=count(), e:=any(e), t:=any(c3t), bv:=any(c3bv), ts:=any(c3ts) by k:=e.k
      | where n == 1 and e.len >= t and not (e.opp in bv)
-     | values {k, len:e.len, v:[e.u, e.w, e.opp], bu:e.u, bw:e.w, ar:[unnest [{c3ts, k}] | unnest q:=c3ts with k | where q.k == k | values _cv_area2(q.p)][0]}],
+     -- (the triangles travel in the record: a subquery cannot see the function's parameters)
+     | values {k, len:e.len, v:[e.u, e.w, e.opp], bu:e.u, bw:e.w, ar:[unnest [{ts, k}] | unnest q:=ts with k | where q.k == k | values _cv_area2(q.p)][0]}],
     -- the 4 longest edges of the triangles around each vertex
     [unnest [{c3ts}] | unnest q:=c3ts with c3ts | unnest j:=[0, 1, 2] with q
      | values {x:q.v[j], es:[unnest [{q}] | unnest i:=[0, 1, 2] with q | values {u:least(q.v[i], q.v[(i + 1) % 3]), w:greatest(q.v[i], q.v[(i + 1) % 3]),
