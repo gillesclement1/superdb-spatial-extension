@@ -6,3 +6,4 @@
 {k:"int",g:1}
 {k:"notype",g:{coordinates:[1,2]}}
 {k:"poly",g:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{k:"emptypoint",g:{type:"Point",coordinates:[]}}

@@ -21,7 +21,7 @@
 -- every position of a geometry, as [x, y, ...]
 fn _st_pts(gp): (
   gp is null ? error({message:"st: null geometry", on:gp})
-    : gp.type == "Point" ? [gp.coordinates]
+    : gp.type == "Point" ? (len(gp.coordinates) == 0 ? [] : [gp.coordinates])
     : gp.type == "MultiPoint" or gp.type == "LineString" ? gp.coordinates
     : gp.type == "MultiLineString" or gp.type == "Polygon" ? [unnest gp.coordinates | unnest this]
     : gp.type == "MultiPolygon" ? [unnest gp.coordinates | unnest this | unnest this]
@@ -298,7 +298,7 @@ fn st_force2d(gf2): (
     : _st_force2d1(gf2)
 )
 fn _st_force2d1(gf): (
-  gf.type == "Point" ? {type:gf.type, coordinates:_st_xy(gf.coordinates)}
+  gf.type == "Point" ? (len(gf.coordinates) == 0 ? gf : {type:gf.type, coordinates:_st_xy(gf.coordinates)})
     : gf.type == "MultiPoint" or gf.type == "LineString"
       ? {type:gf.type, coordinates:[unnest gf.coordinates | values [this[0], this[1]]]}
     : gf.type == "MultiLineString" or gf.type == "Polygon"
@@ -313,7 +313,7 @@ fn st_flipcoordinates(gfc2): (
     : _st_flip1(gfc2)
 )
 fn _st_flip1(gfc): (
-  gfc.type == "Point" ? {type:gfc.type, coordinates:_st_yx(gfc.coordinates)}
+  gfc.type == "Point" ? (len(gfc.coordinates) == 0 ? gfc : {type:gfc.type, coordinates:_st_yx(gfc.coordinates)})
     : gfc.type == "MultiPoint" or gfc.type == "LineString"
       ? {type:gfc.type, coordinates:[unnest gfc.coordinates | values [this[1], this[0]]]}
     : gfc.type == "MultiLineString" or gfc.type == "Polygon"
