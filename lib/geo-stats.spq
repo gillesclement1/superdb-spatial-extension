@@ -87,6 +87,68 @@ fn _gs_q3b(q3b_y, q3b_s): (
 fn _gs_qdel(qdel_dy, qdel_dt): ( _gs_qdel2(qdel_dy, qdel_dt, floor(qdel_dy * 16.0) / 16.0) )
 fn _gs_qdel2(qdel2_dy, qdel2_dt, xsq): ( exp(0.0 - xsq * xsq / 2.0) * exp(0.0 - (qdel2_dy - xsq) * (qdel2_dy + xsq) / 2.0) * qdel2_dt )
 
+-- ---------------------------------------------------------------- the chi-squared distribution
+--
+-- geo_chisq_sf(x, df) = P(X > x) and geo_chisq_cdf(x, df) = P(X <= x) for X chi-squared with df > 0 degrees of
+-- freedom: the regularised incomplete gamma function P(df / 2, x / 2), by its series below a + 1 and Lentz's
+-- continued fraction above (Numerical Recipes, 3rd ed., 6.2), ln Γ by Lanczos's approximation (6.1, 14 terms); the
+-- smaller tail is computed, the other is 1 less it.  Relative error near 1e-14 against R's pchisq.  null for null
+-- or bad arguments, NaN for NaN.
+fn geo_chisq_sf(csx, csdf): ( _gs_chi(csx, csdf, true) )
+fn geo_chisq_cdf(ccx, ccdf): ( _gs_chi(ccx, ccdf, false) )
+fn _gs_chi(chx, chdf, chup): (
+  chx is null or chdf is null ? null
+    : _gs_nan(chx * 1.0) or _gs_nan(chdf * 1.0) ? 0.0 / 0.0
+    : not (chdf > 0.0) ? null
+    : chx <= 0.0 ? (chup ? 1.0 : 0.0)
+    : chx == 1.0 / 0.0 ? (chup ? 0.0 : 1.0)
+    : _gs_chi2(chdf / 2.0, chx / 2.0, chup)
+)
+-- x < a + 1: the series gives P, else the continued fraction gives Q
+fn _gs_chi2(ch2a, ch2x, ch2up): (
+  ch2x < ch2a + 1.0
+    ? (ch2up ? 1.0 - _gs_gser(ch2a, ch2x) : _gs_gser(ch2a, ch2x))
+    : (ch2up ? _gs_gcf(ch2a, ch2x) : 1.0 - _gs_gcf(ch2a, ch2x))
+)
+-- ln Γ(x), x > 0
+fn _gs_lgamma(lgx): (
+  _gs_lgamma2(lgx, (lgx + 0.5) * log(lgx + 5.2421875) - (lgx + 5.2421875),
+    0.999999999999997092 + 57.1562356658629235 / (lgx + 1.0) - 59.5979603554754912 / (lgx + 2.0)
+      + 14.1360979747417471 / (lgx + 3.0) - 0.491913816097620199 / (lgx + 4.0) + 0.339946499848118887e-4 / (lgx + 5.0)
+      + 0.465236289270485756e-4 / (lgx + 6.0) - 0.983744753048795646e-4 / (lgx + 7.0)
+      + 0.158088703224912494e-3 / (lgx + 8.0) - 0.210264441724104883e-3 / (lgx + 9.0)
+      + 0.217439618115212643e-3 / (lgx + 10.0) - 0.164318106536763890e-3 / (lgx + 11.0)
+      + 0.844182239838527433e-4 / (lgx + 12.0) - 0.261908384015814087e-4 / (lgx + 13.0)
+      + 0.368991826595316234e-5 / (lgx + 14.0))
+)
+fn _gs_lgamma2(lg2x, lg2t, lg2s): ( lg2t + log(2.5066282746310005 * lg2s / lg2x) )
+-- the prefactor exp(-x + a ln x - ln Γ(a))
+fn _gs_gpre(gpa, gpx): ( exp(0.0 - gpx + gpa * log(gpx) - _gs_lgamma(gpa)) )
+-- P(a, x) by the series Σ x^n / (a (a + 1) .. (a + n)), to a relative 1e-16 (at most 2,000 terms)
+fn _gs_gser(gsa, gsx): ( _gs_gser2(gsa, gsx, gsa, 1.0 / gsa, 1.0 / gsa, 0) * _gs_gpre(gsa, gsx) )
+fn _gs_gser2(gs2a, gs2x, gs2ap, gs2del, gs2sum, gs2n): (
+  abs(gs2del) < abs(gs2sum) * 1e-16 or gs2n > 2000 ? gs2sum
+    : _gs_gser3(gs2a, gs2x, gs2ap + 1.0, gs2del * gs2x / (gs2ap + 1.0), gs2sum, gs2n)
+)
+fn _gs_gser3(gs3a, gs3x, gs3ap, gs3del, gs3sum, gs3n): ( _gs_gser2(gs3a, gs3x, gs3ap, gs3del, gs3sum + gs3del, gs3n + 1) )
+-- Q(a, x) by the continued fraction (modified Lentz), to a relative 1e-16 (at most 2,000 steps)
+fn _gs_gcf(gca, gcx): (
+  _gs_gcf2(gca, gcx, gcx + 1.0 - gca, 1.0 / 1e-300, 1.0 / (gcx + 1.0 - gca), 1.0 / (gcx + 1.0 - gca), 1)
+    * _gs_gpre(gca, gcx)
+)
+fn _gs_gcf2(gc2a, gc2x, gc2b, gc2c, gc2d, gc2h, gc2i): (
+  gc2i > 2000 ? gc2h
+    : _gs_gcf3(gc2a, gc2x, gc2b + 2.0, gc2c, gc2d, gc2h, gc2i, 0.0 - gc2i * (gc2i - gc2a))
+)
+fn _gs_gcf3(gc3a, gc3x, gc3b, gc3c, gc3d, gc3h, gc3i, gc3an): (
+  _gs_gcf4(gc3a, gc3x, gc3b, _gs_tiny(gc3b + gc3an / gc3c), 1.0 / _gs_tiny(gc3an * gc3d + gc3b), gc3h, gc3i)
+)
+fn _gs_gcf4(gc4a, gc4x, gc4b, gc4c, gc4d, gc4h, gc4i): (
+  abs(gc4d * gc4c - 1.0) < 1e-16 ? gc4h * gc4d * gc4c
+    : _gs_gcf2(gc4a, gc4x, gc4b, gc4c, gc4d, gc4h * gc4d * gc4c, gc4i + 1)
+)
+fn _gs_tiny(tnv): ( abs(tnv) < 1e-300 ? 1e-300 : tnv )
+
 -- ---------------------------------------------------------------- weights
 
 -- a vertex on the 1e-7 degree grid of the extension

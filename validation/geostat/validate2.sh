@@ -10,6 +10,8 @@
 #     within 4.5;
 #   - Ripley's K and L (Kest, Lest: none, border, translate, isotropic) on a rectangle, a polygon with a hole (none and
 #     border) and a small rectangle (the limits of r): every number within a relative 1e-9;
+#   - quadrat.test on the rectangle and the polygon (the polygon against the exact areas of GEOS; spatstat's own,
+#     rounded by polyclip, within 1e-6) and pchisq over a grid of df: within a relative 1e-9;
 #   - edge cases, against expected-edge2.sup.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -46,6 +48,18 @@ q -j -c "from pts | values {lon, lat} | geo_kest 32198, $RW, 10000.0, 20 | value
 q -j -c "from pts | values {lon, lat} | geo_kest 32198, $PW, 10000.0, 20 | where not is_error(this) | values {t:'kest', key:f'poly {round(r / 500.0)::int64}', f:this}"
 $S $L -j -c "where t == 'kest_pts' | values {lon, lat} | geo_kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1500.0, 15
   | values {t:'kest', key:f'small {round(r / 100.0)::int64}', f:this}" $V/expected-r2.jsonl
+# quadrats; the spatstat keys get the same rows, compared loosely below
+for a in "rect 5x4|$RW, 5, 4" "rect 1x2|$RW, 1, 2" "poly 4x3|$PW, 4, 3" "poly 6x6|$PW, 6, 6"; do
+  k=${a%%|*}; w=${a#*|}
+  q -j -c "from pts | values {lon, lat} | geo_quadrat_test 32198, $w | where not is_error(this)
+    | values {t:'quadrat', key:'$k', f:{n, tiles, X2, df, p, p_clustered, p_regular,
+              sum_expected:[unnest quadrats | aggregate s:=sum(expected) | values s][0],
+              max_expected:[unnest quadrats | aggregate s:=max(expected) | values s][0],
+              min_expected:[unnest quadrats | aggregate s:=min(expected) | values s][0]}}
+    | fork (pass) (where key == 'poly 4x3' or key == 'poly 6x6' | values {...this, t:'quadrat_sp', key:f'{key} spatstat'})"
+done
+# the chi-squared distribution
+$S $L -j -c "where t == 'chisq' | values {t, key, f:{sf:geo_chisq_sf(x, df), cdf:geo_chisq_cdf(x, df)}}" $V/expected-r2.jsonl
 } > "$T/ours2.jsonl"
 # the points outside the polygon: left out as spatstat leaves them out
 po=$(q -f line -c "from pts | values {lon, lat} | geo_kest 32198, $PW, 10000.0, 20 | where is_error(this) | count()")
@@ -53,11 +67,11 @@ pr=$($S -f line -c "where t == 'kest_win' and key == 'poly' | values 400 - n_in"
 if [ "$po" = "$pr" ]; then echo "ok      geo_kest: $po points outside the polygon, as spatstat" > "$T/cmp2a.txt"; else echo "FAILED  geo_kest: $po points outside the polygon, spatstat $pr" > "$T/cmp2a.txt"; fi
 $S $L -j -c "unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours2.jsonl" > "$T/ours2-flat.jsonl"
-$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest']
+$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq'] or (t == 'quadrat' and not grep('spatstat', key))
   | values {t, key, f:this}
   | unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], r:e.value}
-  | where field not in ['t', 'key']" $V/expected-r2.jsonl > "$T/r2-flat.jsonl"
+  | where field not in ['t', 'key'] and not (t == 'chisq' and field in ['x', 'df'])" $V/expected-r2.jsonl > "$T/r2-flat.jsonl"
 $S -f line -c "
   from '$T/r2-flat.jsonl'
   | join (from '$T/ours2-flat.jsonl') as {R, O} on R.t = O.t and R.key = O.key and R.field = O.field
@@ -67,6 +81,13 @@ $S -f line -c "
   | aggregate n:=count(), bad:=count() filter (not ok), rel:=max(rel) by t
   | sort t
   | values f'{bad == 0 ? \"ok     \" : \"FAILED \"} {t} (exact): {n} numbers, {bad} different, largest relative gap {rel}'" > "$T/cmp2.txt"
+# spatstat's own quadrat tests on a polygon (its areas rounded by polyclip): within a relative 1e-6
+$S -f line -c "where t == 'quadrat' and grep('spatstat', key) | values {key, f:this} | unnest e:=flatten(f) with key
+  | where e.path[0] not in ['t', 'key'] | values {key, field:e.path[0], r:e.value}
+  | join (from '$T/ours2-flat.jsonl' | where t == 'quadrat_sp') as {R, O} on R.key = O.key and R.field = O.field
+  | aggregate n:=count(), bad:=count() filter (abs(O.a - R.r) > 1e-6 * greatest(abs(O.a), abs(R.r))),
+              rel:=max(greatest(abs(O.a), abs(R.r)) > 0.0 ? abs(O.a - R.r) / greatest(abs(O.a), abs(R.r)) : 0.0)
+  | values f'{bad == 0 and n == 20 ? \"ok     \" : \"FAILED \"} quadrat (spatstat, polyclip areas): {n} numbers within 1e-6, largest relative gap {rel}'" $V/expected-r2.jsonl >> "$T/cmp2a.txt"
 nr=$($S -f line -c "count()" "$T/r2-flat.jsonl"); nm=$($S -f line -c "from '$T/r2-flat.jsonl' | join (from '$T/ours2-flat.jsonl') as {R, O} on R.t = O.t and R.key = O.key and R.field = O.field | count()")
 if [ "$nr" = "$nm" ]; then echo "ok      all $nr exact numbers of R compared" >> "$T/cmp2.txt"; else echo "FAILED  $nr exact numbers of R, $nm compared" >> "$T/cmp2.txt"; fi
 # ---------------------------------------------------------------- Monte Carlo: our p-values against R's

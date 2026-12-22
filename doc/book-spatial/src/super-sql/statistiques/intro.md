@@ -17,7 +17,8 @@ same numbers as R, computed in SuperSQL on the rows of a database.
 | [geo_kde, geo_kde_sum, geo_kde_bandwidth](../operators/geo_kde.md) | operators | density of points (quartic kernel) | `spatstat::density.ppp`, `bw.scott`, `bw.nrd0` |
 | [geo_clark_evans](../operators/geo_clark_evans.md) | operator | clustered, random or regular points | `spatstat::clarkevans.test` |
 | [geo_kest](../operators/geo_kest.md) | operator | the same at each distance, with edge corrections (Ripley's K and L) | `spatstat::Kest`, `Lest` |
-| [geo_norm_sf, geo_norm_cdf, geo_norm_p2](../functions/geo_norm.md) | functions | the normal distribution, for p-values | `pnorm` |
+| [geo_quadrat_test](../operators/geo_quadrat_test.md) | operator | points spread evenly over a grid of quadrats, or not | `spatstat::quadrat.test` |
+| [geo_norm_sf, geo_norm_cdf, geo_norm_p2, geo_chisq_sf, geo_chisq_cdf](../functions/geo_norm.md) | functions | the normal and chi-squared distributions, for p-values | `pnorm`, `pchisq` |
 | [st_geometricmedian, geo_square_grid, st_generatepoints](../functions/st_points.md) | functions, operator | median point, square grid, random points | (PostGIS: `ST_GeometricMedian`, `ST_SquareGrid`, `ST_GeneratePoints`) |
 
 ## Weights in a table

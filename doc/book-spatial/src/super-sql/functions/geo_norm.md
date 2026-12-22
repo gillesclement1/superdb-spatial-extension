@@ -35,3 +35,28 @@ super -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values geo_norm_cdf(1.96
 0.049995790296440856
 4.906713927148187e-198
 ```
+
+## The chi-squared distribution
+
+```
+geo_chisq_cdf(x float64, df float64) -> float64     P(X <= x), X chi-squared with df degrees of freedom
+geo_chisq_sf(x float64, df float64) -> float64      P(X > x)
+```
+
+Equivalent in R: `pchisq(x, df)` and `pchisq(x, df, lower.tail = FALSE)`.  The regularised incomplete gamma
+function `P(df / 2, x / 2)`: its series below `df / 2 + 1`, Lentz's continued fraction above (Numerical Recipes,
+3rd ed., 6.2), ln Γ by Lanczos (6.1); the smaller tail is computed directly, so a tiny p-value keeps its digits.
+Against R on a grid of quantiles from 1e-6 to 1 - 1e-9: a relative error below 4e-15 up to 24 degrees of freedom,
+1e-12 at 1,000, 8e-12 at 9,999 (the error of ln Γ grows with its argument).  null for a null argument or `df` not
+above 0; 1 (sf) or 0 (cdf) for x at or below 0.  [geo_quadrat_test](../operators/geo_quadrat_test.md) uses them.
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values geo_chisq_sf(3.841458820694124, 1), geo_chisq_cdf(0.6, 2), geo_chisq_sf(50.0, 3)"
+```
+```mdtest-output
+0.05000000000000009
+0.25918177931828207
+7.989179244951469e-11
+```
+
+`3.84` is the 95 % quantile of one degree of freedom; with two, `P(X <= x) = 1 - exp(-x / 2)`.

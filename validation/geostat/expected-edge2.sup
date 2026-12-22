@@ -44,3 +44,13 @@ kest: a polygon window (trans and iso null)	{r:0.,n:3,un:0.,trans:null,iso:null}
 kest: a MultiPolygon of two squares, a point in each	{r:0.,n:2,area:169.} {r:100.,n:2,area:169.}
 kest: a point in the hole (error), one in the polygon (fewer than 2)	error({message:"geo_kest: fewer than 2 points in the window",on:1}) error({message:"geo_kest: a point outside the window (left out, as ppp)",on:{lon:-71.2,lat:46.8}})
 kest: 4,500 points at one place (more than 20,000,000 pairs: refused at once)	error({message:"geo_kest: more than 20,000,000 pairs to examine within RMAX of each other: lower RMAX",on:20250000})
+quadrat: NX 0, NX 2.5, 101 x 100 quadrats (one error each)	error({message:"geo_quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats",on:{nx:0,ny:2}})
+quadrat: NX 2.5	error({message:"geo_quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats",on:{nx:2.5,ny:2}})
+quadrat: 101 x 100	error({message:"geo_quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats",on:{nx:101,ny:100}})
+quadrat: a single quadrat (df 0)	error({message:"geo_quadrat_test: fewer than 2 quadrats meet the window",on:1})
+quadrat: unknown EPSG (one error)	error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:9999})
+quadrat: no point	
+quadrat: a point outside (error), 3 in 2 x 1 (2 and 1)	{n:3,tiles:2,X2:0.3333333333333333,df:1,p:0.872594277,quadrats:[{i:0,j:0,observed:2,expected:1.5},{i:1,j:0,observed:1,expected:1.5}]} error({message:"geo_quadrat_test: a point outside the window (left out, as ppp)",on:{lon:-70.,lat:46.8}})
+quadrat: an L-shaped polygon, 2 x 2 (the empty corner quadrat left out: 3 quadrats, df 2), a point in each	{n:3,tiles:3,df:2,quadrats:[{i:0,j:0,observed:1},{i:0,j:1,observed:1},{i:1,j:0,observed:1}]}
+chisq: null, df 0, df -1, x < 0, x 0, x Inf, NaN	null null null 1. 0. 0. NaN
+chisq: df 2 is exp(-x / 2) (x = 4: 0.1353352832366127)	0.1353352832366127

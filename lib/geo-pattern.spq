@@ -1,5 +1,5 @@
 -- Point patterns in a window (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq and
--- geo-points.spq): Ripley's K and L (spatstat::Kest, Lest).
+-- geo-points.spq): Ripley's K and L (spatstat::Kest, Lest), the quadrat test (spatstat::quadrat.test).
 --
 -- The statistics are planar, as spatstat's: the points {lon, lat} are projected to EPSG (as geo_mean_center: Quebec
 -- Lambert 32198, MTM, UTM...), distances and areas in metres and m².  The window W is either a rectangle in the
@@ -22,6 +22,14 @@
 --   both null for r >= half the diagonal of the rectangle (spatstat's Krect.engine, which Kest uses for a rectangle
 --   and evenly spaced r)
 -- The pairs within RMAX are found on a grid of cells of side RMAX; more than 20,000,000 pairs is refused (lower RMAX).
+--   op geo_quadrat_test EPSG, W, NX, NY  rows {lon, lat} -> one row {n, nx, ny, tiles, X2, df, p, p_clustered,
+--                                    p_regular, quadrats: [{i, j, observed, expected, area, residual}]}: the frame
+--                                    of W (its box) cut in NX columns and NY rows (i from the west, j from the
+--                                    south: spatstat numbers its rows from the north), each quadrat clipped to W;
+--                                    the quadrats outside W are left out; expected = n × area / the area of W;
+--                                    Pearson's X2 = Σ (observed - expected)² / expected, df = quadrats - 1, p
+--                                    two-sided (2 × the smaller tail), p_clustered the upper tail, p_regular the
+--                                    lower one (quadrat.test, method "Chisq")
 
 -- ---------------------------------------------------------------- the window
 
@@ -40,7 +48,9 @@ fn _pp_win(pwsrid, pww, pwname): (
 )
 fn _pp_rect(prx0, pry0, prx1, pry1): (
   {rect:true, xmin:prx0, ymin:pry0, xmax:prx1, ymax:pry1, area:(prx1 - prx0) * (pry1 - pry0),
-   rings:[[[prx0, pry0], [prx1, pry0], [prx1, pry1], [prx0, pry1], [prx0, pry0]]]}
+   rings:[[[prx0, pry0], [prx1, pry0], [prx1, pry1], [prx0, pry1], [prx0, pry0]]],
+   polys:[[[[prx0, pry0], [prx1, pry0], [prx1, pry1], [prx0, pry1], [prx0, pry0]]]],
+   fx0:prx0, fy0:pry0, fx1:prx1, fy1:pry1}
 )
 fn _pp_poly(ppsrid, ppg, ppname): (
   _pp_poly2([unnest [{s:ppsrid, ps:ppg.type == "Polygon" ? [ppg.coordinates] : ppg.coordinates}] | unnest p:=ps with s
@@ -52,15 +62,22 @@ fn _pp_poly2(pp2p, pp2name, pp2g): (
   len(pp2p) == 0 or [unnest pp2p | where len(this) == 0 | count()][0] > 0
            or [unnest pp2p | unnest this | where len(this) < 4 | count()][0] > 0
     ? error({message:f"{pp2name}: a ring of the window has fewer than 4 positions, or the window is empty", on:pp2g})
-    : _pp_poly3([unnest pp2p | unnest this], pp2name, pp2g,
+    : _pp_poly3(pp2p, pp2name, pp2g,
                 [unnest pp2p
                  | values abs(_pp_ring_area(this[0])) - coalesce([unnest this[1:] | values abs(_pp_ring_area(this))
                                                                   | aggregate s:=sum(this) | values s][0], 0.0)
                  | aggregate s:=sum(this) | values s][0])
 )
-fn _pp_poly3(pp3r, pp3name, pp3g, pp3a): (
+fn _pp_poly3(pp3p, pp3name, pp3g, pp3a): (
   not (pp3a > 0.0) ? error({message:f"{pp3name}: the window has no area", on:pp3g})
-    : {rect:false, xmin:null, ymin:null, xmax:null, ymax:null, area:pp3a, rings:pp3r}
+    : _pp_poly4(pp3p, pp3a, [unnest pp3p | unnest this | unnest this
+                             | aggregate x0:=min(this[0]), y0:=min(this[1]), x1:=max(this[0]), y1:=max(this[1])
+                             | values {x0, y0, x1, y1}][0])
+)
+-- the frame: the box of the projected vertices (spatstat's Frame(W), where the quadrats are cut)
+fn _pp_poly4(pp4p, pp4a, pp4f): (
+  {rect:false, xmin:null, ymin:null, xmax:null, ymax:null, area:pp4a, rings:[unnest pp4p | unnest this],
+   polys:pp4p, fx0:pp4f.x0, fy0:pp4f.y0, fx1:pp4f.x1, fy1:pp4f.y1}
 )
 -- the signed area of a closed ring (shoelace), positive counterclockwise; deviations from the first position, for
 -- precision with projected coordinates in the millions of metres
@@ -254,4 +271,95 @@ fn _pp_krow2(kr2r, kr2n, kr2w, kr2un, kr2b, kr2t, kr2i): (
   {r:kr2r, n:kr2n, area:kr2w.area, theo:pi() * kr2r * kr2r, un:kr2un, border:kr2b, trans:kr2t, iso:kr2i,
    l_theo:kr2r, l_un:sqrt(kr2un / pi()), l_border:kr2b is null ? null : sqrt(kr2b / pi()),
    l_trans:kr2t is null ? null : sqrt(kr2t / pi()), l_iso:kr2i is null ? null : sqrt(kr2i / pi())}
+)
+
+-- ---------------------------------------------------------------- quadrat counts
+
+op geo_quadrat_test EPSG, W, NX, NY: (
+  _pp_points EPSG, W, "geo_quadrat_test"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        ( values {c:0, p:this} )
+        ( aggregate n:=count() by c:=0
+          | values {c, n, w:_pp_win(EPSG, W, "geo_quadrat_test"), chk:_pp_qchk(n, NX, NY)} )
+      | join as {P, G} on P.c = G.c
+      | fork
+        ( where is_error(G.chk) | head 1 | values G.chk )
+        ( where not is_error(G.chk)
+          | values {i:_pp_qcell(P.p.x, G.w.fx0, G.w.fx1, NX), j:_pp_qcell(P.p.y, G.w.fy0, G.w.fy1, NY), n:G.n, w:G.w}
+          | aggregate o:=count(), n:=any(n), w:=any(w) by i, j
+          | aggregate cs:=collect({i, j, o}), n:=any(n), w:=any(w) by c:=0
+          | values _pp_q2(n, w, cs, NX, NY) ) )
+  | sort this
+)
+fn _pp_qchk(qcn, qcnx, qcny): (
+  not _gp_int(qcnx) or not _gp_int(qcny) or qcnx < 1 or qcny < 1 or qcnx * qcny > 10000
+    ? error({message:"geo_quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats", on:{nx:qcnx, ny:qcny}})
+    : true
+)
+-- the column (or row) of a coordinate: the breaks are x0 + k (x1 - x0) / n, the last one x1
+fn _pp_qbreak(qbk, qbx0, qbx1, qbn): ( qbk == qbn ? qbx1 : qbx0 + qbk * ((qbx1 - qbx0) / qbn) )
+fn _pp_qcell(qcx, qcx0, qcx1, qcn): ( greatest(0, least(qcn - 1, floor((qcx - qcx0) / (qcx1 - qcx0) * qcn)::int64)) )
+-- the quadrats: area (the window clipped to the cell), observed and expected counts, the test
+fn _pp_q2(q2n, q2w, q2cs, q2nx, q2ny): (
+  _pp_q3(q2n, q2nx, q2ny,
+         [unnest [{w:q2w, cs:q2cs, nx:q2nx, ny:q2ny}] | unnest i:=_st_range(nx) with w, cs, nx, ny
+          | unnest j:=_st_range(ny) with i, w, cs, nx, ny
+          | values {i, j, area:_pp_cliparea(w, _pp_qbreak(i, w.fx0, w.fx1, nx), _pp_qbreak(j, w.fy0, w.fy1, ny),
+                                            _pp_qbreak(i + 1, w.fx0, w.fx1, nx), _pp_qbreak(j + 1, w.fy0, w.fy1, ny)),
+                    o:coalesce([unnest [{cs, i, j}] | unnest e:=cs with i, j | where e.i == i and e.j == j | values e.o][0], 0)}
+          | where area > 0.0 or o > 0])
+)
+fn _pp_q3(q3n, q3nx, q3ny, q3t): (
+  _pp_q4(q3n, q3nx, q3ny, q3t, [unnest q3t | aggregate s:=sum(area) | values s][0])
+)
+fn _pp_q4(q4n, q4nx, q4ny, q4t, q4a): (
+  len(q4t) < 2 ? error({message:"geo_quadrat_test: fewer than 2 quadrats meet the window", on:len(q4t)})
+    : _pp_q5(q4n, q4nx, q4ny,
+             [unnest [{t:q4t, n:q4n, a:q4a}] | unnest e:=t with n, a
+              | values {i:e.i, j:e.j, observed:e.o, expected:n * e.area / a, area:e.area}
+              | values {...this, residual:(observed - expected) / sqrt(expected)}])
+)
+fn _pp_q5(q5n, q5nx, q5ny, q5t): (
+  _pp_q6(q5n, q5nx, q5ny, q5t, [unnest q5t | aggregate s:=sum((observed - expected) * (observed - expected) / expected) | values s][0],
+         len(q5t) - 1)
+)
+fn _pp_q6(q6n, q6nx, q6ny, q6t, q6x2, q6df): (
+  {n:q6n, nx:q6nx, ny:q6ny, tiles:len(q6t), X2:q6x2, df:q6df,
+   p:2.0 * least(geo_chisq_sf(q6x2, q6df), geo_chisq_cdf(q6x2, q6df)),
+   p_clustered:geo_chisq_sf(q6x2, q6df), p_regular:geo_chisq_cdf(q6x2, q6df), quadrats:q6t}
+)
+
+-- the area of the window inside the rectangle [x0, x1] × [y0, y1]: each ring clipped (Sutherland and Hodgman,
+-- exact for the area of any ring against a convex clip), the outer rings counted, the holes subtracted
+fn _pp_cliparea(caw, cax0, cay0, cax1, cay1): (
+  caw.rect
+    ? greatest(0.0, least(caw.xmax, cax1) - greatest(caw.xmin, cax0)) * greatest(0.0, least(caw.ymax, cay1) - greatest(caw.ymin, cay0))
+    : coalesce([unnest [{p:caw.polys, b:[cax0, cay0, cax1, cay1]}] | unnest q:=p with b
+                | values [unnest [{q, b}] | unnest e:=q with b | count {r:this, k}
+                          | values abs(_pp_ring_area(_pp_clip(_pp_clip(_pp_clip(_pp_clip(r.e, 0, r.b[0]), 1, r.b[1]), 2, r.b[2]), 3, r.b[3])))
+                                   * (k == 1 ? 1.0 : -1.0)
+                          | aggregate s:=sum(this) | values s][0]
+                | aggregate s:=sum(this) | values s][0], 0.0)
+)
+-- one pass of the clip, against x >= v (s 0), y >= v (1), x <= v (2) or y <= v (3): a closed ring, or []
+fn _pp_clip(clr, cls, clv): (
+  len(clr) < 4 ? [] : _pp_close([unnest [{r:clr, s:cls, v:clv}] | unnest i:=_st_range(len(r) - 1) with r, s, v
+                                 | values _pp_clipe(r[i], r[i + 1], s, v) | unnest this | values this])
+)
+fn _pp_close(pcr): ( len(pcr) < 3 ? [] : [...pcr, pcr[0]] )
+fn _pp_in(pip, pis, piv): ( pis == 0 ? pip[0] >= piv : pis == 1 ? pip[1] >= piv : pis == 2 ? pip[0] <= piv : pip[1] <= piv )
+-- the edge P -> Q: what it adds to the clipped ring
+fn _pp_clipe(cep, ceq, ces, cev): (
+  _pp_in(cep, ces, cev)
+    ? (_pp_in(ceq, ces, cev) ? [ceq] : [_pp_cut(cep, ceq, ces, cev)])
+    : (_pp_in(ceq, ces, cev) ? [_pp_cut(cep, ceq, ces, cev), ceq] : [])
+)
+-- where P -> Q crosses the line
+fn _pp_cut(ctp, ctq, cts, ctv): (
+  cts % 2 == 0
+    ? [ctv, ctp[1] + (ctv - ctp[0]) / (ctq[0] - ctp[0]) * (ctq[1] - ctp[1])]
+    : [ctp[0] + (ctv - ctp[1]) / (ctq[1] - ctp[1]) * (ctq[0] - ctp[0]), ctv]
 )

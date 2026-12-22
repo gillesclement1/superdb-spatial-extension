@@ -183,3 +183,43 @@ sl <- sl[ins, ][1:40, ]; sxy <- sxy[ins, ][1:40, ]
 for (i in 1:40) out(t = "kest_pts", key = "small", lon = sl[i, 1], lat = sl[i, 2])
 rr <- (0:15) * 1500 / 15
 kest_out("small", ppp(sxy[, 1], sxy[, 2], window = sw))
+
+# ---------------------------------------------------------------- quadrat counts
+# quadrat.test (Pearson's X2, the chi-squared p-values): the rectangle and the polygon with a hole of geo_kest
+qt_out <- function(key, X, nx, ny) {
+  a <- quadrat.test(X, nx, ny, alternative = "two.sided")
+  b <- quadrat.test(X, nx, ny, alternative = "clustered")
+  cc <- quadrat.test(X, nx, ny, alternative = "regular")
+  out(t = "quadrat", key = key, n = npoints(X), tiles = length(a$observed), X2 = a$statistic[[1]],
+      df = a$parameter[[1]], p = a$p.value, p_clustered = b$p.value, p_regular = cc$p.value,
+      sum_expected = sum(a$expected), max_expected = max(a$expected), min_expected = min(a$expected))
+}
+Xr <- ppp(xy[, 1], xy[, 2], window = owin(bx[c(1, 3)], bx[c(2, 4)]))
+Xp <- ppp(xy[inW, 1], xy[inW, 2], window = Wp)
+# On a polygon, spatstat clips the quadrats with polyclip, on coordinates rounded to integers of its own scale: its
+# areas are off by up to 5e-9 (relative), and so is X2.  The exact test, from the areas of GEOS (sf) and the
+# counts of quadratcount, is compared closely ("quadrat"); spatstat's own numbers loosely ("quadrat_sp", 1e-6).
+qt_exact <- function(key, X, poly, nx, ny) {
+  fr <- Frame(Window(X)); xb <- seq(fr$xrange[1], fr$xrange[2], length.out = nx + 1); yb <- seq(fr$yrange[1], fr$yrange[2], length.out = ny + 1)
+  a <- c(); for (j in ny:1) for (i in 1:nx) {
+    r <- st_polygon(list(rbind(c(xb[i], yb[j]), c(xb[i + 1], yb[j]), c(xb[i + 1], yb[j + 1]), c(xb[i], yb[j + 1]), c(xb[i], yb[j]))))
+    a <- c(a, sum(st_area(st_intersection(poly, r))))
+  }
+  O <- as.vector(t(as.table(quadratcount(X, nx, ny))))
+  a <- a[a > 0]; stopifnot(length(a) == length(O))
+  E <- npoints(X) * a / sum(a); X2 <- sum((O - E)^2 / E); df <- length(O) - 1
+  up <- pchisq(X2, df, lower.tail = FALSE); lo <- pchisq(X2, df)
+  out(t = "quadrat", key = key, n = npoints(X), tiles = length(O), X2 = X2, df = df, p = 2 * min(up, lo), p_clustered = up,
+      p_regular = lo, sum_expected = sum(E), max_expected = max(E), min_expected = min(E))
+}
+Gp <- st_polygon(list(po, ph))
+suppressWarnings({
+  qt_out("rect 5x4", Xr, 5, 4); qt_out("rect 1x2", Xr, 1, 2)
+  qt_exact("poly 4x3", Xp, Gp, 4, 3); qt_exact("poly 6x6", Xp, Gp, 6, 6)
+  qt_out("poly 4x3 spatstat", Xp, 4, 3); qt_out("poly 6x6 spatstat", Xp, 6, 6)
+})
+# the chi-squared distribution over a grid of df and quantiles
+for (d in c(1, 2, 3, 5, 10, 24, 99, 399, 1000, 9999)) for (q in c(1e-6, 0.01, 0.5, 0.99, 1 - 1e-9)) {
+  x <- qchisq(q, d)
+  out(t = "chisq", key = sprintf("%d %g", d, q), x = x, df = d, sf = pchisq(x, d, lower.tail = FALSE), cdf = pchisq(x, d))
+}
