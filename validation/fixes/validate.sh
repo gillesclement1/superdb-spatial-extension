@@ -68,5 +68,10 @@ printf '%s\n' '{layer:"k",tid:1,lon:100.0,lat:10.0}' '{layer:"k",tid:2,lon:-75.0
 $S db $K -I $B/geo.spq -I $B/geo-knn.spq -o /dev/null -c "from kp | geo_prepare_knn"
 $S db $K -I $B/geo.spq -I $B/geo-knn.spq -s -c "values {pid:1,lon:-71.0,lat:46.0}, {pid:2,lon:10.0,lat:50.0}
   | geo_knn 'k', 3 | sort pid, rang | values {fix:'L12 knn beyond the block', r:{pid, tid, rang, d:round(d)}}" 2>&1
+# L13: WKB of a NaN or infinite coordinate is IEEE 754's, as PostGIS writes POINT(1 NaN) (before: an error), and reads
+# back; NaN is found on every engine (the Rust engine makes NaN equal to itself and above the numbers)
+$S -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {fix:'L13 WKB of NaN and infinities',
+  r:{nan:st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}), inf:st_asbinary({type:'Point',coordinates:[1e308 * 10.0, -1e308 * 10.0]}),
+     back:st_geomfromwkb(st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}))}}" 2>&1
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

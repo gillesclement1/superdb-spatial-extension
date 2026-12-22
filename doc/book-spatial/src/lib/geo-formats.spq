@@ -30,9 +30,15 @@ fn _wb_f64p(wps, wpe, wpm): (
 )
 -- little-endian hex of an unsigned 32-bit integer
 fn _wb_hu32(whn): ( f"{_WB_HEX[whn % 256]}{_WB_HEX[(whn / 256) % 256]}{_WB_HEX[(whn / 65536) % 256]}{_WB_HEX[(whn / 16777216) % 256]}" )
--- little-endian hex of a float64: exponent e with 1 <= |x| / 2^e < 2, mantissa |x| 2^(52 - e) - 2^52 (exact)
+-- little-endian hex of a float64: exponent e with 1 <= |x| / 2^e < 2, mantissa |x| 2^(52 - e) - 2^52 (exact).
+-- NaN and the infinities as IEEE 754 writes them, as PostGIS does (POINT(1 NaN)).  NaN is tested by _wb_nan, which
+-- holds on every engine: the Rust engine orders NaN above the numbers and makes it equal to itself.
+fn _wb_nan(wnx): ( wnx != wnx or (wnx > 1.7976931348623157e308 and wnx != 1.0 / 0.0) )
 fn _wb_hf64(whx): (
-  whx == 0.0 ? "0000000000000000" : _wb_hf64e(whx < 0.0, abs(whx), floor(log(abs(whx)) / log(2.0))::int64)
+  _wb_nan(whx) ? "000000000000f87f"
+    : whx > 1.7976931348623157e308 ? "000000000000f07f"
+    : whx < -1.7976931348623157e308 ? "000000000000f0ff"
+    : whx == 0.0 ? "0000000000000000" : _wb_hf64e(whx < 0.0, abs(whx), floor(log(abs(whx)) / log(2.0))::int64)
 )
 fn _wb_hf64e(wes, wea, wee0): (
   _wb_hf64m(wes, wea, wea * pow(2.0, (0 - wee0)::float64) >= 2.0 ? wee0 + 1 : wea * pow(2.0, (0 - wee0)::float64) < 1.0 ? wee0 - 1 : wee0)
