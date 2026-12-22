@@ -157,6 +157,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,xmin:-71.25,xmax:-71.25}
 ```
 
+The point's box has no width (`xmin` = `xmax`), and the road has the same longitudes as the square: equal boxes do not
+mean equal shapes.  An empty geometry gives the error `st: empty geometry` in its row, not a null; filter it out first
+with [st_isempty](st_accessors.md#st_isempty).
+
 ## See also
 
 - [geo_bbox](../functions/geo_geometry.md#geo_bbox), the same box for polygons as one record

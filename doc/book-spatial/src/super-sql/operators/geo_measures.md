@@ -85,6 +85,10 @@ super -I geo.spq -s -c "
 Point 1 is between the squares, nearer the west one (both are kept by `geo_near_boxes`, the east one being
 within twice the bound); point 2 is inside the west square.
 
+`geo_point_distance` gives a row for every polygon that `geo_near_boxes` keeps, not only the nearest: keep the first
+row of each `pid` after the sort, or `min(d)` by `pid`.  The 3 813 m of point 1 is the geodesic to the side at -71.2°
+along its parallel, as `geod` gives it (3 813.4 m).
+
 ## See also
 
 - [geo_geodesic, geo_edge_area](../functions/geo_geodesy.md), [st_distance](../functions/st_measures.md#st_distance), [geo_area](geo_area.md), [geo_polygons](geo_utilities.md#geo_polygons)

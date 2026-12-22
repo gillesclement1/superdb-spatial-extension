@@ -82,6 +82,9 @@ super db -s -c "from geo_contacts | values {a, b, x, t} | sort a, b"
 {a:1,b:2,x:true,t:false}
 ```
 
+Only zone 1 has contacts: its sides cross the shared side of the two squares.  Zone 2, inside West without touching its
+boundary, and zone 3, far away, have none; `geo_relate` decides such pairs from the location of a vertex of each ring.
+
 ---
 
 Pipe syntax: every pair whose boxes meet (from the table `geo_boxes`), then the predicates.
@@ -100,6 +103,9 @@ super db -I geo-rel.spq -s -c "
 {a:1,b:2,intersects:true,within:false}
 {a:2,b:1,intersects:true,within:true}
 ```
+
+Zone 3 gets no row: its box meets no region box, so the candidate join drops it before `geo_relate`.  A pair missing
+from the input is not reported as disjoint (`intersects` false); it is simply absent.
 
 ---
 

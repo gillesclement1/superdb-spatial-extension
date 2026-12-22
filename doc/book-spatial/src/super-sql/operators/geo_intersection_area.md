@@ -116,6 +116,10 @@ super db -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
 {a:2,b:1,pa:1.,pb:0.04}
 ```
 
+Each half of zone 1 (0.05° by 0.06°) covers about 30 % of a 0.1° square, hence `pb` 0.3.  The `pa` of a zone add up to
+1 only because the regions cover it entirely: the part of a zone outside every region has no row, and an
+interpolation loses its share.
+
 ---
 
 <a id="geo_length_in"></a>The length of the road in each region, in SQL:
@@ -130,6 +134,10 @@ super db -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
 {region:1,metres:7627.}
 {region:2,metres:9372.}
 ```
+
+West holds the 0.1° run along 46.85° (7 627 m, as PROJ's `geod` measures it), East the last 0.05° of it plus the climb
+to 46.9° (3 813 + 5 558 m).  The parts west of -71.3° and north of 46.9° lie in no region and appear in no row: the two
+rows add up to 17.0 km of a 26.4 km road.
 
 ## See also
 

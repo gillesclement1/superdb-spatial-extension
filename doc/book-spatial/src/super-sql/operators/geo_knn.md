@@ -76,6 +76,9 @@ super db -s -c "from geo_knn_counts | count()"
 50
 ```
 
+`geo_knn_points` holds 96 rows, one per place and level (6 × 16); the 50 counts are the cells holding at least one
+place, fewer than 96 because nearby places share their cells at the coarser levels.
+
 ---
 
 The two places nearest to each school, with the distance in metres:
@@ -89,6 +92,9 @@ super db -I geo.spq -I geo-knn.spq -s -c "from ecoles | geo_knn 'lieux', 2 | val
 {pid:2,tid:5,rang:1,d:1866.}
 {pid:2,tid:4,rang:2,d:6211.}
 ```
+
+The distances agree with PROJ's `geod` to the metre (361.3, 567.2, 1 866.5 and 6 211.1 m).  There is no maximum
+distance: each school gets its N rows however far the places are, so filter on `d` to keep only near ones.
 
 ---
 
@@ -105,3 +111,6 @@ super db -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat
 {pid:5,tid:4,d:4443.}
 {pid:6,tid:5,d:9039.}
 ```
+
+The relation is not mutual: the Parliament (2) is the nearest place to the museum (4), but its own nearest is the
+Château (1).  Being the nearest says nothing about being near: the airport's nearest place is 9 km away.

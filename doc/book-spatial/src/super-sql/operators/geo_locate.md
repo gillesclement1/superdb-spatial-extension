@@ -87,6 +87,10 @@ super db -s -c "from geo_boxes"
 {layer:"regions",fid:2,x0:-712000000,y0:468000000,x1:-711000000,y1:469000000}
 ```
 
+The boxes are in units of 1e-7 degree (-713000000 is -71.3°), and the two boxes share the side x = -712000000.  A box only
+selects candidate polygons: a point inside a box can still be outside its polygon, which the exact test of `geo_locate`
+settles.
+
 ---
 
 Pipe syntax: point 2 is on the boundary of both squares, point 3 is in
@@ -101,6 +105,9 @@ super db -I geo-rel.spq -s -c "from pts | geo_locate 'regions' | sort pid, fid"
 {pid:2,fid:2,loc:2}
 {pid:4,fid:2,loc:1}
 ```
+
+Coordinates are rounded to the nearest 1e-7 degree first, so a point within 5e-8 degree of a side (a few millimetres)
+is on it: at longitude -71.20000004 a point gets `loc` 2 in both squares, at -71.20000006 `loc` 1 in West.
 
 ---
 
@@ -119,6 +126,9 @@ super db -I geo-rel.spq -s -c "
 {pid:1,name:"West"}
 {pid:4,name:"East"}
 ```
+
+Point 2 drops out because it lies on the boundary of both squares, as `ST_Contains` would drop it; with `p.loc <= 2`
+(`ST_Intersects`) it would come out twice, once in each square.
 
 ## See also
 

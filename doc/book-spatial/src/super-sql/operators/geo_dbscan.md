@@ -96,6 +96,10 @@ super db -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat
 {pid:6,cluster:null,core:false}
 ```
 
+The museum joins by 16 m (1 184 m from the Parliament): with `<eps>` 1 150 it is noise, and the three cores stay a
+cluster.  Leave the Parliament out of the input (`where tid != 2`) and every place is noise: the Château and the station
+have only each other within 1.2 km.
+
 ---
 
 Linked within 5 km: the university is 4.4 km from the museum, the airport 9 km from the university:
@@ -111,3 +115,6 @@ super db -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat
 {pid:5,cluster:1,core:true}
 {pid:6,cluster:6,core:true}
 ```
+
+The links chain: the Château and the university, 6.3 km apart, share a cluster through the museum, so the width of a
+cluster is not bounded by `<eps>`.  The airport, alone, gets its own `pid` as its number.

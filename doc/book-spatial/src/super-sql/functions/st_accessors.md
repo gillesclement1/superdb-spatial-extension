@@ -333,6 +333,9 @@ super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,type:"ST_Point",n:1,dim:0}
 ```
 
+`n` counts the closing position of the ring, so the four-cornered square gives 5.  The dimension follows the type, not
+the content: an empty polygon gives `n` 0 and `dim` 2.
+
 ## See also
 
 - [constructors](st_constructors.md), [bounding box](st_bbox.md)

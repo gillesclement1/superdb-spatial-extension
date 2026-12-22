@@ -98,6 +98,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,wkt:"POINT(-71.25 46.85)"}
 ```
 
+Each coordinate comes back as written in the file, because it is the shortest decimal of its `float64`.  The text is
+two-dimensional: a third coordinate is dropped without warning (`POINT(-71.2 46.8)` for `[-71.2,46.8,120.5]`), by
+`st_asgeojson` as well.
+
 ## See also
 
 - PostGIS [Geometry Output](https://postgis.net/docs/reference.html#Geometry_Outputs)

@@ -37,6 +37,9 @@ super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "values 
 {pid:9,cluster:9}
 ```
 
+5 joins cluster 3 although each link is given once, one way.  A `pid` named only in a list still gets its row (the rows
+of 2 and 5 could be left out); only an isolated point such as 9 needs a row of its own, with an empty `nb`.
+
 ## geo_cluster_intersecting
 
 *Operator*
@@ -77,6 +80,10 @@ super db -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_
 {pid:5,cluster:4}
 ```
 
+Squares 1 and 3 do not meet (3 starts at -71.12°, east of square 1's side at -71.2°), yet they share cluster 1 through
+2: as with [geo_cluster_within](geo_dbscan.md), the clusters chain.  Touching along a side is enough to join, as with
+`ST_Intersects`.
+
 ## geo-kmeans.sh
 
 *Multi-step operation*
@@ -114,6 +121,10 @@ super -s -c "values {pid, c} | sort pid" ~/k.bsup
 {pid:5,c:1}
 {pid:6,c:1}
 ```
+
+Cluster 0 holds point 1, the farthest from the centroid (5.05, 1.72) and so the first seed; cluster 1 the pair at
+x = 10, seeded next.  The numbers follow the seeds, not position or size, so they can change when the data change:
+compare two runs by their members, not their numbers.
 
 ## See also
 

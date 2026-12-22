@@ -160,6 +160,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext(geometry)" ~/p
 "LINESTRING(7.5 0.5,8 0,9 1,10 0)"
 ```
 
+The line of 11 positions was cut at x = 5, then each half at x = 2.5 and x = 7.5, leaving pieces of 4 positions.  The
+cuts at 2.5 and 7.5 add new positions, (2.5 0.5) and (7.5 0.5), repeated at the end of one piece and the start of the
+next; the cut at x = 5 fell on the vertex (5 1).
+
 ## See also
 
 - [Linear referencing](st_linear_referencing.md): `st_lineinterpolatepoint`, `st_linesubstring`

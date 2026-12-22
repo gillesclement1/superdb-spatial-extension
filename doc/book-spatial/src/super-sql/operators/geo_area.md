@@ -64,6 +64,10 @@ super -I geo.spq -s -c "geo_area | values {pid, km2:a / 1e6}" ~/polys.json
 {pid:2,km2:71.22038773715973}
 ```
 
+The two rows differ by 13.57 km², the area of the 0.04° hole alone: the hole is subtracted from the outer ring.  The
+rings are not checked: a "hole" drawn outside its outer ring is subtracted all the same, so validate the polygons first
+([geo_validate](geo_validate.md)).
+
 ---
 
 SQL, with the operator in a subquery:
@@ -95,6 +99,10 @@ super -I geo.spq -static -s -c "
 {name:"square",hectares:8479.}
 {name:"square with a hole",hectares:7122.}
 ```
+
+The join is one to one only if `pid` is unique: `geo_area` gives one row per `pid`, so two input rows with the same `pid`
+come out as one row holding the sum of their areas.  A row whose geometry is null or empty has no area row and drops
+out of this `JOIN`; a `LEFT JOIN` keeps it with a null.
 
 ## See also
 

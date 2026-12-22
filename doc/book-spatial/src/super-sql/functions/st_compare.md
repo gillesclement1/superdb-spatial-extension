@@ -95,6 +95,10 @@ super -s -c "values {pair, d} | sort pair" ~/fr.bsup
 {pair:2,d:10.}
 ```
 
+Pair 1 walks vertex by vertex, and the leash is set by (1 0) and (1 2), 2 apart; pair 2 is a line and its reverse,
+whose Hausdorff distance is 0.  The distance is discrete, so it depends on the vertices and not only on the shape:
+without the vertex (1 0), which does not change line a, pair 1 gives √5 ≈ 2.236, as GEOS does.
+
 ## See also
 
 - [st_distance, st_dwithin](st_measures.md), the shortest distance, in metres on the ellipsoid

@@ -177,6 +177,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,m2:0.,m:0.}
 ```
 
+Each measure gives 0 for the types it does not measure, so one query runs over mixed rows without a filter (the
+square's rings are measured by `st_perimeter`, not `st_length`).  A 0 does not tell a point from an empty polygon, and
+a null `g` gives the error `st: null geometry` in its row, where PostGIS returns NULL.
+
 ## See also
 
 - [geo_area](../operators/geo_area.md), the area of a whole layer

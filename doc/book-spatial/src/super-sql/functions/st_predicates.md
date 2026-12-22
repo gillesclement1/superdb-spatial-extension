@@ -206,6 +206,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,meets:true}
 ```
 
+The `WHERE` leaves out the road: a line against a point is not a supported pair, and its row would carry the error
+`st: only point x point and point x polygon here…` rather than stop the query.  The stop is the tested point itself,
+and two equal points intersect.
+
 ## See also
 
 - [geo_locate](../operators/geo_locate.md), [geo_de9im_staged](../operators/geo_de9im.md)

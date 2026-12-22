@@ -131,6 +131,10 @@ super db $I -s -c "geo_de9im_staged 'la', 'lb' | sort b"
 
 These are the matrices that PostGIS returns with `ST_Relate(a, b)`.
 
+b2 and b5 differ only in the BB cell: 1 for the shared side, 0 for the shared corner.  Contacts are judged after
+rounding to 1e-7 degree: b5 moved 4e-8 degree away from the corner still gets `FF2F01212`, where GEOS, in floating
+point, gives `FF2FF1212` (disjoint).
+
 The same matrices in one query, with `geo_de9im`:
 
 ```mdtest-command dir=lib
@@ -162,6 +166,9 @@ super db -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
 {b:4,touches:false,overlaps:false,contains:true,equals:true}
 {b:5,touches:true,overlaps:false,contains:false,equals:false}
 ```
+
+b3 and b4 are both contained; `geo9_containsproperly` tells them apart: true for b3, false for b4, whose boundary lies on
+a's.
 
 ---
 
