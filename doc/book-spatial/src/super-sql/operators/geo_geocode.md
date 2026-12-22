@@ -31,7 +31,7 @@ address yet in the RQA (« Référentiel québécois du réseau routier, MRNF, C
 
 *Functions*
 
-Stage 1, normalization.  `geo_address_key` folds a name: lower case, no accents, no punctuation, the usual
+Stage 1, normalisation.  `geo_address_key` folds a name: lower case, no accents, no punctuation, the usual
 abbreviations written out (« St » saint, « boul » boulevard, « ch » chemin, « mtée » montée…), ordinals as numbers
 (« 1re » 1).  `geo_address_parse` splits a civic address written freely:
 

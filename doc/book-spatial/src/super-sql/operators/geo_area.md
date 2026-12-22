@@ -2,7 +2,7 @@
 
 *Operator*
 
-geodesic area of polygons, in square meters
+geodesic area of polygons, in square metres
 
 ## Synopsis
 
@@ -19,7 +19,7 @@ Library: `geo.spq`.  PostGIS equivalent: `ST_Area(geog geography)`.
 ## Description
 
 The `geo_area` operator computes the area of each polygon on the WGS 84
-ellipsoid, in square meters.  Its input is a stream of rows with a key `pid`
+ellipsoid, in square metres.  Its input is a stream of rows with a key `pid`
 and a GeoJSON `geometry` (`Polygon` or `MultiPolygon`).  It outputs one row
 `{pid, a}` per input row.
 

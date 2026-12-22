@@ -73,3 +73,4 @@
         - [Accessors](super-sql/functions/st_accessors.md)
         - [Bounding Box](super-sql/functions/st_bbox.md)
         - [Output as Text](super-sql/functions/st_output.md)
+- [Glossary](glossary.md)
