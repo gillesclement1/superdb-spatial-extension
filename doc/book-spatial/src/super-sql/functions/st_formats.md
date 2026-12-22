@@ -31,7 +31,7 @@ st_geomfromewkt(ewkt string) -> geometry
 
 PostGIS: `ST_GeomFromText(text)`, `ST_GeomFromEWKT(text)`.
 
-Point, LineString, Polygon, the Multi types, a GeometryCollection (not nested), `EMPTY`, Z, M and ZM (the extra values stay in the positions), in any case.  An EWKT prefix `SRID=n;` other than 4326, 4269 or 4617 converts the positions to longitude/latitude with [`st_transform`](st_transform.md) (an SRID it does not know is an error).
+Point, LineString, Polygon, the Multi types, a GeometryCollection (not nested), `EMPTY`, Z, M and ZM (the extra values stay in the positions), in any case.  An EWKT prefix `SRID=n;` other than 4326, 4269 or 4617 converts the positions to longitude/latitude with [`st_transform`](st_transform.md) (an SRID it does not know is an error; see [Supported Projections](st_transform.md#supported-projections), to which others will be added progressively).
 
 Performance: the text is parsed with regular expressions on the whole string, then read as a SUP value, which
 takes much memory on large layers ([Benchmarks](../../benchmarks.md#st_formats)).  For large layers, load GeoJSON or

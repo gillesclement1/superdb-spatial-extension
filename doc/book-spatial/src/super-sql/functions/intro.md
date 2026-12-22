@@ -35,7 +35,7 @@ In `st-extra.spq` (with `st.spq`):
 
 | Category | Functions |
 |---|---|
-| [Projections](st_transform.md) | `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones) |
+| [Projections](st_transform.md) | `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones; others to come, see [Supported Projections](st_transform.md#supported-projections)) |
 | [Collections and Extent](st_collections.md) | `st_polygon`, `st_collect`, `st_collect_array`, `st_extent`, `st_numpoints` |
 | [Sphere Distance and Closest Point](st_closest.md) | `st_distancesphere`, `st_closestpoint`, `st_shortestline` |
 | [Linear Referencing](st_linear_referencing.md) | `st_lineinterpolatepoint`, `st_linesubstring` |

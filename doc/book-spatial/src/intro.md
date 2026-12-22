@@ -71,6 +71,8 @@ today:
   [The Tag and the Type](adm.md#the-tag-and-the-type));
 * **a playground** that runs the examples in a browser, which would need a
   WebAssembly build of SuperDB that includes the library;
+* **more projections** in `st_transform`, added progressively in order of priority; to ask for one, open an issue
+  on the repository (see [Supported Projections](super-sql/functions/st_transform.md#supported-projections));
 * **a short-circuit `and` in SuperDB**, proposed to the SuperDB team, which
   would make the simplest form of a filtered join as cheap as the
   conditional form (see [Joining on a Spatial Predicate](joins.md#which-form-to-use)).

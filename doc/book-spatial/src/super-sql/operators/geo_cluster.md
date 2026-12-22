@@ -89,7 +89,8 @@ output:  BSUP {pid, x, y, c}         (c from 0 to K - 1)
 
 k-means, planar on the coordinates given, as PostGIS on `geometry`: in longitude and latitude a degree of longitude
 counts as much as a degree of latitude; for distances in metres, project first (for instance
-[st_transform](../functions/st_transform.md) to Québec Lambert, `32198`).  For polygons, take a point per polygon
+[st_transform](../functions/st_transform.md) to Québec Lambert, `32198`; other projections will be added
+progressively, see [Supported Projections](../functions/st_transform.md#supported-projections)).  For polygons, take a point per polygon
 (`st_centroid`, `st_pointonsurface`).
 
 **Method.**  The seeds by farthest-first traversal: the first is the point farthest from the centroid, each next one

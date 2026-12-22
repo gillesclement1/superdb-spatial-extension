@@ -19,7 +19,9 @@ Library: `geo-scan.spq` (with `geo.spq` and `geo-rel.spq`).  Equivalents: GDAL's
 
 ## Description
 
-The grid is planar: use coordinates in a projected reference system (metres), not longitude and latitude.  The cell
+The grid is planar: use coordinates in a projected reference system (metres), not longitude and latitude
+([st_transform](../functions/st_transform.md#supported-projections) converts them; other projections will be added
+progressively).  The cell
 of column `c` and row `r` has its centre at
 
 - x = `<x0>` + `c` × `<w>` (+ `<off>` when `r` is odd),

@@ -24,7 +24,9 @@ Library: `geo-voronoi.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.s
 
 The cell of a point is the part of the plane nearer to it than to any other point of the layer: the zone it serves
 if each place goes to the nearest point (a school, a charging station, a restaurant).  Distances are planar, in Québec
-Lambert (EPSG:32198).  Points at the same place get the same cell.
+Lambert (EPSG:32198; other projections will be added progressively to `st_transform`, see
+[Supported Projections](../functions/st_transform.md#supported-projections)).  Points at the same place get the same
+cell.
 
 `<box>` = `[lon_min, lat_min, lon_max, lat_max]`: the cells are cut by the Lambert rectangle that holds this box,
 so that the cells on the outside are closed.  `<R>` > 0 limits each cell to the square of side 2 R metres around its

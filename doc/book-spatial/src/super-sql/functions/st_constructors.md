@@ -169,7 +169,7 @@ PostGIS: `ST_SetSRID(geom, srid)`.
 
 Returns `g` unchanged: geometries carry no SRID here.
 
-Difference from PostGIS: the SRID is ignored; to change coordinates, use [st_transform](st_transform.md).
+Difference from PostGIS: the SRID is ignored; to change coordinates, use [st_transform](st_transform.md).  Other projections will be added progressively, in order of priority: see [Supported Projections](st_transform.md#supported-projections).
 
 Example:
 

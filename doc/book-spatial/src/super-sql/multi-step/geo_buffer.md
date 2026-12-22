@@ -41,7 +41,8 @@ by D, with a half disk at each end), and of the polygon itself; for D < 0, the p
 edges must be cut, but it is right by construction.  `validation/buffer/` compares the two on random shapes (holes
 that fill, narrow parts that vanish, dense wavy outlines): they agree to 1e-5 of the area.
 
-**Distances on the ground.**  The curves are built in Québec Lambert (EPSG:32198).  It is conformal, so a disk stays a
+**Distances on the ground.**  The curves are built in Québec Lambert (EPSG:32198; other projections will be added
+progressively to `st_transform`, see [Supported Projections](../functions/st_transform.md#supported-projections)).  It is conformal, so a disk stays a
 disk; D is multiplied by the scale of the projection at the latitude of each vertex (`geo_lambert_scale`: 1.0022 at
 45°, 0.9981 at 47°, 0.9925 at 53°).
 

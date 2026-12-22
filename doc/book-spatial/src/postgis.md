@@ -16,7 +16,7 @@ are read as WGS 84 ones, a difference of about 1.5 m at most in Québec, see
 [st_transform](super-sql/functions/st_transform.md)).  There is no SRID: `st_setsrid` does
 nothing and `st_srid` returns 4326.  [`st_transform`](super-sql/functions/st_transform.md)
 converts positions to and from the projections used in Québec, but every
-other function expects longitude and latitude.
+other function expects longitude and latitude.  Other projections will be added progressively, in order of priority: see [Supported Projections](super-sql/functions/st_transform.md#supported-projections).
 
 **Many operations are operators on rows, not scalar functions.**  PostGIS
 writes `ST_Area(geom)` for one value.  Here, an operator such as
@@ -165,7 +165,8 @@ PostGIS and in SuperDB, step by step.
 
 Projections other than those used in Québec and UTM
 (`ST_Transform` knows WGS 84, NAD83, NAD83(CSRS), Web Mercator, Québec
-Lambert, the MTM zones 3–10 and the UTM zones, without datum shifts; WKT and EWKT input is
+Lambert, the MTM zones 3–10 and the UTM zones, without datum shifts; others will be added progressively, see
+[Supported Projections](super-sql/functions/st_transform.md#supported-projections); WKT and EWKT input is
 available with [`st_geomfromtext`](super-sql/functions/st_formats.md#st_geomfromtext)),
 and constructions that build a new geometry from others
 other than the polygon overlay and the buffer (`ST_Union` or `ST_Intersection` as scalars on two geometries:

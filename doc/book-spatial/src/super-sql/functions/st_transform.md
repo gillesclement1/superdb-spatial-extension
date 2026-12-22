@@ -14,17 +14,6 @@ the systems of Québec, it agrees with PROJ within a few nanometres on 15 000 po
 Lambert conic and the Mercator their closed forms.  This is the numerical precision of the computation, not the
 accuracy of the positions, which depends on the datum (below).
 
-| EPSG | System | Projection |
-|---|---|---|
-| 4326, 4269, 4617 | WGS 84, NAD83, NAD83(CSRS) | longitude, latitude |
-| 3857 | WGS 84 / Pseudo-Mercator | Mercator on the sphere of radius 6378137 |
-| 32198, 6622 | NAD83 / Québec Lambert, NAD83(CSRS)v2 / Québec Lambert | Lambert conic, parallels 60°N and 46°N, origin 44°N 68.5°W |
-| 32183–32190 | NAD83 / MTM zones 3–10 | transverse Mercator, k = 0.9999, false easting 304 800 m, central meridians 58.5°W to 79.5°W |
-| 2945–2952 | NAD83(CSRS) / MTM zones 3–10 | the same |
-| 32601–32660, 32701–32760 | WGS 84 / UTM zones 1N–60N, 1S–60S | transverse Mercator, k = 0.9996, false easting 500 000 m, false northing 10 000 000 m in the south, central meridian 6 × zone − 183° |
-| 26901–26923 | NAD83 / UTM zones 1N–23N | the same |
-| 3154–3157, 2955–2957, 3158–3160, 2958–2962, 3761 | NAD83(CSRS) / UTM zones 7N–10N, 11N–13N, 14N–16N, 17N–21N, 22N | the same |
-
 UTM against PROJ, on 222 points in 60 zones, north and south, up to 3° from the central meridian: within 0.12 mm
 (the series use the GRS 80 ellipsoid, whose flattening differs from WGS 84's by 1e-11) and a few nanometres for NAD83
 and NAD83(CSRS), from their own longitude and latitude.  As in PROJ, a point is projected in the zone asked for, even
@@ -43,6 +32,25 @@ projected geometry back with `st_transform(g, code, 4326)` first.
 | Function | Returns |
 |---|---|
 | [`st_transform`](#st_transform) | geometry |
+
+## Supported Projections
+
+The codes below are the ones `st_transform` knows today; any other code gives the error "st_transform: unsupported
+EPSG code".  EPSG:900913, the old code of Web Mercator, is read as 3857.
+
+More projections will be added progressively in the coming weeks, in order of priority.  To ask for one, open an
+issue on the repository: <https://github.com/gillesclement1/superdb-spatial-extension/issues>.
+
+| EPSG | System | Projection |
+|---|---|---|
+| 4326, 4269, 4617 | WGS 84, NAD83, NAD83(CSRS) | longitude, latitude |
+| 3857 | WGS 84 / Pseudo-Mercator | Mercator on the sphere of radius 6378137 |
+| 32198, 6622 | NAD83 / Québec Lambert, NAD83(CSRS)v2 / Québec Lambert | Lambert conic, parallels 60°N and 46°N, origin 44°N 68.5°W |
+| 32183–32190 | NAD83 / MTM zones 3–10 | transverse Mercator, k = 0.9999, false easting 304 800 m, central meridians 58.5°W to 79.5°W |
+| 2945–2952 | NAD83(CSRS) / MTM zones 3–10 | the same |
+| 32601–32660, 32701–32760 | WGS 84 / UTM zones 1N–60N, 1S–60S | transverse Mercator, k = 0.9996, false easting 500 000 m, false northing 10 000 000 m in the south, central meridian 6 × zone − 183° |
+| 26901–26923 | NAD83 / UTM zones 1N–23N | the same |
+| 3154–3157, 2955–2957, 3158–3160, 2958–2962, 3761 | NAD83(CSRS) / UTM zones 7N–10N, 11N–13N, 14N–16N, 17N–21N, 22N | the same |
 
 ## st_transform
 
