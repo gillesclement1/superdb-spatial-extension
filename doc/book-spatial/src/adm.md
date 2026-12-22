@@ -67,6 +67,10 @@ super -s -c "aggregate count() by t:=typeof(coordinates) | sort t" geometries.js
 {t:<[[[[float64]]]]>,count:1}
 ```
 
+The count of 2 is the MultiPoint and the LineString: both are arrays of
+positions, so they share one type (see [The Tag and the Type](#the-tag-and-the-type)).
+The count is of shapes of arrays, not of kinds of geometry.
+
 For columnar storage and for type checking, SuperDB fuses these types into
 one that describes the whole layer, as the ADM chapter does with its shapes
 ([Shapes in SuperDB](https://superdb.org/adm.html#shapes-in-superdb),
@@ -108,6 +112,11 @@ super -s -c "from holed.json | unnest ring:=geometry.coordinates with fid | valu
 {fid:1,points:5}
 {fid:1,points:5}
 ```
+
+Each ring repeats its first position to close, so a square ring has 5
+points.  The shell comes first only because `unnest` keeps the order of the
+array, where GeoJSON puts it.  On a MultiPolygon, `geometry.coordinates`
+holds polygons, not rings, and a second `unnest` is needed.
 
 ### Errors Are Values
 
@@ -169,7 +178,7 @@ about it ([Join Is Record Composition](https://superdb.org/adm.html#join-is-reco
 [No NULL Surprises](https://superdb.org/adm.html#no-null-surprises),
 [None and Missing](https://superdb.org/super-sql/types/none.html),
 [ok](https://superdb.org/super-sql/functions/generics/ok.html)).  Two
-squares, West and East, and four points, one of them outside both:
+squares, West and East, and three points, one of them outside both:
 
 ```mdtest-input regions.json
 {"fid":1,"name":"West","geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -192,6 +201,11 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {pid:2,region:"outside"}
 {pid:3,region:"East"}
 ```
+
+Point 2 lies north of both squares (latitude 46.95, above 46.9), so its
+row has no `right` field and the query names it "outside".  `st_contains`
+leaves out the boundary: a point on the shared meridian -71.2 would also be
+"outside", where `st_intersects` would match it to both squares, in two rows.
 
 The join's result is a record with a `left` and a `right` field, not one
 wide row: the point and the region keep their own types, and the geometry
@@ -245,6 +259,11 @@ type LineString={type:string,coordinates:[[float64]]}
 {kind:"LineString",t:<LineString>}
 ```
 
+`-s` prints a named type's definition before its first value.  The cast
+checks the structure, not the tag: a MultiPoint cast to `<LineString>` is
+accepted too, the two types being identical, so a name is only as right as
+the `case` that chose it.
+
 Once the kind is in the type, the `type` field has nothing left to say.
 Each variant can be just its coordinates, and a query dispatches on the
 name, not on a string inside the data:
@@ -268,6 +287,10 @@ where type in ["Point","LineString","Polygon"]
 {kind:"LineString",vertices:2}
 {kind:"Polygon",vertices:4}
 ```
+
+The polygon has 4 vertices because its ring, a triangle, repeats its first
+position to close.  The `where` drops the MultiPoint and the MultiPolygon:
+each kind a layer holds needs a variant of its own.
 
 A layer typed this way on input is a sum of named variants,
 `Point|LineString|Polygon|…`, the shape the ADM is built for: in the ADM

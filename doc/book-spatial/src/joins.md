@@ -203,8 +203,14 @@ super db -I geo-rel.spq -s -c "
 {pid:4,name:"East"}
 ```
 
+`geo_locate` itself returns point 2 twice, once per square, with `loc` 2:
+`WHERE p.loc = 1` gives the answer of `st_contains`, and without it the
+query gives that of `st_intersects`.  Point 3 lies in no box and gets no
+row at all: a point in no polygon is missing from the output, not returned
+with a null `fid`.
+
 The spatial step yields keys (`pid`, `fid`), and everything else about the
-points and the regions come back by joins on those keys: the
+points and the regions comes back by joins on those keys: the
 geometry never travels with the attributes.
 
 ### Which Form to Use

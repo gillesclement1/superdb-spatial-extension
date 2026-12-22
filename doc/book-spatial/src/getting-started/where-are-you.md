@@ -37,6 +37,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.207, 
 {name:"Harbour",where:"outside"}
 {name:"Plains",where:"outside"}
 ```
+The point lies west of Harbour, which begins at the meridian -71.2, and
+north of Plains, which ends at latitude 46.808.  The order of the tests
+matters: `st_intersects` is true inside as well as on the boundary, so
+`st_contains` is asked first.
 
 ## On the Boundary
 
@@ -67,6 +71,10 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.207, 
 {name:"Harbour",m:534}
 {name:"Plains",m:755}
 ```
+A distance runs to the nearest point of the boundary, not to the centre:
+534 m is the gap east to Harbour's side on the meridian -71.2, 755 m the gap
+to the corner of Plains at (-71.215, 46.808).  `st_distance` relates a point
+to a point, a line or a polygon; two polygons give an error.
 
 ## Many Points, Many Areas
 

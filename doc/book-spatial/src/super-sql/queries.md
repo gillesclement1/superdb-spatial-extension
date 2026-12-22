@@ -40,6 +40,8 @@ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "SELECT name, round(st_area(geom
 {name:"Old Town",hectares:127.}
 {name:"Harbour",hectares:85.}
 ```
+Plains is the largest: 0.015° wide like Old Town, and 0.013° tall against
+0.010°.  `round` keeps a `float64`, which `-s` prints with a trailing dot.
 
 The operators are pipe stages.  Each takes rows of a documented shape and
 emits rows of another, so they compose with SuperSQL's own operators:
@@ -51,6 +53,9 @@ super -I geo.spq -s -c "values {pid:name, geometry} | geo_area | sort -r a | hea
 {name:"Plains",hectares:165.}
 {name:"Old Town",hectares:127.}
 ```
+`geo_area` returns only `{pid, a}`, the same square metres as `st_area`,
+which is why the name travels as `pid`.  A null or empty geometry gives no
+row rather than an error, so the output can have fewer rows than the input.
 
 ## Queries on Files, Queries on a Database
 
