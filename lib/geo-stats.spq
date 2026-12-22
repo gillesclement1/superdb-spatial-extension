@@ -1,0 +1,400 @@
+-- Spatial statistics on a spatial weights matrix (after geo.spq and geo-knn.spq): weights, spatial lag, Moran's I,
+-- local Moran (LISA), Getis-Ord Gi and Gi*, empirical Bayes rates.  Same formulas and conventions as R's spdep
+-- (version 1.4-3); there is no equivalent in PostGIS.
+--
+-- The weights are rows {wid, i, j, w} of one table shared by every weights matrix (each row carries the name of its
+-- matrix, wid), to create once per database, sorted by wid:
+--   super db create -orderby wid geo_weights
+-- A pair (i, j) is a neighbour j of i with the weight w; a matrix lists both directions of a symmetric relation.
+-- An id without any row is an island: no neighbour.
+--   op geo_weights_contig W, Q        polygons {id, geometry} -> {wid, i, j, w:1.}: polygons that share a vertex
+--                                     (Q true: queen) or two (Q false: rook), as spdep::poly2nb
+--   op geo_weights_knn W, L, K        points {pid, lon, lat} of layer L (geo_prepare_knn) -> the K nearest others,
+--                                     as spdep::knearneigh + knn2nb (not symmetric)
+--   op geo_weights_dist W, L, D1, D2, A   the points of layer L at a geodesic distance in [D1, D2] metres, as
+--                                     spdep::dnearneigh; w = 1 when A is 0, d^-A otherwise (nb2listwdist "idw")
+--   op geo_weights_self W             rows {id} -> {wid, i:id, j:id, w:1.}: each id its own neighbour (include.self)
+--   op geo_weights_row                rows {wid, i, j, w} -> w / (sum of the row's w): row standardisation (style "W")
+-- Statistics, on rows {id, v} (v a number) and the weights W among them (pairs whose i or j is not among the rows
+-- are left out; a null v is left out and given back as an error):
+--   op geo_spatial_lag W              -> {id, v, lag, nn}: lag = sum of w v_j over the neighbours, nn their count
+--                                     (spdep::lag.listw, zero.policy = TRUE: 0 for an island)
+--   op geo_moran W                    -> one row: global Moran's I, expectation, variances under normality and
+--                                     randomisation, z and two-sided p (spdep::moran.test)
+--   op geo_lisa W                     -> {id, v, ii, e_ii, var_ii, z, p, quadrant} (spdep::localmoran)
+--   op geo_gi W, op geo_gi_star W     -> {id, v, g, e_g, var_g, z, p} (spdep::localG, Gi and G*i)
+-- Rates, on rows {id, events, pop}:
+--   op geo_eb_rate W                  -> {id, events, pop, raw, eb, eb_local}: empirical Bayes rates, global
+--                                     (spdep::EBest) and local over each id and its neighbours (spdep::EBlocal)
+-- p-values are analytic (the normal distribution, geo_norm_sf), two-sided.
+
+-- ---------------------------------------------------------------- the normal distribution
+--
+-- geo_norm_sf(x) = P(Z > x) and geo_norm_cdf(x) = P(Z <= x) for a standard normal Z: W. J. Cody's rational
+-- Chebyshev approximations (Math. Comp. 23, 1969, 631-637), coefficients and ranges as in R's pnorm (nmath/pnorm.c,
+-- pnorm_both), relative error near 1e-16; 0 beyond 38.4674 standard deviations.  SuperDB has no erf().
+fn geo_norm_sf(nsx): (
+  nsx is null ? null : nsx != nsx ? nsx : nsx >= 0.0 ? _gs_q(nsx * 1.0) : 1.0 - _gs_q(0.0 - nsx)
+)
+fn geo_norm_cdf(ncx): ( ncx is null ? null : ncx != ncx ? ncx : ncx >= 0.0 ? 1.0 - _gs_q(ncx * 1.0) : _gs_q(0.0 - ncx) )
+-- the two-sided p-value of z: 2 P(Z > |z|)
+fn geo_norm_p2(npz): ( npz is null ? null : npz != npz ? npz : 2.0 * _gs_q(abs(npz * 1.0)) )
+-- P(Z > y) for y >= 0
+fn _gs_q(q_qy): (
+  q_qy <= 0.67448975 ? 0.5 - _gs_q1(q_qy)
+    : q_qy <= 5.656854249492380195206754896838 ? _gs_qdel(q_qy, _gs_q2(q_qy))
+    : q_qy < 38.4674 ? _gs_qdel(q_qy, _gs_q3(q_qy))
+    : 0.0
+)
+fn _gs_q1(q1y): ( q1y > 1.1102230246251565e-16 ? _gs_q1b(q1y, q1y * q1y) : q1y * 18154.981253343561249 / 45507.789335026729956 )
+fn _gs_q1b(q1b_y, q1b_s): (
+  q1b_y * ((((0.065682337918207449113 * q1b_s + 2.2352520354606839287) * q1b_s + 161.02823106855587881) * q1b_s
+        + 1067.6894854603709582) * q1b_s + 18154.981253343561249)
+    / ((((q1b_s + 47.20258190468824187) * q1b_s + 976.09855173777669322) * q1b_s + 10260.932208618978205) * q1b_s
+        + 45507.789335026729956)
+)
+fn _gs_q2(q2_y): (
+  ((((((((1.0765576773720192317e-8 * q2_y + 0.39894151208813466764) * q2_y + 8.8831497943883759412) * q2_y
+      + 93.506656132177855979) * q2_y + 597.27027639480026226) * q2_y + 2494.5375852903726711) * q2_y
+      + 6848.1904505362823326) * q2_y + 11602.651437647350124) * q2_y + 9842.7148383839780218)
+  / ((((((((q2_y + 22.266688044328115691) * q2_y + 235.38790178262499861) * q2_y + 1519.377599407554805) * q2_y
+      + 6485.558298266760755) * q2_y + 18615.571640885098091) * q2_y + 34900.952721145977266) * q2_y
+      + 38912.003286093271411) * q2_y + 19685.429676859990727)
+)
+fn _gs_q3(q3_y): ( _gs_q3b(q3_y, 1.0 / (q3_y * q3_y)) )
+fn _gs_q3b(q3b_y, q3b_s): (
+  (0.398942280401432677939946059934
+    - q3b_s * (((((0.02307344176494017303 * q3b_s + 0.21589853405795699) * q3b_s + 0.1274011611602473639) * q3b_s
+             + 0.022235277870649807) * q3b_s + 0.001421619193227893466) * q3b_s + 2.9112874951168792e-5)
+        / (((((q3b_s + 1.28426009614491121) * q3b_s + 0.468238212480865118) * q3b_s + 0.0659881378689285515) * q3b_s
+             + 0.00378239633202758244) * q3b_s + 7.29751555083966205e-5))
+  / q3b_y
+)
+-- exp(-y²/2) × t, with y² split as R does (xsq = trunc(16 y) / 16) to keep the rounding error small
+fn _gs_qdel(qdel_dy, qdel_dt): ( _gs_qdel2(qdel_dy, qdel_dt, floor(qdel_dy * 16.0) / 16.0) )
+fn _gs_qdel2(qdel2_dy, qdel2_dt, xsq): ( exp(0.0 - xsq * xsq / 2.0) * exp(0.0 - (qdel2_dy - xsq) * (qdel2_dy + xsq) / 2.0) * qdel2_dt )
+
+-- ---------------------------------------------------------------- weights
+
+-- a vertex on the 1e-7 degree grid of the extension
+fn _gs_vkey(vp): ( {x:round(vp[0] * 10000000.0)::int64, y:round(vp[1] * 10000000.0)::int64} )
+
+op geo_weights_contig W, Q: (
+  values geometry is null ? error({message:"geo_weights_contig: null geometry", on:id})
+    : kind(geometry) != "record" or not has(geometry, "type")
+      or (geometry.type != "Polygon" and geometry.type != "MultiPolygon")
+      ? error({message:"geo_weights_contig: a Polygon or a MultiPolygon is expected", on:id})
+    : len(geometry.coordinates) == 0 ? error({message:"geo_weights_contig: empty geometry", on:id})
+    : {gid:id, parts:geometry.type == "Polygon" ? [geometry.coordinates] : geometry.coordinates}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | unnest part:=parts with gid
+      | unnest ring:=part with gid
+      | unnest p:=ring with gid
+      | values {gid, k:_gs_vkey(p)}
+      | aggregate ids:=union(gid) by k
+      | where len(ids) > 1
+      -- every ordered pair of the polygons that share the vertex
+      | unnest a:=ids with ids
+      | unnest b:=ids with a
+      | where a != b
+      | aggregate nv:=count() by i:=a, j:=b
+      | where nv >= (Q ? 1 : 2)
+      | values {wid:W, i, j, w:1.0} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort i, j
+)
+
+op geo_weights_knn W, L, K: (
+  geo_knn_others L, K
+  | values {wid:W, i:pid, j:tid, w:1.0}
+)
+
+op geo_weights_dist W, L, D1, D2, A: (
+  values D2 <= 0.0 or D1 < 0.0 or D1 > D2 or A < 0.0
+      ? error({message:"geo_weights_dist: 0 <= D1 <= D2, D2 > 0 and A >= 0 are expected", on:{d1:D1, d2:D2, a:A}})
+      : {pid, lon, lat, lr:_knn_level_raw(D2 * 1.0, lat)}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        ( where lr >= 0 | values {pid, lon, lat, lv:lr} | _knn_block L )
+        -- a disk wider than the blocks of level 0: every point of the layer
+        ( where lr < 0 | values {pid, lon, lat} | _knn_all L )
+      | values {pid, tid, d:d::float64}
+      | where tid != pid and d >= D1 * 1.0 and d <= D2 * 1.0
+      | values {wid:W, i:pid, j:tid,
+                w:A == 0 ? 1.0
+                  : d == 0.0 ? error({message:"geo_weights_dist: two points at the same place, inverse distance", on:{i:pid, j:tid}})
+                  : pow(d, 0.0 - A)} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort i, j
+)
+
+op geo_weights_self W: ( values {wid:W, i:id, j:id, w:1.0} )
+
+op geo_weights_row: (
+  fork
+    ( pass )
+    ( aggregate rs:=sum(w) by wid, i )
+  | join as {R, S} on R.wid = S.wid and R.i = S.i
+  | values {wid:R.wid, i:R.i, j:R.j, w:S.rs == 0.0 ? 0.0 : R.w / S.rs}
+)
+
+-- ---------------------------------------------------------------- shared steps
+
+-- rows {id, v} -> {id, v (float64)}, or an error for a null or non-numeric v
+op _gs_values NAME: (
+  values v is null ? error({message:f"{NAME}: null value", on:id})
+    : kind(v) != "primitive" or (typeof(v) != <float64> and typeof(v) != <int64> and typeof(v) != <float32>
+                                and typeof(v) != <int32> and typeof(v) != <uint64> and typeof(v) != <uint32>)
+      ? error({message:f"{NAME}: a number is expected", on:{id, v}})
+    : {id, v:v::float64}
+)
+
+-- rows {id, ...} (the rows of the statistic) -> the pairs of W among them {i, j, w, ri, rj}, ri and rj the rows of i
+-- and j
+op _gs_pairs W: (
+  fork
+    ( join (from geo_weights | where wid == W) as {X, R} on X.id = R.j
+      | values {i:R.i, j:R.j, w:R.w * 1.0, rj:X} )
+    ( pass )
+  | join as {P, X} on P.i = X.id
+  | values {i:P.i, j:P.j, w:P.w, ri:X, rj:P.rj}
+)
+
+-- rows {id, v} -> {id, v, z, n, m, zz, z4, ...}: z = v - mean, zz and z4 the sums of z² and z⁴ over all the rows
+op _gs_moments: (
+  fork
+    ( values {k:0, r:this} )
+    ( aggregate n:=count(), s:=sum(v) | values {k:0, n, m:s / n} )
+  | join as {X, G} on X.k = G.k
+  | values {...X.r, z:X.r.v - G.m, n:G.n, m:G.m}
+  | fork
+    ( values {k:0, r:this} )
+    ( aggregate zz:=sum(z * z), z4:=sum(z * z * z * z) | values {k:0, zz, z4} )
+  | join as {X, G} on X.k = G.k
+  | values {...X.r, zz:G.zz, z4:G.z4}
+)
+
+-- rows {id, x, ...} -> the same with, from the pairs of W, lag (sum of w × x of j), wi (sum of w), wi2 (sum of w²)
+-- and nn (the number of pairs); 0 for an island
+op _gs_lag W: (
+  fork
+    ( pass )
+    ( _gs_pairs W
+      | aggregate lag:=sum(w * rj.x), wi:=sum(w), wi2:=sum(w * w), nn:=count() by i )
+  | left join as {X, A} on X.id = A.i
+  | values {...X, lag:coalesce(ok(A.lag), 0.0), wi:coalesce(ok(A.wi), 0.0), wi2:coalesce(ok(A.wi2), 0.0),
+            nn:coalesce(ok(A.nn), 0)}
+)
+
+-- ---------------------------------------------------------------- spatial lag
+
+op geo_spatial_lag W: (
+  _gs_values "geo_spatial_lag"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this) | values {id, v, x:v} | _gs_lag W | values {id, v, lag, nn} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort id
+)
+
+-- ---------------------------------------------------------------- global Moran's I
+--
+-- spdep::moran.test(x, listw, zero.policy = TRUE, alternative = "two.sided") under normality
+-- (randomisation = FALSE) and randomisation (TRUE), adjust.n = TRUE: n counts the ids that have a neighbour; the
+-- mean, z and the kurtosis K are over all the values.  S0 = sum of w, S1 = sum of w_ij² + w_ij w_ji,
+-- S2 = sum over i of (row sum + column sum)².
+--   I = n / S0 × sum w_ij z_i z_j / sum z²,  E(I) = -1 / (n - 1)
+--   V_norm = (n² S1 - n S2 + 3 S0²) / (S0² (n² - 1)) - E(I)²
+--   V_rand = (n ((n² - 3n + 3) S1 - n S2 + 3 S0²) - K ((n² - n) S1 - 2n S2 + 6 S0²)) / ((n-1)(n-2)(n-3) S0²) - E(I)²
+op geo_moran W: (
+  _gs_values "geo_moran"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _gs_moments
+      | _gs_pairs W
+      | fork
+        -- S0, S1 (with the weight of the reverse pair), the cross-products
+        ( fork ( pass ) ( values {ri:j, rj:i, wr:w} )
+          | left join as {P, R} on P.i = R.ri and P.j = R.rj
+          | values {w:P.w, w2:P.w * P.w + P.w * coalesce(ok(R.wr), 0.0), zij:P.w * P.ri.z * P.rj.z,
+                    n:P.ri.n, zz:P.ri.zz, z4:P.ri.z4}
+          | aggregate s0:=sum(w), s1:=sum(w2), c:=sum(zij), nall:=any(n), zz:=any(zz), z4:=any(z4)
+          | values {k:0, s0, s1, c, nall, zz, z4} )
+        -- S2 and the number of ids with a neighbour
+        ( unnest e:=[{k:i, w:w, out:true}, {k:j, w:w, out:false}]
+          | aggregate rc:=sum(e.w), nout:=or(e.out) by node:=e.k
+          | aggregate s2:=sum(rc * rc), nnb:=count() filter (nout)
+          | values {k:0, s2, nnb} )
+      | join as {A, B} on A.k = B.k
+      | values _gs_moran({...A, s2:B.s2, nnb:B.nnb}) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort this
+)
+-- the statistic from {s0, s1, s2, c, nall, zz, z4, nnb}
+fn _gs_moran(moran_mo): (
+  moran_mo.zz == 0.0 ? error({message:"geo_moran: all the values are equal (variance 0)", on:moran_mo.nall})
+    : moran_mo.nnb < 4 ? error({message:"geo_moran: fewer than 4 ids with a neighbour", on:moran_mo.nnb})
+    : _gs_moran2(moran_mo, moran_mo.nnb * 1.0, moran_mo.nall * moran_mo.z4 / (moran_mo.zz * moran_mo.zz), -1.0 / (moran_mo.nnb - 1.0))
+)
+fn _gs_moran2(moran2_mo, moran2_n, K, moran2_EI): (
+  _gs_moran3(moran2_mo, moran2_n, moran2_EI, moran2_n / moran2_mo.s0 * moran2_mo.c / moran2_mo.zz,
+    (moran2_n * moran2_n * moran2_mo.s1 - moran2_n * moran2_mo.s2 + 3.0 * moran2_mo.s0 * moran2_mo.s0) / (moran2_mo.s0 * moran2_mo.s0 * (moran2_n * moran2_n - 1.0)) - moran2_EI * moran2_EI,
+    (moran2_n * (moran2_mo.s1 * (moran2_n * moran2_n - 3.0 * moran2_n + 3.0) - moran2_n * moran2_mo.s2 + 3.0 * moran2_mo.s0 * moran2_mo.s0)
+       - K * (moran2_mo.s1 * (moran2_n * moran2_n - moran2_n) - 2.0 * moran2_n * moran2_mo.s2 + 6.0 * moran2_mo.s0 * moran2_mo.s0))
+      / ((moran2_n - 1.0) * (moran2_n - 2.0) * (moran2_n - 3.0) * moran2_mo.s0 * moran2_mo.s0) - moran2_EI * moran2_EI)
+)
+fn _gs_moran3(moran3_mo, moran3_n, moran3_EI, I, vn, vr): (
+  {n:moran3_mo.nnb, n_islands:moran3_mo.nall - moran3_mo.nnb, I, EI:moran3_EI, VI_norm:vn, VI_rand:vr,
+   z_norm:(I - moran3_EI) / sqrt(vn), z_rand:(I - moran3_EI) / sqrt(vr),
+   p_norm:geo_norm_p2((I - moran3_EI) / sqrt(vn)), p_rand:geo_norm_p2((I - moran3_EI) / sqrt(vr)),
+   s0:moran3_mo.s0, s1:moran3_mo.s1, s2:moran3_mo.s2}
+)
+
+-- ---------------------------------------------------------------- local Moran (LISA)
+--
+-- spdep::localmoran(x, listw, zero.policy = TRUE) with its defaults (conditional = TRUE, mlvar = TRUE,
+-- alternative = "two.sided"), n all the values, m2 = sum z² / n, b2 = (sum z⁴ / n) / m2²:
+--   I_i = z_i / m2 × sum_j w_ij z_j,  E(I_i) = -z_i² W_i / ((n - 1) m2)
+--   Var(I_i) = (z_i / m2)² n / (n - 2) (W_i2 - W_i² / (n - 1)) (m2 - z_i² / (n - 1))
+-- with W_i and W_i2 the sums of w_ij and w_ij²; z = (I_i - E) / sqrt(Var).  quadrant: "HH", "LL", "HL", "LH",
+-- the value against the mean of the values, then the spatial lag of the values against the mean of the lags
+-- (spdep's attribute quadr, column mean); an island gives I_i 0 and a null z and p.
+op geo_lisa W: (
+  _gs_values "geo_lisa"
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _gs_moments
+      | values {...this, x:z}
+      | _gs_lag W
+      | values {...this, lz:lag, x:v}
+      | _gs_lag W
+      | fork
+        ( values {k:0, r:this} )
+        ( aggregate s:=sum(lag), c:=count() | values {k:0, lm:s / c} )
+      | join as {X, G} on X.k = G.k
+      | values _gs_lisa(X.r, G.lm) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort id
+)
+fn _gs_lisa(lisa_lr, lisa_lm): (
+  lisa_lr.zz == 0.0 ? error({message:"geo_lisa: all the values are equal (variance 0)", on:lisa_lr.id})
+    : _gs_lisa2(lisa_lr, lisa_lm, lisa_lr.zz / lisa_lr.n)
+)
+fn _gs_lisa2(lisa2_lr, lisa2_lm, m2): (
+  _gs_lisa3(lisa2_lr, lisa2_lm, lisa2_lr.z / m2 * lisa2_lr.lz, 0.0 - lisa2_lr.z * lisa2_lr.z * lisa2_lr.wi / ((lisa2_lr.n - 1.0) * m2),
+    (lisa2_lr.z / m2) * (lisa2_lr.z / m2) * (lisa2_lr.n / (lisa2_lr.n - 2.0)) * (lisa2_lr.wi2 - lisa2_lr.wi * lisa2_lr.wi / (lisa2_lr.n - 1.0))
+      * (m2 - lisa2_lr.z * lisa2_lr.z / (lisa2_lr.n - 1.0)))
+)
+fn _gs_lisa3(lisa3_lr, lisa3_lm, ii, e, vi): (
+  {id:lisa3_lr.id, v:lisa3_lr.v, ii, e_ii:e, var_ii:vi,
+   z:vi > 0.0 ? (ii - e) / sqrt(vi) : null, p:vi > 0.0 ? geo_norm_p2((ii - e) / sqrt(vi)) : null,
+   quadrant:f"{lisa3_lr.v > lisa3_lr.m ? 'H' : 'L'}{lisa3_lr.lag > lisa3_lm ? 'H' : 'L'}"}
+)
+
+-- ---------------------------------------------------------------- Getis-Ord Gi and G*i
+--
+-- spdep::localG(x, listw, zero.policy = TRUE) (GeoDa = FALSE, two-sided).  Gi leaves out the pairs (i, i); G*i
+-- uses the weight of (i, i) when W has it and 1 otherwise (spdep: include.self(nb) before nb2listw, style "B").
+--   Gi:  x̄_i and s_i² over the other values, EG = W_i x̄_i, VG = s_i² ((n - 1) S1_i - W_i²) / (n - 2)
+--   G*i: x̄ and s² over all the values,      EG = W_i x̄,   VG = s² (n S1_i - W_i²) / (n - 1)
+--   z = (lag - EG) / sqrt(VG); g = lag / (sum of x, without x_i for Gi)
+op geo_gi W: ( _gs_g W, false, "geo_gi" )
+op geo_gi_star W: ( _gs_g W, true, "geo_gi_star" )
+op _gs_g W, STAR, NAME: (
+  _gs_values NAME
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        ( values {k:0, r:this} )
+        ( aggregate n:=count(), s:=sum(v), s2:=sum(v * v) | values {k:0, n, s, s2} )
+      | join as {X, G} on X.k = G.k
+      | values {...X.r, n:G.n, s:G.s, s2:G.s2}
+      | fork
+        ( pass )
+        ( _gs_pairs W
+          | where STAR or i != j
+          | aggregate lag:=sum(w * rj.v), wi:=sum(w), s1i:=sum(w * w), hs:=or(i == j) by i )
+      | left join as {X, A} on X.id = A.i
+      | values _gs_g1(X, coalesce(ok(A.lag), 0.0), coalesce(ok(A.wi), 0.0), coalesce(ok(A.s1i), 0.0),
+                      coalesce(ok(A.hs), false), STAR) )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort id
+)
+-- G*i without a pair (i, i) in W: the default weight 1 of i itself
+fn _gs_g1(g1_gr, g1_lag, g1_wi, g1_s1i, hs, g1_star): (
+  g1_star and not hs ? _gs_g2(g1_gr, g1_lag + g1_gr.v, g1_wi + 1.0, g1_s1i + 1.0, g1_star) : _gs_g2(g1_gr, g1_lag, g1_wi, g1_s1i, g1_star)
+)
+fn _gs_g2(g2_gr, g2_lag, g2_wi, g2_s1i, g2_star): (
+  g2_star ? _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.s / g2_gr.n, g2_gr.s2 / g2_gr.n - (g2_gr.s / g2_gr.n) * (g2_gr.s / g2_gr.n), g2_gr.s, g2_star)
+    : _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, (g2_gr.s - g2_gr.v) / (g2_gr.n - 1.0),
+             (g2_gr.s2 - g2_gr.v * g2_gr.v) / (g2_gr.n - 1.0) - ((g2_gr.s - g2_gr.v) / (g2_gr.n - 1.0)) * ((g2_gr.s - g2_gr.v) / (g2_gr.n - 1.0)),
+             g2_gr.s - g2_gr.v, g2_star)
+)
+fn _gs_g3(g3_gr, g3_lag, g3_wi, g3_s1i, g3_n, xb, s2, g3_xs, g3_star): (
+  _gs_g4(g3_gr, g3_lag, g3_wi * xb, s2 * (g3_star ? (g3_n * g3_s1i - g3_wi * g3_wi) / (g3_n - 1.0) : ((g3_n - 1.0) * g3_s1i - g3_wi * g3_wi) / (g3_n - 2.0)), g3_xs)
+)
+fn _gs_g4(g4_gr, g4_lag, eg, vg, g4_xs): (
+  {id:g4_gr.id, v:g4_gr.v, g:g4_lag / g4_xs, e_g:eg / g4_xs, var_g:vg / (g4_xs * g4_xs),
+   z:vg > 0.0 ? (g4_lag - eg) / sqrt(vg) : null, p:vg > 0.0 ? geo_norm_p2((g4_lag - eg) / sqrt(vg)) : null}
+)
+
+-- ---------------------------------------------------------------- empirical Bayes rates
+--
+-- spdep::EBest(events, pop) (family "poisson", Marshall 1991) and spdep::EBlocal(events, pop, nb): p = events / pop,
+--   global: b = Σ events / Σ pop, s² = Σ pop (p - b)² / Σ pop, a = max(0, s² - b / (Σ pop / m)),
+--           eb = b + a (p - b) / (a + b / pop);
+--   local, over i and its neighbours in W (the weights do not count; pairs (i, i) are left out, i is added):
+--           m_i = Σ events / Σ pop, C_i = Σ pop_j (p_j - m_i)², a_i = max(0, C_i / Σ pop - m_i / (mean of pop)),
+--           eb_local = m_i + (p - m_i) a_i / (a_i + m_i / pop).
+-- pop must be > 0 and events >= 0, or the row is an error and left out.  0 / 0 (a and m both 0) gives NaN, as R.
+op geo_eb_rate W: (
+  values events is null or pop is null ? error({message:"geo_eb_rate: null events or pop", on:id})
+    : pop <= 0 ? error({message:"geo_eb_rate: pop must be > 0", on:{id, pop}})
+    : events < 0 ? error({message:"geo_eb_rate: events must be >= 0", on:{id, events}})
+    : {id, events, pop, e:events * 1.0, x:pop * 1.0}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      -- global: b, then a
+      | fork
+        ( values {k:0, r:this} )
+        ( aggregate m:=count(), es:=sum(e), xs:=sum(x) | values {k:0, m, xs, b:es / xs} )
+      | join as {R, G} on R.k = G.k
+      | values {...R.r, m:G.m, xs:G.xs, b:G.b}
+      | fork
+        ( values {k:0, r:this} )
+        ( aggregate s:=sum(x * (e / x - b) * (e / x - b)) / any(xs), m:=any(m), xs:=any(xs), b:=any(b)
+          | values {k:0, a:greatest(0.0, s - b / (xs / m))} )
+      | join as {R, G} on R.k = G.k
+      | values {id:R.r.id, events:R.r.events, pop:R.r.pop, e:R.r.e, x:R.r.x, b:R.r.b, a:G.a}
+      -- local: m_i over the neighbourhood of i (its neighbours and itself), with its total pop and size
+      | fork
+        ( pass )
+        ( _gs_hood W | aggregate r:=sum(rj.e), n:=sum(rj.x), c:=count() by i )
+      | join as {X, M} on X.id = M.i
+      | values {...X, mi:M.r / M.n, nh:M.n, ch:M.c}
+      -- C_i: the sum over the neighbourhood of pop_j (p_j - m_j)², each member with its own m (spdep, geoda = FALSE)
+      | fork
+        ( pass )
+        ( values {...this, t:x * (e / x - mi) * (e / x - mi)} | _gs_hood W | aggregate cc:=sum(rj.t) by i )
+      | join as {X, C} on X.id = C.i
+      | values {...X, ai:greatest(0.0, C.cc / X.nh - X.mi / (X.nh / X.ch))}
+      | values {id, events, pop, raw:e / x, eb:b + a * (e / x - b) / (a + b / x),
+                eb_local:mi + (e / x - mi) * (ai / (ai + mi / x))} )
+  -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | sort id
+)
+-- rows {id, ...} -> {i, rj} for each member j of the neighbourhood of i in W: its neighbours (pairs (i, i) left
+-- out) and itself
+op _gs_hood W: (
+  fork
+    ( _gs_pairs W | where i != j | values {i, rj} )
+    ( values {i:id, rj:this} )
+)
