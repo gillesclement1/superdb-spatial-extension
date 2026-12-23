@@ -8,10 +8,13 @@ Inverse distance weighting: the value at a place from the values of the points a
 
 ```
 geo_idw <p>, <nmax>, <maxdist>
+geo_idw_points <epsg>, <p>, <nmax>, <maxdist>
 ```
 ```
-input:   {cid: any, tid: any, d: number, v: number}     (a target, a point, their distance, the point's value)
-output:  {cid, n, pred}                                  (one row per target, in order of cid)
+geo_idw:         {cid: any, tid: any, d: number, v: number}   (a target, a point, their distance, the point's value)
+geo_idw_points:  {tid: any, lon: number, lat: number, v: number}   (a point)
+                 {cid: any, lon: number, lat: number}              (a target)
+output:          {cid, n, pred}                                    (one row per target, in order of cid)
 ```
 
 Library: `geo-interp.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
@@ -31,9 +34,24 @@ The operator takes the distances as given, so that the caller chooses them: plan
 (below), or geodesic, from [geo_knn](geo_knn.md) for the nearest points of a large layer.  A target without any row gives no row.  A null, negative or NaN distance, or a
 value that is not a number, is left out and given back as an error.
 
-Measured: 1,281 municipalities (their log density) to 3,617 schools, `nmax` 12, from the 4.6 million pairs of a
-cross join: 2.0 s and 1.2 GB (gstat: 0.09 s); every prediction within 2e-12 of gstat's.  For more pairs, give it
-the nearest points from geo_knn rather than every pair.
+**geo_idw_points** builds the pairs itself, from the points and the targets: it projects them to `<epsg>` (in
+metres, as [geo_kest](geo_kest.md): degrees are refused), and, with `<maxdist>`, pairs a target only with the points
+of the 9 cells around it on a grid of `<maxdist>` metres.  The others are beyond `<maxdist>`, so the predictions
+are the same, to the bit, as geo_idw's on every pair; every target gets a row, `n` 0 and a null `pred` when no
+point is near.
+
+**Size.**  A pair takes about 150 bytes while the targets are gathered: geo_idw refuses more than 20,000,000 pairs
+(about 3 GB), with one error and no prediction, and geo_idw_points refuses more than 20,000,000 pairs to examine
+(give `<maxdist>`, or lower it).  Measured: 1,281 municipalities (their log density) to 3,617 schools, `nmax` 12,
+every prediction within 2e-12 of gstat's (gstat: 0.09 s):
+
+| Pairs | Time | Memory |
+|---|---|---|
+| a cross join (4.6 million pairs) and geo_idw | 2.9 s | 1.1 GB |
+| geo_idw_points, `<maxdist>` 50 km | 0.36 s | 190 MB |
+| geo_idw_points, `<maxdist>` 5 km | 0.09 s | 53 MB |
+
+For a large layer without a distance limit, give geo_idw the nearest points from [geo_knn](geo_knn.md).
 
 ## Examples
 
@@ -116,3 +134,15 @@ super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-
 
 gstat: `nmax = 5`, 43.88683 and 37.19315; `maxdist = 3000`, 41.5 and 46 (a single station within 3 km of each
 place).
+
+---
+
+The same, from the points, without writing the pairs (the stations become points `{tid, lon, lat, v}`):
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | geo_idw_points 32198, 2.0, null, 3000.0 | values {cid, n, pred:round(pred * 1e5) / 1e5}" ~/stations.json ~/targets.json
+```
+```mdtest-output
+{cid:1,n:1,pred:41.5}
+{cid:2,n:1,pred:46.}
+```

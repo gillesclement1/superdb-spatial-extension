@@ -80,7 +80,7 @@
     - [geo_geary](super-sql/operators/geo_geary.md)
     - [geo_joincount](super-sql/operators/geo_joincount.md)
     - [geo_lee](super-sql/operators/geo_lee.md)
-    - [geo_idw](super-sql/operators/geo_idw.md)
+    - [geo_idw, geo_idw_points](super-sql/operators/geo_idw.md)
     - [geo_variogram, geo_variogram_fit](super-sql/operators/geo_variogram.md)
     - [geo_gwss](super-sql/operators/geo_gwss.md)
     - [geo_gwr, geo_gwr_bw](super-sql/operators/geo_gwr.md)

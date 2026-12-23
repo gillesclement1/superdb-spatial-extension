@@ -79,6 +79,17 @@ idw: NMAX 1.5	error({message:"geo_idw: NMAX must be an integer >= 1, or null",on
 idw: MAXDIST 0	error({message:"geo_idw: MAXDIST must be a number > 0, or null",on:0.})
 idw: a null, a negative, a NaN distance, a string value (errors)	{cid:1,n:1,pred:2.} error({message:"geo_idw: the distance d must be a number >= 0",on:{cid:1,tid:3,d:-1.,v:1.}}) error({message:"geo_idw: the distance d must be a number >= 0",on:{cid:1,tid:4,d:NaN,v:1.}}) error({message:"geo_idw: the value v must be a number",on:{cid:1,tid:5,d:1.,v:"a"}}) error({message:"geo_idw: null distance or value",on:{cid:1,tid:2,d:null,v:1.}})
 idw: 1e9 + small values (to the precision of a float64 at 1e9)	1.333333
+idw_points: without MAXDIST (every target, every point)	{cid:1,n:3,pred:2.000010549} {cid:2,n:3,pred:9.99982129} {cid:3,n:3,pred:2.999771805}
+idw_points: MAXDIST 5000 (cid 3 alone: n 0, pred null)	{cid:1,n:2,pred:2.} {cid:2,n:1,pred:10.} {cid:3,n:0,pred:null}
+idw_points: a target on a point (its value)	{cid:1,n:1,pred:7.}
+idw_points: EPSG in degrees (one error)	error({message:"geo_idw_points: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+idw_points: MAXDIST 0 (one error)	error({message:"geo_idw_points: MAXDIST must be a number > 0 (metres), or null",on:0.})
+idw_points: P negative (one error)	error({message:"geo_idw: P must be a number >= 0",on:-1.})
+idw_points: a row both point and target, a null lon (errors)	error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{tid:1,cid:1,lon:-71.2,lat:46.8,v:1.}}) error({message:"geo_idw_points: lon and lat must be numbers",on:{tid:2,lon:null,lat:46.8,v:1.}}) error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{cid:3,lon:-71.,lat:46.,v:2.}})
+idw_points: no point (each target: n 0, pred null)	{cid:1,n:0,pred:null} {cid:2,n:0,pred:null}
+idw_points: no point, P negative (one error)	error({message:"geo_idw: P must be a number >= 0",on:-2.})
+idw_points: 4,500 points by 4,500 targets without MAXDIST (one error)	error({message:"geo_idw_points: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it",on:20250000})
+idw_points: the same with MAXDIST 1000 (the grid: no error)	{n:4500,nulls:0}
 variogram: two points at the same place (bin 0, d 0)	{bin:0,np:1,dist:0.,gamma:0.5} {bin:1,np:3,dist:762.,gamma:2.3333333333333335}
 variogram: CUTOFF 0 (one error)	error({message:"geo_variogram: CUTOFF must be a number > 0 (metres)",on:0.})
 variogram: WIDTH -1	error({message:"geo_variogram: WIDTH must be a number > 0 (metres)",on:-1.})

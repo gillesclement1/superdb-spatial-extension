@@ -5,7 +5,13 @@
 --                                    {cid, n, pred}: Σ w v / Σ w, w = d^-P, over the NMAX nearest points (null:
 --                                    all) within MAXDIST (null: no limit; d <= MAXDIST); a point at distance 0 gives
 --                                    its value (the smallest tid of those at 0: gstat takes the first in its data);
---                                    ties at the NMAX-th distance go to the smaller tid; pred null when no point
+--                                    ties at the NMAX-th distance go to the smaller tid; pred null when no point;
+--                                    refused above 20,000,000 pairs (geo_idw_points builds fewer, with MAXDIST)
+--   op geo_idw_points EPSG, P, NMAX, MAXDIST  rows {tid, lon, lat, v} (the points) and {cid, lon, lat} (the
+--                                    targets) -> geo_idw's output, the distances planar in EPSG (in metres, as
+--                                    geo_kest); with MAXDIST, only the points of the 9 cells of a grid of MAXDIST
+--                                    around a target are examined (the same results: the others are beyond it);
+--                                    refused above 20,000,000 pairs to examine (give MAXDIST, or lower it)
 --   op geo_variogram EPSG, CUTOFF, WIDTH  rows {lon, lat, v} -> {bin, np, dist, gamma}: the pairs of points within
 --                                    CUTOFF metres (planar, projected to EPSG as geo_kest), in bins of WIDTH: bin 0
 --                                    holds 0 <= d <= WIDTH, bin k holds k WIDTH < d <= (k + 1) WIDTH (as gstat);
@@ -34,10 +40,21 @@ op geo_idw P, NMAX, MAXDIST: (
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
-      | values {cid, tid, d, v, in:MAXDIST is null or d <= MAXDIST}
-      | aggregate c:=collect(in ? {d, tid, v} : null) by cid
-      | values {cid, c:[unnest c | where this is not null | sort d, tid | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
-      | values {cid, n:len(c), pred:_gi_idw(c, P * 1.0)} )
+      -- refused above 20,000,000 pairs (about 150 bytes each): the pairs past it are not kept
+      | count {r:this, k}
+      | values k > 20000000
+          ? error({message:"geo_idw: more than 20,000,000 pairs of a target and a point: build them with geo_idw_points and MAXDIST", on:k})
+          : r
+      | fork
+        ( where is_error(this) | head 1 )
+        ( where not is_error(this)
+          | aggregate c:=collect({d, tid, v}) filter (MAXDIST is null or d <= MAXDIST) by cid
+          | values {cid, c:[unnest c | sort d, tid | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
+          | values {cid, n:len(c), pred:_gi_idw(c, P * 1.0)} )
+      | aggregate a:=collect(this), ne:=count() filter (is_error(this)) by g:=0
+      | fork
+        ( where ne > 0 | unnest a | where is_error(this) )
+        ( where ne == 0 | unnest a ) )
   | sort cid
 )
 fn _gi_idw(gic, gip): (
@@ -45,6 +62,75 @@ fn _gi_idw(gic, gip): (
     : gic[0].d == 0.0 ? gic[0].v
     : [unnest [{c:gic, p:gip}] | unnest e:=c with p | values {w:1.0 / pow(e.d, p), v:e.v}
        | aggregate s:=sum(w * v), t:=sum(w) | values s / t][0]
+)
+
+-- ---------------------------------------------------------------- the pairs of geo_idw, built from points
+
+op geo_idw_points EPSG, P, NMAX, MAXDIST: (
+  values lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
+      ? error({message:"geo_idw_points: lon and lat must be numbers", on:this})
+    : has(this, "tid") and has(this, "v") and not has(this, "cid") ? {s:1, id:tid, lon, lat, v}
+    : has(this, "cid") and not has(this, "tid") and not has(this, "v") ? {s:0, id:cid, lon, lat, v:null}
+    : error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}", on:this})
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this) | _gi_pts EPSG, P, NMAX, MAXDIST )
+)
+-- the points and targets -> geo_idw's output; EPSG, MAXDIST and the number of pairs checked once
+op _gi_pts EPSG, P, NMAX, MAXDIST: (
+  count {r:this, k}
+  | fork
+    ( values {c:0, p:this} )
+    ( aggregate n:=count() by c:=0
+      | values {c, chk:_gi_pchk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "geo_idw_points"), MAXDIST)} )
+  | join as {R, G} on R.c = G.c
+  | fork
+    ( where is_error(G.chk) and R.p.k == 1 | values G.chk )
+    ( where not is_error(G.chk)
+      | values {s:R.p.r.s, id:R.p.r.id, v:R.p.r.v, k:R.p.k, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), m:G.chk}
+      | values {s, id, v, k, x:xy[0], y:xy[1], g:m > 0.0,
+                cx:m > 0.0 ? floor(xy[0] / m)::int64 : 0, cy:m > 0.0 ? floor(xy[1] / m)::int64 : 0}
+      | fork
+        ( values {c:0, p:this} )
+        -- the pairs to examine: the targets of a cell by the points of the cells around it (all, without MAXDIST)
+        ( aggregate nt:=count() filter (s == 0), np:=count() filter (s == 1) by cx, cy, g
+          | fork
+            ( values {cx, cy, nt, np:0} )
+            ( where not g | values {cx, cy, nt:0, np} )
+            ( where g | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, np
+              | values {cx:cx + o[0], cy:cy + o[1], nt:0, np} )
+          | aggregate nt:=sum(nt), np:=sum(np) by cx, cy
+          | aggregate tt:=sum(nt * np) by c:=0 )
+      | join as {R, G} on R.c = G.c
+      | where not (G.tt > 20000000 and R.p.k > 1)
+      | values G.tt > 20000000
+          ? error({message:"geo_idw_points: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it", on:G.tt})
+          : {...R.p, tt:G.tt}
+      | fork
+        ( where is_error(this) )
+        -- no point at all: each target gets n 0, pred null (P checked as by geo_idw)
+        ( where not is_error(this) and tt == 0 and s == 0
+          | values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a number >= 0", on:P}) : {cid:id, n:0, pred:null}
+          | uniq )
+        ( where not is_error(this) and tt > 0
+          | fork
+            -- a target alone, beyond MAXDIST: it keeps its row (n 0, pred null) when no point is in its cells
+            ( where s == 0 and g | values {cid:id, tid:null, d:2.0 * MAXDIST, v:0.0} )
+            ( fork
+                ( where s == 0 | values {cx, cy, t:this} )
+                ( where s == 1
+                  | unnest o:=(g ? [[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] : [[0,0]]) with this
+                  | values {cx:that.cx + o[0], cy:that.cy + o[1], q:that} )
+              | join as {T, Q} on T.cx = Q.cx and T.cy = Q.cy
+              | values {cid:T.t.id, tid:Q.q.id, d:sqrt((Q.q.x - T.t.x) * (Q.q.x - T.t.x) + (Q.q.y - T.t.y) * (Q.q.y - T.t.y)), v:Q.q.v} )
+          | geo_idw P, NMAX, MAXDIST ) )
+  | sort cid
+)
+fn _gi_pchk(pcwin, pcmax): (
+  is_error(pcwin) ? pcwin
+    : pcmax is null ? 0.0
+    : not _gp_num(pcmax) or not (pcmax > 0.0) ? error({message:"geo_idw_points: MAXDIST must be a number > 0 (metres), or null", on:pcmax})
+    : pcmax * 1.0
 )
 
 -- ---------------------------------------------------------------- the empirical variogram
