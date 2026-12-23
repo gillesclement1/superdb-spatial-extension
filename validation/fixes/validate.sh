@@ -193,5 +193,17 @@ printf '%s\n' '. "$GEO_SCRIPTS/geo-lib.sh"' 'geo_libs geo-types' 'echo "{x:1}" >
 BA=$(cd "$B" && pwd)
 r7=$( (T7="$T/t7" GEO_SCRIPTS="$BA/../scripts" GEO_LIB="$BA" SUPER=$S sh "$T/t7/t7.sh" 2> /dev/null) && echo "exit 0" || echo "exit $?")
 echo "{fix:\"T7 failed query in a loop\",r:\"$(echo $r7)\"}"
+# T8 (2.0): geo-buffer.sh and geo-subdivide.sh on a square, a Polygon with a position [x], null, a line and a string:
+# each invalid geometry gives its row {fid, geometry: the error}, null gives no row (before: both left out)
+printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-71.2,46.8],[-71.19,46.8],[-71.19,46.81],[-71.2,46.81],[-71.2,46.8]]]}}' \
+  '{"fid":2,"geometry":{"type":"Polygon","coordinates":[[[-71.2,46.8],[-71.19],[-71.19,46.81],[-71.2,46.8]]]}}' '{"fid":3,"geometry":null}' \
+  '{"fid":4,"geometry":{"type":"LineString","coordinates":[[-71.2,46.8],[-71.19,46.81],[-71.18,46.8]]}}' '{"fid":5,"geometry":"x"}' > "$T/bd.json"
+for d in "buffer|geo-buffer.sh 100 4" "subdivide|geo-subdivide.sh 12"; do
+  dn=${d%%|*}; dc=${d#*|}
+  # shellcheck disable=SC2086
+  SUPER=$S sh "$B/../scripts/"$dc "$T/bd.json" "$T/bd.bsup" > /dev/null 2>&1 || echo "{fix:\"T8 $dn\",r:\"script failed\"}"
+  $S $L -s -c "values {fid, r:is_error(geometry) ? under(geometry).message : geo_kind(geometry)} | uniq
+    | aggregate r:=collect(this) | values {fix:'T8 $dn', r}" "$T/bd.bsup"
+done
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

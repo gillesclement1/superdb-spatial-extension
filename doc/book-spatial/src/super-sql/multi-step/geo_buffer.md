@@ -11,7 +11,8 @@ sh scripts/geo-buffer.sh D [Q] INPUT OUTPUT
 ```
 ```
 input:   {fid: int64, geometry: Point | LineString | Polygon | MultiPoint | MultiLineString | MultiPolygon}  (degrees)
-output:  {fid, geometry: MultiPolygon}   (degrees, on the 1e-7 degree grid; no row when the buffer is empty)
+output:  {fid, geometry: MultiPolygon}   (degrees, on the 1e-7 degree grid; no row when the buffer is empty;
+                                         a geometry that is not valid: {fid, geometry: the error {message, on}})
 D        distance in metres on the ground; D < 0 shrinks polygons (points and lines then give nothing)
 Q        segments per quarter circle (8 by default, as in PostGIS)
 ```

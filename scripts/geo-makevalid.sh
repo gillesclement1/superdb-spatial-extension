@@ -15,11 +15,8 @@ A=$1 O=$2
 geo_libs geo-repair
 geo_work
 geo_form "$A"
-# a geometry that is not valid (the error of geo_typed, or an error stored in the layer): its row, the error in
-# geometry, never left out
-run -o "$T/bad.bsup" -c "values {fid, g0:geometry, gt:_gt_in(geometry)}
-  | where is_error(g0) or (g0 is not null and is_error(gt))
-  | values {fid, geometry:is_error(g0) ? g0 : gt}" "$A"
+# a geometry that is not valid: its row, the error in geometry, never left out
+geo_bad "$A" "$T/bad.bsup"
 run -o "$T/a.bsup" \
   -c "where geo_kind(geometry) in ['Polygon', 'MultiPolygon'] | geo_makevalid_segments" "$A"
 : > "$T/res.bsup"

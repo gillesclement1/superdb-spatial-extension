@@ -76,3 +76,5 @@
 {fix:"T5 makevalid",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"geo_typed: not a valid Polygon"}]}
 {fix:"T6 frechet",r:[{id:1,d:0.5},{id:2,d:"geo_typed: not a valid LineString"},{id:3,d:"geo_typed: not a GeoJSON geometry"}]}
 {fix:"T7 failed query in a loop",r:"exit 1"}
+{fix:"T8 buffer",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"geo_typed: not a valid Polygon"},{fid:4,r:"MultiPolygon"},{fid:5,r:"geo_typed: not a GeoJSON geometry"}]}
+{fix:"T8 subdivide",r:[{fid:1,r:"Polygon"},{fid:2,r:"geo_typed: not a valid Polygon"},{fid:4,r:"LineString"},{fid:5,r:"geo_typed: not a GeoJSON geometry"}]}

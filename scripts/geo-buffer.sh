@@ -7,7 +7,8 @@
 #   Q       segments per quarter circle, 8 by default
 #   INPUT   {fid, geometry (Point, LineString, Polygon or Multi*, degrees)}, any format super reads
 #   OUTPUT  BSUP {fid, geometry: MultiPolygon, degrees, on the 1e-7 degree grid, in the form of the input: GeoJSON
-#           or typed}; a feature whose buffer is empty gets no row
+#           or typed}; a feature whose buffer is empty gets no row; a geometry that is not valid, {fid, geometry: the
+#           error {message, on}}
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there; GEO_TIMES=1 prints the time of each step; GEO_BUFFER=capsules builds
 # the union of the capsules instead (slower: the reference of the tests).
@@ -21,6 +22,8 @@ esac
 geo_libs geo-buffer
 geo_work
 geo_form "$A"
+# a geometry that is not valid: its row, the error in geometry, never left out
+geo_bad "$A" "$T/bad.bsup"
 dd=$("$S" -f line -c "values ($D)::float64")
 if [ "${GEO_BUFFER:-}" = capsules ]; then
   # the reference: the union of the capsules (and of the polygons), or each polygon minus its edges' capsules
@@ -36,7 +39,9 @@ else
   # the cycles of the convolution, then the points of positive winding of each feature
   "$S" $I -o "$T/a.bsup" -c "values {fid, geometry} | geo_buffer_segments $dd, $Q" "$A"
   n=$("$S" -f line -c "count()" "$T/a.bsup")
-  if [ -z "$n" ] || [ "$n" = 0 ]; then : > "$O"; exit 0; fi
-  geo_sub GEO_SEGMENTS=1 geo-overlay.sh difference "$T/a.bsup" - "$T/res.bsup"
+  : > "$T/res.bsup"
+  if [ -n "$n" ] && [ "$n" != 0 ]; then
+    geo_sub GEO_SEGMENTS=1 geo-overlay.sh difference "$T/a.bsup" - "$T/res.bsup"
+  fi
 fi
-geo_emit "values {fid:a, geometry} | sort fid" "$O" "$T/res.bsup"
+geo_emit "values has(this, 'a') ? {fid:a, geometry} : this | sort fid" "$O" "$T/res.bsup" "$T/bad.bsup"

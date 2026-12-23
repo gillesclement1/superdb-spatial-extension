@@ -68,8 +68,19 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
   [ "$e" = 1 ] || { echo "drivers: makevalid gives no error row for an invalid geometry ($v)"; exit 1; }
   $S -I lib/geo-types.spq -j -c 'where fid != 99 | values {...this, geometry:geo_untyped(geometry)} | sort this' "$X/mvb.bsup" > "$X/n.json"
   geojson "$X/old.valid.bsup" | cmp -s - "$X/n.json" || { echo "drivers: makevalid, the other rows differ ($v)"; exit 1; }
+  for d in "shrink|geo-buffer.sh -50 4" "subdivide|geo-subdivide.sh 12"; do
+    dn=${d%%|*}; dc=${d#*|}
+    # shellcheck disable=SC2086
+    sh "$NEW/scripts/"$dc "$X/pb.bsup" "$X/db.bsup" 2> /dev/null || { echo "drivers: $dn failed on an invalid geometry ($v)"; exit 1; }
+    # shellcheck disable=SC2086
+    sh "$NEW/scripts/"$dc "$X/p.json" "$X/dp.bsup" 2> /dev/null
+    e=$($S -f line -c 'where fid == 99 and is_error(geometry) | count()' "$X/db.bsup")
+    [ "$e" = 1 ] || { echo "drivers: $dn gives no error row for an invalid geometry ($v)"; exit 1; }
+    $S -I lib/geo-types.spq -j -c 'where fid != 99 | values {...this, geometry:geo_untyped(geo_typed(geometry))} | sort this' "$X/db.bsup" > "$X/n.json"
+    geojson "$X/dp.bsup" | cmp -s - "$X/n.json" || { echo "drivers: $dn, the other rows differ ($v)"; exit 1; }
+  done
 done
-echo "drivers: makevalid gives an error row for an invalid geometry, in 4 forms"
+echo "drivers: makevalid, buffer and subdivide give an error row for an invalid geometry, in 4 forms"
 # the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex, square grid,
 # contiguity weights, standard deviational ellipse (voronoi: the book)
 L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq -I lib/geo-knn.spq -I lib/geo-stats.spq -I lib/geo-points.spq"

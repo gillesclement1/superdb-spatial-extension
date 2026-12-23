@@ -5,7 +5,8 @@
 # positions (M >= 5).
 #   INPUT   {fid, geometry (any type, degrees)}, any format super reads
 #   OUTPUT  BSUP {fid, geometry}: one row per piece, in the form of the input (GeoJSON or typed); polygon pieces are
-#           valid Polygons on the 1e-7 degree grid
+#           valid Polygons on the 1e-7 degree grid; a geometry that is not valid, {fid, geometry: the error
+#           {message, on}}
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there.
 set -eu
@@ -17,8 +18,11 @@ case $M in ''|*[!0-9]*) echo "geo-subdivide: M must be an integer" >&2; exit 2;;
 geo_work
 geo_libs geo-lines
 geo_form "$2"
+# a geometry that is not valid: its row, the error in geometry, never left out (and not cut)
+geo_bad "$2" "$T/bad.bsup"
 # the parts, numbered: {fid, pid, geometry, done}; the pieces keep their feature's fid in the map pid -> fid
-run -o "$T/cur.bsup" -c "values {fid, geometry} | unnest g:=_sd_parts(geometry) with fid | values {fid, geometry:g}
+run -o "$T/cur.bsup" -c "where not is_error(geometry) and not is_error(_gt_in(geometry))
+  | values {fid, geometry} | unnest g:=_sd_parts(geometry) with fid | values {fid, geometry:g}
   | count {fid, geometry, pid} | geo_subdivide_mark $M" "$2"
 run -o "$T/out.bsup" -c "where done | values {fid, geometry}" "$T/cur.bsup"
 i=0
@@ -46,4 +50,4 @@ while :; do
   run -o "$T/new.bsup" -c "where done | values {fid, geometry}" "$T/cur.bsup"
   "$S" -o "$T/o2.bsup" "$T/out.bsup" "$T/new.bsup"; mv "$T/o2.bsup" "$T/out.bsup"
 done
-geo_emit "sort fid" "$3" "$T/out.bsup"
+geo_emit "sort fid" "$3" "$T/out.bsup" "$T/bad.bsup"
