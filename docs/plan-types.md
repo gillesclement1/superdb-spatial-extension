@@ -448,6 +448,26 @@ outputs counted: most constructors build their GeoJSON directly (`st_point` writ
 switch is a step of its own (every constructor through `_gt_emit` or `_gt_build`, then the outputs of the book,
 then the atlas, whose map takes GeoJSON).  For the architect: in 2.0, or in a 2.1.
 
+## Step 8: the atlas, prepared (2026-12-22, 23:32 to 23:55)
+
+Branch `types-2.0` of the atlas, from main (4.4.2), in the worktree `~/atlas-quebec-types`, commit 78a5016, not
+pushed, not released.  `scripts/spatial.sh`: `geo-types` first in `ORDRE` and in `lecture`; the spatial statistics
+(lots 1 and 2) copied and checked, not in the package; pinned to e552914 (step 7), copied, the patches 01 and 02
+applied unchanged, `verifier` identical.  `-I scripts/spatial/geo-types.spq` wherever `geo.spq` is included (12
+scripts and the test `geo-knn.sh`).  `scripts/geo-aire.sh:49` reads the kind and the coordinates with `geo_kind` and
+`geo_coords`, on either form.  `scripts/lac/requetes/mcc.spq:65` unchanged: it reads the `type` of the raw GeoJSON
+files of the raw lake, which the extension neither writes nor types; `geo_kind` there would add the library to a
+query of the raw lake for nothing.
+
+Checked: `tests/spatial/` (the loaders of the boundaries, `geo-knn`, `geo-simplifier`), `tests/lac/overture-limites.sh`,
+and main's spatial scripts against these on the MRNF boundaries (regions and municipalities: `geo_polygons`, the
+scalar functions of the loaders, `geo_point_on_surface`, `geo-aire.sh` in both modes, `geo-localiser.sh`, the
+search's read-only subset and the package): the same bytes, except `geo-aire.sh` (areas of intersections), whose
+output alternates between two results (19 of 1,726 rows, 9e-13 relative) from one run to the next on main too: the
+sums of `geo_intersection_area` follow a join, as the statistics did before lot 2; the new library gives the same two
+outputs.  For a later fix of the extension (sort, then sum pairwise, as `_gs_sum`).  Not run: `publier.sh`, the
+loaders (they write to the lake), `tests/lac/elections.sh` (the raw lake).
+
 ## Risks, and what changes for a user
 
 During the transition (both forms accepted) nothing changes in JSON output.  What changes:
@@ -497,5 +517,5 @@ At the switch (end of the transition):
 - **geo layers on the VM**: built by the loaders, so nothing changes until a release carries the new library; GeoJSON
   for the map always goes through `geo_untyped` (or stays GeoJSON in the lake);
 - **`scripts/spatial.sh`**: pinned at `8bbf801`; nothing changes until `epingler`.  Then: `geo-types` first in `ORDRE`
-  (and in `lecture`, the subset of the search); the patches 01 and 02 apply unchanged; `verifier` and the release tests on the image, as for every pin;
+  (and in `lecture`, the subset of the search); the patches 01 and 02 apply unchanged (done on the branch `types-2.0` of the atlas, step 8); `verifier` and the release tests on the image, as for every pin;
 - the package compiles 0.01 s slower (0.03 s to 0.04 s).
