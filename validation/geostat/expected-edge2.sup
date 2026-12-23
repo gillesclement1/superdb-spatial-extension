@@ -10,7 +10,7 @@ moran_mc: no unit with a neighbour	error({message:"geo_moran_mc: no unit has a n
 moran_mc: unknown weights	error({message:"geo_moran_mc: no unit has a neighbour",on:8})
 moran_mc: no value	error({message:"geo_moran_mc: no value",on:null})
 moran_mc: NSIM 1 (p_greater 0.5 or 1)	{nsim:1,rank:1.5,p_greater:0.75,var:null}
-moran_mc: the same seed twice, another seed	{same:true,n:3}
+moran_mc: the same seed twice, another seed	same other
 moran_mc: n 6 with islands 7 and 8 left out of n (spdep adjust.n)	{n:6,I:0.15}
 moran_mc: all the permutations of 1..4 on a chain (24 < NSIM: draws with repetitions)	{rank:957.,p_greater:0.044}
 lisa_perm: NSIM 0, seed 0 (one error each)	error({message:"geo_lisa_perm: NSIM must be an integer between 1 and 9999",on:0})
@@ -20,7 +20,7 @@ lisa_perm: six times 0.1 (variance 0)	error({message:"geo_lisa_perm: all the val
 lisa_perm: two units	error({message:"geo_lisa_perm: fewer than 3 units",on:2})
 lisa_perm: a unit its own neighbour	error({message:"geo_lisa_perm: a unit is its own neighbour (the permutations draw among the others: weights without the units themselves)",on:6})
 lisa_perm: a null value (error), the rest tested	9
-lisa_perm: the same seed twice	true
+lisa_perm: the same seed twice, another seed	same other
 lisa_perm: p_sim and p_folded in (0, 1], NSIM 9	{bad:0,n:6}
 lisa_perm: no value (no row)	0
 kest: RMAX 0, NaN, '1'	error({message:"geo_kest: RMAX must be a number > 0 (metres)",on:0.})

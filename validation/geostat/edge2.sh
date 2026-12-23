@@ -38,7 +38,10 @@ c "moran_mc: no unit with a neighbour" "values {id:7,v:1.},{id:20,v:2.} | geo_mo
 c "moran_mc: unknown weights" "$V | geo_moran_mc 'nothing', 9, 1"
 c "moran_mc: no value" "$V | where false | geo_moran_mc 'c', 9, 1"
 c "moran_mc: NSIM 1 (p_greater 0.5 or 1)" "$V | geo_moran_mc 'c', 1, 1 | values {nsim, rank, p_greater, var}"
-c "moran_mc: the same seed twice, another seed" "$V | geo_moran_mc 'c', 99, 4 | values mean | fork (pass) (values 0 | join ($V | geo_moran_mc 'c', 99, 4) on true | values right.mean) (values 0 | join ($V | geo_moran_mc 'c', 99, 5) on true | values right.mean) | aggregate s:=collect(this) | values {same:s[0] == s[1] or s[0] == s[2] or s[1] == s[2], n:len(s)}"
+m1=$($S db $A $L -s -c "$V | geo_moran_mc 'c', 99, 4" | tr '\n' ' ')
+m2=$($S db $A $L -s -c "$V | geo_moran_mc 'c', 99, 4" | tr '\n' ' ')
+m3=$($S db $A $L -s -c "$V | geo_moran_mc 'c', 99, 5" | tr '\n' ' ')
+printf 'moran_mc: the same seed twice, another seed\t%s %s\n' "$([ "$m1" = "$m2" ] && echo same)" "$([ "$m1" != "$m3" ] && echo other)"
 c "moran_mc: n 6 with islands 7 and 8 left out of n (spdep adjust.n)" "$V | geo_moran_mc 'c', 99, 4 | values {n, I:round(I * 1e9) / 1e9}"
 c "moran_mc: all the permutations of 1..4 on a chain (24 < NSIM: draws with repetitions)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:3.},{id:4,v:4.} | geo_moran_mc 'c', 999, 2 | values {rank, p_greater:round(p_greater * 1e6) / 1e6}"
 c "lisa_perm: NSIM 0, seed 0 (one error each)" "$V | geo_lisa_perm 'c', 0, 1"
@@ -48,7 +51,10 @@ c "lisa_perm: six times 0.1 (variance 0)" "$T01 | geo_lisa_perm 'c', 9, 1"
 c "lisa_perm: two units" "values {id:1,v:1.},{id:2,v:2.} | geo_lisa_perm 'c', 9, 1"
 c "lisa_perm: a unit its own neighbour" "$V | geo_lisa_perm 'cs', 9, 1"
 c "lisa_perm: a null value (error), the rest tested" "$V, {id:9,v:null} | geo_lisa_perm 'c', 9, 1 | values is_error(this) ? this : {id} | count()"
-c "lisa_perm: the same seed twice" "$V | geo_lisa_perm 'c', 99, 4 | aggregate s:=sum(e_ii) | values s | fork (pass) (values 0 | join ($V | geo_lisa_perm 'c', 99, 4 | aggregate s:=sum(e_ii)) on true | values right.s) | aggregate a:=collect(this) | values a[0] == a[1]"
+l1=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 4" | tr '\n' ' ')
+l2=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 4" | tr '\n' ' ')
+l3=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 5" | tr '\n' ' ')
+printf 'lisa_perm: the same seed twice, another seed\t%s %s\n' "$([ "$l1" = "$l2" ] && echo same)" "$([ "$l1" != "$l3" ] && echo other)"
 c "lisa_perm: p_sim and p_folded in (0, 1], NSIM 9" "$V | geo_lisa_perm 'c', 9, 3 | where id < 7 | aggregate bad:=count() filter (p_sim <= 0.0 or p_sim > 1.0 or p_folded <= 0.0 or p_folded > 1.0), n:=count()"
 c "lisa_perm: no value (no row)" "$V | where false | geo_lisa_perm 'c', 9, 1 | count()"
 # ---------------------------------------------------------------- Ripley's K
