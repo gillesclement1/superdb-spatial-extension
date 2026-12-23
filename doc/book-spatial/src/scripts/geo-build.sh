@@ -8,7 +8,8 @@
 #   POLYGONS   {g, geometry}: with -polygons, their segments are taken (geo_build_segments); with -dissolve, a segment
 #              and its exact reverse in the same g cancel out first (neighbours of the same g merge: a union of a
 #              coverage)
-#   OUTPUT     in BSUP, {g, geometry (MultiPolygon, degrees)}
+#   OUTPUT     in BSUP, {g, geometry (MultiPolygon, degrees)}: typed; with -polygons, in the form of POLYGONS
+#              (GeoJSON or typed)
 # Rings come from pointer doubling (about log2 of the longest ring rounds, one query each), holes go to the smallest
 # shell of their g that holds a point of them (geo_locate).
 # SuperDB binary: $SUPER, else super on the PATH (any build).  Library: $GEO_LIB, else ../lib next to this script.
@@ -23,6 +24,8 @@ IB="-I $P/geo-build.spq"
 M=segments
 case $1 in -dissolve) M=dissolve; shift ;; -polygons) M=polygons; shift ;; esac
 geo_work
+# the output in the form of the polygons given (-polygons); built from segments: typed
+if [ "$M" = polygons ]; then geo_form "$1"; else GF=typed; fi
 L=$T/lake
 "$S" db init -q "$L"
 for t in "sid geo_bseg" "sid geo_bnode" "key geo_bands" "fid geo_boxes" "hole geo_bholes" "lab geo_brings"; do
@@ -179,5 +182,6 @@ if [ -n "$nh" ] && [ "$nh" != 0 ]; then
     | aggregate shell:=min(e.shell) by hole"
   "$S" db -attach "$L" load -q -use geo_bholes "$T/holes.bsup"
 fi
-"$S" db -attach "$L" $I -o "$2" -c "geo_build_polygons" < /dev/null
+"$S" db -attach "$L" $I -o "$T/out.bsup" -c "geo_build_polygons" < /dev/null
+geo_emit "values this" "$2" "$T/out.bsup"
 echo "geo-build: $m segments, $r1 label rounds, $r2 rank rounds, $ns successors changed at pinches" >&2

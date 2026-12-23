@@ -6,8 +6,8 @@
 #   D       distance in metres on the ground; < 0 shrinks polygons (points and lines then give nothing)
 #   Q       segments per quarter circle, 8 by default
 #   INPUT   {fid, geometry (Point, LineString, Polygon or Multi*, degrees)}, any format super reads
-#   OUTPUT  BSUP {fid, geometry: MultiPolygon, degrees, on the 1e-7 degree grid}; a feature whose buffer is empty
-#           gets no row
+#   OUTPUT  BSUP {fid, geometry: MultiPolygon, degrees, on the 1e-7 degree grid, in the form of the input: GeoJSON
+#           or typed}; a feature whose buffer is empty gets no row
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there; GEO_TIMES=1 prints the time of each step; GEO_BUFFER=capsules builds
 # the union of the capsules instead (slower: the reference of the tests).
@@ -20,6 +20,7 @@ case $# in
 esac
 geo_libs geo-buffer
 geo_work
+geo_form "$A"
 dd=$("$S" -f line -c "values ($D)::float64")
 if [ "${GEO_BUFFER:-}" = capsules ]; then
   # the reference: the union of the capsules (and of the polygons), or each polygon minus its edges' capsules
@@ -38,4 +39,4 @@ else
   if [ -z "$n" ] || [ "$n" = 0 ]; then : > "$O"; exit 0; fi
   geo_sub GEO_SEGMENTS=1 geo-overlay.sh difference "$T/a.bsup" - "$T/res.bsup"
 fi
-"$S" -o "$O" -c "values {fid:a, geometry} | sort fid" "$T/res.bsup"
+geo_emit "values {fid:a, geometry} | sort fid" "$O" "$T/res.bsup"

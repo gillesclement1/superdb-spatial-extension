@@ -5,7 +5,7 @@
 # the border while the border edges are longer than R (max - min) + min.  R = 1: the convex hull.
 #   INPUT   {fid, geometry (any type, degrees)}, any format super reads
 #   OUTPUT  BSUP {fid, geometry}: a MultiPolygon on the 1e-7 degree grid; a LineString or Point when the positions
-#           are aligned or fewer than 3
+#           are aligned or fewer than 3; in the form of the input (GeoJSON or typed)
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there; GEO_CONCAVE_K neighbours per position (default 24).
 set -eu
@@ -15,6 +15,7 @@ R=$1 A=$2 O=$3
 K=${GEO_CONCAVE_K:-24}
 geo_work
 geo_libs geo-concave
+geo_form "$A"
 run -o "$T/in.bsup" -c "values {fid, geometry}" "$A"
 # the triangulations; the gaps of those not proven filled
 # (either form: the geometry typed, _gt_in; null, invalid or a GeometryCollection: no triangulation, the error below)
@@ -32,10 +33,10 @@ if [ -n "$n" ] && [ "$n" != 0 ]; then
 fi
 run -o "$T/res.bsup" -c "values {fid:g, p:geometry}" "$T/poly.bsup"
 run -o "$T/bad.bsup" -c "where not ok | values {fid, bad:true}" "$T/t.bsup"
-run -o "$O" -c "aggregate p:=any(p) filter (p is not null), bad:=count() filter (bad is not null),
+geo_emit "aggregate p:=any(p) filter (p is not null), bad:=count() filter (bad is not null),
                           g:=any(geometry) filter (geometry is not null) by fid
   | values {fid, geometry:p is not null ? p
                         : (bad > 0 and st_geometrytype(st_convexhull(g)) == 'ST_Polygon')
                           ? error({message:'geo-concavehull: triangulation not proven', on:fid})
                         : st_convexhull(g)}
-  | sort fid" "$T/res.bsup" "$T/bad.bsup" "$T/in.bsup"
+  | sort fid" "$O" "$T/res.bsup" "$T/bad.bsup" "$T/in.bsup"

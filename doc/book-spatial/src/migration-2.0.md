@@ -82,6 +82,9 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   a row lacks as null, in a layer that mixes kinds.
 * **Null gives null** in the writers (`st_asbinary(null)` and the like), as
   PostGIS.
+* **The drivers of `scripts/`** give the form of their input: GeoJSON in,
+  GeoJSON out, byte for byte as 1.x; typed in, typed out; never a mix in
+  one output (a layer with any GeoJSON geometry gives GeoJSON).
 * **Queries on typed layers**: `geometry.type` does not exist in the typed
   form.  Use `geo_kind(geometry)`, which works on both forms, or
   `nameof(geometry)` on the typed form.  The type checker refuses a field

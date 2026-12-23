@@ -25,6 +25,10 @@ current directory instead, and reread it once per input row: wrong results ([Cha
 | [geo_buffer](geo_buffer.md) | `scripts/geo-buffer.sh` | `ST_Buffer` | the places within a distance of a geometry (D < 0: a polygon shrunk) |
 | [geo_build](geo_build.md) | `scripts/geo-build.sh` | `ST_BuildArea`, `ST_Polygonize` | polygons from oriented boundary segments |
 
+**The form of the input.**  A driver gives its geometries in the form of its input: GeoJSON in, GeoJSON out (the
+rows of 1.x, byte for byte), typed in, typed out, never a mix in one output (a layer with any GeoJSON geometry gives
+GeoJSON).  `geo-build.sh` from segments, which have no geometry, gives the typed form, as the constructors.
+
 The drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` (or `$GEO_LIB`).  The
 `super` on the `PATH` must be a recent build (see [Installation](../../getting-started/install.md)): a release build
 fails on the library.

@@ -104,9 +104,8 @@ sh ../scripts/geo-overlay.sh intersection ~/a.json ~/b.json ~/i.bsup 2> /dev/nul
 super -s -c "values {a, b, ring:geometry.coordinates[0][0]}" ~/i.bsup
 ```
 ```mdtest-output
-type Position=[float64]
-{a:1,b:7,ring:[[0.001,0.001]::Position,[0.002,0.001]::Position,[0.002,0.002]::Position,[0.001,0.002]::Position,[0.001,0.001]::Position]}
-{a:2,b:7,ring:[[0.002,0.001]::Position,[0.003,0.001]::Position,[0.003,0.002]::Position,[0.002,0.002]::Position,[0.002,0.001]::Position]}
+{a:1,b:7,ring:[[0.001,0.001],[0.002,0.001],[0.002,0.002],[0.001,0.002],[0.001,0.001]]}
+{a:2,b:7,ring:[[0.002,0.001],[0.003,0.001],[0.003,0.002],[0.002,0.002],[0.002,0.001]]}
 ```
 
 Each row is the quarter of B over one square of A; the two share the side x = 0.002, since each pair is built on
@@ -121,9 +120,8 @@ sh ../scripts/geo-overlay.sh difference ~/a.json ~/b.json ~/d.bsup 2> /dev/null
 super -s -c "values {a, ring:geometry.coordinates[0][0]}" ~/d.bsup
 ```
 ```mdtest-output
-type Position=[float64]
-{a:1,ring:[[0.,0.]::Position,[0.002,0.]::Position,[0.002,0.001]::Position,[0.001,0.001]::Position,[0.001,0.002]::Position,[0.,0.002]::Position,[0.,0.]::Position]}
-{a:2,ring:[[0.002,0.]::Position,[0.004,0.]::Position,[0.004,0.002]::Position,[0.003,0.002]::Position,[0.003,0.001]::Position,[0.002,0.001]::Position,[0.002,0.]::Position]}
+{a:1,ring:[[0.,0.],[0.002,0.],[0.002,0.001],[0.001,0.001],[0.001,0.002],[0.,0.002],[0.,0.]]}
+{a:2,ring:[[0.002,0.],[0.004,0.],[0.004,0.002],[0.003,0.002],[0.003,0.001],[0.002,0.001],[0.002,0.]]}
 ```
 
 ---
@@ -135,8 +133,7 @@ sh ../scripts/geo-overlay.sh union ~/a.json - ~/u.bsup 2> /dev/null
 super -s -c "values geometry.coordinates" ~/u.bsup
 ```
 ```mdtest-output
-type Position=[float64]
-[[[[0.,0.]::Position,[0.002,0.]::Position,[0.004,0.]::Position,[0.004,0.002]::Position,[0.002,0.002]::Position,[0.,0.002]::Position,[0.,0.]::Position]]]
+[[[[0.,0.],[0.002,0.],[0.004,0.],[0.004,0.002],[0.002,0.002],[0.,0.002],[0.,0.]]]]
 ```
 
 ---

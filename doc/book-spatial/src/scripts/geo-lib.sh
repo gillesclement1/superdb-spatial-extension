@@ -11,6 +11,12 @@
 #                          QUERY on FILE, in place, while a row passes FILTER, at most MAX times (else an error)
 #   geo_sub [VAR=VALUE...] SCRIPT ARGS...
 #                          another script of scripts/, with the same binary and library, in a work directory of its own
+#   geo_form FILE...       GF, the form of the geometries of the files (their field geometry): geojson when one of
+#                          them is in the GeoJSON form (a record with a "type" field), else typed (also with none)
+#   geo_emit QUERY OUTPUT FILE...
+#                          QUERY on the files, every geometry then in the form GF (geo_untyped or geo_typed), to
+#                          OUTPUT: a driver gives the form of its input, GeoJSON or typed, never a mix (needs
+#                          geo-types.spq in I)
 H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
@@ -53,4 +59,15 @@ geo_sub() {
   _gs_k=$((${_gs_k:-0} + 1))
   # shellcheck disable=SC2086
   env $_gs_e SUPER="$S" GEO_LIB="$P" GEO_WORK="$T/${_gs_s%.sh}.$_gs_k" sh "$H/$_gs_s" "$@"
+}
+geo_form() {
+  _gf_n=$(run -f line -c "where not is_error(geometry) and geometry is not null and not is(geometry, <Geometry>)
+                          | head 1 | count()" "$@")
+  case ${_gf_n:-0} in 0) GF=typed ;; *) GF=geojson ;; esac
+}
+geo_emit() {
+  _ge_q=$1 _ge_o=$2; shift 2
+  case ${GF:-typed} in geojson) _ge_f=geo_untyped ;; *) _ge_f=geo_typed ;; esac
+  run -o "$_ge_o" -c "$_ge_q
+    | values {...this, geometry:geometry is null or is_error(geometry) ? geometry : $_ge_f(geometry)}" "$@"
 }

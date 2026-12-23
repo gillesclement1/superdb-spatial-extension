@@ -115,7 +115,9 @@ the work directory (`$GEO_WORK`, else a temporary one), the `-I` options of a fi
 
 The drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` next to the script (or
 `$GEO_LIB`). `GEO_WORK=DIR` keeps the work files; `GEO_TIMES=1` (overlay) prints the time of each step.
-Output is BSUP, with geometries as GeoJSON MultiPolygons in degrees, on the 1e-7 degree grid.
+Output is BSUP, with geometries as MultiPolygons in degrees, on the 1e-7 degree grid, in the form of the input:
+GeoJSON in, GeoJSON out (the rows of 1.x, byte for byte), typed in, typed out, never a mix (a layer with any GeoJSON
+geometry gives GeoJSON).  `a.json` and `b.json` below are GeoJSON, so `-j` prints GeoJSON geometries.
 
 ```sh
 sh scripts/geo-overlay.sh intersection a.json b.json i.bsup

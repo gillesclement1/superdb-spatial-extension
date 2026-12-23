@@ -4,7 +4,8 @@
 # polygons): every geometry cut in halves of its box, across the longer side, until each piece has at most M
 # positions (M >= 5).
 #   INPUT   {fid, geometry (any type, degrees)}, any format super reads
-#   OUTPUT  BSUP {fid, geometry}: one row per piece; polygon pieces are valid Polygons on the 1e-7 degree grid
+#   OUTPUT  BSUP {fid, geometry}: one row per piece, in the form of the input (GeoJSON or typed); polygon pieces are
+#           valid Polygons on the 1e-7 degree grid
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there.
 set -eu
@@ -15,6 +16,7 @@ case $M in ''|*[!0-9]*) echo "geo-subdivide: M must be an integer" >&2; exit 2;;
 [ "$M" -ge 5 ] || { echo "geo-subdivide: M must be at least 5" >&2; exit 2; }
 geo_work
 geo_libs geo-lines
+geo_form "$2"
 # the parts, numbered: {fid, pid, geometry, done}; the pieces keep their feature's fid in the map pid -> fid
 run -o "$T/cur.bsup" -c "values {fid, geometry} | unnest g:=_sd_parts(geometry) with fid | values {fid, geometry:g}
   | count {fid, geometry, pid} | geo_subdivide_mark $M" "$2"
@@ -42,4 +44,4 @@ while n=$(geo_count "not done" "$T/cur.bsup") && [ -n "$n" ] && [ "$n" != 0 ]; d
   run -o "$T/new.bsup" -c "where done | values {fid, geometry}" "$T/cur.bsup"
   "$S" -o "$T/o2.bsup" "$T/out.bsup" "$T/new.bsup"; mv "$T/o2.bsup" "$T/out.bsup"
 done
-run -o "$3" -c "sort fid" "$T/out.bsup"
+geo_emit "sort fid" "$3" "$T/out.bsup"

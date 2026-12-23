@@ -8,7 +8,8 @@ The [Changes](https://gillesclement1.github.io/superdb-spatial-extension/changes
 The kinds of geometry have their own named types, in a new file, `geo-types.spq`, which almost every file now needs:
 add `-I geo-types.spq` to a command that lists its files (see [Migrating to 2.0](https://gillesclement1.github.io/superdb-spatial-extension/migration-2.0.html)).  Every function
 and operator takes a geometry in either form, GeoJSON or typed, and a geometry computed from an argument has the
-form of that argument: a query on GeoJSON layers gives the same JSON as before.  `geo_typed` and `geo_untyped` (and
+form of that argument: a query on GeoJSON layers gives the same JSON as before.  The drivers of `scripts/` give the
+form of their input: GeoJSON in, GeoJSON out, typed in, typed out, never a mix.  `geo_typed` and `geo_untyped` (and
 their Feature and FeatureCollection forms) go from one form to the other and back, foreign members included;
 `geo_typed_as` types a column read back from Parquet or Arrow; `geo_kind`, `geo_coords`, `geo_parts` and
 `geo_foreign` read a geometry in either form (see [Queries on Typed Geometries](https://gillesclement1.github.io/superdb-spatial-extension/super-sql/typed-geometries.html)).

@@ -13,7 +13,8 @@
 #                              (with GEO_SEGMENTS=1: ST_MakeValid, scripts/geo-makevalid.sh)
 #   A, B    {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super reads; B may be - (no B: union of A
 #           alone, a dissolve; A − nothing)
-#   OUTPUT  BSUP; geometry a MultiPolygon in degrees, on the 1e-7 degree grid; results that come out empty get no row
+#   OUTPUT  BSUP; geometry a MultiPolygon in degrees, on the 1e-7 degree grid, in the form of the input (GeoJSON when
+#           a geometry of A or B is GeoJSON, else typed); results that come out empty get no row
 # Snap rounding then classification by sides: see geo-overlay.spq.  The steps are queries on a throwaway database.
 # SuperDB binary: $SUPER, else super on the PATH (any build).  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there; GEO_TIMES=1 prints the time of each step.  GEO_SEGMENTS=1: A is directed
@@ -25,6 +26,8 @@ geo_libs geo-overlay geo-area
 OP=$1 A=$2 B=$3 O=$4
 case $OP in intersection|difference|difference-by-fid|even-odd|union|symdifference) ;; *) echo "geo-overlay: unknown operation $OP" >&2; exit 2 ;; esac
 geo_work
+# the output in the form of the input (GEO_SEGMENTS: none, typed)
+if [ -n "${GEO_SEGMENTS:-}" ]; then GF=typed; elif [ "$B" = - ]; then geo_form "$A"; else geo_form "$A" "$B"; fi
 L=$T/lake; rm -rf "$L"
 "$S" db init -q "$L"
 for t in "sid geo_oseg" "key geo_ocell" "hx geo_ohot" "pid geo_opiece" "did geo_odseg" "did geo_onet" "did geo_oside" \
@@ -77,7 +80,7 @@ else
     difference|difference-by-fid|even-odd) f="values {a:g, geometry} | sort a" ;;
     *) f="values {geometry}" ;;
   esac
-  "$S" -o "$O" -c "$f" "$T/poly.bsup"
+  geo_emit "$f" "$O" "$T/poly.bsup"
 fi
 h=$("$S" db -attach "$L" -f line -c "from geo_ohot | count()")
 echo "geo-overlay: $OP, $n segments, $h hot pixels, ${m:-0} boundary segments" >&2

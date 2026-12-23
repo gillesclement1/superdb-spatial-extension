@@ -18,9 +18,12 @@ $S -j -c 'values {fid, geometry}' validation/overlay/sample/b.json > "$X/b.json"
 $S -j -c 'values {fid, geometry} | head 12' validation/buffer/sample.jsonl > "$X/m.json"
 $S -j -c 'where geometry.type == "Polygon" | values {fid, geometry} | head 6' validation/buffer/sample.jsonl > "$X/p.json"
 $S -j -c 'values {g:fid, geometry}' "$X/p.json" > "$X/q.json"
-# the GeoJSON layer through the drivers of a tree (ROOT LAYER_A LAYER_B LAYER_M LAYER_P OUT)
+# point clouds for the concave hulls (two of 20 points), and a line (no triangulation: its convex hull)
+python3 -I validation/concave/clouds.py 7 > "$X/clouds.json"; head -2 "$X/clouds.json" > "$X/c.json"
+$S -j -c 'where geometry.type == "LineString" | values {fid:100, geometry} | head 1' validation/buffer/sample.jsonl >> "$X/c.json"
+# the GeoJSON layer through the drivers of a tree (ROOT LAYER_A LAYER_B LAYER_M LAYER_P OUT LAYER_C)
 run() {
-  R=$1; A=$2; B=$3; M=$4; P=$5; O=$6
+  R=$1; A=$2; B=$3; M=$4; P=$5; O=$6; C=$7
   sh "$R/scripts/geo-overlay.sh" intersection "$A" "$B" "$O.inter.bsup"
   sh "$R/scripts/geo-overlay.sh" union "$A" - "$O.union.bsup"
   sh "$R/scripts/geo-buffer.sh" 100 4 "$M" "$O.buffer.bsup"
@@ -29,23 +32,32 @@ run() {
   sh "$R/scripts/geo-makevalid.sh" "$P" "$O.valid.bsup"
   sh "$R/scripts/geo-subdivide.sh" 12 "$M" "$O.subdivide.bsup"
   sh "$R/scripts/geo-build.sh" -polygons "${P%.*}q.${P##*.}" "$O.build.bsup"
+  sh "$R/scripts/geo-concavehull.sh" 0.3 "$C" "$O.concave.bsup"
 }
 geojson() {  # FILE -> the rows, geometries in GeoJSON, as JSON lines, sorted
   $S -I lib/geo-types.spq -j -c 'values {...this, geometry:geometry is null ? null : geo_untyped(geo_typed(geometry))} | sort this' "$1"
 }
 cp "$X/q.json" "$X/pq.json"
-run "$OLD" "$X/a.json" "$X/b.json" "$X/m.json" "$X/p.json" "$X/old" 2> "$X/old.err" || { cat "$X/old.err"; exit 1; }
+run "$OLD" "$X/a.json" "$X/b.json" "$X/m.json" "$X/p.json" "$X/old" "$X/c.json" 2> "$X/old.err" || { cat "$X/old.err"; exit 1; }
 for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' 'values {...this, geometry:geo_typed(geometry)} | fuse'; do
-  for l in a b m p; do $S -I lib/geo-types.spq -o "$X/$l.bsup" -c "$v" "$X/$l.json"; done
+  for l in a b m p c; do $S -I lib/geo-types.spq -o "$X/$l.bsup" -c "$v" "$X/$l.json"; done
   $S -I lib/geo-types.spq -o "$X/pq.bsup" -c "$v" "$X/q.json"
-  run "$NEW" "$X/a.bsup" "$X/b.bsup" "$X/m.bsup" "$X/p.bsup" "$X/new" 2> "$X/new.err" || { echo "drivers: $v failed"; cat "$X/new.err"; exit 1; }
-  for o in inter union buffer shrink capsules valid subdivide build; do
+  run "$NEW" "$X/a.bsup" "$X/b.bsup" "$X/m.bsup" "$X/p.bsup" "$X/new" "$X/c.bsup" 2> "$X/new.err" || { echo "drivers: $v failed"; cat "$X/new.err"; exit 1; }
+  # the form of the input, never a mix: GeoJSON in, GeoJSON out (the bytes of 1.x); typed in, typed out
+  case $v in *geo_typed*) want=typed ;; *) want=geojson ;; esac
+  for o in inter union buffer shrink capsules valid subdivide build concave; do
     geojson "$X/old.$o.bsup" > "$X/o.json"; geojson "$X/new.$o.bsup" > "$X/n.json"
     [ -s "$X/o.json" ] || { echo "drivers: $o gives no row before"; exit 1; }
     cmp -s "$X/o.json" "$X/n.json" || { echo "drivers: $o differs ($v)"; diff "$X/o.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
+    f=$($S -I lib/geo-types.spq -f line -c 'where geometry is not null and not is_error(geometry)
+      | aggregate t:=count() filter (is(geometry, <Geometry>)), j:=count() filter (not is(geometry, <Geometry>))
+      | values t > 0 and j > 0 ? "mixed" : t > 0 ? "typed" : "geojson"' "$X/new.$o.bsup")
+    [ "$f" = "$want" ] || { echo "drivers: $o gives $f geometries, not $want ($v)"; exit 1; }
+    [ "$want" = typed ] || { $S -j -c 'values this' "$X/old.$o.bsup" | sort > "$X/o.json"; $S -j -c 'values this' "$X/new.$o.bsup" | sort > "$X/n.json"
+      cmp -s "$X/o.json" "$X/n.json" || { echo "drivers: $o, GeoJSON in, not the rows of the base, byte for byte ($v)"; diff "$X/o.json" "$X/n.json" | cut -c1-200 | head -4; exit 1; }; }
   done
 done
-echo "drivers: overlay, buffer, makevalid, subdivide, build give the rows of the base (c2586ef) in 4 forms"
+echo "drivers: overlay, buffer, makevalid, subdivide, build, concavehull give the rows of the base (c2586ef) in 4 forms, in the form of their input"
 # the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex, square grid,
 # contiguity weights, standard deviational ellipse (voronoi: the book)
 L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq -I lib/geo-knn.spq -I lib/geo-stats.spq -I lib/geo-points.spq"
