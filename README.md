@@ -171,7 +171,11 @@ sh validation/buffer/validate.sh validation/buffer/sample.jsonl /tmp/buffer-chec
 `validation/geostat/validate.sh` checks the spatial statistics (`geo-stats.spq`, `geo-points.spq`) against R
 (spdep 1.4-3, spatstat 3.6, aspace 4.1-2) on test data: the same neighbours, and every statistic within a relative
 1e-9 (in practice 1e-12 or better), plus edge cases.  R is not needed to run it: R's values are in
-`validation/geostat/expected-r.jsonl`, written by `validation/geostat/reference.R`.
+`validation/geostat/expected-r.jsonl`, written by `validation/geostat/reference.R`.  `validate2.sh` does the same
+for the second lot (permutations, point patterns, IDW, variograms, GWR, emerging hot spots), and `validate3.sh` for
+the third: kriging and leave-one-out cross-validation against gstat (2.1-7), the relative risk and its bandwidth
+against spatstat (3.6), on the test points, on sp's meuse and on three patterns of spatstat
+(`validation/geostat/make-data3.R` writes them, `reference3.R` R's values).
 
 `validation/concave/validate.sh` checks `scripts/geo-concavehull.sh` against GEOS's concave hull (`geosop
 concaveHull`); `clouds.py` makes 30 random point sets (uniform, clustered, an L, rings, C shapes, grids). With R = 0.1

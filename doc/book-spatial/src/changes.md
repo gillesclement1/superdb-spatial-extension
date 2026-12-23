@@ -1,5 +1,61 @@
 # Changes
 
+## Spatial statistics, lot 3
+
+New operators, each checked against R: [geo_krige_points, geo_krige_cv and
+geo_idw_cv](super-sql/operators/geo_krige.md) (gstat's krige and krige.cv), [geo_relrisk and
+geo_relrisk_bw](super-sql/operators/geo_relrisk.md) (spatstat's relrisk and bw.relrisk).
+`validation/geostat/validate3.sh` compares 18,539 numbers with R's: the largest relative gap is 4e-11 for kriging
+and its cross-validation, 6e-11 for the relative risk.  Both come from the projection, not from the computation:
+the extension's projections differ from PROJ's by nanometres (UTM: 0.12 mm), and with the same coordinates the gaps
+fall to 5e-15 (kriging) and 6e-14 (relative risk).  The residuals and zscores of the cross-validations, small
+differences of two values, are compared relative to the observed value.  `validation/geostat/determinism.sh` runs
+the five operators 20 times on 900 points: the same bytes on every run.
+
+**Kriging: ordinary, by point, from a model of geo_variogram_fit.**  The model is the record that
+[geo_variogram_fit](super-sql/operators/geo_variogram.md) gives (spherical, exponential or Gaussian), so that the
+variogram, its fit and the kriging follow each other in one database.  The points and targets are given in lon/lat
+and projected to an EPSG in metres, as geo_idw_points; with a MAXDIST, a target meets only the points of the 9
+cells around it.  Universal kriging (a trend), block kriging and cokriging are left out.  The system of each target
+is solved by a Cholesky elimination, with gstat's formulas for the mean, the prediction and the variance.
+
+**A target alone, in blocks, at most 300 points.**  A SuperSQL function applied to a batch of rows runs on all of
+them together, and a recursion keeps its arguments until it returns: solved that way, 100 targets of 300 points
+took 5.7 GB.  The system of a target is now solved alone (in a subquery) and in blocks of 16 steps: 233 MB for the
+same 100 targets, whatever their number.  A target with more than 300 points is refused (one error, no
+prediction), and so are more than 20,000,000 pairs to examine.
+
+**Singular systems and variances 0 are errors.**  Two points at the same place among the neighbours of a target
+make its system singular, nugget or not (gstat takes their covariance as the full sill): that target is an error
+(gstat: NA and a warning), and so is a Gaussian model without nugget on points too close.  A variance below 1e-12
+of the sill is rounding (a target at a data point) and is set to 0; in the cross-validation, a point whose twin
+gives it a variance 0 has no zscore, and is an error.
+
+**Cross-validation: leave-one-out.**  Each point is predicted from all the others (krige.cv's default nfold);
+geo_idw_cv gives the prediction of geo_idw on the same pairs.
+
+**Relative risk: the Gaussian kernel, at the points and at targets.**  At a point, from the others (relrisk at the
+points); at a target, from all the points (spatstat's densityfun of each type).  The cutoffs are spatstat's (8
+sigma; at the points at least twice the largest nearest-neighbour distance, 1.1 times for least squares).  The
+uniform edge correction divides both densities by the same mass: it cancels in p and rr, so geo_relrisk needs no
+window.  The standard errors (`se = TRUE`), the pixel images and the weighted least squares of bw.relrisk are left
+out.  The sums are scaled by the weight of the nearest point, so that they never underflow: spatstat, below 8
+machine epsilons (a threshold that depends on the unit of the coordinates), gives p the type of the nearest point;
+here p is computed.  A place where the controls weigh nothing (an infinite rr) or a target with no point within 8
+sigma is an error, never an infinite number.  All the pairs are formed: more than 20,000,000 is refused.
+
+**Spline with tension: not in this lot.**  The regularized spline with tension (Mitasova and Mitas, 1993) has no
+implementation in R to compare with: GRASS's v.surf.rst is the reference, and R reaches it only through GRASS
+(rgrass), which is not installed here; fields::Tps is the thin plate spline, without tension.  It waits for a
+decision on its reference.
+
+**Changed in lot 2.**  [geo_idw and geo_idw_points](super-sql/operators/geo_idw.md) sum their weights with `_gs_sum`
+(pairwise, in the order of the points) instead of the aggregate's sum, as every other sum of the library: their
+predictions move by 7e-16 at most (273 of 400 targets on the test points), and geo_idw_cv gives the same bytes as
+geo_idw.  EPSG 900913, the old code of Web Mercator, was accepted by [geo_kest](super-sql/operators/geo_kest.md),
+[geo_quadrat_test](super-sql/operators/geo_quadrat_test.md), [geo_variogram](super-sql/operators/geo_variogram.md)
+and geo_idw_points, which refused 3857: it is refused too.
+
 ## Spatial statistics, lot 2
 
 New operators, each checked against R: [geo_moran_mc, geo_lisa_perm](super-sql/operators/geo_moran_mc.md) (spdep),

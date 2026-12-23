@@ -21,11 +21,13 @@ geo-hex.spq: st-extra.spq
 geo-hull.spq: geo-rel.spq st-extra.spq st.spq
 geo-interp.spq: geo-pattern.spq geo-points.spq geo-stats.spq st-extra.spq
 geo-knn.spq: geo.spq
+geo-krige.spq: geo-interp.spq geo-pattern.spq geo-points.spq geo-stats.spq st-extra.spq
 geo-lines.spq: geo.spq st-extra.spq st.spq
 geo-overlay.spq: geo-build.spq geo-rel.spq
 geo-pattern.spq: geo-points.spq geo-stats.spq st-extra.spq
 geo-perm.spq: geo-points.spq geo-stats.spq st-extra.spq
 geo-points.spq: geo-knn.spq geo-stats.spq st-extra.spq st.spq
+geo-relrisk.spq: geo-pattern.spq geo-points.spq geo-stats.spq st-extra.spq
 geo-repair.spq: geo-rel.spq st-extra.spq
 geo-scan.spq: geo.spq
 geo-simplify.spq: geo-rel.spq

@@ -1,0 +1,255 @@
+-- Ordinary kriging and leave-one-out cross-validation (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq,
+-- st-extra.spq, geo-stats.spq, geo-points.spq, geo-pattern.spq and geo-interp.spq): gstat::krige and gstat::krige.cv.
+--   op geo_krige_points EPSG, MODEL, NMAX, MAXDIST   rows {tid, lon, lat, v} (the points) and {cid, lon, lat} (the
+--                                    targets) -> {cid, n, pred, var}: ordinary kriging of each target from its
+--                                    NMAX nearest points (null: all) within MAXDIST metres (null: no limit;
+--                                    d <= MAXDIST), planar in EPSG (in metres, as geo_kest); MODEL a variogram,
+--                                    {model, nugget, psill, range} as geo_variogram_fit gives it ("Sph", "Exp" or
+--                                    "Gau"); n the points used, pred and var null when none
+--   op geo_krige_cv EPSG, MODEL, NMAX, MAXDIST   rows {tid, lon, lat, v} -> {tid, n, observed, pred, var, residual,
+--                                    zscore}: each point predicted from the others (krige.cv, nfold = n), residual
+--                                    = observed - pred, zscore = residual / sqrt(var)
+--   op geo_idw_cv EPSG, P, NMAX, MAXDIST   rows {tid, lon, lat, v} -> {tid, n, observed, pred, residual}: the same
+--                                    with geo_idw's prediction (krige.cv without a model, set = list(idp = P))
+-- The kriging system of a target: C the covariances among its n points, c0 those between the points and the
+-- target, cov(h) = nugget + psill at h = 0 (two points at the same place included, as gstat), psill (1 - f(h /
+-- range)) beyond (f as geo_variogram_fit).  With a = L⁻¹1, b = L⁻¹v and c = L⁻¹c0 (C = L Lᵀ, Cholesky): the mean
+-- m = (a·b) / (a·a), pred = m + c·b - m (a·c), var = nugget + psill - c·c + (1 - a·c)² / (a·a) (gstat's formulas,
+-- the generalised least squares of the mean).  L comes from one elimination of the matrix [C | 1 v c0]; a pivot
+-- below 1e-12 (nugget + psill) is a singular system (two points at the same place, or a Gaussian model without
+-- nugget on close points): an error for that target (gstat: NA and a warning).  Ties at the NMAX-th distance go to
+-- the smaller tid.
+-- Limits: at most 300 points per target (the system of a target is solved alone, in blocks of 16 steps: about
+-- 160 MB and 1 s at n = 300, whatever the number of targets; a target with more is refused, with one error and no
+-- prediction: give NMAX, or a smaller MAXDIST); at most 20,000,000 pairs of a target and a point to examine (as
+-- geo_idw_points: give MAXDIST, or lower it).
+
+-- ---------------------------------------------------------------- the inputs
+
+-- the variogram, checked: {m, c0, nugget, psill, range} or an error
+fn _gk_model(gmm, gmname): (
+  gmm is null or kind(gmm) != "record" or not has(gmm, "model") or not has(gmm, "nugget") or not has(gmm, "psill") or not has(gmm, "range")
+    ? error({message:f"{gmname}: MODEL is a record of model, nugget, psill and range, as geo_variogram_fit gives it", on:gmm})
+    : gmm.model != "Sph" and gmm.model != "Exp" and gmm.model != "Gau"
+      ? error({message:f"{gmname}: the model is \"Sph\", \"Exp\" or \"Gau\"", on:gmm.model})
+    : not _gp_num(gmm.nugget) or not _gp_num(gmm.psill) or not _gp_num(gmm.range) or gmm.nugget < 0 or gmm.psill < 0
+        or not (gmm.range > 0) or not (gmm.nugget + gmm.psill > 0) or abs(gmm.nugget * 1.0) > 1e150 or abs(gmm.psill * 1.0) > 1e150
+      ? error({message:f"{gmname}: nugget and psill must be finite numbers >= 0 (not both 0, within 1e150), range a finite number > 0", on:gmm})
+    : {m:gmm.model, nugget:gmm.nugget * 1.0, psill:gmm.psill * 1.0, range:gmm.range * 1.0, c0:gmm.nugget * 1.0 + gmm.psill * 1.0}
+)
+fn _gk_nchk(gnn, gnd, gnname): (
+  gnn is not null and (not _gp_int(gnn) or gnn < 1 or gnn > 300)
+    ? error({message:f"{gnname}: NMAX must be an integer from 1 to 300, or null", on:gnn})
+    : gnd is not null and (not _gp_num(gnd) or not (gnd > 0))
+      ? error({message:f"{gnname}: MAXDIST must be a finite number > 0 (metres), or null", on:gnd})
+    : true
+)
+-- rows -> {s, id, lon, lat, v}: s 0 a target {cid, lon, lat}, 1 a point {tid, lon, lat, v}, 2 a point that is also
+-- a target (cross-validation: CV true)
+op _gk_rows CV, NAME: (
+  values lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
+      ? error({message:f"{NAME}: lon and lat must be finite numbers", on:this})
+    : has(this, "tid") and has(this, "v") and not has(this, "cid")
+      ? (tid is null ? error({message:f"{NAME}: null tid", on:this})
+         : not _gs_val(v) or not _gp_num(v) ? error({message:f"{NAME}: the value v must be a finite number (within ±1e150)", on:this})
+         : {s:CV ? 2 : 1, id:tid, lon, lat, v:v * 1.0})
+    : not CV and has(this, "cid") and not has(this, "tid") and not has(this, "v")
+      ? (cid is null ? error({message:f"{NAME}: null cid", on:this}) : {s:0, id:cid, lon, lat, v:null})
+    : CV ? error({message:f"{NAME}: a point has the fields tid, lon, lat and v", on:this})
+    : error({message:f"{NAME}: a point has the fields tid, lon, lat and v, a target cid, lon and lat", on:this})
+)
+
+-- ---------------------------------------------------------------- the neighbours of each target
+
+-- rows {s, id, lon, lat, v} -> {cid, obs, nb: [{d, tid, x, y, v}]} for each target (obs its v, null for a target):
+-- its points within MAXDIST (all without it, but itself in cross-validation), in order of d then tid; EPSG and the number of pairs checked once
+op _gk_hoods EPSG, MAXDIST, NAME: (
+  count {r:this, k}
+  | fork
+    ( values {c:0, p:this} )
+    ( aggregate n:=count() by c:=0
+      | values {c, chk:_gk_epsg(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, NAME), MAXDIST)} )
+  | join as {R, G} on R.c = G.c
+  | where not (is_error(G.chk) and R.p.k > 1)
+  | values is_error(G.chk) ? G.chk
+      : {s:R.p.r.s, id:R.p.r.id, v:R.p.r.v, k:R.p.k, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), m:G.chk}
+  | values is_error(this) ? this
+      : {s, id, v, k, x:xy[0], y:xy[1], g:m > 0.0,
+         -- cells a little larger than MAXDIST, as geo_idw_points
+         cx:m > 0.0 ? floor(xy[0] / (m * (1.0 + 1e-9)))::int64 : 0, cy:m > 0.0 ? floor(xy[1] / (m * (1.0 + 1e-9)))::int64 : 0}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        ( values {c:0, p:this} )
+        -- the pairs to examine: the targets of a cell by the points of the cells around it
+        ( aggregate nt:=count() filter (s != 1), np:=count() filter (s != 0) by cx, cy, g
+          | fork
+            ( values {cx, cy, nt, np:0} )
+            ( where not g | values {cx, cy, nt:0, np} )
+            ( where g | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, np
+              | values {cx:cx + o[0], cy:cy + o[1], nt:0, np} )
+          | sort this | aggregate _a1:=collect(nt), _a2:=collect(np) by cx, cy | values {cx, cy, nt:_gs_sum(_a1), np:_gs_sum(_a2)}
+          | sort this | aggregate _a1:=collect(nt * np) by c:=0 | values {c, tt:_gs_sum(_a1)} )
+      | join as {R, G} on R.c = G.c
+      | where not (G.tt > 20000000 and R.p.k > 1)
+      | values G.tt > 20000000
+          ? error({message:f"{NAME}: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it", on:G.tt})
+          : R.p
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | fork
+            -- each target, with no point: it keeps its row when no point is near
+            ( where s != 1 | values {cid:id, tk:k, obs:v, tid:null, d:null, x:null, y:null, v:null} )
+            ( fork
+                ( where s != 1 | values {cx, cy, t:this} )
+                ( where s != 0
+                  | unnest o:=(g ? [[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] : [[0,0]]) with this
+                  | values {cx:that.cx + o[0], cy:that.cy + o[1], q:that} )
+              | join as {T, Q} on T.cx = Q.cx and T.cy = Q.cy
+              | where T.t.k != Q.q.k
+              | values {cid:T.t.id, tk:T.t.k, obs:T.t.v, tid:Q.q.id, d:sqrt((Q.q.x - T.t.x) * (Q.q.x - T.t.x) + (Q.q.y - T.t.y) * (Q.q.y - T.t.y)),
+                        x:Q.q.x, y:Q.q.y, v:Q.q.v} )
+          | sort this
+          | aggregate nb:=collect({d, tid, x, y, v}) filter (tid is not null and (MAXDIST is null or d <= MAXDIST)) by cid, tk, obs
+          | values {cid, obs, nb:nb is null ? [] : [unnest nb | sort d, tid]} ) )
+)
+fn _gk_epsg(gewin, gemax): ( is_error(gewin) ? gewin : gemax is null ? 0.0 : gemax * 1.0 )
+
+-- ---------------------------------------------------------------- ordinary kriging of one target
+
+-- {n, pred, var} from the nearest points nb (in order), or an error
+fn _gk_ok(okm, oknb, okname): (
+  len(oknb) == 0 ? {n:0, pred:null, var:null}
+    : _gk_ok2(okm, len(oknb), _gk_el(_gk_sys(okm, oknb), len(oknb), 1e-12 * okm.c0, []), okname, oknb)
+)
+fn _gk_ok2(ok2m, ok2n, ok2e, ok2name, ok2nb): (
+  is_error(ok2e)
+    ? error({message:f"{ok2name}: the kriging system is singular (two points at the same place, or a model without nugget on points too close)",
+             on:{n:ok2n, points:[unnest ok2nb | values tid]}})
+    : _gk_ok3(ok2m, ok2n, _gs_sum([unnest ok2e | values a * a]), _gs_sum([unnest ok2e | values a * b]),
+              _gs_sum([unnest ok2e | values a * c]), _gs_sum([unnest ok2e | values c * b]), _gs_sum([unnest ok2e | values c * c]))
+)
+fn _gk_ok3(ok3m, ok3n, s11, s1z, s1c, scz, scc): (
+  _gk_ok4(ok3n, s1z / s11, scz, s1c, ok3m.c0 - scc + (1.0 - s1c) * (1.0 - s1c) / s11, ok3m.c0)
+)
+-- a variance below 1e-12 (nugget + psill) is rounding (a target at a point): 0
+fn _gk_ok4(ok4n, ok4b, ok4cz, ok4c1, ok4var, ok4c0): ( {n:ok4n, pred:ok4b + ok4cz - ok4b * ok4c1, var:ok4var <= 1e-12 * ok4c0 ? 0.0 : ok4var} )
+-- the covariance at distance h
+fn _gk_cov(gcm, gch): ( gch == 0.0 ? gcm.c0 : gcm.psill * (1.0 - _gi_f(gcm.m, gch / gcm.range)) )
+-- the matrix [C | 1 v c0], n rows of n + 3, flattened by rows
+fn _gk_sys(sym, synb): (
+  [unnest [{m:sym, nb:synb, n:len(synb)}] | unnest k:=_st_range(n * (n + 3)) with m, nb, n
+   | values {m, k, i:k / (n + 3), j:k % (n + 3), n, nb}
+   | values j < n ? _gk_cov(m, sqrt((nb[i].x - nb[j].x) * (nb[i].x - nb[j].x) + (nb[i].y - nb[j].y) * (nb[i].y - nb[j].y)))
+       : j == n ? 1.0
+       : j == n + 1 ? nb[i].v
+       : _gk_cov(m, nb[i].d)]
+)
+-- the elimination: step by step, the first row (scaled by the root of its pivot) gives one value of a, b and c, and
+-- the others lose its multiple; acc gathers {a, b, c} in order.  By blocks of 16 steps: a function keeps its
+-- arguments until it returns, so a recursion of n steps would keep its n matrices (n³ / 3 numbers); a block returns
+-- its last matrix, and about n / 16 + 16 matrices are alive at once
+fn _gk_el(em, en, etol, eacc): (
+  en == 0 ? eacc : _gk_el2(_gk_blk(em, en, etol, eacc, least(16, en)), etol)
+)
+fn _gk_el2(e2r, e2tol): ( is_error(e2r) ? e2r : _gk_el(e2r.m, e2r.n, e2tol, e2r.acc) )
+fn _gk_blk(bm, bn, btol, bacc, bk): (
+  bk == 0 ? {m:bm, n:bn, acc:bacc}
+    : not (bm[0] > btol) ? error("singular")
+    : _gk_blk(_gk_step(bm, bn), bn - 1, btol,
+              [...bacc, {a:bm[bn] / sqrt(bm[0]), b:bm[bn + 1] / sqrt(bm[0]), c:bm[bn + 2] / sqrt(bm[0])}], bk - 1)
+)
+fn _gk_step(sm, sn): (
+  [unnest [{m:sm, n:sn}] | unnest k:=_st_range((n - 1) * (n + 2)) with m, n
+   | values m[(k / (n + 2) + 1) * (n + 3) + k % (n + 2) + 1] - m[k / (n + 2) + 1] * m[k % (n + 2) + 1] / m[0]]
+)
+
+-- ---------------------------------------------------------------- the operators
+
+op geo_krige_points EPSG, MODEL, NMAX, MAXDIST: (
+  _gk_run EPSG, MODEL, NMAX, MAXDIST, false, "geo_krige_points"
+  | values is_error(this) ? this : {cid, n, pred, var}
+  | sort cid
+)
+op geo_krige_cv EPSG, MODEL, NMAX, MAXDIST: (
+  _gk_run EPSG, MODEL, NMAX, MAXDIST, true, "geo_krige_cv"
+  | values is_error(this) ? this
+      : n == 0 ? {tid:cid, n, observed:obs, pred:null, var:null, residual:null, zscore:null}
+      : not (var > 0.0) ? error({message:"geo_krige_cv: the kriging variance is 0 (another point at the same place, without nugget): no zscore",
+                                 on:{tid:cid, n, observed:obs, pred}})
+      : {tid:cid, n, observed:obs, pred, var, residual:obs - pred, zscore:(obs - pred) / sqrt(var)}
+  | sort tid
+)
+-- the parameters checked once, then the neighbourhoods and the systems -> {cid, n, pred, var, obs} (obs the value of
+-- the target in cross-validation, null otherwise)
+op _gk_run EPSG, MODEL, NMAX, MAXDIST, CV, NAME: (
+  _gk_rows CV, NAME
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this)
+      | count {r:this, k}
+      | fork
+        ( values {c:0, p:this} )
+        ( aggregate n:=count() by c:=0
+          | values {c, m:_gk_model(MODEL, NAME), ok:_gk_nchk(NMAX, MAXDIST, NAME)} )
+      | join as {R, G} on R.c = G.c
+      | where not ((is_error(G.m) or is_error(G.ok)) and R.p.k > 1)
+      | values is_error(G.m) ? G.m : is_error(G.ok) ? G.ok : R.p.r
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | _gk_hoods EPSG, MAXDIST, NAME
+          | fork
+            ( where is_error(this) )
+            ( where not is_error(this)
+              | values {cid, obs, nb:[unnest nb | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
+              | sort cid, obs
+              | count {p:this, k}
+              | fork
+                ( values {c:0, p, k} )
+                -- more than 300 points for a target: one error, no prediction
+                ( aggregate big:=count() filter (len(p.nb) > 300), most:=max(len(p.nb)) by c:=0 | values {c, big, most} )
+              | join as {R, G} on R.c = G.c
+              | where not (G.big > 0 and R.k > 1)
+              -- one target at a time, in a subquery: a function applied to a batch of rows runs on all of them
+              -- together, and the memory of the elimination would grow with the size of the batch
+              | values G.big > 0
+                  ? error({message:f"{NAME}: more than 300 points for a target (the kriging system grows as n³): give NMAX, or a smaller MAXDIST",
+                           on:{targets:G.big, most:G.most}})
+                  : {cid:R.p.cid, obs:R.p.obs, r:[unnest [{m:_gk_model(MODEL, NAME), nb:R.p.nb, name:NAME}] | values _gk_ok(m, nb, name)][0]}
+              | values is_error(this) ? this : is_error(r) ? r : {cid, n:r.n, pred:r.pred, var:r.var, obs} ) ) )
+)
+
+-- ---------------------------------------------------------------- the cross-validation of IDW
+
+op geo_idw_cv EPSG, P, NMAX, MAXDIST: (
+  _gk_rows true, "geo_idw_cv"
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this)
+      | count {r:this, k}
+      | fork
+        ( values {c:0, p:this} )
+        ( aggregate n:=count() by c:=0 | values {c, ok:_gk_ichk(P, NMAX, MAXDIST)} )
+      | join as {R, G} on R.c = G.c
+      | where not (is_error(G.ok) and R.p.k > 1)
+      | values is_error(G.ok) ? G.ok : R.p.r
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | _gk_hoods EPSG, MAXDIST, "geo_idw_cv"
+          | values is_error(this) ? this
+              : {tid:cid, obs, nb:[unnest nb | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
+          | values is_error(this) ? this
+              : len(nb) == 0 ? {tid, n:0, observed:obs, pred:null, residual:null}
+              : {tid, n:len(nb), observed:obs, pred:_gi_idw(nb, P * 1.0), residual:obs - _gi_idw(nb, P * 1.0)} ) )
+  | sort tid
+)
+fn _gk_ichk(gip, gin, gid): (
+  not _gp_num(gip) or gip < 0 ? error({message:"geo_idw_cv: P must be a finite number >= 0", on:gip})
+    : gin is not null and (not _gp_int(gin) or gin < 1) ? error({message:"geo_idw_cv: NMAX must be an integer >= 1, or null", on:gin})
+    : gid is not null and (not _gp_num(gid) or not (gid > 0)) ? error({message:"geo_idw_cv: MAXDIST must be a finite number > 0 (metres), or null", on:gid})
+    : true
+)

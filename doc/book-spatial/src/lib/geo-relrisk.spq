@@ -1,0 +1,240 @@
+-- The relative risk by kernel smoothing (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq,
+-- geo-stats.spq, geo-points.spq and geo-pattern.spq): spatstat's relrisk and bw.relrisk, for two types of points,
+-- cases and controls, with spatstat's isotropic Gaussian kernel of standard deviation SIGMA metres, planar in EPSG
+-- (in metres, as geo_kest).
+--   op geo_relrisk EPSG, SIGMA       rows {pid, lon, lat, case} (the points; case true for a case, false for a
+--                                    control) and {cid, lon, lat} (targets, optional) -> for each point {pid, case,
+--                                    p, rr, p_norm, rr_norm}, from the other points (leave-one-out, as relrisk(X,
+--                                    sigma, at = "points")), and for each target {cid, p, rr, p_norm, rr_norm}, from
+--                                    all the points: with D_case and D_control the kernel densities of the two
+--                                    types at the place,
+--                                      p = D_case / (D_case + D_control)     (relrisk, the probability of a case)
+--                                      rr = D_case / D_control               (relrisk(relative = TRUE))
+--                                      p_norm = p n / n_case, rr_norm = rr n_control / n_case   (normalise = TRUE:
+--                                      rr_norm is the ratio of the two densities, each of total mass 1)
+--   op geo_relrisk_bw EPSG, W, METHOD   rows {pid, lon, lat, case} in the window W (as geo_kest's: a rectangle in
+--                                    EPSG, or a Polygon or MultiPolygon in lon/lat) -> one row {method, sigma, iopt,
+--                                    at_limit, hmin, hmax, n, n_case, cv: [{h, cv}]}: bw.relrisk's bandwidth, the
+--                                    smallest cv over 32 bandwidths h from hmin to hmax (a geometric sequence);
+--                                    METHOD "likelihood" (cv = -mean log p_i, p_i the probability of the type of
+--                                    point i from the others) or "leastsquares" (cv = mean (y_i - p_i)², y_i 1 for a
+--                                    case); hmin = max(the smallest distance between two points that differ, 0.15 /
+--                                    sqrt(n_max / area) / 5), hmax = max(min(the diagonal of W's box / 4, 0.15 /
+--                                    sqrt(n_min / area) × 20), 2 hmin), n_max and n_min the counts of the two types;
+--                                    at_limit: the smallest cv at hmin or hmax (spatstat warns)
+-- As spatstat, the sums take the points within a cutoff: 8 SIGMA, and, at the points, at least twice the largest
+-- nearest-neighbour distance (density.ppp, leaveoneout; for least squares 1.1 times it, and the type of the nearest
+-- point when 8 h is below the smallest nearest-neighbour distance, as Smooth.ppp).  The uniform edge correction of
+-- relrisk divides both densities by the same mass: it cancels in p and rr, so the window is not needed there.
+-- Unlike spatstat, the sums are scaled by the weight of the nearest point (exp((d_min² - d²) / (2 SIGMA²))), so
+-- that they never underflow: spatstat, below 8 times the machine epsilon (a unit-dependent threshold), gives p the
+-- type of the nearest point; here p is computed.  A place with no control within the cutoff has no finite rr, and
+-- a target with no point within it no p: an error for that place.  Limits: at most 20,000,000 pairs (the points
+-- times the points and the targets: about 4,400 points).
+
+-- ---------------------------------------------------------------- the inputs
+
+op _rr_rows NAME, TARGETS: (
+  values lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
+      ? error({message:f"{NAME}: lon and lat must be finite numbers", on:this})
+    : has(this, "pid") and has(this, "case") and not has(this, "cid")
+      ? (pid is null ? error({message:f"{NAME}: null pid", on:this})
+         : typeof(case) != <bool> ? error({message:f"{NAME}: case must be true (a case) or false (a control)", on:this})
+         : {s:1, id:pid, lon, lat, c:case})
+    : TARGETS and has(this, "cid") and not has(this, "pid") and not has(this, "case")
+      ? (cid is null ? error({message:f"{NAME}: null cid", on:this}) : {s:0, id:cid, lon, lat, c:null})
+    : TARGETS ? error({message:f"{NAME}: a point has the fields pid, lon, lat and case, a target cid, lon and lat", on:this})
+    : error({message:f"{NAME}: a point has the fields pid, lon, lat and case", on:this})
+)
+fn _rr_schk(rsw, rss): (
+  is_error(rsw) ? rsw
+    : not _gp_num(rss) or not (rss > 0) ? error({message:"geo_relrisk: SIGMA must be a finite number > 0 (metres)", on:rss})
+    : rss * 1.0
+)
+
+-- rows {s, id, x, y, c, k, a} -> for each place {s, id, c, k, a, nb: [{d, c}]}: the points other than itself, in
+-- order of d then of their row (k); a is carried; refused above 20,000,000 pairs
+op _rr_pairs NAME: (
+  fork
+    ( values {g:0, p:this} )
+    ( aggregate np:=count() filter (s == 1), na:=count() by g:=0 | values {g, np, na} )
+  | join as {R, G} on R.g = G.g
+  | where not (G.np * G.na > 20000000 and R.p.k > 1)
+  | values G.np * G.na > 20000000
+      ? error({message:f"{NAME}: more than 20,000,000 pairs (the points times the points and the targets)", on:G.np * G.na})
+      : R.p
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        ( values {g:0, a:this} )
+        ( where s == 1 | values {g:0, b:this} )
+      | join as {A, B} on A.g = B.g
+      | where A.a.k != B.b.k
+      | values {s:A.a.s, id:A.a.id, c:A.a.c, k:A.a.k, a:A.a.a, j:B.b.k,
+                d:sqrt((B.b.x - A.a.x) * (B.b.x - A.a.x) + (B.b.y - A.a.y) * (B.b.y - A.a.y)), cj:B.b.c}
+      | sort this
+      | aggregate nb:=collect({d, j, c:cj}) by s, id, c, k, a
+      | values {s, id, c, k, a, nb:[unnest nb | sort d, j | values {d, c}]} )
+)
+
+-- ---------------------------------------------------------------- geo_relrisk
+
+op geo_relrisk EPSG, SIGMA: (
+  _rr_rows "geo_relrisk", true
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this)
+      | count {r:this, k}
+      | fork
+        ( values {g:0, p:this} )
+        ( aggregate n:=count() filter (r.s == 1), nc:=count() filter (r.s == 1 and r.c) by g:=0
+          | values {g, n, nc, chk:_rr_schk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "geo_relrisk"), SIGMA)} )
+      | join as {R, G} on R.g = G.g
+      | where not ((is_error(G.chk) or G.nc == 0 or G.nc == G.n or G.n < 2) and R.p.k > 1)
+      | values is_error(G.chk) ? G.chk
+          : G.n < 2 ? error({message:"geo_relrisk: fewer than 2 points", on:G.n})
+          : G.nc == 0 or G.nc == G.n ? error({message:"geo_relrisk: the points must hold cases and controls", on:{n:G.n, n_case:G.nc}})
+          : {s:R.p.r.s, id:R.p.r.id, c:R.p.r.c, k:R.p.k, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), a:{n:G.n, nc:G.nc, sg:G.chk}}
+      | values is_error(this) ? this : {s, id, c, k, x:xy[0], y:xy[1], a}
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | _rr_pairs "geo_relrisk"
+          | fork
+            ( where is_error(this) )
+            ( where not is_error(this)
+              | fork
+                ( values {g:0, p:this} )
+                -- the largest nearest-neighbour distance among the points (the cutoff at the points)
+                ( where s == 1 | aggregate m:=max(nb[0].d) by g:=0 | values {g, m} )
+              | join as {R, G} on R.g = G.g
+              | values _rr_p(R.p, _rr_sums(R.p.nb, R.p.a.sg, R.p.s == 1 ? greatest(8.0 * R.p.a.sg, 2.0 * G.m) : 8.0 * R.p.a.sg)) ) ) )
+  | sort this
+)
+-- {sc, sk}: the scaled sums of the cases and of the controls within the cutoff (null: no point within it)
+fn _rr_sums(rsnb, rssg, rscut): (
+  len(rsnb) == 0 or rsnb[0].d > rscut ? null
+    : _rr_sums2([unnest [{nb:rsnb, s2:2.0 * rssg * rssg, d0:rsnb[0].d * rsnb[0].d, cut:rscut}] | unnest e:=nb with s2, d0, cut
+                 | where e.d <= cut | values {c:e.c, w:exp((d0 - e.d * e.d) / s2)}])
+)
+fn _rr_sums2(rs2w): (
+  {sc:coalesce(_gs_sum([unnest rs2w | where c | values w]), 0.0), sk:coalesce(_gs_sum([unnest rs2w | where not c | values w]), 0.0)}
+)
+fn _rr_p(rpr, rps): (
+  rps is null ? error({message:"geo_relrisk: no point within 8 SIGMA of this target: p undefined", on:{cid:rpr.id}})
+    : rps.sk == 0.0 ? error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",
+                             on:rpr.s == 1 ? {pid:rpr.id, case:rpr.c} : {cid:rpr.id}})
+    : _rr_p2(rpr, rps.sc / (rps.sc + rps.sk), rps.sc / rps.sk, rpr.a.n * 1.0 / rpr.a.nc, (rpr.a.n - rpr.a.nc) * 1.0 / rpr.a.nc)
+)
+fn _rr_p2(rp2r, rp2p, rp2rr, rp2fp, rp2fr): (
+  rp2r.s == 1 ? {pid:rp2r.id, case:rp2r.c, p:rp2p, rr:rp2rr, p_norm:rp2p * rp2fp, rr_norm:rp2rr * rp2fr}
+    : {cid:rp2r.id, p:rp2p, rr:rp2rr, p_norm:rp2p * rp2fp, rr_norm:rp2rr * rp2fr}
+)
+
+-- ---------------------------------------------------------------- geo_relrisk_bw
+
+op geo_relrisk_bw EPSG, W, METHOD: (
+  _rr_rows "geo_relrisk_bw", false
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this)
+      | count {r:this, k}
+      | fork
+        ( values {g:0, p:this} )
+        ( aggregate n:=count() by g:=0
+          | values {g, w:METHOD != "likelihood" and METHOD != "leastsquares"
+                           ? error({message:"geo_relrisk_bw: METHOD is \"likelihood\" or \"leastsquares\"", on:METHOD})
+                           : _pp_win(EPSG, W, "geo_relrisk_bw")} )
+      | join as {R, G} on R.g = G.g
+      | where not (is_error(G.w) and R.p.k > 1)
+      | values is_error(G.w) ? G.w : {id:R.p.r.id, c:R.p.r.c, k:R.p.k, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), w:G.w, r:R.p.r}
+      | values is_error(this) ? this
+          : not _pp_inside(w, xy[0], xy[1]) ? error({message:"geo_relrisk_bw: a point outside the window (left out, as ppp)", on:{pid:r.id, lon:r.lon, lat:r.lat, case:r.c}})
+          : {id, c, k, x:xy[0], y:xy[1], area:w.area, diam:sqrt((w.fx1 - w.fx0) * (w.fx1 - w.fx0) + (w.fy1 - w.fy0) * (w.fy1 - w.fy0))}
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | count {r:this, k2}
+          | fork
+            ( values {g:0, p:this} )
+            ( aggregate n:=count(), nc:=count() filter (r.c), area:=any(r.area), diam:=any(r.diam) by g:=0 | values {g, n, nc, area, diam} )
+          | join as {R, G} on R.g = G.g
+          | where not ((G.n < 2 or G.nc == 0 or G.nc == G.n) and R.p.k2 > 1)
+          | values G.n < 2 ? error({message:"geo_relrisk_bw: fewer than 2 points", on:G.n})
+              : G.nc == 0 or G.nc == G.n ? error({message:"geo_relrisk_bw: the points must hold cases and controls", on:{n:G.n, n_case:G.nc}})
+              : {s:1, id:R.p.r.id, c:R.p.r.c, k:R.p.r.k, x:R.p.r.x, y:R.p.r.y, a:{n:G.n, nc:G.nc, area:G.area, diam:G.diam}}
+          | fork
+            ( where is_error(this) )
+            ( where not is_error(this)
+              | _rr_pairs "geo_relrisk_bw"
+              | fork
+                ( where is_error(this) )
+                ( where not is_error(this) | _rr_bw METHOD ) ) ) )
+)
+-- the places {id, c, k, a, nb} -> the one row
+op _rr_bw METHOD: (
+  values {id, c, k, a, nb:[unnest [{nb, c}] | unnest e:=nb with c | values {d:e.d, same:e.c == c, y:e.c ? 1.0 : 0.0}]}
+  -- the nearest point, the nearest of the same type, the nearest that differs (another place, or another type)
+  | values {...this, nn:nb[0].d, nns:_rr_first([unnest nb | where same | head 1 | values d]),
+            nnu:_rr_first([unnest nb | where d > 0.0 or not same | head 1 | values d])}
+  | fork
+    ( values {g:0, p:this} )
+    ( aggregate a:=any(a), mx:=max(nn), mn:=min(nn), mu:=min(nnu), mxc:=max(nns) filter (c), mxk:=max(nns) filter (not c) by g:=0
+      | values {g, hs:_rr_grid(a, mx, mn, mu, mxc, mxk), a, mu} )
+  | join as {R, G} on R.g = G.g
+  | values {k:R.p.k, a:G.a, mu:G.mu, hs:G.hs, e:[unnest [{nb:R.p.nb, hs:G.hs, c:R.p.c}] | unnest h:=hs with nb, c | values _rr_cvk(nb, h, c)]}
+  | unnest e with a, hs
+  | sort this
+  | aggregate a:=any(a), hs:=any(hs), _l:=collect(e.lp), _q:=collect(e.sq), nl:=count() filter (e.lp is null) by k:=e.k
+  | values {k, a, hs, cv:METHOD == "likelihood" ? (nl > 0 ? null : 0.0 - _gs_sum(_l) / a.n) : _gs_sum(_q) / a.n}
+  | sort k
+  | aggregate a:=any(a), hs:=any(hs), cv:=collect({h:hs[k].h, cv}) by g:=0
+  | values _rr_best(METHOD, a, hs, cv)
+)
+fn _rr_first(rfa): ( len(rfa) == 0 ? null : rfa[0] )
+-- the 32 bandwidths {k, h, ca, ctc, ctk, cs, nnm}: h from hmin to hmax, geometrically (spatstat's geomseq: exp of
+-- R's seq of the logarithms, the ends exact); the cutoffs of the likelihood (all the points, the cases, the
+-- controls) and of least squares; nnm: 8 h below the smallest nearest-neighbour distance (Smooth.ppp then gives
+-- the type of the nearest point)
+fn _rr_grid(rga, rgmx, rgmn, rgmu, rgmxc, rgmxk): (
+  _rr_grid2(rga, rgmx, rgmn, rgmxc, rgmxk,
+            greatest(rgmu, 0.15 / sqrt(greatest(rga.nc, rga.n - rga.nc) * 1.0 / rga.area) / 5.0),
+            least(rga.diam / 4.0, 0.15 / sqrt(greatest(1, least(rga.nc, rga.n - rga.nc)) * 1.0 / rga.area) * 20.0))
+)
+fn _rr_grid2(rg2a, rg2mx, rg2mn, rg2mxc, rg2mxk, rg2lo, rg2hi): (
+  _rr_grid3(rg2mx, rg2mn, rg2mxc, rg2mxk, rg2lo, greatest(rg2hi, 2.0 * rg2lo))
+)
+fn _rr_grid3(rg3mx, rg3mn, rg3mxc, rg3mxk, rg3lo, rg3hi): (
+  [unnest [{lo:rg3lo, hi:rg3hi, mx:rg3mx, mn:rg3mn, mxc:rg3mxc, mxk:rg3mxk}] | unnest k:=_st_range(32) with lo, hi, mx, mn, mxc, mxk
+   | values {k, h:k == 0 ? lo : k == 31 ? hi : exp(log(lo) + k * ((log(hi) - log(lo)) / 31.0)), mx, mn, mxc, mxk}
+   | values {k, h, ca:greatest(8.0 * h, 2.0 * mx), ctc:mxc is null ? 8.0 * h : greatest(8.0 * h, 2.0 * mxc),
+             ctk:mxk is null ? 8.0 * h : greatest(8.0 * h, 2.0 * mxk), cs:greatest(8.0 * h, 1.1 * mx), nnm:8.0 * h < mn}]
+)
+-- one place, one bandwidth -> {k, lp, sq}: the logarithm of the probability of its type (null when 0), the square
+-- of y minus the smoothed y
+fn _rr_cvk(cknb, ckh, ckc): (
+  _rr_cvk2(ckh, ckc ? 1.0 : 0.0, ckc ? ckh.ctc : ckh.ctk, cknb[0].y,
+           [unnest [{nb:cknb, s2:2.0 * ckh.h * ckh.h, d0:cknb[0].d * cknb[0].d}] | unnest e:=nb with s2, d0
+            | values {d:e.d, same:e.same, y:e.y, w:exp((d0 - e.d * e.d) / s2)}])
+)
+fn _rr_cvk2(ck2h, ck2y, ck2ct, ck2y0, ck2w): (
+  _rr_cvk3(ck2h, ck2y, ck2y0,
+           _gs_sum([unnest [{w:ck2w, c:ck2h.ca}] | unnest e:=w with c | where e.d <= c | values e.w]),
+           _gs_sum([unnest [{w:ck2w, c:ck2ct}] | unnest e:=w with c | where e.same and e.d <= c | values e.w]),
+           _gs_sum([unnest [{w:ck2w, c:ck2h.cs}] | unnest e:=w with c | where e.d <= c | values e.w * e.y]),
+           _gs_sum([unnest [{w:ck2w, c:ck2h.cs}] | unnest e:=w with c | where e.d <= c | values e.w]))
+)
+fn _rr_cvk3(ck3h, ck3y, ck3y0, ck3all, ck3this, ck3num, ck3den): (
+  {k:ck3h.k, lp:ck3this is null or ck3this == 0.0 ? null : log(ck3this / ck3all),
+   sq:ck3h.nnm ? (ck3y - ck3y0) * (ck3y - ck3y0) : (ck3y - coalesce(ck3num, 0.0) / ck3den) * (ck3y - coalesce(ck3num, 0.0) / ck3den)}
+)
+-- the smallest cv (the first of equal ones, as which.min; null cv left out)
+fn _rr_best(rbm, rba, rbhs, rbcv): (
+  _rr_best2(rbm, rba, rbhs, rbcv, _rr_first([unnest rbcv | count {e:this, i} | where e.cv is not null | sort e.cv, i | head 1 | values i - 1]))
+)
+fn _rr_best2(rb2m, rb2a, rb2hs, rb2cv, rb2i): (
+  rb2i is null ? error({message:"geo_relrisk_bw: no bandwidth gives a finite cv (a type with a single point?)", on:{method:rb2m, n:rb2a.n, n_case:rb2a.nc}})
+    : {method:rb2m, sigma:rb2hs[rb2i].h, iopt:rb2i + 1, at_limit:rb2i == 0 or rb2i == 31, hmin:rb2hs[0].h, hmax:rb2hs[31].h,
+       n:rb2a.n, n_case:rb2a.nc, cv:rb2cv}
+)

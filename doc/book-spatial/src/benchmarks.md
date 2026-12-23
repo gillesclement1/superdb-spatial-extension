@@ -91,7 +91,11 @@ permutations: `geo_moran_mc` 0.3 s (9 999: 2 s; R's `moran.mc`: 1.3 s), `geo_lis
 0.14 s (gstat 0.015 s); `geo_idw` from them to 3,617 schools over the 4.6 million pairs of a cross join, 12
 nearest: 2.0 s and 1.2 GB (gstat 0.09 s).  `geo_gwr` on 1,051 municipalities, bisquare of 100 km: 0.3 s and
 220 MB (GWmodel 0.04 s); `geo_gwss` 0.15 s (GWmodel 0.34 s).  `geo_emerging_hotspots` on 1,281 municipalities over 10 years, 199
-permutations: 4 s and 75 MB (sfdep 1.6 min).
+permutations: 4 s and 75 MB (sfdep 1.6 min).  Kriging (`geo_krige_points`) from the 1,334 municipal centroids to
+1,600 targets, 16 nearest within 100 km: 0.3 s and 63 MB (gstat 0.12 s); 64 nearest within 200 km: 2.4 s
+(gstat 0.05 s).  Leave-one-out cross-validation, 16 nearest: `geo_krige_cv` 0.9 s, `geo_idw_cv` 0.2 s (gstat's
+`krige.cv` 20 s).  `geo_relrisk` at the 1,334 points, sigma 20 km: 1.0 s and 300 MB (spatstat 0.01 s);
+`geo_relrisk_bw` 25 s (spatstat 0.18 s).
 
 On the 3 617 public schools: 8 nearest neighbours (`geo_weights_knn`) 0.5 s, 220 MB; neighbours within 5 km
 (`geo_weights_dist`, 111 000 pairs) 0.8 s; within 50 km (2.2 million pairs) 5 s and 0.8 GB, then `geo_moran` 3.5 s

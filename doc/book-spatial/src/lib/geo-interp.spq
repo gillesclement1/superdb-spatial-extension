@@ -57,12 +57,13 @@ op geo_idw P, NMAX, MAXDIST: (
         ( where ne == 0 | unnest a ) )
   | sort cid
 )
+-- (the sums in the order of the points, pairwise, with _gs_sum)
 fn _gi_idw(gic, gip): (
   len(gic) == 0 ? null
     : gic[0].d == 0.0 ? gic[0].v
-    : [unnest [{c:gic, p:gip}] | unnest e:=c with p | values {w:1.0 / pow(e.d, p), v:e.v}
-       | aggregate s:=sum(w * v), t:=sum(w) | values s / t][0]
+    : _gi_idw2([unnest [{c:gic, p:gip}] | unnest e:=c with p | values {w:1.0 / pow(e.d, p), v:e.v}])
 )
+fn _gi_idw2(gi2w): ( _gs_sum([unnest gi2w | values w * v]) / _gs_sum([unnest gi2w | values w]) )
 
 -- ---------------------------------------------------------------- the pairs of geo_idw, built from points
 
