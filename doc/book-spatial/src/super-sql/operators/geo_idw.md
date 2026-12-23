@@ -25,7 +25,9 @@ targets are any places: centroids of municipalities, hexagons, addresses.
 ## Description
 
 `pred = Σ w_i v_i / Σ w_i`, with `w_i = d_i^-p`: the nearer a point, the more it weighs; `p = 2` is gstat's default,
-`p = 0` gives the plain mean.  Only the `<nmax>` nearest points count (null: all), and only those within
+`p = 0` gives the plain mean.  The weights are computed relative to the nearest point, `(d_min / d_i)^p` (the
+same prediction): at most 1, and 1 for the nearest, so that their sum never underflows, whatever `p` and the unit
+(with `p = 110` on points 1 km apart, `d^-p` would be 0 for every point).  Only the `<nmax>` nearest points count (null: all), and only those within
 `<maxdist>` (null: no limit; a point at exactly `<maxdist>` counts).  A point at distance 0 gives its value; of
 several at distance 0, the smaller `tid`.  Ties at the `<nmax>`-th distance go to the smaller `tid`.  `n` is the
 number of points used; a target with none gets a null `pred`.

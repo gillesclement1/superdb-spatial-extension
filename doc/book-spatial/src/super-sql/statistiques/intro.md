@@ -27,6 +27,8 @@ current directory instead, and reread it once per input row: wrong results ([Cha
 | [geo_lee](../operators/geo_lee.md) | operator | two values varying together across neighbourhoods | `spdep::lee.test` |
 | [geo_idw](../operators/geo_idw.md) | operator | a value at any place from the points around it | `gstat::idw` |
 | [geo_variogram, geo_variogram_fit](../operators/geo_variogram.md) | operators | the semivariogram and its model | `gstat::variogram`, `fit.variogram` |
+| [geo_krige_points, geo_krige_cv, geo_idw_cv](../operators/geo_krige.md) | operators | a value at any place from the variogram, how sure it is, and which method errs less | `gstat::krige`, `krige.cv` |
+| [geo_tps_points](../operators/geo_tps.md) | operator | a smooth surface through the points, or near them (thin plate spline) | `fields::Tps` |
 | [geo_gwss](../operators/geo_gwss.md) | operator | local means, spreads and correlations | `GWmodel::gwss` |
 | [geo_gwr, geo_gwr_bw](../operators/geo_gwr.md) | operators | a regression whose slopes vary in space, and its bandwidth | `GWmodel::gwr.basic`, `bw.gwr` |
 | [geo_emerging_hotspots](../operators/geo_emerging_hotspots.md) | operator | hot and cold spots over time, and their trend | `sfdep::emerging_hotspot_analysis` |
@@ -37,6 +39,7 @@ current directory instead, and reread it once per input row: wrong results ([Cha
 | [geo_clark_evans](../operators/geo_clark_evans.md) | operator | clustered, random or regular points | `spatstat::clarkevans.test` |
 | [geo_kest](../operators/geo_kest.md) | operator | the same at each distance, with edge corrections (Ripley's K and L) | `spatstat::Kest`, `Lest` |
 | [geo_quadrat_test](../operators/geo_quadrat_test.md) | operator | points spread evenly over a grid of quadrats, or not | `spatstat::quadrat.test` |
+| [geo_relrisk, geo_relrisk_bw](../operators/geo_relrisk.md) | operators | where cases are more frequent than controls, and the bandwidth | `spatstat::relrisk`, `bw.relrisk` |
 | [geo_norm_sf, geo_norm_cdf, geo_norm_p2, geo_chisq_sf, geo_chisq_cdf](../functions/geo_norm.md) | functions | the normal and chi-squared distributions, for p-values | `pnorm`, `pchisq` |
 | [st_geometricmedian, geo_square_grid, st_generatepoints](../functions/st_points.md) | functions, operator | median point, square grid, random points | (PostGIS: `ST_GeometricMedian`, `ST_SquareGrid`, `ST_GeneratePoints`) |
 
@@ -59,7 +62,8 @@ says otherwise), and `validation/geostat/validate.sh` compares every number with
 identical, statistics within a relative 1e-12 or better.  p-values are analytic (the normal approximation), two-sided,
 except those of the permutation tests: `validation/geostat/validate2.sh` checks these on the extension's own
 permutations (R applies spdep's statistic to them: the same numbers) and against R's (within the Monte Carlo
-error).  The page of each operator names the R call it reproduces.
+error).  `validation/geostat/validate3.sh` checks kriging and the cross-validations against gstat, and the relative
+risk against spatstat.  The page of each operator names the R call it reproduces.
 
 ## Example: autocorrelation of nine districts
 

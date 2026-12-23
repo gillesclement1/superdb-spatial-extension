@@ -140,6 +140,7 @@ IP="values {tid:1,lon:-71.2,lat:46.8,v:1.},{tid:2,lon:-71.21,lat:46.8,v:3.},{tid
 c "idw_points: without MAXDIST (every target, every point)" "$IP | geo_idw_points 32198, 2.0, null, null | values {cid, n, pred:round(pred * 1e9) / 1e9}"
 c "idw_points: MAXDIST 5000 (cid 3 alone: n 0, pred null)" "$IP | geo_idw_points 32198, 2.0, null, 5000.0 | values {cid, n, pred:pred is null ? null : round(pred * 1e9) / 1e9}"
 c "idw_points: a target on a point (its value)" "values {tid:1,lon:-71.2,lat:46.8,v:7.},{tid:2,lon:-71.3,lat:46.8,v:3.},{cid:1,lon:-71.2,lat:46.8} | geo_idw_points 32198, 2.0, null, 1000.0"
+c "idw_points: a cid and a tid given twice (an error naming each, the rest computed)" "values {tid:1,lon:-71.2,lat:46.8,v:7.},{tid:2,lon:-71.3,lat:46.8,v:3.},{tid:3,lon:-71.25,lat:46.81,v:5.},{tid:3,lon:-71.26,lat:46.79,v:4.},{cid:1,lon:-71.21,lat:46.8},{cid:2,lon:-71.29,lat:46.8},{cid:2,lon:-71.25,lat:46.8} | geo_idw_points 32198, 2.0, null, null | values is_error(this) ? this : {cid, n}"
 c "idw_points: EPSG in degrees (one error)" "$IP | geo_idw_points 4326, 2.0, null, null"
 c "idw_points: MAXDIST 0 (one error)" "$IP | geo_idw_points 32198, 2.0, null, 0.0"
 c "idw_points: P negative (one error)" "$IP | geo_idw_points 32198, -1.0, null, 5000.0"
@@ -256,7 +257,7 @@ c "nonfinite: chisq_sf, df +Inf (null), x +Inf (0)" "values [geo_chisq_sf(1.0, 1
 c "chisq: df 1e6 at its mean (R 0.4998119368033945), df 1e7 (R 0.4999405291960622)" "values [geo_chisq_sf(1e6, 1e6), geo_chisq_sf(1e7, 1e7)]"
 c "chisq: on each side of Temme's zone at df 1e4 (0.4 df from the mean; R 2.2353486705475e-243, 4.3560379063563e-243, 1.8279323499268e-140, 1.372965045998e-140)" "values [geo_chisq_cdf(5999.0, 1e4), geo_chisq_cdf(6001.0, 1e4), geo_chisq_sf(13999.0, 1e4), geo_chisq_sf(14001.0, 1e4)]"
 # Web Mercator (3857) is not for measuring: its scale is 1 / cos(latitude), its areas 2.1 times too large in Quebec
-c "planar: EPSG 3857 refused (kest, quadrat, variogram, idw_points)" "values 1 | fork (values 0 | $P3 | geo_kest 3857, $R, 100.0, 4) (values 0 | $P3 | geo_quadrat_test 3857, $R, 2, 2) (values 0 | $P3 | values {lon, lat, v:1.0} | geo_variogram 3857, 1000.0, 100.0) (values 0 | $P3 | values {tid:lat, lon, lat, v:1.0} | geo_idw_points 3857, 2.0, null, null) | sort this"
+c "planar: EPSG 3857 refused (kest, quadrat, variogram, idw_points)" "values 1 | fork (values 0 | $P3 | geo_kest 3857, $R, 100.0, 4) (values 0 | $P3 | geo_quadrat_test 3857, $R, 2, 2) (values 0 | $P3 | values {lon, lat, v:1.0} | geo_variogram 3857, 1000.0, 100.0) (values 0 | $P3 | count {r:this, k} | values {tid:k, lon:r.lon, lat:r.lat, v:1.0} | geo_idw_points 3857, 2.0, null, null) | sort this"
 
 # ---------------------------------------------------------------- extreme magnitudes: no NaN or infinite field
 X8='values {id:1,v:1e80},{id:2,v:2e80},{id:3,v:4e80},{id:4,v:3e80},{id:5,v:6e80},{id:6,v:5e80}'

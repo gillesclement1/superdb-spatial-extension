@@ -43,6 +43,9 @@ echo ok
 step "spatial statistics vs R, 2"
 sh validation/geostat/validate2.sh > "$X/gs2.log" 2>&1 || { echo; cat "$X/gs2.log"; exit 1; }
 echo ok
+step "spatial statistics vs R, 3"
+sh validation/geostat/validate3.sh > "$X/gs3.log" 2>&1 || { echo; cat "$X/gs3.log"; exit 1; }
+echo ok
 step "statistics, run after run"
 sh validation/geostat/determinism.sh "$X" > "$X/det.log" 2>&1 || { echo; cat "$X/det.log"; exit 1; }
 echo ok
