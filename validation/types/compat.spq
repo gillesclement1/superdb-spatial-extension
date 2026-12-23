@@ -1,5 +1,5 @@
--- The functions that existed before the named types (bacd0c3: st.spq, st-extra.spq, geo-compare.spq, geo-hull.spq, geo-lines.spq, geo-formats.spq), on one geometry g, as one record: results to compare
--- with validation/types/bacd0c3.json (validation/types/compare.py).  Geometries in the GeoJSON form.
+-- The functions that existed before the named types (the base (ffb1b89): st.spq, st-extra.spq, geo-compare.spq, geo-hull.spq, geo-lines.spq, geo-formats.spq), on one geometry g, as one record: results to compare
+-- with validation/types/base.json (validation/types/compare.py).  Geometries in the GeoJSON form.
 fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
 fn _cmb(cmbx): ( cmbx is null or is_error(cmbx) ? cmbx : {center:_cu(cmbx.center), radius:cmbx.radius} )
 fn _cu(cux): ( is(cux, <Geometry>) ? geo_untyped(cux) : cux )

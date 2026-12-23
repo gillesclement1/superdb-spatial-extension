@@ -8,7 +8,7 @@
 # 2. The migrated functions (validation/types/pilot.spq) give the same results on a geometry in the GeoJSON form,
 #    the GeoJSON form fused (members such as bbox present on some rows only), typed, typed then fused (fuse),
 #    superfused (superfuse), fused then defused, superfused then superdefused; and the results of the functions that
-#    existed before the named types equal those of bacd0c3 (validation/types/bacd0c3.json), floats to 1e-9 relative,
+#    existed before the named types equal those of the base (ffb1b89) (validation/types/base.json), floats to 1e-9 relative,
 #    but for the changes listed in validation/types/compare.py.  Geometries: the layers of validation/, the synthetic
 #    corpus validation/types/corpus.jsonl (every kind, 3D, bbox, empty, nested collections, foreign members, invalid
 #    values) and the geometries of types-cas.json.
@@ -72,9 +72,9 @@ cmp -s "$X/r.sup" "$X/r0-valid.sup" || { echo "pilot: the layer stored typed dif
 echo "pilot: $(wc -l < "$X/r0-all.sup" | tr -d ' ') geometries ($(wc -l < "$X/r0-valid.sup" | tr -d ' ') valid), same results in the 7 forms and stored typed"
 for v in "values {i, g}" "values {i, g} | fuse"; do
   $S $L -I validation/types/compat.spq -j -c "$v | compat" "$X/g.json" > "$X/c.json"
-  python3 -I validation/types/compare.py validation/types/bacd0c3.json "$X/c.json" "$v" || exit 1
+  python3 -I validation/types/compare.py validation/types/base.json "$X/c.json" "$v" || exit 1
 done
-echo "before: same results as bacd0c3, but for the listed changes"
+echo "before: same results as the base (ffb1b89), but for the listed changes"
 # the names survive fusion: nameof and is on fused, super and defused values
 $S -I lib/geo-types.spq -f line -c '
   values {g:geo_typed(geometry)} | superfuse
@@ -131,15 +131,15 @@ done
 echo "foreign members: read in place with geo_foreign, fused or not"
 
 # 6. The format operators (geo_asflatgeobuf, st_asmvtgeom with geo_asmvt, geo_fromflatgeobuf) give the bytes of
-#    bacd0c3 in every form, on the valid geometries that FlatGeobuf holds (no nested collection)
+#    the base (ffb1b89) in every form, on the valid geometries that FlatGeobuf holds (no nested collection)
 $S -I lib/geo-types.spq -j -c 'where g is not null
   | where geo_kind(g) != "GeometryCollection" or len([unnest geo_parts(g) | where geo_kind(this) == "GeometryCollection"]) == 0' \
   "$X/gv.json" > "$X/ops.json"
 for q in 'values {i, g}' 'values {i, g} | fuse' 'values {i, g:geo_typed(g)}' 'values {i, g:geo_typed(g)} | fuse'; do
   $S $L -I validation/types/ops.spq -s -c "$q | sort i | ops_results" "$X/ops.json" > "$X/o.sup"
-  cmp -s "$X/o.sup" validation/types/ops-bacd0c3.sup || { echo "formats: $q differs from bacd0c3"; diff "$X/o.sup" validation/types/ops-bacd0c3.sup | cut -c1-200 | head -6; exit 1; }
+  cmp -s "$X/o.sup" validation/types/ops-base.sup || { echo "formats: $q differs from the base (ffb1b89)"; diff "$X/o.sup" validation/types/ops-base.sup | cut -c1-200 | head -6; exit 1; }
 done
-echo "formats: FlatGeobuf and MVT bytes of $(wc -l < "$X/ops.json" | tr -d ' ') geometries equal to bacd0c3's, in 4 forms"
+echo "formats: FlatGeobuf and MVT bytes of $(wc -l < "$X/ops.json" | tr -d ' ') geometries equal to those of the base (ffb1b89), in 4 forms"
 # what the constructors give at 2.0 (_gt_build_t) is what geo_typed makes of what they give now (_gt_build)
 $S -I lib/geo-types.spq -f line -c '
   values {k:"Point", c:[1., 2.]}, {k:"LineString", c:[[1., 2.], [3., 4.]]}, {k:"MultiPoint", c:[[1., 2.]]},

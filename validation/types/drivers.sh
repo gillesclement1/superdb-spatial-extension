@@ -1,15 +1,15 @@
 #!/bin/sh
 # The table operators and their drivers (scripts/*.sh) on a layer given in four forms (GeoJSON, GeoJSON fused,
-# typed, typed fused, each stored in BSUP), compared with the drivers of bacd0c3 on the GeoJSON layer: the same rows,
-# geometries compared in the GeoJSON form.  usage: sh validation/types/drivers.sh [BACD0C3_TREE]
-#   BACD0C3_TREE  lib/ and scripts/ of bacd0c3 (git archive bacd0c3 lib scripts | tar -x -C DIR); without it, made in
+# typed, typed fused, each stored in BSUP), compared with the drivers of the base (ffb1b89) on the GeoJSON layer: the same rows,
+# geometries compared in the GeoJSON form.  usage: sh validation/types/drivers.sh [BASE_TREE]
+#   BASE_TREE  lib/ and scripts/ of the base (ffb1b89) (git archive ffb1b89 lib scripts | tar -x -C DIR); without it, made in
 #                 a temporary directory
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 X=$(mktemp -d); trap 'rm -rf "$X"' EXIT
 OLD=${1:-}
-if [ -z "$OLD" ]; then OLD=$X/old; mkdir -p "$OLD"; git archive bacd0c3 lib scripts | tar -x -C "$OLD"; fi
+if [ -z "$OLD" ]; then OLD=$X/old; mkdir -p "$OLD"; git archive ffb1b89 lib scripts | tar -x -C "$OLD"; fi
 NEW=${NEW_TREE:-$PWD}  # NEW_TREE: another tree of lib/ and scripts/ (the drivers with a patch of the atlas)
 # the layers: polygons (overlay a and b, buffer's), lines and points (buffer's), points for voronoi and hex
 $S -j -c 'values {fid, geometry}' validation/overlay/sample/a.json > "$X/a.json"
@@ -45,7 +45,7 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
     cmp -s "$X/o.json" "$X/n.json" || { echo "drivers: $o differs ($v)"; diff "$X/o.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
   done
 done
-echo "drivers: overlay, buffer, makevalid, subdivide, build give bacd0c3's rows in 4 forms"
+echo "drivers: overlay, buffer, makevalid, subdivide, build give the rows of the base (ffb1b89) in 4 forms"
 # the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex (voronoi: the book)
 L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq"
 LO=""; for f in geo geo-rel st st-extra geo-hull geo-simplify geo-voronoi geo-hex; do LO="$LO -I $OLD/lib/$f.spq"; done
@@ -64,4 +64,4 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
   $S -j -c 'sort this' "$X/o.json" > "$X/o2.json"
   cmp -s "$X/o2.json" "$X/n.json" || { echo "operators differ ($v)"; diff "$X/o2.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
 done
-echo "operators: area, point on surface, inscribed circle, simplification, hex give bacd0c3's rows in 4 forms"
+echo "operators: area, point on surface, inscribed circle, simplification, hex give the rows of the base (ffb1b89) in 4 forms"

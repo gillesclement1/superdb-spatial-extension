@@ -1,6 +1,6 @@
-"""Results of the functions that existed before the named types, against those of bacd0c3.
+"""Results of the functions that existed before the named types, against those of the base (ffb1b89).
 
-usage: python3 -I compare.py bacd0c3.json new.json label
+usage: python3 -I compare.py base.json new.json label
 Floats are equal to 1e-9 relative (float64 coordinates change the last digits, about 2e-12, see docs/plan-types.md).
 CHANGES lists the differences wanted, each with its reason and the test that recognises it.  Exit 1 on any other.
 """
@@ -114,7 +114,7 @@ for o, n in zip(old, new):
         if not same(o["r"][f], n["r"].get(f)) and not wanted(f, o["r"][f], n["r"].get(f), n):
             bad.append((f, o["i"], o["r"][f], n["r"].get(f)))
 if bad:
-    print(f"before ({sys.argv[3]}): {len(bad)} differences with bacd0c3")
+    print(f"before ({sys.argv[3]}): {len(bad)} differences with the base (ffb1b89)")
     for f, i, a, b in bad:
         print(f"  {f} #{i}\n    before: {json.dumps(a)[:150]}\n    now:    {json.dumps(b)[:150]}")
     sys.exit(1)
