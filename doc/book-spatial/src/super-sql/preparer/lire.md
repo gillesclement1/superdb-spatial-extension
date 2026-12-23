@@ -3,7 +3,7 @@
 Getting geometries into SuperDB in a shape the rest of the extension reads:
 GeoJSON values in WGS 84 longitude and latitude (see [Types](../types.md)).
 
-**Under `super db` only, on the branch `main`.**  [geo_geocode](../operators/geo_geocode.md) read tables of the database (its tables gc_*), always
+**Under `super db` only, on the branch `main`.**  [geo_geocode](../operators/geo_geocode.md) reads tables of the database (its tables gc_*), always
 on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
 before it reads anything, and the first line of the error is
 

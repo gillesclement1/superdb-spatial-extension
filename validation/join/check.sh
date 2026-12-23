@@ -1,6 +1,7 @@
 #!/bin/sh
 # usage: sh validation/join/check.sh WORKDIR   (about 4 minutes)
 # The operators that read a table of the database run only under super db, and read its branch main.
+#   - the cases of tables.py (test-tables.sh);
 #   - every read of a table in lib/ is "from <table>@main" (tables.py check);
 #   - each operator that reads a table, directly or through another (tables.py): under super -c, one error,
 #     unknown argument "commit", and nothing printed; under super db, not that error;
@@ -12,6 +13,7 @@ cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 W=$1/join; rm -rf "$W"; mkdir -p "$W/empty" "$W/book"
 failed=0
+sh validation/join/test-tables.sh "$W" || failed=1
 if python3 -I validation/join/tables.py lib check > "$W/static.txt"; then echo "ok      every table read in lib/ is from <table>@main"
 else echo "FAILED  table reads without @main: $(wc -l < "$W/static.txt" | tr -d ' ') ($(head -1 "$W/static.txt"))"; failed=1; fi
 python3 -I validation/join/tables.py lib > "$W/ops.txt"
