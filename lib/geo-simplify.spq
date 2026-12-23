@@ -160,7 +160,8 @@ op geo_dp_kept_points: (
   | distinct this
 )
 
--- vertices {fid, j, h, rid, k, X, Y, x, y} and the kept points {X, Y} -> {fid, geometry} (MultiPolygon), rings closed;
+-- vertices {fid, j, h, rid, k, X, Y, x, y} and the kept points {X, Y} -> {fid, geometry} (MultiPolygon, typed: built
+-- from numbers, as the constructors, _gt_build), rings closed;
 -- the error rows of geo_dp_vertices (a geometry that is not valid, or not polygonal) come out as they are; sorted
 -- (the polygons in the order of fid, then the errors)
 op geo_dp_rebuild: (

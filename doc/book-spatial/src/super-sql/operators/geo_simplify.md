@@ -66,7 +66,8 @@ Simplifying each polygon on its own opens gaps and overlaps between neighbours. 
 - the chains go through the rounds;
 - `geo_dp_kept_points` gives the points kept by their chain (the nodes always are), and `geo_dp_rebuild` filters
   the vertices of every polygon to those points, so two neighbours keep exactly the same vertices on their shared
-  boundary.
+  boundary.  It builds its MultiPolygons from these numbers, so it gives the typed form, as the constructors (see
+  [What the constructors return](../../migration-2.0.md#what-the-constructors-return)).
 
 Simplified segments can still cross one another, or swallow a small ring.  The repair operators find them:
 - `geo_dp_segments` and `geo_dp_cells <offs>` put every simplified segment in square cells, and

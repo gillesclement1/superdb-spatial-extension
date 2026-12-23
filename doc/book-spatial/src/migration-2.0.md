@@ -130,7 +130,9 @@ and the readers (`st_point`, `st_makepoint`, `st_makeenvelope`,
 `st_geomfromewkb`, `st_geomfromgeojson`, `st_pointfromgeohash`,
 `st_linefromencodedpolyline`, `geo_fromflatgeobuf`,
 `geo_from_geoarrow`), and the operators that build geometries from
-numbers (`geo_hex_bin`, `geo_square_grid`, `geo_build_polygons`, …),
+numbers (`geo_hex_bin`, `geo_square_grid`, `geo_build_polygons`,
+`geo_dp_rebuild`, which rebuilds the simplified polygons from their kept
+vertices, …),
 return the typed form; 1.x returned the GeoJSON form.  The coordinates
 are the same; the kind is in the type instead of the field:
 

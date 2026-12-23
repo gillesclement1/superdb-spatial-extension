@@ -79,3 +79,4 @@
 {fix:"T8 buffer",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"geo_typed: not a valid Polygon"},{fid:4,r:"MultiPolygon"},{fid:5,r:"geo_typed: not a GeoJSON geometry"}]}
 {fix:"T8 subdivide",r:[{fid:1,r:"Polygon"},{fid:2,r:"geo_typed: not a valid Polygon"},{fid:4,r:"LineString"},{fid:5,r:"geo_typed: not a GeoJSON geometry"}]}
 {fix:"T9 simplify recipe with an invalid row",r:"{fid:1,geometry:{type:\"MultiPolygon\",coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}} {fid:2,geometry:{type:\"MultiPolygon\",coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}} error({message:\"geo_typed: not a valid Polygon\",on:{type:\"Polygon\",coordinates:[[[5,5],[6],[6,6],[5,5]]]}}) crossings: 0 swallowed: 0"}
+{fix:"T10 inscribed circle in the form of its argument",r:[{fid:1,c:"Point",n:"Point"},{fid:2,c:"typed",n:"typed"}]}

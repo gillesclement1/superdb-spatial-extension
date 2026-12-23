@@ -242,14 +242,15 @@ fn _hl_t2(htl, htd): ( htl == 0.0 ? 0.0 : greatest(0.0, least(1.0, htd / htl)) )
 fn _hl_sd2(hs2x, hs2y, hsa): ( _hl_sd3(hsa.n, [unnest hsa.near | sort d2, px, py | head 1][0]) )
 fn _hl_sd3(hs3n, hs3m): ( {d:(hs3n % 2 == 1 ? 1.0 : -1.0) * sqrt(hs3m.d2), nx:hs3m.px, ny:hs3m.py} )
 
--- one round: rows {fid, e, best: {d, x, y, nx, ny}, cells: [{x, y, h}]}
+fn _hl_mic_pt(hmj, hmx, hmy): ( hmj ? geo_untyped(_gt_point(hmx, hmy)) : _gt_point(hmx, hmy) )
+-- one round: rows {fid, gj, e, best: {d, x, y, nx, ny}, cells: [{x, y, h}]} (gj: the argument is GeoJSON)
 op _hl_mic_round: (
-  unnest c:=cells with fid, e, best
-  | values {fid, e, best, c, s:_hl_sd(c.x, c.y, e)}
-  | aggregate e:=any(e), best0:=any(best), cs:=collect({c, d:s.d, nx:s.nx, ny:s.ny}) by fid
-  | values {fid, e, best0, cs, top:[unnest cs | sort -r d, c.x, c.y | head 1 | values {d, x:c.x, y:c.y, nx, ny}][0]}
-  | values {fid, e, best:best0 is null or top.d > best0.d ? top : best0, cs}
-  | values {fid, e, best, cells:[unnest [{cs, b:best.d}] | unnest q:=cs with b | where q.d + q.c.h * 1.4142135623730951 > b
+  unnest c:=cells with fid, gj, e, best
+  | values {fid, gj, e, best, c, s:_hl_sd(c.x, c.y, e)}
+  | aggregate gj:=any(gj), e:=any(e), best0:=any(best), cs:=collect({c, d:s.d, nx:s.nx, ny:s.ny}) by fid
+  | values {fid, gj, e, best0, cs, top:[unnest cs | sort -r d, c.x, c.y | head 1 | values {d, x:c.x, y:c.y, nx, ny}][0]}
+  | values {fid, gj, e, best:best0 is null or top.d > best0.d ? top : best0, cs}
+  | values {fid, gj, e, best, cells:[unnest [{cs, b:best.d}] | unnest q:=cs with b | where q.d + q.c.h * 1.4142135623730951 > b
                                  | unnest k:=[[-1,-1],[-1,1],[1,-1],[1,1]] with q
                                  | values {x:q.c.x + k[0] * q.c.h / 2.0, y:q.c.y + k[1] * q.c.h / 2.0, h:q.c.h / 2.0}]}
 )
@@ -258,22 +259,22 @@ op _hl_mic_round: (
 -- center, nearest, radius} with the error {message, on} in each: _gt_area_row)
 op geo_maximum_inscribed_circle: (
   values {fid, g0:geometry, gt:_gt_in(geometry)}
-  | values {fid, gt, e:_gt_area_row(g0, gt, "geo_maximum_inscribed_circle")}
+  | values {fid, gt, gj:not is(g0, <Geometry>), e:_gt_area_row(g0, gt, "geo_maximum_inscribed_circle")}
   | fork
     ( where is_error(e) | values {fid, center:e, nearest:e, radius:e} )
     ( where not is_error(e) | _hl_mic_rows )
 )
 op _hl_mic_rows: (
-  values {fid, rings:[unnest _gt_polys(gt) | unnest this]}
-  | values {fid, e:[unnest rings | values {r:this} | unnest i:=_st_range(len(r) - 1) with r
+  values {fid, gj, rings:[unnest _gt_polys(gt) | unnest this]}
+  | values {fid, gj, e:[unnest rings | values {r:this} | unnest i:=_st_range(len(r) - 1) with r
                     | values [r[i][0]::float64, r[i][1]::float64, r[i + 1][0]::float64, r[i + 1][1]::float64]]}
-  | values {fid, e, b:[unnest e | aggregate x0:=min(least(this[0], this[2])), x1:=max(greatest(this[0], this[2])),
+  | values {fid, gj, e, b:[unnest e | aggregate x0:=min(least(this[0], this[2])), x1:=max(greatest(this[0], this[2])),
                                             y0:=min(least(this[1], this[3])), y1:=max(greatest(this[1], this[3]))][0]}
-  | values {fid, e, best:null, h:greatest(b.x1 - b.x0, b.y1 - b.y0) / 8.0, b}
-  | values {fid, e, best, cells:[unnest [{b, h}] | unnest i:=_st_range(8) with b, h | unnest j:=_st_range(8) with b, h, i
+  | values {fid, gj, e, best:null, h:greatest(b.x1 - b.x0, b.y1 - b.y0) / 8.0, b}
+  | values {fid, gj, e, best, cells:[unnest [{b, h}] | unnest i:=_st_range(8) with b, h | unnest j:=_st_range(8) with b, h, i
                                  | values {x:b.x0 + (2 * i + 1) * h / 2.0, y:b.y0 + (2 * j + 1) * h / 2.0, h:h / 2.0}]}
   | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round
   | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round
-  | values {fid, center:_gt_build("Point", [best.x, best.y]), nearest:_gt_build("Point", [best.nx, best.ny]),
-            radius:best.d}
+  -- (center and nearest in the form of the argument: GeoJSON for GeoJSON, gj)
+  | values {fid, center:_hl_mic_pt(gj, best.x, best.y), nearest:_hl_mic_pt(gj, best.nx, best.ny), radius:best.d}
 )

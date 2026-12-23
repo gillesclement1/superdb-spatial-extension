@@ -213,5 +213,10 @@ printf '%s\n' '{"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[0.0,
   '{"fid":3,"geometry":{"type":"Polygon","coordinates":[[[5,5],[6],[6,6],[5,5]]]}}' > "$T/dp.json"
 r9=$(SUPER=$S sh validation/fixes/dp-recipe.sh "$B" "$T/dp.json" 2>&1 | tr '\n' ' ' | sed 's/"/\\"/g; s/ *$//') || r9="recipe failed: $r9"
 echo "{fix:\"T9 simplify recipe with an invalid row\",r:\"$r9\"}"
+# T10 (2.0): geo_maximum_inscribed_circle gives center and nearest in the form of its argument (GeoJSON for GeoJSON,
+# typed for typed; before: typed for both)
+$S $L -I $B/geo-simplify.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}}, {fid:2, geometry:geo_typed({type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]})}
+  | geo_maximum_inscribed_circle | sort fid | values {fid, c:is(center, <Point>) ? 'typed' : center.type, n:is(nearest, <Point>) ? 'typed' : nearest.type}
+  | aggregate r:=collect(this) | values {fix:'T10 inscribed circle in the form of its argument', r}" 2>&1 | grep -v '^type '
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi
