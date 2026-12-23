@@ -32,7 +32,9 @@ the observed arrangement.
 share their mean rank, as R's `rank`), and the three p-values of `moran.mc`: `p_greater = (nsim + 2 - rank) /
 (nsim + 1)` (more autocorrelation than chance, R's default), `p_less = 1 - p_greater` and `p_two_sided`.  `mean` and
 `var` are the mean and variance of the simulated values.  `n` counts the units with a neighbour (spdep's `adjust.n`).
-The smallest p-value is `1 / (nsim + 1)`: 999 permutations cannot say less than 0.001.
+`p_greater` is at least `1 / (nsim + 1)` (999 permutations cannot say less than 0.001), but `p_less` (at rank 1)
+and `p_two_sided` (at rank `nsim + 1`) reach 0 exactly, as spdep's formulas do.  **A p-value of 0 is not a
+certainty: read it as p < 1 / (nsim + 1).**
 
 **`geo_lisa_perm`** gives, for each unit, the local Moran `ii` and its distribution under conditional permutation:
 the value of the unit stays, its neighbours' values are drawn from the other units, `nsim` times (with replacement,
@@ -40,7 +42,8 @@ the value of the unit stays, its neighbours' values are drawn from the other uni
 e_ii) / sqrt(var_ii)` and `p` its two-sided normal p-value; `p_sim` is the two-sided p-value from the rank
 (spdep's `Pr(z != E(Ii)) Sim`), `p_folded` the folded one (`Pr(folded) Sim`: the smaller tail, plus one, over `nsim
 + 1`), `skewness` and `kurtosis` those of the simulated values (e1071's type 3, as spdep).  `quadrant` is
-`geo_lisa`'s.  An island has no simulation: its columns are null.
+`geo_lisa`'s.  An island has no simulation: its columns are null.  `p_folded` is at least `1 / (nsim + 1)`;
+`p_sim`, like `p_two_sided` above, is 0 when `ii` is beyond every simulated value (read p < 1 / (nsim + 1)).
 
 **Reproducible.**  The permutations come from the generator of [st_generatepoints](../functions/st_points.md)
 (L'Ecuyer 1988, a stream of its own for each seed), not from SuperDB's `random()`: the same seed gives the same

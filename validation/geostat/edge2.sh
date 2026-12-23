@@ -61,7 +61,9 @@ l1=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 4" | tr '\n' ' ')
 l2=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 4" | tr '\n' ' ')
 l3=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 5" | tr '\n' ' ')
 printf 'lisa_perm: the same seed twice, another seed\t%s %s\n' "$([ "$l1" = "$l2" ] && echo same)" "$([ "$l1" != "$l3" ] && echo other)"
-c "lisa_perm: p_sim and p_folded in (0, 1], NSIM 9" "$V | geo_lisa_perm 'c', 9, 3 | where id < 7 | aggregate bad:=count() filter (p_sim <= 0.0 or p_sim > 1.0 or p_folded <= 0.0 or p_folded > 1.0), n:=count()"
+c "lisa_perm: p_sim in [0, 1], p_folded in [1 / (NSIM + 1), 1], NSIM 9" "$V | geo_lisa_perm 'c', 9, 3 | where id < 7 | aggregate bad:=count() filter (p_sim < 0.0 or p_sim > 1.0 or p_folded < 0.1 or p_folded > 1.0), n:=count()"
+c "lisa_perm: an extreme unit reaches p_sim 0 (rank 1 or NSIM + 1), p_folded 1 / (NSIM + 1)" "$V | geo_lisa_perm 'c', 9, 1 | where id == 2 | values {id, p_sim, p_folded}"
+c "moran_mc: the observed I above every simulation (rank NSIM + 1): p_greater 1 / (NSIM + 1), p_two_sided 0" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:3.},{id:4,v:4.},{id:5,v:5.},{id:6,v:6.} | geo_moran_mc 'c', 9, 3 | values {rank, p_greater, p_less, p_two_sided}"
 c "lisa_perm: no value (no row)" "$V | where false | geo_lisa_perm 'c', 9, 1 | count()"
 # ---------------------------------------------------------------- Ripley's K
 R='{xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}'

@@ -21,7 +21,9 @@ lisa_perm: two units	error({message:"geo_lisa_perm: fewer than 3 units",on:2})
 lisa_perm: a unit its own neighbour	error({message:"geo_lisa_perm: a unit is its own neighbour (the permutations draw among the others: weights without the units themselves)",on:6})
 lisa_perm: a null value (error), the rest tested	9
 lisa_perm: the same seed twice, another seed	same other
-lisa_perm: p_sim and p_folded in (0, 1], NSIM 9	{bad:0,n:6}
+lisa_perm: p_sim in [0, 1], p_folded in [1 / (NSIM + 1), 1], NSIM 9	{bad:0,n:6}
+lisa_perm: an extreme unit reaches p_sim 0 (rank 1 or NSIM + 1), p_folded 1 / (NSIM + 1)	{id:2,p_sim:0.,p_folded:0.1}
+moran_mc: the observed I above every simulation (rank NSIM + 1): p_greater 1 / (NSIM + 1), p_two_sided 0	{rank:10.,p_greater:0.1,p_less:0.9,p_two_sided:0.}
 lisa_perm: no value (no row)	0
 kest: RMAX 0, NaN, '1'	error({message:"geo_kest: RMAX must be a number > 0 (metres)",on:0.})
 kest: RMAX NaN	error({message:"geo_kest: RMAX must be a number > 0 (metres)",on:NaN})
