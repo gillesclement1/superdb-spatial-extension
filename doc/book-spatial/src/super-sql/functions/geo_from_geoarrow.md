@@ -10,7 +10,7 @@ a GeoArrow geometry, as SuperDB reads it from GeoParquet, to GeoJSON
 geo_from_geoarrow(g, type string, digits int, rewind bool) -> geometry
 ```
 
-Library: `geoarrow.spq`.  PostGIS equivalent: none (loading data, as `ogr2ogr -f PostgreSQL` or `shp2pgsql`).
+Library: `geoarrow.spq` (with `geo-types.spq`, since 2.0).  PostGIS equivalent: none (loading data, as `ogr2ogr -f PostgreSQL` or `shp2pgsql`).
 
 ## Description
 
