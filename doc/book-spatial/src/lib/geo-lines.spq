@@ -136,11 +136,14 @@ fn _gl_degenerate(gdg): (
 fn _gl_lines(gll): (
   is(gll, <LineString>) ? [gll.coordinates]
     : is(gll, <MultiLineString>) ? gll.coordinates
-    : is(gll, <GeometryCollection>) ? _gl_lines_gc([unnest gll.geometries | values _gl_lines(_gt_member(this))])
+    : is(gll, <GeometryCollection>) ? _gl_lines_gc(gll, [unnest gll.geometries | values _gl_lines(_gt_member(this))])
     : error({message:"geo-lines: a linear geometry expected", on:gll})
 )
-fn _gl_lines_gc(glg): ( _gl_lines_gc2(glg, [unnest glg | where is_error(this)]) )
-fn _gl_lines_gc2(glg2, glge): ( len(glge) > 0 ? glge[0] : [unnest glg2 | unnest this] )
+-- (a member that is not linear: the error is on the collection, which the caller gives back as its argument)
+fn _gl_lines_gc(glgc, glg): ( _gl_lines_gc2(glgc, glg, [unnest glg | where is_error(this)]) )
+fn _gl_lines_gc2(glgc2, glg2, glge): (
+  len(glge) > 0 ? error({message:under(glge[0]).message, on:glgc2}) : [unnest glg2 | unnest this]
+)
 -- a piece's key, the same both ways round
 fn _gl_key(gky): ( _gl_key2(f"{gky}", f"{[unnest [{a:gky}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]]}") )
 fn _gl_key2(gk1, gk2): ( gk1 <= gk2 ? gk1 : gk2 )
@@ -153,7 +156,7 @@ fn _gl_node_t(gndt0, gndt): (
     : is_error(gndt) ? gndt
     : _gl_node_t2(gndt0, _gl_lines(gndt))
 )
-fn _gl_node_t2(gn20, gn2ls): ( is_error(gn2ls) ? gn2ls : _gt_out(gn20, _gl_node(gn2ls)) )
+fn _gl_node_t2(gn20, gn2ls): ( is_error(gn2ls) ? _gt_err_on(gn20, gn2ls) : _gt_out(gn20, _gl_node(gn2ls)) )
 fn _gl_node(gn1): ( _gl_node2(gn1, _gl_snap(_gl_nodes(_gl_segs(gn1), gn1))) )
 -- nodes within 1e-9 of each other (one crossing computed for two pairs of segments, a few ulps apart) take one
 -- position: the smallest coordinates of their cell
@@ -185,11 +188,11 @@ fn _gl_split_t(gst0, gstt, gstb, gstb0): (
     : _gl_split_t2(gst0, _gl_lines(gstt), gstb, gstb0)
 )
 fn _gl_split_t2(gs20, gs2l, gs2b, gs2b0): (
-  is_error(gs2l) ? gs2l
+  is_error(gs2l) ? _gt_err_on(gs20, gs2l)
     : is(gs2b, <Point>) or is(gs2b, <MultiPoint>) ? _gt_out(gs20, _gl_split(gs2l, [], _gl_fpts(gs2b)))
     : _gl_split_t3(gs20, gs2l, _gl_blade(gs2b), gs2b0)
 )
-fn _gl_split_t3(gs30, gs3l, gs3b, gs3b0): ( is_error(gs3b) ? gs3b : _gt_out(gs30, _gl_split_l(gs3l, _gl_segs(gs3b), gs3b0)) )
+fn _gl_split_t3(gs30, gs3l, gs3b, gs3b0): ( is_error(gs3b) ? _gt_err_on(gs3b0, gs3b) : _gt_out(gs30, _gl_split_l(gs3l, _gl_segs(gs3b), gs3b0)) )
 fn _gl_split_l(gsll, gslb, gslg): (
   _gl_runs_along(_gl_segs(gsll), gslb) ? error({message:"st_split: the blade runs along the input (a linear intersection)", on:gslg})
     : _gl_split(gsll, gslb, [])

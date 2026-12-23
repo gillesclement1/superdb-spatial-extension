@@ -388,10 +388,10 @@ fn _st_cpt_t(cpt0a, cpta, cptb, cpt0b): (
 )
 -- PostGIS: ST_ShortestLine(a, b): the line from st_closestpoint(a, b) to st_closestpoint(b, a)
 -- (either form: the result has the form of a)
-fn st_shortestline(sla, slb): ( _st_sl_t(sla, _gt_in(sla), _gt_in(slb)) )
-fn _st_sl_t(slt0a, slta, sltb): ( _st_sl_t2(slt0a, st_closestpoint(slta, sltb), st_closestpoint(sltb, slta)) )
-fn _st_sl_t2(sl20, sl2p, sl2q): (
-  is_error(sl2p) ? sl2p : is_error(sl2q) ? sl2q
+fn st_shortestline(sla, slb): ( _st_sl_t(sla, slb, _gt_in(sla), _gt_in(slb)) )
+fn _st_sl_t(slt0a, slt0b, slta, sltb): ( _st_sl_t2(slt0a, slt0b, st_closestpoint(slta, sltb), st_closestpoint(sltb, slta)) )
+fn _st_sl_t2(sl20, sl20b, sl2p, sl2q): (
+  is_error(sl2p) ? _gt_err_on2(sl20, sl20b, sl2p) : is_error(sl2q) ? _gt_err_on2(sl20, sl20b, sl2q)
     : _gt_out(sl20, cast({coordinates:[geo_coords(sl2p), geo_coords(sl2q)]}, <LineString>))
 )
 

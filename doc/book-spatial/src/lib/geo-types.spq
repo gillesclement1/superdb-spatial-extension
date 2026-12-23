@@ -250,7 +250,23 @@ fn _gt_area_row(gar0, gart, garn): (
 )
 fn _gt_point(gpx, gpy): ( cast({coordinates:[gpx::float64, gpy::float64]}, <Point>) )
 -- during the transition: a geometry computed in the typed form goes out in the form of the function's argument
-fn _gt_out(gou0, gour): ( gour is null or is_error(gour) or is(gou0, <Geometry>) ? gour : geo_untyped(gour) )
+fn _gt_out(gou0, gour): (
+  gour is null ? gour : is_error(gour) ? _gt_err_on(gou0, gour) : is(gou0, <Geometry>) ? gour : geo_untyped(gour)
+)
+-- an error whose "on" is the typed form of g0, with g0 as given in its place: the "on" of an error is the argument
+-- as the query gave it (GeoJSON for GeoJSON); any other error comes back as it is
+fn _gt_err_on(geo0, geoe): (
+  geo0 is null or is_error(geo0) or is(geo0, <Geometry>) or kind(under(geoe)) != "record" or not has(under(geoe), "on")
+    ? geoe
+    : _gt_err_on3(geo0, geoe, under(geoe).on, _gt_in(geo0))
+)
+-- (== of two values of different types is an error, not false: the types are compared first)
+fn _gt_err_on3(geo30, geo3e, geo3on, geo3t): (
+  not is(geo3on, <Geometry>) or typeof(geo3on) != typeof(geo3t) ? geo3e
+    : geo3on == geo3t ? error({...under(geo3e), on:geo30}) : geo3e
+)
+-- the same for a function of two geometries
+fn _gt_err_on2(geoa0, geob0, geoe2): ( _gt_err_on(geob0, _gt_err_on(geoa0, geoe2)) )
 -- a member of a collection, or a fused value, as a value of its own named type (the union taken off)
 fn _gt_member(gmb): ( kind(gmb) != "union" ? gmb : _gt_member(under(gmb)) )
 -- the same kind as g, with other coordinates (the bbox, which they may no longer fit, is dropped)

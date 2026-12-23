@@ -219,9 +219,9 @@ op geo_area: (
   | fork
     ( where is_error(e) | values {pid, a:e} )
     ( where not is_error(e) | _geo_area_rows )
-  -- in the order of pid (sorted: the same bytes on every run); the error in a, so that the output keeps its columns
-  -- (a SQL JOIN on pid resolves them)
-  | sort this
+  -- in the order of pid, error rows included (then by the whole row: the same bytes on every run); the error in a,
+  -- so that the output keeps its columns (a SQL JOIN on pid resolves them)
+  | sort pid, this
 )
 op _geo_area_rows: (
   values {pid, parts:_gt_polys(gt)}

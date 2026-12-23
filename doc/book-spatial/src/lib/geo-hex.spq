@@ -1,4 +1,5 @@
--- Hexagon tessellation in Québec Lambert (EPSG:32198), after geo.spq, geo-rel.spq, st.spq and st-extra.spq.
+-- Hexagon tessellation in Québec Lambert (EPSG:32198), with geo-types.spq, geo.spq, geo-rel.spq, st.spq and
+-- st-extra.spq (lib/DEPENDS).
 --
 -- Pointy-top hexagons of area s km², all the same area on the ground (up to the Lambert scale, under 1 % in southern
 -- Québec), on a grid whose origin is Lambert's (0, 0): a hexagon keeps its id from one run to the next, and the grids
@@ -8,7 +9,8 @@
 --
 --   geo_hex_cell(lon, lat, s)     -> {s, id, c, r}: the hexagon of a point; id "c_r"
 --   geo_hex_center(c, r, s)       -> [lon, lat]: its centre
---   geo_hex_polygon(c, r, s)      -> GeoJSON Polygon: its outline (vertices projected back to longitude/latitude)
+--   geo_hex_polygon(c, r, s)      -> Polygon (typed, built from numbers: _gt_build): its outline (vertices projected
+--                                 back to longitude/latitude)
 --   op geo_hex_bin s              points {lon, lat} -> {s, id, c, r, n, lon, lat, geometry}: one row per hexagon
 --                                 that holds points, n the points, lon/lat its centre
 --

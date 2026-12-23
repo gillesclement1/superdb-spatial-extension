@@ -1,9 +1,9 @@
--- Voronoi tessellation of the points of a layer, in Québec Lambert (EPSG:32198), after geo.spq, geo-rel.spq, st.spq,
--- st-extra.spq and geo-knn.spq.
+-- Voronoi tessellation of the points of a layer, in Québec Lambert (EPSG:32198), with geo-types.spq, geo.spq,
+-- geo-rel.spq, st.spq, st-extra.spq and geo-knn.spq (lib/DEPENDS).
 --
 -- geo_voronoi L, B, R turns points {pid, lon, lat} of layer L (pid the layer's tid, prepared by geo_prepare_knn) into
 -- {pid, geometry}: the cell of each point, the part of the plane nearer to it than to any other point of the layer,
--- as a GeoJSON Polygon in longitude and latitude. B = [lon_min, lat_min, lon_max, lat_max]: the cells are cut by the
+-- as a Polygon in longitude and latitude (typed, built from numbers: _gt_build). B = [lon_min, lat_min, lon_max, lat_max]: the cells are cut by the
 -- Lambert rectangle that holds this box, so that the cells of the points on the outside are closed. Distances are
 -- planar, in Lambert metres. Points at the same place get the same cell. R > 0 limits each cell to the square of
 -- side 2 R around its point (the nearest-facility zone within R metres, and a bound on the work where points are

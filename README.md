@@ -45,7 +45,8 @@ instead of bolting a geometry column type onto it:
    or later, the build the book's examples are checked with.  The Go build `e887166fd` also runs the library, but
    reading FlatGeobuf is very slow there.
 2. Clone this repository, or copy the `lib/` directory anywhere.
-3. Include the library files a query needs with `super -I`, each file after the files it needs:
+3. Include the library files a query needs with `super -I`, with the files they need (`lib/DEPENDS`, the column
+   "Needs" below), in any order:
 
 ```sh
 cd lib
@@ -68,32 +69,32 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 |---|---|---|
 | `geo-types.spq` | Named types for the kinds of geometry (`Point`, …, `GeometryCollection`, as proposed by the SuperDB team); `geo_typed`, `geo_untyped` and their Feature and FeatureCollection forms. Every function takes either form since 2.0 (`docs/plan-types.md`) | |
 | `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | `geo-types.spq` |
-| `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | |
-| `geo-area.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo.spq`, `geo-rel.spq` |
-| `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo.spq`, `geo-rel.spq`, `geo-area.spq` |
+| `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | | |
+| `geo-area.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo-rel.spq`, `geo.spq` |
+| `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo-rel.spq` |
 | `geo-valid.spq` | OGC validity (`ST_IsValid`, with the reason), simplicity | `geo-rel.spq` |
-| `geo-simplify.spq` | Douglas-Peucker by rounds; polygon layers whose shared boundaries are simplified once, with local repair | `geo.spq`, `geo-rel.spq` (polygons) |
-| `geo-build.spq` | Polygons from oriented segments: rings by pointer doubling, holes given to their shell | `geo.spq`, `geo-rel.spq` |
-| `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query with `get()` (`GEO_RECURSIVE=1`): walks in chunks of 2 000 steps under SuperDB's recursion limit; degenerate groups fall back to the rounds | `geo-build.spq` |
-| `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-build.spq` |
-| `geo-buffer.spq` | Buffers: curves offset by d, kept where their winding number is positive (`scripts/geo-buffer.sh`); the union of the capsules as the reference | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (and the overlay) |
-| `geo-hull.spq` | Hulls and enclosing shapes: `st_convexhull`, `st_minimumboundingradius`, `st_minimumboundingcircle`, `st_orientedenvelope`, `geo_maximum_inscribed_circle` | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
-| `geo-concave.spq` | Concave hulls (`ST_ConcaveHull`, GEOS's algorithm): Delaunay triangles of each feature eroded from the border (`scripts/geo-concavehull.sh`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq` (and geo-build) |
-| `geo-compare.spq` | Comparing two geometries: `st_hausdorffdistance`, `st_maxdistance`, discrete Fréchet distance (`geo-frechet.sh`), `st_longestline` (planar, as PostGIS on geometry); same values as GEOS |
-| `geo-cluster.spq` | Connected components (`geo_components`), clusters of intersecting polygons (`geo_cluster_intersecting`), k-means (`geo-kmeans.sh`); same clusters as GEOS and a reference Lloyd |
-| `geo-lines.spq` | Lines: `st_linelocatepoint`, `st_segmentize` (geodesic), `st_node`, `st_split`, `st_linemerge` (same pieces and chains as GEOS), `geo-subdivide.sh` (ST_Subdivide) |
-| `geo-formats.spq` | WKB and EWKB in and out (`st_asbinary`, `st_geomfromwkb`…, the same bytes as SpatiaLite), encoded polylines, vector tiles (`st_asmvtgeom`, `geo_asmvt`), FlatGeobuf files in and out (`geo_asflatgeobuf`, `geo_fromflatgeobuf`); read back by GDAL |
-| `geo-geocode.spq` | Geocoding of Québec civic addresses against a local copy of the Référentiel québécois des adresses (MRNF, CC BY 4.0): normalization, matching, interpolation; with `scripts/geo-geocode.sh` |
-| `geo-repair.spq` | Repair of polygons (`ST_MakeValid`): the rings as they are, for the overlay's even-odd rule (`scripts/geo-makevalid.sh`) | `geo.spq`, `geo-rel.spq` (and the overlay) |
-| `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq`, `geo-rel.spq` |
-| `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
+| `geo-simplify.spq` | Douglas-Peucker by rounds; polygon layers whose shared boundaries are simplified once, with local repair | `geo-rel.spq`, `geo-types.spq` |
+| `geo-build.spq` | Polygons from oriented segments: rings by pointer doubling, holes given to their shell | `geo-rel.spq`, `geo-types.spq`, `geo.spq` |
+| `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query with `get()` (`GEO_RECURSIVE=1`): walks in chunks of 2 000 steps under SuperDB's recursion limit; degenerate groups fall back to the rounds | |
+| `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo-build.spq`, `geo-rel.spq` |
+| `geo-buffer.spq` | Buffers: curves offset by d, kept where their winding number is positive (`scripts/geo-buffer.sh`); the union of the capsules as the reference | `geo-rel.spq`, `geo-types.spq`, `st-extra.spq` (and the overlay) |
+| `geo-hull.spq` | Hulls and enclosing shapes: `st_convexhull`, `st_minimumboundingradius`, `st_minimumboundingcircle`, `st_orientedenvelope`, `geo_maximum_inscribed_circle` | `geo-rel.spq`, `geo-types.spq`, `st-extra.spq`, `st.spq` |
+| `geo-concave.spq` | Concave hulls (`ST_ConcaveHull`, GEOS's algorithm): Delaunay triangles of each feature eroded from the border (`scripts/geo-concavehull.sh`) | `geo-hull.spq`, `st-extra.spq` (and geo-build) |
+| `geo-compare.spq` | Comparing two geometries: `st_hausdorffdistance`, `st_maxdistance`, discrete Fréchet distance (`geo-frechet.sh`), `st_longestline` (planar, as PostGIS on geometry); same values as GEOS | `geo-types.spq`, `st-extra.spq`, `st.spq` |
+| `geo-cluster.spq` | Connected components (`geo_components`), clusters of intersecting polygons (`geo_cluster_intersecting`), k-means (`geo-kmeans.sh`); same clusters as GEOS and a reference Lloyd | `geo-knn.spq`, `geo-rel.spq` |
+| `geo-lines.spq` | Lines: `st_linelocatepoint`, `st_segmentize` (geodesic), `st_node`, `st_split`, `st_linemerge` (same pieces and chains as GEOS), `geo-subdivide.sh` (ST_Subdivide) | `geo-types.spq`, `geo.spq`, `st-extra.spq`, `st.spq` |
+| `geo-formats.spq` | WKB and EWKB in and out (`st_asbinary`, `st_geomfromwkb`…, the same bytes as SpatiaLite), encoded polylines, vector tiles (`st_asmvtgeom`, `geo_asmvt`), FlatGeobuf files in and out (`geo_asflatgeobuf`, `geo_fromflatgeobuf`); read back by GDAL | `geo-types.spq`, `st-extra.spq` |
+| `geo-geocode.spq` | Geocoding of Québec civic addresses against a local copy of the Référentiel québécois des adresses (MRNF, CC BY 4.0): normalization, matching, interpolation; with `scripts/geo-geocode.sh` | |
+| `geo-repair.spq` | Repair of polygons (`ST_MakeValid`): the rings as they are, for the overlay's even-odd rule (`scripts/geo-makevalid.sh`) | `geo-rel.spq`, `geo-types.spq`, `st-extra.spq` (and the overlay) |
+| `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq` |
+| `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo-types.spq`, `st-extra.spq` |
 | `geo-knn.spq` | Nearest neighbours (`geo_prepare_knn`, `geo_knn`, `geo_knn_others`) and clusters of density (`geo_dbscan`, `geo_cluster_within`) | `geo.spq` |
-| `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`geo_voronoi`, `geo_delaunay`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-knn.spq` |
-| `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo-types.spq`, `geo.spq`, `geo-rel.spq` |
-| `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo.spq`, `geo-rel.spq`, `st.spq` |
+| `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`geo_voronoi`, `geo_delaunay`) | `geo-knn.spq`, `geo-types.spq`, `geo.spq`, `st-extra.spq` |
+| `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo-rel.spq`, `geo-types.spq`, `geo.spq` |
+| `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo-types.spq`, `geo.spq`, `st.spq` |
 | `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | `geo-types.spq` |
-| `geo-stats.spq` | Spatial statistics on weights kept in a table: contiguity, k-nearest and distance weights, spatial lag, Moran's I and LISA, Getis-Ord Gi and Gi*, empirical Bayes rates; the normal distribution (p-values); the same numbers as R's spdep | `geo.spq`, `geo-knn.spq` |
-| `geo-points.spq` | Point patterns: centre, standard distance and ellipse (aspace), quartic kernel density and bandwidths (spatstat), Clark-Evans; `st_geometricmedian`, `geo_square_grid` (ST_SquareGrid), `st_generatepoints` with a seed | `geo-stats.spq`, `st-extra.spq` (and their files) |
+| `geo-stats.spq` | Spatial statistics on weights kept in a table: contiguity, k-nearest and distance weights, spatial lag, Moran's I and LISA, Getis-Ord Gi and Gi*, empirical Bayes rates; the normal distribution (p-values); the same numbers as R's spdep | `geo-knn.spq`, `geo-types.spq`, `geo.spq` |
+| `geo-points.spq` | Point patterns: centre, standard distance and ellipse (aspace), quartic kernel density and bandwidths (spatstat), Clark-Evans; `st_geometricmedian`, `geo_square_grid` (ST_SquareGrid), `st_generatepoints` with a seed | `geo-knn.spq`, `geo-stats.spq`, `geo-types.spq`, `geo.spq`, `st-extra.spq`, `st.spq` |
 
 ## Multi-step operations (`scripts/`)
 

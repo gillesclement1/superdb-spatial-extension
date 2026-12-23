@@ -1,6 +1,7 @@
 """The "Library:" paragraph of every page of the book names the files of lib/ that its examples need: each file it
-names with all the files that file needs (lib/DEPENDS), geo-types.spq included since 2.0.
-usage: python3 -I validation/depends/pages.py lib doc/book-spatial/src   (exit 1 and the pages, if one lacks a file)"""
+names with all the files that file needs (lib/DEPENDS), geo-types.spq included since 2.0.  With README, the column
+"Needs" of its table of lib/ is the list of lib/DEPENDS, file for file (a note in parentheses aside).
+usage: python3 -I validation/depends/pages.py lib doc/book-spatial/src [README.md]   (exit 1 and the differences)"""
 import glob
 import os
 import re
@@ -34,5 +35,14 @@ for page in sorted(glob.glob(os.path.join(src, "**", "*.md"), recursive=True)):
         named = re.findall(r"`([a-z0-9-]+\.spq)`", m.group(1))
         if named and "geo-types.spq" not in named and "geo-types.spq" in closure(named):
             print(f"{os.path.relpath(page, src)}: Library: does not name geo-types.spq ({', '.join(named)})")
+            bad = 1
+if len(sys.argv) > 3:
+    for line in open(sys.argv[3]):
+        m = re.match(r"^\| `([a-z0-9-]+\.spq)` \| .* \| ([^|]*) \|$", line.rstrip("\n"))
+        if not m or m.group(1) not in dep:
+            continue
+        needs = re.findall(r"`([a-z0-9-]+\.spq)`", re.sub(r"\(.*?\)", "", m.group(2)))
+        if needs != dep[m.group(1)]:
+            print(f"README.md: {m.group(1)} needs {', '.join(dep[m.group(1)]) or 'nothing'} (lib/DEPENDS), not {', '.join(needs) or 'nothing'}")
             bad = 1
 sys.exit(bad)

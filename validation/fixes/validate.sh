@@ -224,5 +224,8 @@ $S $L -o "$T/ts.bsup" -c "values {fid, geometry:fid == 5 ? geometry : geo_typed(
 SUPER=$S sh "$B/../scripts/geo-buffer.sh" 100 4 "$T/ts.bsup" "$T/ts.out.bsup" > /dev/null 2>&1 || echo '{fix:"T11 form of a typed layer",r:"script failed"}'
 $S $L -s -c "values {fid, r:is_error(geometry) ? 'error' : is(geometry, <Geometry>) ? 'typed' : 'GeoJSON'}
   | aggregate r:=collect(this) | values {fix:'T11 form of a typed layer', r}" "$T/ts.out.bsup"
+# T13 (2.0): geo_area gives its rows in the order of pid, error rows included (before: the errors after the areas)
+$S $L -s -c "values {pid:1, geometry:{type:'LineString',coordinates:[[0,0],[1,1]]}}, {pid:2, geometry:{type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]]}}, {pid:0, geometry:{type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]]}}
+  | geo_area | aggregate r:=collect(pid) | values {fix:'T13 geo_area in the order of pid', r}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi
