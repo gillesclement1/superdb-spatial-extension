@@ -1,4 +1,4 @@
--- The functions that existed before the named types (the base (ffb1b89): st.spq, st-extra.spq, geo-compare.spq, geo-hull.spq, geo-lines.spq, geo-formats.spq), on one geometry g, as one record: results to compare
+-- The functions that existed before the named types (the base (ffb1b89): st.spq, st-extra.spq, geo-compare.spq, geo-hull.spq, geo-lines.spq, geo-formats.spq, geo-points.spq), on one geometry g, as one record: results to compare
 -- with validation/types/base.json (validation/types/compare.py).  Geometries in the GeoJSON form.
 fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
 fn _cmb(cmbx): ( cmbx is null or is_error(cmbx) ? cmbx : {center:_cu(cmbx.center), radius:cmbx.radius} )
@@ -50,6 +50,7 @@ op compat: (
     split_pg:_pm(_cu(st_split(g, {type:"Polygon", coordinates:[[[-71.35, 46.5], [-71.1, 46.5], [-71.1, 46.9], [-71.35, 46.5]]]}))),
     encpoly:_pm(st_asencodedpolyline(g)), encpoly_back:_pm(_cu(st_linefromencodedpolyline(st_asencodedpolyline(g)))),
     mvt_qc:_pm(_cu(st_asmvtgeom(g, st_tileenvelope(10, 309, 361), 4096, 64))),
-    mvt_0:_pm(_cu(st_asmvtgeom(g, st_tileenvelope(10, 512, 511), 4096, 64)))}}
+    mvt_0:_pm(_cu(st_asmvtgeom(g, st_tileenvelope(10, 512, 511), 4096, 64))),
+    geomedian:_pm(_cu(st_geometricmedian(g, null, 100, false))), genpoints:_pm(_cu(st_generatepoints(g, 4, 7)))}}
   | sort i
 )

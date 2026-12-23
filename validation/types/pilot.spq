@@ -59,6 +59,7 @@ op pilot_results: (
     encpoly:_pm(st_asencodedpolyline(g)), encpoly_back:_pm(_cu(st_linefromencodedpolyline(st_asencodedpolyline(g)))),
     mvt_qc:_pm(_mvc(st_asmvtgeom(g, st_tileenvelope(10, 309, 361), 4096, 64))),
     mvt_0:_pm(_mvc(st_asmvtgeom(g, st_tileenvelope(10, 512, 511), 4096, 64))),
+    geomedian:_pm(_cu(st_geometricmedian(g, null, 100, false))), genpoints:_pm(_cu(st_generatepoints(g, 4, 7))),
     typed_as:_pm(_cu(geo_typed_as(_gta_strip(g), geo_kind(g)))),
     kind:_pm(geo_kind(g)), coords:_pm(len(geo_coords(g))), parts:is_error(geo_parts(g)) ? _pm(geo_parts(g)) : [unnest geo_parts(g) | values geo_untyped(this)]}}
   | values {i, r:f"{r}"}

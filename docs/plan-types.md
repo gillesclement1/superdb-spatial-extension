@@ -390,6 +390,22 @@ to the migrated scripts unchanged; no new version of the patch is needed.  `geo_
 243 MB before, 0.29 s and 256 MB in either form now.  Found: `count {...this, fid}` on rows that have a `fid` (as
 `geo_polygons` does) panics super Rust (`duplicate field`) on a BSUP input, where JSON passes; for the SuperDB list.
 
+## After lot 2 (2026-12-22, 22:10 to 22:36)
+
+**Rebase** of `types-geo` on ffb1b89 (main with lot 2 of the geostatistics): only `lib/DEPENDS` and its copy in the
+book conflicted (generated: made again at each commit).  The comparisons take ffb1b89 as their base
+(`validation/types/base.json`, `ops-base.sup`, the drivers of `drivers.sh`); its results for the functions compared
+are those of bacd0c3, identical.
+
+**geo-points and `geo_weights_contig`** take both forms: `st_geometricmedian` and `geo_geometric_median`,
+`st_generatepoints` (the points in the form of g; the same points as before for the same seed), the bounding box of
+`geo_square_grid`, built through `_gt_build` (its cells, the outline of `geo_std_ellipse`); `geo_weights_contig`
+types its geometry once and refuses an invalid one as "a Polygon or a MultiPolygon is expected".  Tested in the 7
+forms against the base (no difference) and, for the operators, in `drivers.sh` (square grid, contiguity on the
+overlay's polygons, ellipse): the rows of ffb1b89 in 4 forms.  For a user: `geo-stats.spq` and `geo-points.spq` now need `-I geo-types.spq`, as the other
+libraries already migrated (lib/DEPENDS says so); the 38 commands of the book that loaded them and the three
+scripts of `validation/geostat/` take it.
+
 ## Risks, and what changes for a user
 
 During the transition (both forms accepted) nothing changes in JSON output.  What changes:

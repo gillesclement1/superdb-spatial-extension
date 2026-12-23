@@ -57,8 +57,8 @@ The nine districts, with their queen weights:
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -71,7 +71,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 The values against the number of events, on the weights by row:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, x:v, y:events} | geo_lee 'reine_w' | values {n, L:round(L * 1e4) / 1e4, EL:round(EL * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, x:v, y:events} | geo_lee 'reine_w' | values {n, L:round(L * 1e4) / 1e4, EL:round(EL * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {n:9,L:0.0786,EL:0.1222,z:-0.673,p:0.5009}

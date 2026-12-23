@@ -53,8 +53,8 @@ The nine districts, with their queen weights:
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -67,7 +67,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Three classes of the values: low (up to 3), middle, high (8 and more), on the binary weights.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, v:v >= 8.0 ? 'high' : v > 3.0 ? 'middle' : 'low'} | geo_joincount 'reine' | values {v, n_v, jc, E:round(E * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p_greater:round(p_greater * 1e4) / 1e4}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, v:v >= 8.0 ? 'high' : v > 3.0 ? 'middle' : 'low'} | geo_joincount 'reine' | values {v, n_v, jc, E:round(E * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p_greater:round(p_greater * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {v:"high",n_v:3,jc:3.,E:1.6667,z:1.497,p_greater:0.0672}

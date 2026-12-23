@@ -95,7 +95,7 @@ Québec in a rectangle, 50 × 50: 0.1 s.
 The forty random points of [geo_kest](geo_kest.md), in their rectangle of 2 km × 1 km, cut in 4 × 2 quadrats:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 4, 2 | values {n, tiles, X2, df, p:round(p * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/points.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 4, 2 | values {n, tiles, X2, df, p:round(p * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/points.json
 ```
 ```mdtest-output
 {n:40,tiles:8,X2:8.4,df:7,p:0.5973,counts:[4,9,4,3,8,4,6,2]}
@@ -108,7 +108,7 @@ Five points expected in each quadrat; the counts vary as chance makes them vary,
 The same points in a polygon of lon/lat, whose box is cut in 2 × 2; the points outside are left out:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.19,46.796],[-71.19,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 2, 2 | where not is_error(this) | unnest quadrats | values {i, j, observed, expected:round(expected * 100) / 100, area:round(area)}" ~/points.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.19,46.796],[-71.19,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 2, 2 | where not is_error(this) | unnest quadrats | values {i, j, observed, expected:round(expected * 100) / 100, area:round(area)}" ~/points.json
 ```
 ```mdtest-output
 {i:0,j:0,observed:7,expected:8.52,area:463423.}

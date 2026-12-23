@@ -105,7 +105,7 @@ Around each of the first three points, within 4 km (bisquare), the local mean an
 correlation with y:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 | head 3 | values {cid, n, mean_x:round(mean_x * 1e5) / 1e5, sd_x:round(sd_x * 1e5) / 1e5, corr:round(corr * 1e6) / 1e6, spearman:round(spearman * 1e6) / 1e6}" ~/gw.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 | head 3 | values {cid, n, mean_x:round(mean_x * 1e5) / 1e5, sd_x:round(sd_x * 1e5) / 1e5, corr:round(corr * 1e6) / 1e6, spearman:round(spearman * 1e6) / 1e6}" ~/gw.json
 ```
 ```mdtest-output
 {cid:1,n:27,mean_x:3.75713,sd_x:1.68055,corr:0.935061,spearman:0.940865}

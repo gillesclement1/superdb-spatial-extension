@@ -25,11 +25,11 @@ geo-lines.spq: geo-types.spq geo.spq st-extra.spq st.spq
 geo-overlay.spq: geo-build.spq geo-rel.spq
 geo-pattern.spq: geo-points.spq geo-stats.spq st-extra.spq
 geo-perm.spq: geo-points.spq geo-stats.spq st-extra.spq
-geo-points.spq: geo-knn.spq geo-stats.spq st-extra.spq st.spq
+geo-points.spq: geo-knn.spq geo-stats.spq geo-types.spq st-extra.spq st.spq
 geo-repair.spq: geo-rel.spq geo-types.spq st-extra.spq
 geo-scan.spq: geo.spq
 geo-simplify.spq: geo-rel.spq geo-types.spq
-geo-stats.spq: geo-knn.spq
+geo-stats.spq: geo-knn.spq geo-types.spq
 geo-types.spq:
 geo-valid.spq: geo-rel.spq
 geo-voronoi.spq: geo-knn.spq geo-types.spq geo.spq st-extra.spq

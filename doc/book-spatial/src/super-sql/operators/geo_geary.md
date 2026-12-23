@@ -64,8 +64,8 @@ The nine districts of [Spatial Statistics](../statistiques/intro.md), with their
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -78,7 +78,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Geary's C of the values, on the weights by row: well below 1, neighbours resemble each other.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, v} | geo_geary 'reine_w' | values {n, C:round(C * 1e4) / 1e4, z_rand:round(z_rand * 1e3) / 1e3, p_rand:round(p_rand * 1e5) / 1e5, p_rand_greater:round(p_rand_greater * 1e5) / 1e5}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, v} | geo_geary 'reine_w' | values {n, C:round(C * 1e4) / 1e4, z_rand:round(z_rand * 1e3) / 1e3, p_rand:round(p_rand * 1e5) / 1e5, p_rand_greater:round(p_rand_greater * 1e5) / 1e5}"
 ```
 ```mdtest-output
 {n:9,C:0.4866,z_rand:2.827,p_rand:0.0047,p_rand_greater:0.00235}

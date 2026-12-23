@@ -102,7 +102,7 @@ within 1e-6, and the Gaussian a smaller sse than gstat's (which had stopped shor
 The variogram of the forty stations, up to 20 km in bins of 2 km:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1e4) / 1e4}" ~/stations.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1e4) / 1e4}" ~/stations.json
 ```
 ```mdtest-output
 {bin:0,np:3,dist:1171.,gamma:7.57}
@@ -125,7 +125,7 @@ The same as gstat's `variogram(z ~ 1, s, cutoff = 20000, width = 2000)`: `np` 3,
 A spherical model on the first five bins (up to 10 km), and a Gaussian one:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
 ```
 ```mdtest-output
 {model:"Gau",nugget:0.,psill:321.423,range:2904.,sse:0.0071014,at_limit:false}

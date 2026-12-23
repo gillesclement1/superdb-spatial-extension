@@ -130,7 +130,7 @@ Sixty points in a square of 10 km (planar coordinates `px`, `py` in metres), whe
 west to east (y = 3 + (1 + px / 5000) x1 - 0.02 x2 + noise).  The local slopes of x1 at the first three points:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 3 | values {cid, b0:round(beta[0] * 1e5) / 1e5, b1:round(beta[1] * 1e5) / 1e5, b2:round(beta[2] * 1e7) / 1e7, se1:round(se[1] * 1e7) / 1e7, local_r2:round(local_r2 * 1e6) / 1e6}" ~/gw.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 3 | values {cid, b0:round(beta[0] * 1e5) / 1e5, b1:round(beta[1] * 1e5) / 1e5, b2:round(beta[2] * 1e7) / 1e7, se1:round(se[1] * 1e7) / 1e7, local_r2:round(local_r2 * 1e6) / 1e6}" ~/gw.json
 ```
 ```mdtest-output
 {cid:1,b0:1.42511,b1:1.99425,b2:-0.0164481,se1:0.1248171,local_r2:0.979811}
@@ -147,8 +147,8 @@ The diagnostics (GWmodel: AICc 179.0205, enp 21.8347, R² 0.98118), and the slop
 mean over thirds of px):
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 1 | values {aicc:round(diag.aicc * 1e4) / 1e4, enp:round(diag.enp * 1e4) / 1e4, r2:round(diag.r2 * 1e6) / 1e6}" ~/gw.json
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "fork (values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | values {tid:cid, b1:beta[1]}) (values {tid, px}) | join as {G, P} on G.tid = P.tid | aggregate b1:=avg(G.b1) by third:=floor(P.px / 3334.0)::int64 | values {third, b1:round(b1 * 100) / 100} | sort third" ~/gw.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 1 | values {aicc:round(diag.aicc * 1e4) / 1e4, enp:round(diag.enp * 1e4) / 1e4, r2:round(diag.r2 * 1e6) / 1e6}" ~/gw.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "fork (values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | values {tid:cid, b1:beta[1]}) (values {tid, px}) | join as {G, P} on G.tid = P.tid | aggregate b1:=avg(G.b1) by third:=floor(P.px / 3334.0)::int64 | values {third, b1:round(b1 * 100) / 100} | sort third" ~/gw.json
 ```
 ```mdtest-output
 {aicc:179.0205,enp:21.8347,r2:0.98118}
@@ -162,8 +162,8 @@ super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-
 The bandwidth: the CV score over a grid, then around its best (bw.gwr: 3,906 m):
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3000.0, 3500.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv:cv is null ? null : round(cv * 1e3) / 1e3, singular}" ~/gw.json
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3800.0, 3850.0, 3900.0, 3950.0] | values {bw, cv:round(cv * 1e5) / 1e5}" ~/gw.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3000.0, 3500.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv:cv is null ? null : round(cv * 1e3) / 1e3, singular}" ~/gw.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3800.0, 3850.0, 3900.0, 3950.0] | values {bw, cv:round(cv * 1e5) / 1e5}" ~/gw.json
 ```
 ```mdtest-output
 {bw:3000.,cv:null,singular:2}

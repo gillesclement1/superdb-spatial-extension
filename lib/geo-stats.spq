@@ -198,12 +198,13 @@ fn _gs_tiny(tnv): ( abs(tnv) < 1e-300 ? 1e-300 : tnv )
 fn _gs_vkey(vp): ( {x:round(vp[0] * 10000000.0)::int64, y:round(vp[1] * 10000000.0)::int64} )
 
 op geo_weights_contig W, Q: (
-  values geometry is null ? error({message:"geo_weights_contig: null geometry", on:id})
-    : kind(geometry) != "record" or not has(geometry, "type")
-      or (geometry.type != "Polygon" and geometry.type != "MultiPolygon")
+  -- (geometry in either form, typed once)
+  values {id, gnull:geometry is null, gt:_gt_in(geometry)}
+  | values gnull ? error({message:"geo_weights_contig: null geometry", on:id})
+    : is_error(gt) or not _gt_is_area(gt)
       ? error({message:"geo_weights_contig: a Polygon or a MultiPolygon is expected", on:id})
-    : len(geometry.coordinates) == 0 ? error({message:"geo_weights_contig: empty geometry", on:id})
-    : {gid:id, parts:geometry.type == "Polygon" ? [geometry.coordinates] : geometry.coordinates}
+    : len(geo_coords(gt)) == 0 ? error({message:"geo_weights_contig: empty geometry", on:id})
+    : {gid:id, parts:_gt_polys(gt)}
   | fork
     ( where is_error(this) )
     ( where not is_error(this)

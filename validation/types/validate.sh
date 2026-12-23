@@ -19,7 +19,7 @@ export LC_ALL=C
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 X=$(mktemp -d); trap 'rm -rf "$X"' EXIT
-L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-formats.spq -I lib/geo-compare.spq -I lib/geo-hull.spq -I lib/geo-lines.spq"
+L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-formats.spq -I lib/geo-compare.spq -I lib/geo-hull.spq -I lib/geo-lines.spq -I lib/geo-stats.spq -I lib/geo-points.spq"
 
 # 1
 $S -j -I lib/geo-types.spq -c '

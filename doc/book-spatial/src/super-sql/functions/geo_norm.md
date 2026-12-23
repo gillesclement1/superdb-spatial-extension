@@ -54,7 +54,7 @@ below 3e-15.  null for a null argument, or a `df` not above 0 or infinite; 1 (sf
 0.  [geo_quadrat_test](../operators/geo_quadrat_test.md) uses them.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values geo_chisq_sf(3.841458820694124, 1), geo_chisq_cdf(0.6, 2), geo_chisq_sf(50.0, 3)"
+super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values geo_chisq_sf(3.841458820694124, 1), geo_chisq_cdf(0.6, 2), geo_chisq_sf(50.0, 3)"
 ```
 ```mdtest-output
 0.05000000000000009

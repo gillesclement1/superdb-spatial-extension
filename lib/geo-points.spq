@@ -158,7 +158,7 @@ fn _gp_sde_pos3(srpsrid, srpe, srpphi, srpr): (
     srpr * cos(srpphi) * cos(srpe.al) - srpr * sin(srpphi) * sin(srpe.al) + srpe.cx,
     srpr * cos(srpphi) * sin(srpe.al) + srpr * sin(srpphi) * cos(srpe.al) + srpe.cy)
 )
-fn _gp_close(clpos): ( {type:"Polygon", coordinates:[[...clpos[0:len(clpos) - 1], clpos[0]]]} )
+fn _gp_close(clpos): ( _gt_build("Polygon", [[...clpos[0:len(clpos) - 1], clpos[0]]]) )
 
 -- ---------------------------------------------------------------- kernel density
 
@@ -282,17 +282,19 @@ fn _gp_ce3(ce3n, ce3obs, ce3exp, ce3se, cedon): (
 -- box, at least 1e-8 (PostGIS's default).  fail true: an error when max_iter steps did not converge.  Points of zero
 -- weight are left out.  max_iter at most 1,000 here (the steps are recursive calls).  A Point gives itself.
 fn st_geometricmedian(gmg, gmtol, gmmax, gmfail): ( geo_geometric_median(gmg, null, gmtol, gmmax, gmfail) )
-fn geo_geometric_median(gwg, gww, gwtol, gwmax, gwfail): (
-  is_error(_st_chk(gwg, false)) ? _st_chk(gwg, false)
-    : gwg.type == "Point" ? gwg
-    : gwg.type != "MultiPoint" ? error({message:"st_geometricmedian: a MultiPoint is expected", on:gwg})
+-- (either form: the median has the form of g)
+fn geo_geometric_median(gwg, gww, gwtol, gwmax, gwfail): ( _gm_t(gwg, _gt_in(gwg), gww, gwtol, gwmax, gwfail) )
+fn _gm_t(gmt0, gwt, gww, gwtol, gwmax, gwfail): (
+  is_error(_st_tbad(gmt0, gwt, false)) ? _st_tbad(gmt0, gwt, false)
+    : is(gwt, <Point>) ? _gt_out(gmt0, gwt)
+    : not is(gwt, <MultiPoint>) ? error({message:"st_geometricmedian: a MultiPoint is expected", on:gmt0})
     : gwmax is null or not _gp_int(gwmax) or gwmax < 0 or gwmax > 1000 ? error({message:"st_geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
     : gwtol is not null and (not _gp_num(gwtol) or gwtol < 0.0)
       ? error({message:"st_geometricmedian: the tolerance must be a number >= 0", on:gwtol})
-    : gww is not null and len(gww) != len(gwg.coordinates)
+    : gww is not null and len(gww) != len(gwt.coordinates)
       ? error({message:"geo_geometric_median: one weight per point is expected", on:gww})
-    : len(gwg.coordinates) == 0 ? {type:"Point", coordinates:[]}
-    : _gm_start(_gm_points(gwg.coordinates, gww), gwtol, gwmax, gwfail is not null and gwfail, gwg)
+    : len(gwt.coordinates) == 0 ? _gt_out(gmt0, cast({coordinates:[]}, <Point>))
+    : _gt_out(gmt0, _gm_start(_gm_points(gwt.coordinates, gww), gwtol, gwmax, gwfail is not null and gwfail, gmt0))
 )
 -- [{x, y, m}], weights null: 1; negative weight: an error; zero weight: left out
 fn _gm_points(gmpc, gmpw): (
@@ -315,7 +317,7 @@ fn _gm_start2(gs2p, gs2tol, gs2max, gs2fail, gs2g, gs2c): (
 fn _gm_end(gei, gemax, gefail, geg, getol): (
   gefail and gei.iter >= gemax
     ? error({message:"st_geometricmedian: no convergence", on:{tolerance:getol, max_iter:gemax}})
-    : {type:"Point", coordinates:[gei.c.x, gei.c.y]}
+    : _gt_point(gei.c.x, gei.c.y)
 )
 -- the weighted sum of the distances from c: sum of d × m
 fn _gm_sum(gsump, gsumc): ( [unnest [{p:gsump, c:gsumc}] | unnest q:=p with c | aggregate s:=sum(sqrt((q.x - c.x) * (q.x - c.x) + (q.y - c.y) * (q.y - c.y)) * q.m) | values s][0] )
@@ -376,13 +378,12 @@ op geo_square_grid SIZE: (
   | sort i, j
 )
 fn _gp_square(sqs, sqi, sqj): (
-  {type:"Polygon", coordinates:[[[sqs * sqi, sqs * sqj], [sqs * sqi, sqs * (sqj + 1)], [sqs * (sqi + 1), sqs * (sqj + 1)],
-                                 [sqs * (sqi + 1), sqs * sqj], [sqs * sqi, sqs * sqj]]]}
+  _gt_build("Polygon", [[[sqs * sqi, sqs * sqj], [sqs * sqi, sqs * (sqj + 1)], [sqs * (sqi + 1), sqs * (sqj + 1)],
+                         [sqs * (sqi + 1), sqs * sqj], [sqs * sqi, sqs * sqj]]])
 )
--- the bounding box of any geometry; null for an empty one
-fn _gp_bbox(bbg): (
-  is_error(_st_chk(bbg, true)) ? _st_chk(bbg, true) : _gp_bbox2(_st_pts_any(bbg))
-)
+-- the bounding box of any geometry (either form); null for an empty one
+fn _gp_bbox(bbg): ( _gp_bbox_t(bbg, _gt_in(bbg)) )
+fn _gp_bbox_t(bbt0, bbt): ( is_error(_st_tbad(bbt0, bbt, true)) ? _st_tbad(bbt0, bbt, true) : _gp_bbox2(_gt_pts(bbt)) )
 fn _gp_bbox2(bbp): (
   len(bbp) == 0 ? null
     : [unnest bbp | aggregate xmin:=min(this[0] * 1.0), ymin:=min(this[1] * 1.0), xmax:=max(this[0] * 1.0),
@@ -409,18 +410,21 @@ fn _gp_bbox2(bbp): (
 -- m - 1 (Fermat: m is prime), so any draw costs about 31 multiplications.  The same seed gives the same points, on
 -- every engine; the points are not PostGIS's (its generator is another one).  It is good for sampling and tests,
 -- not for cryptography.
-fn st_generatepoints(stgeneratepoints_gng, gnn, gnseed): (
-  is_error(_st_chk(stgeneratepoints_gng, false)) ? _st_chk(stgeneratepoints_gng, false)
-    : not _st_is_area(stgeneratepoints_gng) ? error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected", on:stgeneratepoints_gng})
+-- (either form: the points have the form of g)
+fn st_generatepoints(stgeneratepoints_gng, gnn, gnseed): ( _gn_t(stgeneratepoints_gng, _gt_in(stgeneratepoints_gng), gnn, gnseed) )
+fn _gn_t(gnt0, gntt, gnn, gnseed): (
+  is_error(_st_tbad(gnt0, gntt, false)) ? _st_tbad(gnt0, gntt, false)
+    : not _gt_is_area(gntt) ? error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected", on:gnt0})
     : gnn is null or not _gp_int(gnn) or gnn < 0 ? error({message:"st_generatepoints: npoints must be an integer >= 0", on:gnn})
     : gnseed is null or not _gp_int(gnseed) or gnseed < 1 ? error({message:"st_generatepoints: the seed must be an integer >= 1", on:gnseed})
-    : gnn == 0 or len(_st_pts(stgeneratepoints_gng)) == 0 ? {type:"MultiPoint", coordinates:[]}
-    : _gn_go(stgeneratepoints_gng, gnn::int64, _gn_stream(gnseed::int64), _gn_parts(stgeneratepoints_gng))
+    : gnn == 0 or len(_gt_pts(gntt)) == 0 ? _gt_out(gnt0, cast({coordinates:[]}, <MultiPoint>))
+    : _gt_out(gnt0, _gn_go(gnt0, gnn::int64, _gn_stream(gnseed::int64), _gn_parts(gntt)))
 )
 -- the polygons of positive area: [{p (a Polygon), a (planar area), b (bounding box), c (cumulative share of the
 -- area, the last one 1)}]
-fn _gn_parts(gpg): ( _gn_parts2([unnest _st_polys(gpg) | values {p:{type:"Polygon", coordinates:this}, a:_gn_parea(this)}
-                                   | where a > 0.0 | values {p, a, b:_gp_bbox(p)}]) )
+-- (typed g; each p a typed Polygon)
+fn _gn_parts(gpg): ( _gn_parts2([unnest _gt_polys(gpg) | values {p:cast({coordinates:this}, <Polygon>), a:_gn_parea(this)}
+                                   | where a > 0.0 | values {p, a, b:_gp_bbox2(_gt_pts(p))}]) )
 fn _gn_parts2(gp2): (
   [unnest [{q:gp2, t:coalesce([unnest gp2 | aggregate s:=sum(a) | values s][0], 0.0)}]
    | unnest k:=_st_range(len(q)) with q, t
@@ -448,7 +452,7 @@ fn _gn_go2(go2g, go2n, go2s, go2p, gocand): (
     : _gn_batch(go2g, go2n, go2s, go2p, least(1048576, ceil(gocand)::int64 + 16), 0, [], 0)
 )
 fn _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart, gbacc, gbround): (
-  len(gbacc) >= gbn ? {type:"MultiPoint", coordinates:gbacc[0:gbn]}
+  len(gbacc) >= gbn ? cast({coordinates:gbacc[0:gbn]}, <MultiPoint>)
     : gbround >= 20 ? error({message:"st_generatepoints: too few points inside after 20 batches", on:gbg})
     : _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart + gbsize,
                 [...gbacc, ...[unnest [{q:gbp, s:gbs, k0:gbstart, ks:_st_range(gbsize)}]
@@ -457,7 +461,7 @@ fn _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart, gbacc, gbround): (
                                | values {part:_gn_pick(q, u), s, k}
                                | values {part, p:[part.b.xmin + _gn_u(s, 3 * k + 1) * (part.b.xmax - part.b.xmin),
                                                    part.b.ymin + _gn_u(s, 3 * k + 2) * (part.b.ymax - part.b.ymin)]}
-                               | where _st_locate(part.p, p[0], p[1]) > 0
+                               | where _st_locate_r(_gt_lines(part.p), p[0], p[1]) > 0
                                | values p]],
                 gbround + 1)
 )

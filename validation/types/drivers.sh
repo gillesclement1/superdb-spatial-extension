@@ -46,22 +46,35 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
   done
 done
 echo "drivers: overlay, buffer, makevalid, subdivide, build give the rows of the base (ffb1b89) in 4 forms"
-# the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex (voronoi: the book)
-L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq"
-LO=""; for f in geo geo-rel st st-extra geo-hull geo-simplify geo-voronoi geo-hex; do LO="$LO -I $OLD/lib/$f.spq"; done
+# the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex, square grid,
+# contiguity weights, standard deviational ellipse (voronoi: the book)
+L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq -I lib/geo-knn.spq -I lib/geo-stats.spq -I lib/geo-points.spq"
+LO=""; for f in geo geo-rel st st-extra geo-hull geo-simplify geo-voronoi geo-hex geo-knn geo-stats geo-points; do LO="$LO -I $OLD/lib/$f.spq"; done
 Q='fork
   ( values {pid:fid, geometry} | geo_area | values {op:"area", pid, a} )
   ( values {pid:fid, geometry} | geo_point_on_surface | values {op:"surface", r:this} )
   ( values {fid, geometry} | geo_maximum_inscribed_circle | values {op:"mic", fid, c:geo_untyped(geo_typed(center)), r:radius} )
   ( values {geometry} | geo_polygons | geo_dp_vertices | values {op:"dp", r:this} )
   ( values {lon:st_x(st_centroid(geometry)), lat:st_y(st_centroid(geometry))} | geo_hex_bin 2000.0 | values {op:"hex", id, n, geometry} )
+  ( values {geometry} | geo_square_grid 0.005 | values {op:"grid", i, j, c:geo_untyped(geo_typed(cell))} )
+  ( values {g:0, lon:st_x(st_centroid(geometry)), lat:st_y(st_centroid(geometry)), w:1.0} | geo_std_ellipse 32198
+    | values {op:"sde", a:area, e:geo_untyped(geo_typed(geometry))} )
 | sort this'
 $S $LO -j -c "$(echo "$Q" | sed 's/geo_untyped(geo_typed(\([a-z]*\)))/\1/g')" "$X/p.json" > "$X/o.json"
-for op in area surface mic dp hex; do grep -q "\"op\":\"$op\"" "$X/o.json" || { echo "operators: no row of $op before"; exit 1; }; done
+for op in area surface mic dp hex grid sde; do grep -q "\"op\":\"$op\"" "$X/o.json" || { echo "operators: no row of $op before"; exit 1; }; done
 for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' 'values {...this, geometry:geo_typed(geometry)} | fuse'; do
   $S -I lib/geo-types.spq -o "$X/p.bsup" -c "$v" "$X/p.json"
   $S $L -j -c "$Q" "$X/p.bsup" | $S -I lib/geo-types.spq -j -c 'values op == "hex" ? {...this, geometry:geo_untyped(geo_typed(geometry))} : this | sort this' - > "$X/n.json"
   $S -j -c 'sort this' "$X/o.json" > "$X/o2.json"
   cmp -s "$X/o2.json" "$X/n.json" || { echo "operators differ ($v)"; diff "$X/o2.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
 done
-echo "operators: area, point on surface, inscribed circle, simplification, hex give the rows of the base (ffb1b89) in 4 forms"
+# the contiguity weights, on the overlay's polygons (they touch)
+Qc='values {id:fid, geometry} | geo_weights_contig "reine", true | sort this'
+$S $LO -s -c "$Qc" "$X/a.json" > "$X/o.sup"
+[ -s "$X/o.sup" ] || { echo "operators: no contiguity before"; exit 1; }
+for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' 'values {...this, geometry:geo_typed(geometry)} | fuse'; do
+  $S -I lib/geo-types.spq -o "$X/a.bsup" -c "$v" "$X/a.json"
+  $S $L -s -c "$Qc" "$X/a.bsup" > "$X/n.sup"
+  cmp -s "$X/o.sup" "$X/n.sup" || { echo "geo_weights_contig differs ($v)"; diff "$X/o.sup" "$X/n.sup" | head -6; exit 1; }
+done
+echo "operators: area, point on surface, inscribed circle, simplification, hex, square grid, contiguity, ellipse give the rows of the base (ffb1b89) in 4 forms"
