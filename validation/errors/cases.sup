@@ -7,3 +7,12 @@
 {k:"notype",g:{coordinates:[1,2]}}
 {k:"poly",g:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
 {k:"emptypoint",g:{type:"Point",coordinates:[]}}
+{k:"string-coord",g:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}}
+{k:"bare-number-ring",g:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}}
+{k:"null-coord",g:{type:"Point",coordinates:[1,null]}}
+{k:"numeric-string",g:{type:"Point",coordinates:["1.5",2]}}
+{k:"bool-coord",g:{type:"Point",coordinates:[true,2]}}
+{k:"point-nested",g:{type:"Point",coordinates:[[1,2]]}}
+{k:"not-record",g:"abc"}
+{k:"no-coordinates",g:{type:"Point"}}
+{k:"bbox-strings",g:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}}

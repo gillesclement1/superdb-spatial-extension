@@ -54,12 +54,12 @@ fn _st_gc_sum2(gse, gsv2): ( is_error(gse) ? gse : coalesce([unnest gsv2 | aggre
 -- the error for an empty geometry, where a function has no value to give
 fn _st_empty_err(gee): ( error({message:"st: empty geometry", on:gee}) )
 -- The same checks for a function that takes both forms (types-geo pilot): t0 is the argument, t its typed form
--- (_gt_in(t0)).  The errors are those of _st_chk, on the argument as it was given; a geometry whose type is
--- known but whose coordinates do not fit it gives the error of geo_typed ("geo_typed: not a valid Polygon").
+-- (_gt_in(t0)).  null gives "st: null geometry"; a value that is not a valid geometry, the error of geo_typed
+-- ({message, on}: "geo_typed: not a valid Polygon", "geo_typed: unknown geometry type", ...); a GeometryCollection
+-- where the function takes none, or with a nested collection, "st: unsupported geometry type".
 fn _st_tbad(tb0, tbt, tbgc): (
   tb0 is null ? error({message:"st: null geometry", on:tb0})
-    : is_error(tbt) ? (under(tbt).message[0:22] == "geo_typed: not a valid" ? tbt
-                       : error({message:"st: unsupported geometry type", on:tb0}))
+    : is_error(tbt) ? tbt
     : is(tbt, <GeometryCollection>)
       ? (tbgc and len([unnest tbt.geometries | where is(this, <GeometryCollection>)]) == 0 ? null
          : error({message:"st: unsupported geometry type", on:tb0}))
@@ -229,7 +229,9 @@ fn _st_dist_pt(gd, pd): (
 -- ---------------------------------------------------------------- input, constructors, SRID
 
 fn st_geomfromgeojson(json): ( parse_sup(json) )
-fn st_point(x, y): ( _gt_emit(_gt_point(x, y)) )
+-- (the GeoJSON point is written directly: on a point per row, the typed point then geo_untyped cost 0.2 s on 300 000
+-- rows; at 2.0, _gt_point(x, y))
+fn st_point(x, y): ( {type:"Point", coordinates:[x::float64, y::float64]} )
 fn st_makepoint(mx, my): ( st_point(mx, my) )
 -- as PostGIS: (xmin ymin, xmin ymax, xmax ymax, xmax ymin, xmin ymin)
 fn st_makeenvelope(xmin, ymin, xmax, ymax): ( _gt_emit(_st_tenv(xmin, ymin, xmax, ymax)) )
@@ -321,7 +323,8 @@ fn _st_interiorringn_t(girt0, girt, nrt): (
 -- n from 1, negative from the end (-1 the last point), as PostGIS
 fn st_pointn(gpn, np): ( _st_pointn_t(gpn, _gt_in(gpn), np) )
 fn _st_pointn_t(gpnt0, gpnt, npt): (
-  not is(gpnt, <LineString>) ? null
+  is_error(gpnt) ? gpnt
+    : not is(gpnt, <LineString>) ? null
     : npt >= 1 and npt <= len(gpnt.coordinates) ? _gt_out(gpnt0, cast({coordinates:gpnt.coordinates[npt - 1]}, <Point>))
     : npt <= -1 and -npt <= len(gpnt.coordinates)
       ? _gt_out(gpnt0, cast({coordinates:gpnt.coordinates[len(gpnt.coordinates) + npt]}, <Point>))
@@ -664,6 +667,7 @@ fn _st_loc2_t(lt1, lt2, ltt1, ltt2): (
 -- _st_pe for both forms: the argument (a0) for null, its typed form (a) for an empty Point
 fn _st_tpq(tpq0, tpq): (
   tpq0 is null ? error({message:"st: null geometry", on:tpq0})
+    : is_error(tpq) ? tpq
     : is(tpq, <Point>) and len(tpq.coordinates) == 0 ? _st_empty_err(tpq0)
     : null
 )

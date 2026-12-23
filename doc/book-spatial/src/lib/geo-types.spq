@@ -4,7 +4,7 @@
 -- - the typed form, a value of a named type per kind (Point, ..., GeometryCollection), without a "type" field: the
 --   kind is in the value's type (nameof, is, match), and every coordinate is a float64.
 --
--- geo_typed (and _gt_in, the same without the check of foreign members) is the only place of the extension that
+-- geo_typed (and _gt_in, the same function under the name the extension uses for its arguments) is the only place of the extension that
 -- reads the "type" field to choose a type: the functions that take the typed form depend on the named types only, not
 -- on how a value got them.  geo_untyped writes the field back, for GeoJSON output: defuse and the named types do not
 -- recreate it.
@@ -16,107 +16,133 @@
 --   of the wrong depth or not numbers, a null coordinate, a null or invalid member of a collection;
 -- - the check is structural (the depth of the arrays, numbers): a ring that does not close, a line of one position or
 --   a position of one number pass, as in GeoJSON readers; geo_validate checks the geometry itself;
--- - other members of a GeoJSON geometry ("foreign members", RFC 7946 section 6.1, such as "crs") have no place in
---   the named types (SuperDB has no type "any" for them): geo_typed refuses such a geometry with an error that names
---   them, rather than drop them silently.  The functions of the extension type their arguments with _gt_in, which
---   ignores them, as they always did (their results never carried them).  The foreign members of a Feature or of a
---   FeatureCollection are kept: those are plain records;
+-- - other members of a GeoJSON geometry ("foreign members", RFC 7946 section 6.1, such as "crs") are kept, never
+--   dropped: a named type holds them in its optional field "foreign", a string, the SUP text of the record of those
+--   members ({crs:"EPSG:4326"}); geo_untyped puts them back in their place (parse_sup).  A string because SuperDB has
+--   no type "any": a record field would fix the members and their types once for all values;
+-- - a GeoJSON value fused with others (fuse) has its absent members as "missing" values: those are read as absent
+--   (defuse), never as an error or a value;
 -- - Feature and FeatureCollection are not named types: SuperDB has no type "any" for the properties (`any` in a type
 --   is read as the name of a new type, bound to the type of the first value, and a null is refused), so a Feature is
---   a record {id?, geometry, properties, bbox?, ...foreign members} whose geometry is typed; the "type" field
---   "Feature" is dropped and geo_untyped_feature writes it back;
--- - the field order of the GeoJSON form written back: type, then coordinates (or geometries), then bbox; for a Feature
---   type, id, geometry, properties, bbox; for a FeatureCollection type, features, bbox.
+--   a record {id?, geometry, properties, bbox?, ...foreign members} whose geometry is typed, its foreign members in
+--   place (a plain record keeps them as they are); the "type" field "Feature" is dropped and geo_untyped_feature
+--   writes it back.  Their bbox is checked as that of a geometry;
+-- - the field order of the GeoJSON form written back: type, then coordinates (or geometries), then bbox, then the
+--   foreign members; for a Feature or a FeatureCollection, type first, then the members in the order of the input.
 
 type Position = [float64]
 type BBox = [float64]
-type Point = {coordinates:Position, bbox?:BBox}
-type MultiPoint = {coordinates:[Position], bbox?:BBox}
-type LineString = {coordinates:[Position], bbox?:BBox}
-type MultiLineString = {coordinates:[[Position]], bbox?:BBox}
-type Polygon = {coordinates:[[Position]], bbox?:BBox}
-type MultiPolygon = {coordinates:[[[Position]]], bbox?:BBox}
-type GeometryCollection = {geometries:[Geometry], bbox?:BBox}
+type Point = {coordinates:Position, bbox?:BBox, foreign?:string}
+type MultiPoint = {coordinates:[Position], bbox?:BBox, foreign?:string}
+type LineString = {coordinates:[Position], bbox?:BBox, foreign?:string}
+type MultiLineString = {coordinates:[[Position]], bbox?:BBox, foreign?:string}
+type Polygon = {coordinates:[[Position]], bbox?:BBox, foreign?:string}
+type MultiPolygon = {coordinates:[[[Position]]], bbox?:BBox, foreign?:string}
+type GeometryCollection = {geometries:[Geometry], bbox?:BBox, foreign?:string}
 type Geometry = Point | MultiPoint | LineString | MultiLineString | Polygon | MultiPolygon | GeometryCollection
 
 -- ---------------------------------------------------------------- GeoJSON -> typed
 
-fn geo_typed(gtz): ( _geo_typed_strict(gtz, _gt_in(gtz)) )
-fn _geo_typed_strict(gts, gtst): (
-  gtst is null or is_error(gtst) or is(gts, <Geometry>) ? gtst : _geo_typed_strict2(gts, gtst, _geo_foreign(gts))
-)
-fn _geo_typed_strict2(gts2, gtst2, gtsf): (
-  len(gtsf) > 0 ? error({message:concat("geo_typed: foreign members, not kept by the named types: ", join(gtsf, ", ")), on:gts2})
-    : gtst2
-)
--- the foreign members of a GeoJSON geometry, of the members of a collection too (none for a typed geometry)
-fn _geo_foreign(gfo): (
-  gfo is null or is(gfo, <Geometry>) or kind(gfo) != "record" ? []
-    : [...[unnest keys(gfo) | where this not in ["type", "coordinates", "geometries", "bbox"]],
-       ...(has(gfo, "geometries") and kind(gfo.geometries) == "array" ? [unnest gfo.geometries | unnest _geo_foreign(this)] : [])]
-)
--- the typing of the functions' arguments: foreign members ignored
+fn geo_typed(gtz): ( _gt_in(gtz) )
+-- the typing of the functions' arguments
 fn _gt_in(gty): (
   gty is null ? null
     : is(gty, <Geometry>) ? gty
-    : kind(gty) != "record" or not has(gty, "type") ? error({message:"geo_typed: not a GeoJSON geometry", on:gty})
-    : gty.type == "GeometryCollection" ? _geo_typed_gc(gty, has(gty, "geometries") and kind(gty.geometries) == "array"
-                                                              ? [unnest gty.geometries | values _gt_in(this)] : null)
-    : _geo_typed_ok(gty,
-        case gty.type
-        when "Point" then cast(gty, <Point>)
-        when "MultiPoint" then cast(gty, <MultiPoint>)
-        when "LineString" then cast(gty, <LineString>)
-        when "MultiLineString" then cast(gty, <MultiLineString>)
-        when "Polygon" then cast(gty, <Polygon>)
-        when "MultiPolygon" then cast(gty, <MultiPolygon>)
-        else null
-        end)
+    : kind(gty) != "record" ? error({message:"geo_typed: not a GeoJSON geometry", on:gty})
+    : _gt_in1(gty, defuse(gty))
+)
+-- g0 as given, g the same without its absent (fused) members
+fn _gt_in1(gti0, gti): (
+  not has(gti, "type") ? error({message:"geo_typed: not a GeoJSON geometry", on:gti0})
+    : gti.type == "GeometryCollection" ? _geo_typed_gc(gti0, gti, _gt_foreign(gti),
+                                                       has(gti, "geometries") and kind(gti.geometries) == "array"
+                                                         ? [unnest gti.geometries | values _gt_in(this)] : null)
+    : _gt_in2(gti0, gti, _gt_foreign(gti))
+)
+-- the foreign members of a GeoJSON geometry, as the text the field "foreign" holds; null for none
+fn _gt_foreign(gfo): (
+  len(keys(gfo)) == (has(gfo, "type") ? 1 : 0) + (has(gfo, "coordinates") ? 1 : 0) + (has(gfo, "geometries") ? 1 : 0)
+                    + (has(gfo, "bbox") ? 1 : 0)
+    ? null
+    : _gt_foreign2([unnest [gfo] | drop type, coordinates, geometries, bbox][0])
+)
+fn _gt_foreign2(gfo2): ( len(keys(gfo2)) == 0 ? null : f"{gfo2}" )
+-- the record to cast: coordinates, bbox when there is one, foreign members when there are some
+fn _gt_rec(grc, grcf): (
+  {coordinates:has(grc, "coordinates") ? grc.coordinates : null,
+   ...(has(grc, "bbox") ? {bbox:grc.bbox} : {}), ...(grcf is null ? {} : {foreign:grcf})}
+)
+fn _gt_in2(gtk0, gtk, gtkf): (
+  _geo_typed_ok(gtk0, gtk,
+    case gtk.type
+    when "Point" then cast(_gt_rec(gtk, gtkf), <Point>)
+    when "MultiPoint" then cast(_gt_rec(gtk, gtkf), <MultiPoint>)
+    when "LineString" then cast(_gt_rec(gtk, gtkf), <LineString>)
+    when "MultiLineString" then cast(_gt_rec(gtk, gtkf), <MultiLineString>)
+    when "Polygon" then cast(_gt_rec(gtk, gtkf), <Polygon>)
+    when "MultiPolygon" then cast(_gt_rec(gtk, gtkf), <MultiPolygon>)
+    else null
+    end)
 )
 -- the cast of a GeoJSON geometry is checked: a value that does not fit its type is a record without the type's name.
 -- cast also turns a string ("1.5") or a boolean into a float64: the coordinates must be numbers to begin with.
-fn _geo_typed_ok(gtg, gtc): (
-  gtc is null ? error({message:"geo_typed: unknown geometry type", on:gtg})
-    : is(gtc, <Geometry>) and _geo_typed_nums(gtg.coordinates) and _geo_typed_nums(has(gtg, "bbox") ? gtg.bbox : null) ? gtc
-    : error({message:concat("geo_typed: not a valid ", gtg.type), on:gtg})
+fn _geo_typed_ok(gtg0, gtg, gtc): (
+  gtc is null ? error({message:"geo_typed: unknown geometry type", on:gtg0})
+    : is(gtc, <Geometry>) and has(gtg, "coordinates") and _geo_typed_nums(gtg.coordinates)
+      and (not has(gtg, "bbox") or _geo_typed_nums(gtg.bbox)) ? gtc
+    : error({message:concat("geo_typed: not a valid ", gtg.type), on:gtg0})
 )
 fn _geo_typed_nums(gtn): ( gtn is null or regexp_replace(f"{typeof(gtn)}", "u?int(8|16|32|64)|float(16|32|64)|null|none|Position|BBox|[][|()<>, ]", "") == "" )
-fn _geo_typed_gc(gtcg, gtcm): (
-  gtcm is null ? error({message:"geo_typed: not a valid GeometryCollection", on:gtcg})
-    : len([unnest gtcm | where this is null]) > 0 ? error({message:"geo_typed: null member of a GeometryCollection", on:gtcg})
-    : _geo_typed_gc2(gtcg, gtcm, [unnest gtcm | where is_error(this)])
+-- the bbox of a Feature or a FeatureCollection: absent, or an array of numbers
+fn _geo_bbox_ok(gbo): ( not has(gbo, "bbox") or (gbo.bbox is not null and kind(gbo.bbox) == "array" and _geo_typed_nums(gbo.bbox)) )
+fn _geo_typed_gc(gtcg0, gtcg, gtcf, gtcm): (
+  gtcm is null ? error({message:"geo_typed: not a valid GeometryCollection", on:gtcg0})
+    : len([unnest gtcm | where this is null]) > 0 ? error({message:"geo_typed: null member of a GeometryCollection", on:gtcg0})
+    : _geo_typed_gc2(gtcg0, gtcg, gtcm, [unnest gtcm | where is_error(this)], gtcf)
 )
-fn _geo_typed_gc2(gtg2, gtm2, gte2): (
-  len(gte2) > 0 ? gte2[0] : _geo_typed_gc3(gtg2, cast({...gtg2, geometries:gtm2}, <GeometryCollection>))
+fn _geo_typed_gc2(gtg20, gtg2, gtm2, gte2, gtf2): (
+  len(gte2) > 0 ? gte2[0]
+    : _geo_typed_gc3(gtg20, gtg2, cast({geometries:gtm2, ...(has(gtg2, "bbox") ? {bbox:gtg2.bbox} : {}),
+                                        ...(gtf2 is null ? {} : {foreign:gtf2})}, <GeometryCollection>))
 )
-fn _geo_typed_gc3(gtg3, gtc3): (
-  is(gtc3, <GeometryCollection>) and _geo_typed_nums(has(gtg3, "bbox") ? gtg3.bbox : null) ? gtc3
-    : error({message:"geo_typed: not a valid GeometryCollection", on:gtg3})
+fn _geo_typed_gc3(gtg30, gtg3, gtc3): (
+  is(gtc3, <GeometryCollection>) and (not has(gtg3, "bbox") or _geo_typed_nums(gtg3.bbox)) ? gtc3
+    : error({message:"geo_typed: not a valid GeometryCollection", on:gtg30})
 )
 
 -- a Feature: its geometry typed (or null), its properties as they are (null when missing), the "type" field dropped,
 -- every other member kept (id, bbox, foreign members), in its place
 fn geo_typed_feature(gtf): (
   gtf is null ? null
-    : kind(gtf) != "record" or not has(gtf, "geometry") ? error({message:"geo_typed_feature: a Feature needs a geometry member (null for none)", on:gtf})
-    : _geo_typed_feature2(gtf, geo_typed(gtf.geometry))
+    : kind(gtf) != "record" ? error({message:"geo_typed_feature: a Feature needs a geometry member (null for none)", on:gtf})
+    : _geo_typed_feature1(gtf, defuse(gtf))
+)
+fn _geo_typed_feature1(gtf0, gtf1): (
+  not has(gtf1, "geometry") ? error({message:"geo_typed_feature: a Feature needs a geometry member (null for none)", on:gtf0})
+    : not _geo_bbox_ok(gtf1) ? error({message:"geo_typed_feature: not a valid bbox", on:gtf0})
+    : _geo_typed_feature2(gtf1, geo_typed(gtf1.geometry))
 )
 fn _geo_typed_feature2(gtf2, gtfg): (
   is_error(gtfg) ? gtfg
-    : has(gtf2, "bbox") and not _geo_typed_nums(gtf2.bbox) ? error({message:"geo_typed_feature: not a valid bbox", on:gtf2})
     : {...[unnest [gtf2] | drop type][0], geometry:gtfg, ...(has(gtf2, "properties") ? {} : {properties:null}),
        ...(has(gtf2, "bbox") ? {bbox:cast(gtf2.bbox, <BBox>)} : {})}
 )
 -- a FeatureCollection: every feature typed (the first error, if any feature is not valid), the other members kept
 fn geo_typed_collection(gtfc): (
   gtfc is null ? null
-    : kind(gtfc) != "record" or not has(gtfc, "features") or kind(gtfc.features) != "array"
-      ? error({message:"geo_typed_collection: a FeatureCollection needs an array of features", on:gtfc})
-    : _geo_typed_coll2(gtfc, [unnest gtfc.features | values geo_typed_feature(this)])
+    : kind(gtfc) != "record" ? error({message:"geo_typed_collection: a FeatureCollection needs an array of features", on:gtfc})
+    : _geo_typed_coll1(gtfc, defuse(gtfc))
+)
+fn _geo_typed_coll1(gtc10, gtc1): (
+  not has(gtc1, "features") or kind(gtc1.features) != "array"
+    ? error({message:"geo_typed_collection: a FeatureCollection needs an array of features", on:gtc10})
+    : not _geo_bbox_ok(gtc1) ? error({message:"geo_typed_collection: not a valid bbox", on:gtc10})
+    : _geo_typed_coll2(gtc1, [unnest gtc1.features | values geo_typed_feature(this)])
 )
 fn _geo_typed_coll2(gtc2, gtcf): ( _geo_typed_coll3(gtc2, gtcf, [unnest gtcf | where is_error(this)]) )
 fn _geo_typed_coll3(gtc3, gtcf3, gtce3): (
-  len(gtce3) > 0 ? gtce3[0] : {...[unnest [gtc3] | drop type][0], features:gtcf3}
+  len(gtce3) > 0 ? gtce3[0]
+    : {...[unnest [gtc3] | drop type][0], features:gtcf3, ...(has(gtc3, "bbox") ? {bbox:cast(gtc3.bbox, <BBox>)} : {})}
 )
 
 -- ---------------------------------------------------------------- typed -> GeoJSON
@@ -126,26 +152,29 @@ fn _geo_typed_coll3(gtc3, gtcf3, gtce3): (
 fn geo_untyped(guy): (
   guy is null ? null
     : is(guy, <GeometryCollection>)
-      ? _geo_untyped_bb({type:"GeometryCollection", geometries:[unnest guy.geometries | values geo_untyped(this)]}, guy.bbox ?? null)
+      ? _geo_untyped_bb({type:"GeometryCollection", geometries:[unnest guy.geometries | values geo_untyped(this)]}, guy.bbox ?? null, guy.foreign ?? null)
     : not is(guy, <Geometry>) ? (kind(guy) == "record" and has(guy, "type") ? guy : error({message:"geo_untyped: not a geometry", on:guy}))
-    : len(guy.coordinates) == 0 ? _geo_untyped_bb({type:nameof(guy), coordinates:[]}, guy.bbox ?? null)
-    : is(guy, <Point>) ? _geo_untyped_bb(cast({type:"Point", coordinates:guy.coordinates}, <{type:string,coordinates:[float64]}>), guy.bbox ?? null)
+    : len(guy.coordinates) == 0 ? _geo_untyped_bb({type:nameof(guy), coordinates:[]}, guy.bbox ?? null, guy.foreign ?? null)
+    : is(guy, <Point>) ? _geo_untyped_bb(cast({type:"Point", coordinates:guy.coordinates}, <{type:string,coordinates:[float64]}>), guy.bbox ?? null, guy.foreign ?? null)
     : is(guy, <MultiPoint>) or is(guy, <LineString>)
-      ? _geo_untyped_bb(cast({type:nameof(guy), coordinates:guy.coordinates}, <{type:string,coordinates:[[float64]]}>), guy.bbox ?? null)
+      ? _geo_untyped_bb(cast({type:nameof(guy), coordinates:guy.coordinates}, <{type:string,coordinates:[[float64]]}>), guy.bbox ?? null, guy.foreign ?? null)
     : is(guy, <MultiLineString>) or is(guy, <Polygon>)
-      ? _geo_untyped_bb(cast({type:nameof(guy), coordinates:guy.coordinates}, <{type:string,coordinates:[[[float64]]]}>), guy.bbox ?? null)
-    : _geo_untyped_bb(cast({type:"MultiPolygon", coordinates:guy.coordinates}, <{type:string,coordinates:[[[[float64]]]]}>), guy.bbox ?? null)
+      ? _geo_untyped_bb(cast({type:nameof(guy), coordinates:guy.coordinates}, <{type:string,coordinates:[[[float64]]]}>), guy.bbox ?? null, guy.foreign ?? null)
+    : _geo_untyped_bb(cast({type:"MultiPolygon", coordinates:guy.coordinates}, <{type:string,coordinates:[[[[float64]]]]}>), guy.bbox ?? null, guy.foreign ?? null)
 )
--- the bbox last, when there is one
-fn _geo_untyped_bb(gub, gubb): ( gubb is null ? gub : {...gub, bbox:cast(gubb, <[float64]>)} )
-fn geo_untyped_feature(guf): (
-  guf is null or is_error(guf) ? guf
-    : {type:"Feature", ...guf, geometry:geo_untyped(guf.geometry),
-       ...(has(guf, "bbox") ? {bbox:cast(guf.bbox, <[float64]>)} : {})}
+-- the bbox, when there is one, then the foreign members
+fn _geo_untyped_bb(gub, gubb, gubf): (
+  {...gub, ...(gubb is null ? {} : {bbox:cast(gubb, <[float64]>)}), ...(gubf is null ? {} : parse_sup(gubf))}
 )
-fn geo_untyped_collection(gufc): (
-  gufc is null or is_error(gufc) ? gufc
-    : {type:"FeatureCollection", ...gufc, features:[unnest gufc.features | values geo_untyped_feature(this)]}
+fn geo_untyped_feature(guf): ( guf is null or is_error(guf) ? guf : _geo_untyped_feature2(defuse(guf)) )
+fn _geo_untyped_feature2(guf2): (
+  {type:"Feature", ...guf2, geometry:has(guf2, "geometry") ? geo_untyped(guf2.geometry) : null,
+   ...(has(guf2, "bbox") ? {bbox:cast(guf2.bbox, <[float64]>)} : {})}
+)
+fn geo_untyped_collection(gufc): ( gufc is null or is_error(gufc) ? gufc : _geo_untyped_coll2(defuse(gufc)) )
+fn _geo_untyped_coll2(guc2): (
+  {type:"FeatureCollection", ...guc2, features:[unnest guc2.features | values geo_untyped_feature(this)],
+   ...(has(guc2, "bbox") ? {bbox:cast(guc2.bbox, <[float64]>)} : {})}
 )
 
 -- ---------------------------------------------------------------- the typed vocabulary of the extension

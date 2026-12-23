@@ -21,7 +21,7 @@ op pilot_results: (
     astext:_pm(st_astext(g)), x:_pm(st_x(g)), y:_pm(st_y(g)), mmulti:_pm(geo_untyped(st_multi(g))),
     makeline:_pm(geo_untyped(st_makeline(g, st_point(-71.0, 47.0)))),
     makepolygon:_pm(geo_untyped(st_makepolygon(st_exteriorring(g)))),
-    kind:_pm(geo_kind(g)), coords:_pm(len(geo_coords(g))), parts:_pm([unnest geo_parts(g) | values geo_untyped(this)])}}
+    kind:_pm(geo_kind(g)), coords:_pm(len(geo_coords(g))), parts:is_error(geo_parts(g)) ? _pm(geo_parts(g)) : [unnest geo_parts(g) | values geo_untyped(this)]}}
   | values {i, r:f"{r}"}
   | sort i
 )

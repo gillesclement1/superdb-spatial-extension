@@ -1,7 +1,9 @@
 # Plan: named types for the kinds of geometry
 
-Status: pilot done on branch `types-geo` (local), 2026-12-22.  This page is the plan for the rest of the work, written
-from what the pilot measured.
+Status: pilot done on branch `types-geo` (local), 2026-12-22; plan approved the same day: GeoJSON accepted on input
+for good, the constructors' outputs typed in version 2.0 of the extension, with the next release of the atlas, the
+whole migration before it.  Step 1 (`st.spq`) done; the copilot's review of the pilot applied (below, "Review of the
+pilot").  This page is the plan for the rest of the work, written from what the pilot measured.
 
 ## The idea
 
@@ -10,7 +12,7 @@ function asks `g.type == "Polygon"`.  The SuperDB team proposed a sum of named t
 
 ```
 type Position = [float64]
-type Point = {coordinates:Position, bbox?:BBox}
+type Point = {coordinates:Position, bbox?:BBox, foreign?:string}
 ...
 type Geometry = Point | MultiPoint | LineString | MultiLineString | Polygon | MultiPolygon | GeometryCollection
 ```
@@ -34,9 +36,23 @@ Type](../doc/book-spatial/src/adm.md#the-tag-and-the-type)).
 - the typed vocabulary the migrated functions use: `_gt_is_area`, `_gt_is_line`, `_gt_pts`, `_gt_lines`,
   `_gt_polys`, `_gt_point`, and `_gt_out` (a result goes out in the form of the argument during the transition).
 
-Field order written back: `type`, then `coordinates` (or `geometries`), then `bbox`; a Feature: `type`, `id`,
-`geometry`, `properties`, `bbox`; a FeatureCollection: `type`, `features`, `bbox`.  Foreign members (RFC 7946 §6.1,
-e.g. `crs`) are dropped; a number comes back as a float64 (`1` is written `1` in JSON, `1.` in SUP).
+Field order written back: `type`, then `coordinates` (or `geometries`), then `bbox`, then the foreign members; a
+Feature or a FeatureCollection: `type`, then its members in the order of the input.  A number comes back as a float64
+(`1` is written `1` in JSON, `1.` in SUP).
+
+**Foreign members** (RFC 7946 §6.1: `crs`, `name`, `title`…): decision of 2026-12-22, they are kept, never dropped (no
+loss of data, a fusion that can be inverted).  A named type cannot hold a record of any members (SuperDB has no type
+"any": a record field fixes its members and their types for every value), so a typed geometry holds them in an
+optional string, `foreign?:string`, the SUP text of the record of those members (`{crs:"EPSG:4326"}`), and
+`geo_untyped` puts them back in their place (`parse_sup`): the round trip is exact.  A Feature or a FeatureCollection
+is a plain record and keeps them in place (`name` and `crs` of ogr2ogr, `exceededTransferLimit`…).  In the atlas's
+layers they appear only at the collection level.  The functions that compute a new geometry (`st_force2d`,
+`st_reverse`…) do not carry them, as before; those that return their argument (`st_envelope` of a point) do.
+
+**Fused GeoJSON** (`fuse` over rows of which some have a `bbox`, an `id` or a foreign member): the absent member is a
+`missing` value; `has()` stays true and `.bbox` is an error.  `geo_typed` and the Feature functions read their
+argument through `defuse` first (a single place), so a missing member is absent, never an error or a value
+(copilot's corpus: 1 448 differences before the fix, an `"id":{"error":…}` written into GeoJSON output).
 
 Migrated (each takes both forms and dispatches on the type, never on the string):
 
@@ -53,20 +69,34 @@ Migrated (each takes both forms and dispatches on the type, never on the string)
 
 Twenty public functions through eleven entry points; about 25 definitions changed; 78 of the 545 places counted below.
 
-Tests (`validation/types/validate.sh`, a step of `validation/run-all.sh`):
-1. `validation/types-cas.json`: 36 public, synthetic cases with the expected result (the name of the type or the
+Tests (`validation/types/validate.sh`, a step of `validation/run-all.sh`), as of step 1:
+1. `validation/types-cas.json`: 45 public, synthetic cases with the expected result (the name of the type or the
    error message, the typed value, the GeoJSON written back): kinds mixed in one file, int and float coordinates, 3D,
    bbox, empty geometries, collections nested two and three deep, null, not a record, unknown type, wrong depth,
    strings and booleans as coordinates, null coordinates, a Feature without geometry, a Feature without properties, a
-   FeatureCollection.  No data of the atlas: usable by the SuperDB team as it is;
-2. the pilot's functions give the same results on 55 real-world geometries of `validation/` in six forms: GeoJSON,
-   typed, typed then `fuse`, `superfuse`, `fuse` then `defuse`, `superfuse` then `superdefuse`;
+   FeatureCollection, foreign members at every level, the bbox of a Feature and of a FeatureCollection.  The GeoJSON
+   written back must equal the input exactly, foreign members included.  No data of the atlas: usable by the SuperDB
+   team as it is;
+2. every migrated function gives the same results on 124 geometries (the 59 of `validation/`, the copilot's synthetic
+   corpus `validation/types/corpus.jsonl`: every kind, 3D, bbox, empty, nested collections, foreign members, invalid
+   values; the geometries of `types-cas.json`) in seven forms: GeoJSON, GeoJSON then `fuse` (members on some rows
+   only, a collection in a mixed layer), typed, typed then `fuse`, `superfuse`, `fuse` then `defuse`, `superfuse` then
+   `superdefuse` (the typed forms on the 101 valid geometries);
+2b. the functions that existed before give the results of `bacd0c3` (`validation/types/bacd0c3.json`), floats to
+   1e-9 relative, in the GeoJSON and fused GeoJSON forms; the differences wanted are listed with their reason in
+   `validation/types/compare.py` (an invalid geometry gives the error of `geo_typed`; null gives null; `st_makeline`
+   and `st_makepolygon` refuse what they cannot build; `st_geometryn` out of range gives null…);
+4. Features whose `id`, `bbox` and foreign members are on some rows only, fused, come back as they went in;
 3. GeoJSON to typed to GeoJSON gives the input back on every layer of `validation/`, and on four layers outside the
    repository (1 334 MultiPolygons of the municipalities, 304 274 address points, 3 857 Polygons and MultiPolygons of
    a population layer, 88 census subdivisions): 0 differences.
 
-`validation/errors/validate.sh` (the exact errors of the `st_*` functions on unsupported values) gives the same
-results, unchanged: the migrated functions keep every error message of the GeoJSON form.
+`validation/errors/validate.sh` (the exact errors of the `st_*` functions on unsupported values; 9 cases and 8
+functions added by the review: predicates, WKB writers, `geo_bbox`, `geo_to_multipolygon`): a value that is not a
+valid geometry gives the error of `geo_typed`, `{message, on}`, the same for every function (it was "st: unsupported
+geometry type", "geo_bbox: a Polygon or a MultiPolygon is expected", "st: only point x point…" or "hex: error value
+encountered" depending on the function); null gives "st: null geometry" (or null where PostGIS gives null); a
+collection where a function takes none, "st: unsupported geometry type".
 
 ## Measures (super Rust 4d8853bce+13, Apple M-series, 5 runs, the same each time to 0.01 s)
 
@@ -87,13 +117,30 @@ Time and maximum resident memory (`/usr/bin/time -l`), columnar BSUP input.  "Be
 | `geo_typed` alone (`values geometry`: 0.19 s) | same | | 0.23 s, 32 MB | |
 | compiling the library, no data | | 0.03 s, 26 MB | 0.04 s, 27 MB | |
 
-Reading:
-- on polygons the typed form is faster (−20 to −40 %) and uses less memory (−35 to −40 %): float64 coordinates
-  instead of `int64|float64` unions, no `type` string;
+Reading (the copilot's measures, `bench.sh`, median of 5 interleaved runs, agree in direction but not in size: −11 to
+−58 % of time and −17 to −46 % of memory depending on the function, not −35 to −45 % throughout):
+- on polygons the typed form is faster and uses less memory: float64 coordinates instead of `int64|float64` unions,
+  no `type` string;
 - on points the typing costs about 0.15 µs a point when the layer is GeoJSON (`geo_typed` alone: 0.23 s against 0.19 s to read and write the layer); on a typed layer it is back to the time
   before, provided the other argument is typed too (`st_point` still builds a GeoJSON point, typed again on every row:
   hence 0.11 s instead of 0.06 s);
-- `st_asbinary` is 7 to 13 % slower: `nameof` and the part writer, to be looked at when the formats migrate.
+- `st_asbinary` is 7 to 13 % slower: `nameof` and the part writer, to be looked at when the formats migrate;
+- **points in GeoJSON are slower** (the copilot's regression): `st_distance` to a point on 304 274 GeoJSON points,
+  0.33 s before, 0.43 s now (0.36 s on a typed layer).  The cost is the typing of both arguments on every row.  A
+  constant typed once removes half of it: `const P = geo_typed(st_point(-71.2, 46.8)) values st_distance(geometry, P)`
+  takes 0.29 s on a typed layer, less than before.  The book gives that form; `st_point` writes its GeoJSON point
+  directly (the typed point then `geo_untyped` cost 0.2 s on these rows).  Remeasured after step 1 (same machine,
+  median of 7): `st_area` 0.39 → 0.35 (GeoJSON) → 0.30 s (typed), 75 → 85 → 49 MB; `geo_bbox` 0.07 → 0.08 → 0.04 s;
+  `st_centroid` 0.15 → 0.13 → 0.09 s; `st_isempty` on points 0.06 → 0.15 → 0.04 s; `geo_typed` alone on the points,
+  0.07 s (0.06 s at the pilot: the foreign members and `defuse` cost 0.01 s).
+
+**Float64 changes the last digits.**  A GeoJSON integer coordinate (`[0,0]`, `[-71,47]`) is an `int64` before the
+typing and a `float64` after; the measures computed from it change in the last digits, about 2e-12 relative (an area
+of 185 127.899230396 m² becomes 185 127.899230747 m² for one of the corpus's polygons with integer and float
+positions mixed).  The comparison with `bacd0c3` allows 1e-9.  An integer beyond 2^53 is no longer exact
+(`9007199254740993` is written `9.007199254740992e+15` in WKT).  In the atlas, no release test compares an area, a
+length or a centroid to the digit: `tests/spatial/geo-knn.sh` allows 1e-6 on distances, `tests/regression/liste.json`
+checks areas with margins (`+ 0.01`, `* 1.01`), `tests/lac/comparer-exact.py` is used for the REQ (no measure).
 
 ## Storage and fusion
 
@@ -165,9 +212,14 @@ GeometryCollection whose members have different dimensions (2D and 3D).
 ## Inventory
 
 Counted on `bacd0c3`, comments excluded: 190 tests of the `type` field (`.type ==`, `!=`, `in`, `.type[0:5]`), 47 other
-reads of it, 115 GeoJSON records built with a `type`, and 193 calls of the GeoJSON helpers of `st.spq` that dispatch
-on it (`_st_chk`, `_st_pts`, `_st_lines`, `_st_polys`, `_st_is_*`, `_st_locate`): 545 places in 15 files, in 180
-definitions.  After the pilot: 176 tests, 44 reads, 103 builds, 144 helper calls.
+reads of it, 128 GeoJSON records built with a `type`, and 193 calls of the GeoJSON helpers of `st.spq` that dispatch
+on it (`_st_chk`, `_st_pts`, `_st_lines`, `_st_polys`, `_st_is_*`, `_st_locate`): 558 places in 16 files (with
+`geoarrow.spq`), in 180 definitions (the builds and the files as the copilot counted them: 115 and 15 here before).
+After the pilot: 176 tests, 44 reads, 103 builds, 144 helper calls.
+
+Outside `lib/`: 5 places in the extension's `scripts/*.sh`, and two in the atlas, `scripts/geo-aire.sh:49` (a
+LineString made a MultiLineString by its `type`) and `scripts/lac/requetes/mcc.spq:65`; to migrate with step 5 and
+step 8.
 
 Classes: **mechanical** (replace the test by `is`, the helper by its `_gt_` twin, wrap the result in `_gt_out`),
 **delicate** (the result's kind depends on the data, a collection of mixed kinds is built, or a parser builds the
@@ -222,11 +274,15 @@ During the transition (both forms accepted) nothing changes in JSON output.  Wha
 - **invalid input is refused earlier**: coordinates of the wrong depth, strings, booleans or nulls give
   "geo_typed: not a valid Polygon" (and the like) where the GeoJSON form computed something or failed further on;
   `st_asbinary(null)` gives null (it did not compile before: the type checker rejected `null.type`);
-- **foreign members** of a geometry are dropped by the functions that return geometries (as before for most of them);
+- **foreign members** are kept by `geo_typed` (field `foreign`) and written back by `geo_untyped`; a function that
+  computes a new geometry does not carry them (as before);
+- **error messages**: a value that is not a valid geometry gives the error of `geo_typed` in every function; a script
+  that tests a message ("st: unsupported geometry type" on an unknown type) must test the new one (none in the atlas);
 - **user queries on typed layers**: `geometry.type` no longer exists (use `nameof(geometry)`), and the type checker
   rejects a field that only some kinds have outside a conditional (see above);
-- **the atlas's patches** (`scripts/spatial/correctifs/*.diff`) are made against `geo.spq` and `st.spq`: the first one
-  will not apply after the migration and must be made again.
+- **the atlas's patches** (`scripts/spatial/correctifs/*.diff`) are made against the library: the first one
+  (`geo.spq`, `st.spq`) will not apply after the migration, and `02-pilotes-moins-de-processus.diff` (the drivers)
+  will not apply after step 5; both must be made again.
 
 At the switch (end of the transition):
 - the constructors and readers (`st_point`, `st_makeenvelope`, `st_geomfromwkb`, `st_geomfromtext`…) return the typed

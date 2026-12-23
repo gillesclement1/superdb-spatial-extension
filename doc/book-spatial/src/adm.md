@@ -132,10 +132,14 @@ can test for it with
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
 ```
 ```mdtest-output
-error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
+error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
 ```
 
-The error says why, and its `on` field holds the circle itself.  A null
+The error says why, and its `on` field holds the circle itself.  Every
+function reads its argument through `geo_typed` (see
+[Queries on Typed Geometries](super-sql/typed-geometries.md)), so a value
+that is not a valid geometry gives the error of `geo_typed`, the same for
+every function.  A null
 gives `"st: null geometry"` and, where a function has no value to give
 (the bounding box or the distance of an empty geometry), an empty one gives
 `"st: empty geometry"`: a wrong subtype, an empty geometry and a missing

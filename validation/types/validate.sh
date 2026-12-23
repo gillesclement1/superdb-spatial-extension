@@ -3,10 +3,15 @@
 # Needs: super on the PATH or $SUPER.
 # 1. validation/types-cas.json: GeoJSON values (geometries, features, a collection) through geo_typed,
 #    geo_typed_feature and geo_typed_collection, with the expected name of the type (or the error) and the GeoJSON
-#    written back (geo_untyped...): the input, its numbers aside (1 becomes 1.0); a geometry with foreign members is
-#    refused, those of a Feature or a FeatureCollection are kept.  Public and synthetic, no data of the atlas.
-# 2. The functions of the pilot (validation/types/pilot.spq) give the same results on a geometry in the GeoJSON form,
-#    typed, typed then fused (fuse), superfused (superfuse), fused then defused, superfused then superdefused.
+#    written back (geo_untyped...): exactly the input, foreign members included, its numbers aside (1 becomes 1.0).
+#    Public and synthetic, no data of the atlas.
+# 2. The migrated functions (validation/types/pilot.spq) give the same results on a geometry in the GeoJSON form,
+#    the GeoJSON form fused (members such as bbox present on some rows only), typed, typed then fused (fuse),
+#    superfused (superfuse), fused then defused, superfused then superdefused; and the results of the functions that
+#    existed before the named types equal those of bacd0c3 (validation/types/bacd0c3.json), floats to 1e-9 relative,
+#    but for the changes listed in validation/types/compare.py.  Geometries: the layers of validation/, the synthetic
+#    corpus validation/types/corpus.jsonl (every kind, 3D, bbox, empty, nested collections, foreign members, invalid
+#    values) and the geometries of types-cas.json.
 # 3. The round trip GeoJSON -> typed -> GeoJSON on the layers of validation/ gives the input back (numbers compared as
 #    numbers).
 set -eu
@@ -30,14 +35,7 @@ n = 0
 for line in open(sys.argv[1]):
     c = json.loads(line)
     if c["geojson"] is None: continue
-    def strip(v):
-        if isinstance(v, dict) and ("coordinates" in v or "geometries" in v):
-            return {k: strip(x) for k, x in v.items() if k in ("type", "coordinates", "geometries", "bbox")}
-        if isinstance(v, dict):
-            return {k: (x if k == "properties" else strip(x)) for k, x in v.items()}
-        if isinstance(v, list): return [strip(x) for x in v]
-        return v
-    want = strip(c["in"])
+    want = c["in"]
     if c["f"] == "feature" and "properties" not in want: want["properties"] = None
     if c["f"] == "collection":
         for f in want["features"]: f.setdefault("properties", None)
@@ -47,22 +45,32 @@ print("types-cas.json:", n, "round trips equal to the input")' validation/types-
 
 # 2
 G="validation/buffer/sample.jsonl validation/overlay/sample/a.json validation/overlay/sample/b.json"
-{ cat $G; $S -j -I lib/geo-types.spq -c 'where f == "geometry" and not is_error(geo_typed(in)) and in is not null | values {geometry:in}' validation/types-cas.json; } \
+{ cat $G validation/types/corpus.jsonl; $S -j -c 'where f == "geometry" and in is not null | values {geometry:in}' validation/types-cas.json; } \
   | $S -j -c 'count {g:geometry, i}' - > "$X/g.json"
-for v in "values {i, g}" \
-         "values {i, g:geo_typed(g)}" \
-         "values {i, g:geo_typed(g)} | fuse" \
-         "values {i, g:geo_typed(g)} | superfuse" \
-         "values {i, g:geo_typed(g)} | fuse | values defuse(this)" \
-         "values {i, g:geo_typed(g)} | superfuse | values superdefuse(this)"; do
-  $S $L -I validation/types/pilot.spq -s -c "$v | pilot_results" "$X/g.json" > "$X/r.sup"
-  if [ -e "$X/r0.sup" ]; then
-    cmp -s "$X/r.sup" "$X/r0.sup" || { echo "pilot: $v differs from the GeoJSON form"; diff "$X/r.sup" "$X/r0.sup" | head -6; exit 1; }
+# the typed forms on the valid geometries only (an invalid one is an error once typed)
+$S -I lib/geo-types.spq -j -c 'where not is_error(geo_typed(g))' "$X/g.json" > "$X/gv.json"
+for v in "all:values {i, g}" \
+         "all:values {i, g} | fuse" \
+         "valid:values {i, g}" \
+         "valid:values {i, g:geo_typed(g)}" \
+         "valid:values {i, g:geo_typed(g)} | fuse" \
+         "valid:values {i, g:geo_typed(g)} | superfuse" \
+         "valid:values {i, g:geo_typed(g)} | fuse | values defuse(this)" \
+         "valid:values {i, g:geo_typed(g)} | superfuse | values superdefuse(this)"; do
+  set=${v%%:*}; q=${v#*:}; in="$X/g.json"; [ "$set" = valid ] && in="$X/gv.json"
+  $S $L -I validation/types/pilot.spq -s -c "$q | pilot_results" "$in" > "$X/r.sup"
+  if [ -e "$X/r0-$set.sup" ]; then
+    cmp -s "$X/r.sup" "$X/r0-$set.sup" || { echo "pilot: $q differs from the GeoJSON form"; diff "$X/r.sup" "$X/r0-$set.sup" | head -6; exit 1; }
   else
-    mv "$X/r.sup" "$X/r0.sup"
+    mv "$X/r.sup" "$X/r0-$set.sup"
   fi
 done
-echo "pilot: $(wc -l < "$X/r0.sup" | tr -d ' ') geometries, same results in the 6 forms"
+echo "pilot: $(wc -l < "$X/r0-all.sup" | tr -d ' ') geometries ($(wc -l < "$X/r0-valid.sup" | tr -d ' ') valid), same results in the 7 forms"
+for v in "values {i, g}" "values {i, g} | fuse"; do
+  $S $L -I validation/types/compat.spq -j -c "$v | compat" "$X/g.json" > "$X/c.json"
+  python3 -I validation/types/compare.py validation/types/bacd0c3.json "$X/c.json" "$v" || exit 1
+done
+echo "before: same results as bacd0c3, but for the listed changes"
 # the names survive fusion: nameof and is on fused, super and defused values
 $S -I lib/geo-types.spq -f line -c '
   values {g:geo_typed(geometry)} | superfuse
@@ -85,3 +93,15 @@ a = open(sys.argv[1]).read().splitlines(); b = open(sys.argv[2]).read().splitlin
 assert len(a) == len(b) and all(json.loads(x) == json.loads(y) for x, y in zip(a, b)), sys.argv[3]' "$X/a.json" "$X/b.json" "$f"
 done
 echo "round trip: the layers of validation/ come back as they went in"
+
+# 4. Features whose members (id, bbox, properties, foreign members) are on some rows only, fused, come back as they
+#    went in: a field missing after fuse is not read as an error
+$S -j -I lib/geo-types.spq -c 'fuse | values geo_untyped_feature(geo_typed_feature(this))' validation/types/features-partial.jsonl > "$X/f.json"
+$S -j -I lib/geo-types.spq -c 'values geo_untyped_feature(geo_typed_feature(this))' validation/types/features-partial.jsonl > "$X/f0.json"
+python3 -I -c '
+import json, sys
+a = [json.loads(x) for x in open(sys.argv[1])]
+for f in sys.argv[2:]:
+    b = [json.loads(x) for x in open(f)]
+    if a != b: print("fused features: not the input back", f); [print(" ", json.dumps(x)[:200]) for x in b]; sys.exit(1)
+print("fused features:", len(a), "come back as they went in")' validation/types/features-partial.jsonl "$X/f0.json" "$X/f.json"

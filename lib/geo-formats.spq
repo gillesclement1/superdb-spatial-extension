@@ -94,16 +94,18 @@ fn _wb_body(wbg, wbd, wbk): (
 -- the WKB of argument g0 (either form), t its typed form
 fn _wb_out(wo0, wot, wok, wosrid): (
   wo0 is null ? null
-    : is_error(wot) ? (under(wot).message[0:22] == "geo_typed: not a valid" ? wot
-                       : error({message:"st_asbinary: unsupported geometry type", on:wo0}))
+    : is_error(wot) ? wot
     : _wb_geom(wot, _wb_dims(wot), wok, wosrid)
 )
+-- the bytes, or the upper-case hex digits, of a WKB in hex; an error as it is
+fn _wb_bytes(wbx): ( wbx is null or is_error(wbx) ? wbx : hex(wbx) )
+fn _wb_upper(wux): ( wux is null or is_error(wux) ? wux : upper(wux) )
 -- PostGIS: ST_AsBinary(geom): ISO WKB, little-endian
-fn st_asbinary(gab): ( hex(_wb_out(gab, _gt_in(gab), "iso", false)) )
+fn st_asbinary(gab): ( _wb_bytes(_wb_out(gab, _gt_in(gab), "iso", false)) )
 -- PostGIS: ST_AsEWKB(geom): EWKB with the SRID 4326
-fn st_asewkb(gae): ( hex(_wb_out(gae, _gt_in(gae), "ewkb", true)) )
+fn st_asewkb(gae): ( _wb_bytes(_wb_out(gae, _gt_in(gae), "ewkb", true)) )
 -- PostGIS: ST_AsHEXEWKB(geom): the EWKB in upper-case hex digits
-fn st_ashexewkb(ghx): ( upper(_wb_out(ghx, _gt_in(ghx), "ewkb", true)) )
+fn st_ashexewkb(ghx): ( _wb_upper(_wb_out(ghx, _gt_in(ghx), "ewkb", true)) )
 
 -- ---------------------------------------------------------------- WKB input
 --

@@ -11,6 +11,7 @@
 fn geo_to_multipolygon(g): ( _geo_to_mp_t(g, _gt_in(g)) )
 fn _geo_to_mp_t(gmp0, gmpt): (
   gmp0 is null ? null
+    : is_error(gmpt) ? gmpt
     : is(gmpt, <Polygon>) ? _gt_out(gmp0, cast({coordinates:[gmpt.coordinates]}, <MultiPolygon>))
     : is(gmpt, <MultiPolygon>) ? _gt_out(gmp0, cast({coordinates:gmpt.coordinates}, <MultiPolygon>))
     : error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon", on:gmp0})
@@ -63,6 +64,7 @@ op geo_point_cells lon, lat: (
 fn geo_bbox(g): ( _geo_bbox_t(g, _gt_in(g)) )
 fn _geo_bbox_t(gbb0, gbbt): (
   gbb0 is null ? null
+    : is_error(gbbt) ? gbbt
     : not _gt_is_area(gbbt) ? error({message:"geo_bbox: a Polygon or a MultiPolygon is expected", on:gbb0})
     : len(gbbt.coordinates) == 0 ? error({message:"geo_bbox: empty geometry", on:gbb0})
     : _geo_bbox_of(_gt_pts(gbbt))

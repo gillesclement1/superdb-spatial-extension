@@ -11,6 +11,7 @@
 - [SuperSQL Extension](super-sql/intro.md)
     - [Queries](super-sql/queries.md)
     - [Types](super-sql/types.md)
+        - [Queries on Typed Geometries](super-sql/typed-geometries.md)
     - [Operators and Functions](super-sql/operators/intro.md)
         - [Function Reference](super-sql/functions/intro.md)
 - [Prepare and Build](super-sql/preparer/intro.md)
