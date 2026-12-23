@@ -3,8 +3,14 @@
 fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
 fn _cmb(cmbx): ( cmbx is null or is_error(cmbx) ? cmbx : {center:_cu(cmbx.center), radius:cmbx.radius} )
 fn _cu(cux): ( is(cux, <Geometry>) ? geo_untyped(cux) : cux )
+-- a valid geometry made of lines only (a LineString, a MultiLineString, a collection of them, at any depth)
+fn _cm_lin(cml): (
+  is(cml, <GeometryCollection>) ? len(cml.geometries) > 0 and len([unnest cml.geometries | where not _cm_lin(_gt_member(this))]) == 0
+    : _gt_is_line(cml)
+)
+fn _cm_lin0(cml0): ( cml0 is null or is_error(cml0) ? false : _cm_lin(cml0) )
 op compat: (
-  values {i, bad:is_error(_gt_in(g)), isnull:g is null, r:{
+  values {i, bad:is_error(_gt_in(g)), isnull:g is null, linear:_cm_lin0(_gt_in(g)), r:{
     area:_pm(st_area(g)), length:_pm(st_length(g)), empty:_pm(st_isempty(g)), centroid:_pm(_cu(st_centroid(g))),
     distance:_pm(st_distance(g, st_point(-71.2, 46.8))), contains:_pm(st_contains(g, st_point(0.005, 0.005))),
     intersects:_pm(st_intersects(st_point(0.005, 0.005), g)), within:_pm(st_within(st_point(0.005, 0.005), g)),

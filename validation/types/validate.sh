@@ -37,6 +37,7 @@ for line in open(sys.argv[1]):
     if c["geojson"] is None: continue
     want = c["in"]
     if c["f"] == "feature" and "properties" not in want: want["properties"] = None
+    if c["f"] == "geometry" and "bbox" in want and want["bbox"] is None: del want["bbox"]  # a null bbox is read as none
     if c["f"] == "collection":
         for f in want["features"]: f.setdefault("properties", None)
     if want != c["geojson"]: print("round trip differs:", c["k"]); sys.exit(1)

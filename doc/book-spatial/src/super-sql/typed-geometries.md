@@ -142,8 +142,9 @@ parquetio: unsupported type: super(all)
 ```
 
 Write the GeoJSON form instead (`geo_untyped`), one kind per column, and
-type it again on reading with `geo_typed`: the round trip keeps everything,
-foreign members included.  Both ways in one command (Parquet on the pipe):
+type it again on reading with `geo_typed`: the round trip keeps the
+coordinates, the bbox and the foreign members of every row that has them.
+Both ways in one command (Parquet on the pipe):
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -f parquet -c "values {fid:1, geometry:geo_untyped(geo_typed({type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]],crs:'EPSG:4326'}))}" | super -I geo-types.spq -s -c "values {fid, geometry:geo_typed(geometry)}" -
@@ -153,6 +154,20 @@ type Position=[float64]
 type BBox=[float64]
 type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 {fid:1,geometry:{coordinates:[[[0.,0.],[1.,0.],[1.,1.],[0.,0.]]],foreign?:{crs:"EPSG:4326"}::any}::Polygon}
+```
+
+A Parquet file has one schema: rows whose members differ must be fused
+first (`fuse`), and a member present on some rows only, a foreign member
+such as `crs` or a `bbox`, comes back `null` on the others.  A foreign
+member `null` is kept as one (its value is read as it is); a `null` bbox is
+read as none:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -f parquet -c "values {fid:1, geometry:{type:'Point',coordinates:[1,2],crs:'EPSG:4326'}}, {fid:2, geometry:{type:'Point',coordinates:[3,4]}} | values {fid, geometry:geo_untyped(geo_typed(geometry))} | fuse" | super -I geo-types.spq -j -c "values {fid, geometry:geo_untyped(geo_typed(geometry))}" -
+```
+```mdtest-output
+{"fid":1,"geometry":{"type":"Point","coordinates":[1,2],"crs":"EPSG:4326"}}
+{"fid":2,"geometry":{"type":"Point","coordinates":[3,4],"crs":null}}
 ```
 
 A column written without its `type` field (by another tool, or an older

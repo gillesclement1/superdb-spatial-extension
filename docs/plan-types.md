@@ -406,6 +406,34 @@ overlay's polygons, ellipse): the rows of ffb1b89 in 4 forms.  For a user: `geo-
 libraries already migrated (lib/DEPENDS says so); the 38 commands of the book that loaded them and the three
 scripts of `validation/geostat/` take it.
 
+## The copilot's review of steps 1 to 6 (0ad20c1), and what was done
+
+Nothing blocking: the round trip on 20 odd cases, the table operators identical to the byte on layers of the atlas,
+the break `-I geo-types.spq` an error at compile time, no regression of time or memory.  The six minor findings,
+each with its test written first:
+1. `coordinates` in a GeometryCollection, or `geometries` in another kind, were dropped in silence: `geo_typed` now
+   refuses them, the message names the member (RFC 7946, section 7.1); four cases in `validation/types-cas.json`,
+   a nested one included.
+2. `bbox: null` in a geometry is read as none, as by `geo_typed_as`: written in the header and above `geo_typed`; two
+   cases in `types-cas.json`; `compare.py` lists the change (the old functions carried `"bbox": null` through).
+3. Parquet: a member present on some rows only comes back `null` on the others (after `fuse`, which the one schema
+   of a Parquet file needs); the book says so, with an executable example (a foreign member `null` is kept as one).
+4. Rule 3 of `compare.py` (st_node and st_split: the error for a geometry that is not linear) now also requires an
+   input that is not made of lines only (`linear`, computed by `compat.spq` from the input itself, collections
+   included): a regression on lines can no longer hide behind it.
+5. Rule 10 (an invalid geometry gives the error of `geo_typed`) is meant: a malformed bbox makes the geometry
+   refused, more strictly than PostGIS; the Changes page of 2.0 says so.
+6. **The differences of 7.6e-13 (`st_area`) and 2.8e-13 (`geo_area`)**, explained.  They come from the input, not
+   the code: in 32 of the 300 municipalities, one coordinate is written as an integer in the JSON (47, not 47.0), so
+   the ring of the GeoJSON form is an array of a union, `[[float64]|[int64|float64]]`.  The edges' areas are the
+   same values in the same order (checked), but SuperDB's vector runtime carries the rows that come from positions
+   of different types in separate pieces, and `sum` adds the pieces' partial sums: another order of the additions,
+   another last digit.  The typed form makes every coordinate a float64 (`Position`), one type, one piece.  Proof:
+   the base (ffb1b89) on the same layer with every coordinate written as a float gives exactly, to the bit, the
+   results of the new functions on the original layer, for `st_area` (300 rows) and `geo_area`; the rows that differ
+   are exactly those whose input has an integer coordinate (32 of 32).  The new value is the better one: it no
+   longer depends on how a number was written.
+
 ## Risks, and what changes for a user
 
 During the transition (both forms accepted) nothing changes in JSON output.  What changes:
@@ -423,9 +451,10 @@ During the transition (both forms accepted) nothing changes in JSON output.  Wha
   that tests a message ("st: unsupported geometry type" on an unknown type) must test the new one (none in the atlas);
 - **user queries on typed layers**: `geometry.type` no longer exists (use `nameof(geometry)`), and the type checker
   rejects a field that only some kinds have outside a conditional (see above);
-- **the atlas's patches** (`scripts/spatial/correctifs/*.diff`) are made against the library: the first one
-  (`geo.spq`, `st.spq`) will not apply after the migration and must be made again;
-  `02-pilotes-moins-de-processus.diff` (the drivers) still applies after step 5 and gives the same rows (tested).
+- **the atlas's patches** (`scripts/spatial/correctifs/*.diff`): both apply unchanged to 0ad20c1 (`patch -p1
+  --dry-run`, no offset, no fuzz): `01-vincenty-arret-au-point-fixe.diff` (`geo.spq`, `st.spq`: `geo_geodesic` and
+  its users, which the migration did not touch) and `02-pilotes-moins-de-processus.diff` (the drivers, same rows,
+  tested after step 5).
 
 At the switch (end of the transition):
 - the constructors and readers (`st_point`, `st_makeenvelope`, `st_geomfromwkb`, `st_geomfromtext`…) return the typed
@@ -454,6 +483,5 @@ At the switch (end of the transition):
 - **geo layers on the VM**: built by the loaders, so nothing changes until a release carries the new library; GeoJSON
   for the map always goes through `geo_untyped` (or stays GeoJSON in the lake);
 - **`scripts/spatial.sh`**: pinned at `8bbf801`; nothing changes until `epingler`.  Then: `geo-types` first in `ORDRE`
-  (and in `lecture`, the subset of the search); the patch `01-vincenty-arret-au-point-fixe.diff` made again on the new
-  `geo.spq` and `st.spq`; `verifier` and the release tests on the image, as for every pin;
+  (and in `lecture`, the subset of the search); the patches 01 and 02 apply unchanged; `verifier` and the release tests on the image, as for every pin;
 - the package compiles 0.01 s slower (0.03 s to 0.04 s).
