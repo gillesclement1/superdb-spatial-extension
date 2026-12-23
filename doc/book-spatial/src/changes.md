@@ -32,5 +32,13 @@ squares and fourth powers are summed: the statistics, which do not depend on the
 and values near 1e80 or 1e-200 no longer overflow or underflow (geo_lee gave L = 0 from about 1e78, geo_moran and
 geo_geary a variance NaN at 1e80).
 
+**Published operators of lot 1 that now refuse +Inf and -Inf**, as they refused NaN: [geo_moran, geo_lisa,
+geo_gi and geo_gi_star](super-sql/operators/geo_moran.md) (and the values beyond ±1e150), and, through `_gp_xy` and
+`_gp_num`, [geo_mean_center](super-sql/operators/geo_centrography.md) and the other centrographic operators, and the
+KDE ([geo_kde, geo_kde_sum, geo_kde_bandwidth](super-sql/operators/geo_kde.md)), for their coordinates, weights and
+parameters.  The row at fault is an error, and the others are computed.  For one, geo_gi_star on 1, 2, 4, 3, 6, +Inf
+over a chain gave, on every row, `e_g:NaN` and `var_g:NaN` (and `g:NaN` on two), with null z and p; it now gives an
+error for the sixth row and, for the five others, their statistics computed without it.
+
 **Fixed in lot 1.**  [geo_weights_row](super-sql/operators/geo_weights.md) gave w 0 for integer weights (an integer
 division); it now gives w / (sum of the row) as a float.
