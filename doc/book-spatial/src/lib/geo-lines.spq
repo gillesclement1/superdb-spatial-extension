@@ -1,18 +1,23 @@
 -- Line functions with PostGIS names, in SuperSQL only: locating a point along a line, segmentizing, noding,
 -- splitting, merging and subdividing.  After geo.spq, geo-rel.spq, st.spq and st-extra.spq.  Measures along a line
 -- are geodesic, as st_lineinterpolatepoint (PostGIS on geography); noding, splitting and merging are planar on the
--- coordinates, as GEOS.
+-- coordinates, as GEOS.  Either form (geo-types.spq): the result has the form of the (first) argument; the internals
+-- take typed geometries.  The table operators of st_subdivide are still GeoJSON only (step 5 of the named types).
 
 -- ---------------------------------------------------------------- st_linelocatepoint
 
 -- PostGIS: ST_LineLocatePoint(line, point) (geography, 3.4+): the fraction of the line's geodesic length at the
 -- point of the line nearest to the point (the nearest edge found on the sphere, as st_closestpoint), so that
 -- st_lineinterpolatepoint(line, st_linelocatepoint(line, p)) is that nearest point.  LineString only.
-fn st_linelocatepoint(lla, llp): (
-  not _st_lr_ok(lla) ? _st_lr_err(lla, "st_linelocatepoint")
-    : not _st_is_point(llp) ? error({message:"st_linelocatepoint: a Point expected", on:llp})
-    : _gl_locate(lla.coordinates, _st_lens(lla.coordinates),
-                 _st_near_edge(lla, llp.coordinates[0]::float64, llp.coordinates[1]::float64))
+fn st_linelocatepoint(lla, llp): ( _gl_llp_t(lla, _gt_in(lla), _gt_in(llp), llp) )
+fn _gl_llp_t(gll0, gllt, gllq, gllq0): (
+  is_error(_st_lr_bad(gll0, gllt, "st_linelocatepoint")) ? _st_lr_bad(gll0, gllt, "st_linelocatepoint")
+    : gllq0 is null or is_error(gllq) or not is(gllq, <Point>) ? error({message:"st_linelocatepoint: a Point expected", on:gllq0})
+    : _gl_llp2(gllt.coordinates, gllq.coordinates)
+)
+fn _gl_llp2(gl2c, gl2p): (
+  len(gl2p) == 0 ? error({message:"st_linelocatepoint: a Point expected", on:gl2p})
+    : _gl_locate(gl2c, _st_lens(gl2c), _st_near_edge_l([gl2c], gl2p[0], gl2p[1]))
 )
 fn _gl_locate(glc, gll, gle): ( _gl_locate2(_st_sum(gll), _st_sum(gll[0:gle.i]) + geo_geodesic(glc[gle.i][0], glc[gle.i][1], gle.qx, gle.qy)::float64) )
 fn _gl_locate2(glt, gld): ( glt == 0.0 ? 0.0 : least(1.0, gld / glt) )
@@ -22,16 +27,18 @@ fn _gl_locate2(glt, gld): ( glt == 0.0 ? 0.0 : least(1.0, gld / glt) )
 -- PostGIS: ST_Segmentize(geography, max_segment_length): every edge longer than max metres is cut into n equal
 -- geodesic pieces, n = ceil(length / max); the new positions lie on the geodesic between the ends (an altitude is not
 -- interpolated: new positions have none).
-fn st_segmentize(gsg, sgmax): (
-  sgmax <= 0.0 ? error({message:"st_segmentize: the maximum length must be > 0", on:sgmax})
-    : gsg.type == "Point" or gsg.type == "MultiPoint" ? gsg
-    : gsg.type == "LineString" ? {type:"LineString", coordinates:_gl_seg(gsg.coordinates, sgmax * 1.0)}
-    : gsg.type == "MultiLineString" or gsg.type == "Polygon"
-      ? {type:gsg.type, coordinates:[unnest [{a:gsg.coordinates, m:sgmax * 1.0}] | unnest r:=a with m | values _gl_seg(r, m)]}
-    : gsg.type == "MultiPolygon"
-      ? {type:gsg.type, coordinates:[unnest [{a:gsg.coordinates, m:sgmax * 1.0}] | unnest p:=a with m
-                                     | values [unnest [{p, m}] | unnest r:=p with m | values _gl_seg(r, m)]]}
-    : error({message:"st_segmentize: unsupported geometry type", on:gsg})
+fn st_segmentize(gsg, sgmax): ( _gl_seg_t(gsg, _gt_in(gsg), sgmax) )
+fn _gl_seg_t(gsgt0, gsgt, sgtm): (
+  sgtm <= 0.0 ? error({message:"st_segmentize: the maximum length must be > 0", on:sgtm})
+    : gsgt0 is null ? error({message:"st: null geometry", on:gsgt0})
+    : is_error(gsgt) ? gsgt
+    : is(gsgt, <GeometryCollection>) ? error({message:"st_segmentize: unsupported geometry type", on:gsgt0})
+    : is(gsgt, <Point>) or is(gsgt, <MultiPoint>) ? _gt_out(gsgt0, gsgt)
+    : is(gsgt, <LineString>) ? _gt_out(gsgt0, _gt_with(gsgt, _gl_seg(gsgt.coordinates, sgtm * 1.0)))
+    : is(gsgt, <MultiLineString>) or is(gsgt, <Polygon>)
+      ? _gt_out(gsgt0, _gt_with(gsgt, [unnest [{a:gsgt.coordinates, m:sgtm * 1.0}] | unnest r:=a with m | values _gl_seg(r, m)]))
+    : _gt_out(gsgt0, _gt_with(gsgt, [unnest [{a:gsgt.coordinates, m:sgtm * 1.0}] | unnest p:=a with m
+                                     | values [unnest [{p, m}] | unnest r:=p with m | values _gl_seg(r, m)]]))
 )
 -- the positions of a line, each edge cut into pieces of at most m metres
 fn _gl_seg(gsc, gsm): (
@@ -124,20 +131,28 @@ fn _gl_cut2(gck, gcq): (
 fn _gl_degenerate(gdg): (
   [unnest [{a:gdg}] | unnest q:=a with a | where abs(q[0] - a[0][0]) > 1e-12 or abs(q[1] - a[0][1]) > 1e-12] == []
 )
--- the lines of a linear geometry (or collection of them), each an array of positions
+-- the lines of a typed linear geometry (or collection of them), each an array of positions; an error for another
 fn _gl_lines(gll): (
-  gll.type == "LineString" ? [gll.coordinates]
-    : gll.type == "MultiLineString" ? gll.coordinates
-    : gll.type == "GeometryCollection" ? [unnest gll.geometries | unnest _gl_lines(this)]
+  is(gll, <LineString>) ? [gll.coordinates]
+    : is(gll, <MultiLineString>) ? gll.coordinates
+    : is(gll, <GeometryCollection>) ? _gl_lines_gc([unnest gll.geometries | values _gl_lines(_gt_member(this))])
     : error({message:"geo-lines: a linear geometry expected", on:gll})
 )
+fn _gl_lines_gc(glg): ( _gl_lines_gc2(glg, [unnest glg | where is_error(this)]) )
+fn _gl_lines_gc2(glg2, glge): ( len(glge) > 0 ? glge[0] : [unnest glg2 | unnest this] )
 -- a piece's key, the same both ways round
 fn _gl_key(gky): ( _gl_key2(f"{gky}", f"{[unnest [{a:gky}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]]}") )
 fn _gl_key2(gk1, gk2): ( gk1 <= gk2 ? gk1 : gk2 )
 
 -- PostGIS: ST_Node(lines): the lines cut at every node (crossings, touches, ends of overlaps), as GEOS: the pieces of
 -- each line between its nodes, a piece given twice (overlapping lines) kept once, as a MultiLineString.
-fn st_node(gnd): ( _gl_node(_gl_lines(gnd)) )
+fn st_node(gnd): ( _gl_node_t(gnd, _gt_in(gnd)) )
+fn _gl_node_t(gndt0, gndt): (
+  gndt0 is null ? error({message:"st: null geometry", on:gndt0})
+    : is_error(gndt) ? gndt
+    : _gl_node_t2(gndt0, _gl_lines(gndt))
+)
+fn _gl_node_t2(gn20, gn2ls): ( is_error(gn2ls) ? gn2ls : _gt_out(gn20, _gl_node(gn2ls)) )
 fn _gl_node(gn1): ( _gl_node2(gn1, _gl_snap(_gl_nodes(_gl_segs(gn1), gn1))) )
 -- nodes within 1e-9 of each other (one crossing computed for two pairs of segments, a few ulps apart) take one
 -- position: the smallest coordinates of their cell
@@ -147,24 +162,33 @@ fn _gl_snap(gsn): (
    | unnest n:=ns with x, y | values {l:n.l, i:n.i, t:n.t, p:[x, y]}]
 )
 fn _gl_node2(gn2l, gn2n): (
-  {type:"MultiLineString",
-   coordinates:[unnest [{ls:gn2l, ns:gn2n}] | unnest l:=_st_range(len(ls)) with ls, ns
+  cast({coordinates:[unnest [{ls:gn2l, ns:gn2n}] | unnest l:=_st_range(len(ls)) with ls, ns
                 | unnest pc:=_gl_pieces(ls[l], l, ns) with l
                 | values {c:pc, k:_gl_key(pc)}
                 | count {c, k, n}
                 | aggregate c:=any(c), n:=min(n) by k
-                | sort n | values c]}
+                | sort n | values c]}, <MultiLineString>)
 )
 
 -- PostGIS: ST_Split(input, blade) for a linear input: a LineString or MultiLineString cut by points (Point,
 -- MultiPoint: those lying on the line) or by a line (LineString, MultiLineString, or the boundary of a Polygon or
 -- MultiPolygon: wherever they cross or touch), as a GeometryCollection of LineStrings in the order of the input.  A
 -- blade that runs along the line is an error, as in PostGIS.  A polygon input is an error.
-fn st_split(gsp, bsp): (
-  _st_is_area(gsp) ? error({message:"st_split: a line or a multiline is expected (a polygon is not split)", on:gsp})
-    : bsp.type == "Point" or bsp.type == "MultiPoint" ? _gl_split(_gl_lines(gsp), [], _gl_fpts(bsp))
-    : _gl_split_l(_gl_lines(gsp), _gl_segs(_gl_blade(bsp)), bsp)
+fn st_split(gsp, bsp): ( _gl_split_t(gsp, _gt_in(gsp), _gt_in(bsp), bsp) )
+fn _gl_split_t(gst0, gstt, gstb, gstb0): (
+  gst0 is null ? error({message:"st: null geometry", on:gst0})
+    : is_error(gstt) ? gstt
+    : _gt_is_area(gstt) ? error({message:"st_split: a line or a multiline is expected (a polygon is not split)", on:gst0})
+    : gstb0 is null ? error({message:"st: null geometry", on:gstb0})
+    : is_error(gstb) ? gstb
+    : _gl_split_t2(gst0, _gl_lines(gstt), gstb, gstb0)
 )
+fn _gl_split_t2(gs20, gs2l, gs2b, gs2b0): (
+  is_error(gs2l) ? gs2l
+    : is(gs2b, <Point>) or is(gs2b, <MultiPoint>) ? _gt_out(gs20, _gl_split(gs2l, [], _gl_fpts(gs2b)))
+    : _gl_split_t3(gs20, gs2l, _gl_blade(gs2b), gs2b0)
+)
+fn _gl_split_t3(gs30, gs3l, gs3b, gs3b0): ( is_error(gs3b) ? gs3b : _gt_out(gs30, _gl_split_l(gs3l, _gl_segs(gs3b), gs3b0)) )
 fn _gl_split_l(gsll, gslb, gslg): (
   _gl_runs_along(_gl_segs(gsll), gslb) ? error({message:"st_split: the blade runs along the input (a linear intersection)", on:gslg})
     : _gl_split(gsll, gslb, [])
@@ -172,8 +196,8 @@ fn _gl_split_l(gsll, gslb, gslg): (
 fn _gl_runs_along(gras, grab): (
   len([unnest [{s:gras, b:grab}] | unnest x:=s with b | unnest y:=b with x | where _gl_overlap(x, y) | values 1]) > 0
 )
-fn _gl_blade(gbl): ( _st_is_area(gbl) ? _st_lines(gbl) : _gl_lines(gbl) )
-fn _gl_fpts(gfp): ( [unnest _st_pts(gfp) | values [this[0]::float64, this[1]::float64]] )
+fn _gl_blade(gbl): ( _gt_is_area(gbl) ? _gt_lines(gbl) : _gl_lines(gbl) )
+fn _gl_fpts(gfp): ( [unnest _gt_pts(gfp) | values [this[0]::float64, this[1]::float64]] )
 -- lines cut by blade segments bs (as segments of line l = -1) or by blade points bp
 fn _gl_split(gsl1, gsb, gsbp): ( _gl_split2(gsl1, _gl_segs(gsl1), gsb, gsbp) )
 fn _gl_split2(g2l, g2s, g2b, g2p): (
@@ -198,10 +222,9 @@ fn _gl_overlap(ovs, ovt): (
              | unnest this | uniq]) >= 2
 )
 fn _gl_split3(g3l, g3n): (
-  {type:"GeometryCollection",
-   geometries:[unnest [{ls:g3l, ns:g3n}] | unnest l:=_st_range(len(ls)) with ls, ns
-               | unnest pc:=_gl_pieces(ls[l], l, ns) with l
-               | values {type:"LineString", coordinates:pc}]}
+  _gt_gc([unnest [{ls:g3l, ns:g3n}] | unnest l:=_st_range(len(ls)) with ls, ns
+          | unnest pc:=_gl_pieces(ls[l], l, ns) with l
+          | values cast({coordinates:pc}, <LineString>)])
 )
 
 -- ---------------------------------------------------------------- st_linemerge
@@ -249,11 +272,14 @@ fn _lm_pos(lpl, lpv): (
   lpv % 2 == 0 ? lpl[lpv / 2]
     : [unnest [{a:lpl[(lpv - 1) / 2]}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]]
 )
-fn st_linemerge(glm): (
-  glm.type == "LineString" ? glm
-    : glm.type != "MultiLineString" ? error({message:"st_linemerge: a LineString or MultiLineString expected", on:glm})
-    : len(glm.coordinates) > 2048 ? error({message:"st_linemerge: more than 2048 lines", on:len(glm.coordinates)})
-    : _lm_merge([unnest glm.coordinates | where len(this) >= 2])
+fn st_linemerge(glm): ( _lm_t(glm, _gt_in(glm)) )
+fn _lm_t(glmt0, glmt): (
+  glmt0 is null ? error({message:"st: null geometry", on:glmt0})
+    : is_error(glmt) ? glmt
+    : is(glmt, <LineString>) ? _gt_out(glmt0, glmt)
+    : not is(glmt, <MultiLineString>) ? error({message:"st_linemerge: a LineString or MultiLineString expected", on:glmt0})
+    : len(glmt.coordinates) > 2048 ? error({message:"st_linemerge: more than 2048 lines", on:len(glmt.coordinates)})
+    : _gt_out(glmt0, _lm_merge([unnest glmt.coordinates | where len(this) >= 2]))
 )
 fn _lm_merge(lml): ( _lm_merge2(lml, _lm_next(lml)) )
 fn _lm_merge2(lm2l, lm2n): ( _lm_merge3(lm2l, lm2n, _lm_jump(_lm_start(lm2n))) )
@@ -281,7 +307,7 @@ fn _lm_merge4(lm4l, lm4a, lm4b): (
            | values fw < 0 ? [unnest [{a:pts}] | unnest k:=_st_range(len(a)) with a | values a[len(a) - 1 - k]] : pts
            | sort this])
 )
-fn _lm_out(lmc): ( len(lmc) == 1 ? {type:"LineString", coordinates:lmc[0]} : {type:"MultiLineString", coordinates:lmc} )
+fn _lm_out(lmc): ( len(lmc) == 1 ? cast({coordinates:lmc[0]}, <LineString>) : cast({coordinates:lmc}, <MultiLineString>) )
 
 -- ---------------------------------------------------------------- st_subdivide (scripts/geo-subdivide.sh)
 --

@@ -24,6 +24,20 @@ def position(p):
 
 # (reason, test(function, before, now, input is not a valid geometry, input is null))
 CHANGES = [
+    ("st_node and st_split on a geometry that is not linear (a polygon, points, a collection holding them) give the "
+     "error their code meant, \"geo-lines: a linear geometry expected\": the old functions lost it inside an unnest and "
+     "gave an empty collection, or dropped the members that were not lines",
+     lambda f, a, b, bad, nul: f in ("node", "split_pt", "split_ln", "split_pg") and isinstance(a, dict)
+                               and a.get("type") in ("MultiLineString", "GeometryCollection")
+                               and b == {"error": "geo-lines: a linear geometry expected"}),
+    ("geo-lines: a null geometry gives \"st: null geometry\", as the st.spq functions (st_linemerge gave an empty "
+     "MultiLineString, st_segmentize \"unsupported geometry type\", st_node and st_split an empty collection)",
+     lambda f, a, b, bad, nul: nul and f in ("node", "split_pt", "split_ln", "split_pg", "linemerge", "segmentize")
+                               and b == {"error": "st: null geometry"}),
+    ("hulls and circles: a coordinate the 1e-7 degree grid cannot hold (1e300) is an error, where the old functions "
+     "built a geometry of errors",
+     lambda f, a, b, bad, nul: f in ("convexhull", "mbr", "mbc", "oenv") and broken(a)
+                               and b == {"error": "st: coordinates beyond the 1e-7 degree grid"}),
     ("st-extra: a null geometry gives the error \"st: null geometry\", as st_astext and the st.spq functions; "
      "st_asewkt wrote \"SRID=4326; EMPTY\", the others an error of the wrong kind",
      lambda f, a, b, bad, nul: nul and err(b) and f in ("ewkt", "svg", "svgrel", "kml", "kml3", "gml", "gml3",

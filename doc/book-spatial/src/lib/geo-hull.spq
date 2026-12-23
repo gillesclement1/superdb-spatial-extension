@@ -8,12 +8,25 @@
 --      than half a turn: two neighbours a, b in that order with cross(a - p, b - p) < 0, an exact int64 test.
 -- The vertices, sorted by angle around their mean, are the hull, counterclockwise.  All the points on one line: the
 -- segment between the two ends (a LineString), or a Point.  O(n) for step 1, O(m²) for the m points left.
--- Every function has parameter names of its own (see st.spq).
+-- Every function has parameter names of its own (see st.spq).  Either form (geo-types.spq): the result has the form
+-- of the argument; the internals build typed geometries.
 
 -- the distinct positions of a geometry on the grid, [x, y] int64
 fn _hl_ints(hlg): (
   [unnest _st_pts(hlg) | values [_geo_int(this[0]), _geo_int(this[1])] | sort this | uniq]
 )
+-- the same of a typed geometry (_hl_ints stays for geo-concave.spq)
+fn _hl_ints_t(hlt): (
+  [unnest _gt_pts(hlt) | values [_geo_int(this[0]), _geo_int(this[1])] | sort this | uniq]
+)
+-- the check of the argument (no collection, coordinates on the grid): null when it is usable
+fn _hl_bad(hlb0, hlbt): (
+  is_error(_st_tbad(hlb0, hlbt, false)) ? _st_tbad(hlb0, hlbt, false)
+    : _hl_off_grid(hlbt) ? error({message:"st: coordinates beyond the 1e-7 degree grid", on:hlb0})
+    : null
+)
+-- a coordinate the int64 grid of 1e-7 degree cannot hold (beyond about 9.2e11)
+fn _hl_off_grid(hog): ( len([unnest _gt_pts(hog) | where abs(this[0]) > 9e11 or abs(this[1]) > 9e11]) > 0 )
 
 -- the points extreme in 16 directions, counterclockwise, without repeats
 fn _hl_extremes(hlp): (
@@ -68,17 +81,19 @@ fn _hl_close(hcr): ( [...hcr, hcr[0]] )
 fn _hl_deg(hdq): ( [hdq[0]::float64 / GEO_SCALE, hdq[1]::float64 / GEO_SCALE] )
 
 -- the convex hull of a geometry: a Polygon, or a LineString / Point when every point is on one line
-fn st_convexhull(hg): ( is_error(_st_chk(hg, false)) ? _st_chk(hg, false) : _st_convexhull_u(hg) )
-fn _st_convexhull_u(hg): (
-  st_isempty(hg) ? null : _hl_hull(_hl_ints(hg))
+fn st_convexhull(hg): ( _hl_convex_t(hg, _gt_in(hg)) )
+fn _hl_convex_t(hgt0, hgt): (
+  is_error(_hl_bad(hgt0, hgt)) ? _hl_bad(hgt0, hgt)
+    : len(_gt_pts(hgt)) == 0 ? null
+    : _gt_out(hgt0, _hl_hull(_hl_ints_t(hgt)))
 )
 fn _hl_hull(hp): (
-  len(hp) == 1 ? {type:"Point", coordinates:_hl_deg(hp[0])}
+  len(hp) == 1 ? cast({coordinates:_hl_deg(hp[0])}, <Point>)
     : _hl_hull2(hp, _hl_vertices(_hl_left(hp, _hl_dedup(_hl_extremes(hp)))))
 )
 fn _hl_hull2(hp2, hv): (
-  len(hv) >= 3 ? {type:"Polygon", coordinates:[_hl_ring(hv)]}
-    : {type:"LineString", coordinates:[_hl_deg(hp2[0]), _hl_deg(hp2[len(hp2) - 1])]}
+  len(hv) >= 3 ? cast({coordinates:[_hl_ring(hv)]}, <Polygon>)
+    : cast({coordinates:[_hl_deg(hp2[0]), _hl_deg(hp2[len(hp2) - 1])]}, <LineString>)
 )
 
 -- The smallest enclosing circle (ST_MinimumBoundingRadius, ST_MinimumBoundingCircle), planar in degrees as PostGIS
@@ -131,22 +146,29 @@ fn _hl_mbc5(hmall, hmk): (
    | sort r2 | head 1 | values {c, r2}][0]
 )
 
--- {center: Point, radius: degrees}, as PostGIS ST_MinimumBoundingRadius
-fn st_minimumboundingradius(hbg): ( is_error(_st_chk(hbg, false)) ? _st_chk(hbg, false) : _st_minimumboundingradius_u(hbg) )
-fn _st_minimumboundingradius_u(hbg): ( st_isempty(hbg) ? null : _hl_mbr(_hl_ints(hbg)) )
+-- {center: Point, radius: degrees}, as PostGIS ST_MinimumBoundingRadius (the centre in the form of g)
+fn st_minimumboundingradius(hbg): ( _hl_mbr_t(hbg, _gt_in(hbg)) )
+fn _hl_mbr_t(hbt0, hbt): (
+  is_error(_hl_bad(hbt0, hbt)) ? _hl_bad(hbt0, hbt)
+    : len(_gt_pts(hbt)) == 0 ? null
+    : _hl_mbr_out(hbt0, _hl_mbr(_hl_ints_t(hbt)))
+)
+fn _hl_mbr_out(hbo0, hbor): ( {center:_gt_out(hbo0, hbor.center), radius:hbor.radius} )
 fn _hl_mbr(hbp): (
-  len(hbp) == 1 ? {center:{type:"Point", coordinates:_hl_deg(hbp[0])}, radius:0.0}
+  len(hbp) == 1 ? {center:cast({coordinates:_hl_deg(hbp[0])}, <Point>), radius:0.0}
     : _hl_mbr3(hbp, _hl_vertices(_hl_left(hbp, _hl_dedup(_hl_extremes(hbp)))))
 )
 -- all the points on one line: its two ends
 fn _hl_mbr3(hbp3, hbv): ( _hl_mbr2(_hl_mbc(_hl_fl(len(hbv) >= 2 ? hbv : [hbp3[0], hbp3[len(hbp3) - 1]]))) )
-fn _hl_mbr2(hbc): ( {center:{type:"Point", coordinates:hbc.c}, radius:sqrt(hbc.r2)} )
+fn _hl_mbr2(hbc): ( {center:cast({coordinates:hbc.c}, <Point>), radius:sqrt(hbc.r2)} )
 -- the circle as a polygon of 4 q sides (q 48 in PostGIS by default)
-fn st_minimumboundingcircle(hcg, hcq): ( _hl_circle(st_minimumboundingradius(hcg), hcq) )
-fn _hl_circle(hcr2, hcq2): (
-  hcr2 is null ? null
-    : {type:"Polygon", coordinates:[_hl_circle_ring(hcr2, hcq2)]}
+fn st_minimumboundingcircle(hcg, hcq): ( _hl_circle_t(hcg, _gt_in(hcg), hcq) )
+fn _hl_circle_t(hct0, hct, hctq): (
+  is_error(_hl_bad(hct0, hct)) ? _hl_bad(hct0, hct)
+    : len(_gt_pts(hct)) == 0 ? null
+    : _gt_out(hct0, _hl_circle(_hl_mbr(_hl_ints_t(hct)), hctq))
 )
+fn _hl_circle(hcr2, hcq2): ( cast({coordinates:[_hl_circle_ring(hcr2, hcq2)]}, <Polygon>) )
 -- (the ring in a function of its own: written inline, [[unnest …]] read as one array of positions, not an array of
 -- one ring)
 fn _hl_circle_ring(hcr3, hcq3): (
@@ -158,14 +180,18 @@ fn _hl_circle_ring(hcr3, hcq3): (
 -- The smallest rectangle of any orientation (ST_OrientedEnvelope): one of its sides lies on an edge of the hull
 -- (Freeman and Shapira), so each edge of the hull is tried: the hull's extent along the edge and across it.
 -- O(h²) for h vertices of the hull.  Fewer than 3 vertices: the segment, or the point.
-fn st_orientedenvelope(heg): ( is_error(_st_chk(heg, false)) ? _st_chk(heg, false) : _st_orientedenvelope_u(heg) )
-fn _st_orientedenvelope_u(heg): ( st_isempty(heg) ? null : _hl_oe(_hl_ints(heg)) )
+fn st_orientedenvelope(heg): ( _hl_oe_t(heg, _gt_in(heg)) )
+fn _hl_oe_t(het0, het): (
+  is_error(_hl_bad(het0, het)) ? _hl_bad(het0, het)
+    : len(_gt_pts(het)) == 0 ? null
+    : _gt_out(het0, _hl_oe(_hl_ints_t(het)))
+)
 fn _hl_oe(hep): (
-  len(hep) == 1 ? {type:"Point", coordinates:_hl_deg(hep[0])}
+  len(hep) == 1 ? cast({coordinates:_hl_deg(hep[0])}, <Point>)
     : _hl_oe2(hep, _hl_vertices(_hl_left(hep, _hl_dedup(_hl_extremes(hep)))))
 )
 fn _hl_oe2(hep2, hev): (
-  len(hev) < 3 ? {type:"LineString", coordinates:[_hl_deg(hep2[0]), _hl_deg(hep2[len(hep2) - 1])]}
+  len(hev) < 3 ? cast({coordinates:[_hl_deg(hep2[0]), _hl_deg(hep2[len(hep2) - 1])]}, <LineString>)
     : _hl_oe3(_hl_fl(_hl_ccw(hev)))
 )
 -- the vertices counterclockwise
@@ -185,8 +211,8 @@ fn _hl_oe3(hov): (
                    | aggregate a0:=min(a), a1:=max(a), b0:=min(b), b1:=max(b)][0]}
    | values {u, e, area:(e.a1 - e.a0) * (e.b1 - e.b0)}
    | sort area | head 1
-   | values {type:"Polygon", coordinates:[[_hl_back(u, e.a0, e.b0), _hl_back(u, e.a1, e.b0), _hl_back(u, e.a1, e.b1),
-                                            _hl_back(u, e.a0, e.b1), _hl_back(u, e.a0, e.b0)]]}][0]
+   | values cast({coordinates:[[_hl_back(u, e.a0, e.b0), _hl_back(u, e.a1, e.b0), _hl_back(u, e.a1, e.b1),
+                                  _hl_back(u, e.a0, e.b1), _hl_back(u, e.a0, e.b0)]]}, <Polygon>)][0]
 )
 fn _hl_unit(hua, hub): ( _hl_unit2(hub[0] - hua[0], hub[1] - hua[1]) )
 fn _hl_unit2(hux, huy): ( [hux / sqrt(hux * hux + huy * huy), huy / sqrt(hux * hux + huy * huy)] )

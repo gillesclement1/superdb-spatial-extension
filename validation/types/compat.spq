@@ -1,6 +1,7 @@
--- The functions that existed before the named types (bacd0c3: st.spq, st-extra.spq), on one geometry g, as one record: results to compare
+-- The functions that existed before the named types (bacd0c3: st.spq, st-extra.spq, geo-compare.spq, geo-hull.spq, geo-lines.spq), on one geometry g, as one record: results to compare
 -- with validation/types/bacd0c3.json (validation/types/compare.py).  Geometries in the GeoJSON form.
 fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
+fn _cmb(cmbx): ( cmbx is null or is_error(cmbx) ? cmbx : {center:_cu(cmbx.center), radius:cmbx.radius} )
 fn _cu(cux): ( is(cux, <Geometry>) ? geo_untyped(cux) : cux )
 op compat: (
   values {i, bad:is_error(_gt_in(g)), isnull:g is null, r:{
@@ -37,6 +38,15 @@ op compat: (
     kml3:_pm(st_askml_digits(g, 3)), gml:_pm(st_asgml(g)), gml3:_pm(st_asgml_digits(g, 3)),
     geohash:_pm(st_geohash(g)), geohash6:_pm(st_geohash_n(g, 6)),
     wkt_back:_pm(_cu(st_geomfromtext(st_astext(g)))), ewkt_back:_pm(_cu(st_geomfromewkt(st_asewkt(g)))),
-    gh_back:_pm(_cu(st_pointfromgeohash(st_geohash(g)))), gh_back5:_pm(_cu(st_pointfromgeohash_n(st_geohash(g), 5)))}}
+    gh_back:_pm(_cu(st_pointfromgeohash(st_geohash(g)))), gh_back5:_pm(_cu(st_pointfromgeohash_n(st_geohash(g), 5))),
+    hausdorff:_pm(st_hausdorffdistance(g, st_point(-71.2, 46.8))), hausdorff2:_pm(st_hausdorffdistance(g, g)),
+    maxdist:_pm(st_maxdistance(g, st_point(-71.2, 46.8))), longest:_pm(_cu(st_longestline(g, st_point(-71.2, 46.8)))),
+    convexhull:_pm(_cu(st_convexhull(g))), mbr:_pm(_cmb(st_minimumboundingradius(g))),
+    mbc:_pm(_cu(st_minimumboundingcircle(g, 4))), oenv:_pm(_cu(st_orientedenvelope(g))),
+    llp:_pm(st_linelocatepoint(g, st_point(-71.2, 46.8))), segmentize:_pm(_cu(st_segmentize(g, 20000.0))),
+    node:_pm(_cu(st_node(g))), linemerge:_pm(_cu(st_linemerge(g))),
+    split_pt:_pm(_cu(st_split(g, st_point(-71.3, 46.6)))),
+    split_ln:_pm(_cu(st_split(g, {type:"LineString", coordinates:[[-71.3, 46.0], [-71.3, 47.5], [0.005, -1.0], [0.005, 1.0]]}))),
+    split_pg:_pm(_cu(st_split(g, {type:"Polygon", coordinates:[[[-71.35, 46.5], [-71.1, 46.5], [-71.1, 46.9], [-71.35, 46.5]]]})))}}
   | sort i
 )

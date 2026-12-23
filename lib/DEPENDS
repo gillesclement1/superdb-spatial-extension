@@ -10,7 +10,7 @@ geo-buffer.spq: geo-rel.spq st-extra.spq
 geo-build-rec.spq:
 geo-build.spq: geo-rel.spq geo.spq
 geo-cluster.spq: geo-knn.spq geo-rel.spq
-geo-compare.spq: st-extra.spq st.spq
+geo-compare.spq: geo-types.spq st-extra.spq st.spq
 geo-concave.spq: geo-hull.spq st-extra.spq
 geo-de9im.spq: geo-rel.spq
 geo-emerging.spq: geo-perm.spq geo-points.spq geo-stats.spq st-extra.spq
@@ -18,10 +18,10 @@ geo-formats.spq: geo-types.spq st-extra.spq
 geo-geocode.spq:
 geo-gw.spq: geo-points.spq geo-stats.spq
 geo-hex.spq: st-extra.spq
-geo-hull.spq: geo-rel.spq st-extra.spq st.spq
+geo-hull.spq: geo-rel.spq geo-types.spq st-extra.spq st.spq
 geo-interp.spq: geo-pattern.spq geo-points.spq geo-stats.spq st-extra.spq
 geo-knn.spq: geo.spq
-geo-lines.spq: geo.spq st-extra.spq st.spq
+geo-lines.spq: geo-types.spq geo.spq st-extra.spq st.spq
 geo-overlay.spq: geo-build.spq geo-rel.spq
 geo-pattern.spq: geo-points.spq geo-stats.spq st-extra.spq
 geo-perm.spq: geo-points.spq geo-stats.spq st-extra.spq

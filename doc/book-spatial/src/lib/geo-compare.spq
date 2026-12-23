@@ -1,16 +1,16 @@
 -- Measures that compare two geometries vertex by vertex, as PostGIS on geometry (planar, in degrees for EPSG:4326),
 -- after geo.spq, geo-rel.spq, st.spq and st-extra.spq.  O(n m) for n and m positions: meant for geometries of up to
--- a few thousand positions each.
+-- a few thousand positions each.  Either form (geo-types.spq): the internals take typed geometries.
 
 -- the segments of a geometry, [x1, y1, x2, y2] (floats); a point is a segment of no length
 fn _cm_segs(cmg): (
-  cmg.type == "Point" or cmg.type == "MultiPoint"
-    ? [unnest _st_pts(cmg) | values [this[0]::float64, this[1]::float64, this[0]::float64, this[1]::float64]]
-    : [unnest _st_lines(cmg) | values {r:this} | unnest i:=_st_eidx(r) with r
+  is(cmg, <Point>) or is(cmg, <MultiPoint>)
+    ? [unnest _gt_pts(cmg) | values [this[0]::float64, this[1]::float64, this[0]::float64, this[1]::float64]]
+    : [unnest _gt_lines(cmg) | values {r:this} | unnest i:=_st_eidx(r) with r
        | values [r[i][0]::float64, r[i][1]::float64, r[i + 1][0]::float64, r[i + 1][1]::float64]]
 )
 -- the positions of a geometry, [x, y] (floats), without repeats
-fn _cm_pts(cmp): ( [unnest _st_pts(cmp) | values [this[0]::float64, this[1]::float64] | sort this | uniq] )
+fn _cm_pts(cmp): ( [unnest _gt_pts(cmp) | values [this[0]::float64, this[1]::float64] | sort this | uniq] )
 -- the squared distance from p to the segment s
 fn _cm_d2(cdp, cds): ( _cm_d2t(cdp, cds, _cm_t(cdp, cds)) )
 fn _cm_t(ctp, cts): (
@@ -31,12 +31,18 @@ fn _cm_directed(cda, cdb): (
 
 -- PostGIS: ST_HausdorffDistance(a, b) (GEOS's discrete Hausdorff distance): the largest distance from a vertex of
 -- either geometry to the linework of the other.  Planar, in the units of the coordinates (degrees).
-fn st_hausdorffdistance(hda, hdb): (
-  is_error(_st_chk(hda, false)) ? _st_chk(hda, false) : is_error(_st_chk(hdb, false)) ? _st_chk(hdb, false)
-    : _st_hausdorffdistance_u(hda, hdb)
+fn st_hausdorffdistance(hda, hdb): ( _cm_hd_t(hda, hdb, _gt_in(hda), _gt_in(hdb)) )
+-- the checks of two arguments a0, b0 (a, b typed), neither a collection: null when both are usable
+fn _cm_two(c2a0, c2b0, c2a, c2b): (
+  is_error(_st_tbad(c2a0, c2a, false)) ? _st_tbad(c2a0, c2a, false)
+    : is_error(_st_tbad(c2b0, c2b, false)) ? _st_tbad(c2b0, c2b, false)
+    : null
 )
-fn _st_hausdorffdistance_u(hda, hdb): (
-  st_isempty(hda) or st_isempty(hdb) ? null : greatest(_cm_directed(hda, hdb), _cm_directed(hdb, hda))
+fn _cm_empty2(cea, ceb): ( len(_gt_pts(cea)) == 0 or len(_gt_pts(ceb)) == 0 )
+fn _cm_hd_t(hd0a, hd0b, hdta, hdtb): (
+  is_error(_cm_two(hd0a, hd0b, hdta, hdtb)) ? _cm_two(hd0a, hd0b, hdta, hdtb)
+    : _cm_empty2(hdta, hdtb) ? null
+    : greatest(_cm_directed(hdta, hdtb), _cm_directed(hdtb, hdta))
 )
 
 -- the farthest pair of positions, one of a and one of b: {a, b, d2}
@@ -47,18 +53,20 @@ fn _cm_far(cfa, cfb): (
 )
 -- PostGIS: ST_MaxDistance(a, b): the largest distance between a position of a and one of b (the farthest points of
 -- two geometries are vertices).  Planar, in the units of the coordinates.
-fn st_maxdistance(mda, mdb): (
-  is_error(_st_chk(mda, false)) ? _st_chk(mda, false) : is_error(_st_chk(mdb, false)) ? _st_chk(mdb, false)
-    : _st_maxdistance_u(mda, mdb)
+fn st_maxdistance(mda, mdb): ( _cm_md_t(mda, mdb, _gt_in(mda), _gt_in(mdb)) )
+fn _cm_md_t(md0a, md0b, mdta, mdtb): (
+  is_error(_cm_two(md0a, md0b, mdta, mdtb)) ? _cm_two(md0a, md0b, mdta, mdtb)
+    : _cm_empty2(mdta, mdtb) ? null
+    : sqrt(_cm_far(mdta, mdtb).d2)
 )
-fn _st_maxdistance_u(mda, mdb): ( st_isempty(mda) or st_isempty(mdb) ? null : sqrt(_cm_far(mda, mdb).d2) )
--- PostGIS: ST_LongestLine(a, b): the line between them, from a to b
-fn st_longestline(lla, llb): (
-  is_error(_st_chk(lla, false)) ? _st_chk(lla, false) : is_error(_st_chk(llb, false)) ? _st_chk(llb, false)
-    : _st_longestline_u(lla, llb)
+-- PostGIS: ST_LongestLine(a, b): the line between them, from a to b (in the form of a)
+fn st_longestline(lla, llb): ( _cm_ll_t(lla, llb, _gt_in(lla), _gt_in(llb)) )
+fn _cm_ll_t(ll0a, ll0b, llta, lltb): (
+  is_error(_cm_two(ll0a, ll0b, llta, lltb)) ? _cm_two(ll0a, ll0b, llta, lltb)
+    : _cm_empty2(llta, lltb) ? null
+    : _gt_out(ll0a, _cm_ll(_cm_far(llta, lltb)))
 )
-fn _st_longestline_u(lla, llb): ( st_isempty(lla) or st_isempty(llb) ? null : _cm_ll(_cm_far(lla, llb)) )
-fn _cm_ll(cll): ( {type:"LineString", coordinates:[cll.a, cll.b]} )
+fn _cm_ll(cll): ( cast({coordinates:[cll.a, cll.b]}, <LineString>) )
 
 -- ---------------------------------------------------------------- discrete Fréchet distance
 --
@@ -93,13 +101,18 @@ fn _cm_clamps(ccs): (
 )
 fn _cm_pd2(cpp, cpq): ( (cpp[0] - cpq[0]) * (cpp[0] - cpq[0]) + (cpp[1] - cpq[1]) * (cpp[1] - cpq[1]) )
 -- the positions in order, as GEOS takes them (all the coordinates of the geometry, rings and parts one after another)
-fn _cm_seq(csq): ( [unnest _st_pts(csq) | values [this[0]::float64, this[1]::float64]] )
+fn _cm_seq(csq): ( [unnest _gt_pts(csq) | values [this[0]::float64, this[1]::float64]] )
 fn _cm_last(clc): ( clc[len(clc) - 1] )
 
 -- pairs {..., a, b} (two geometries) -> {..., a, b, fr}: the start of the program (the geometry with fewer positions
 -- gives the rows; rows of up to 4096 positions)
+-- (a, b in either form; a null gives d null, an invalid geometry the error of geo_typed as d)
 op geo_frechet_start: (
-  values {...this, fr:_cm_start(_cm_seq(a), _cm_seq(b))}
+  values {...this, fr:_cm_start_t(_gt_in(a), _gt_in(b))}
+)
+fn _cm_start_t(cs0a, cs0b): (
+  cs0a is null or cs0b is null ? null : is_error(cs0a) ? cs0a : is_error(cs0b) ? cs0b
+    : _cm_start(_cm_seq(cs0a), _cm_seq(cs0b))
 )
 fn _cm_start(cst, csu): (
   len(cst) == 0 or len(csu) == 0 ? null
@@ -115,10 +128,10 @@ op geo_frechet_rounds: (
   | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)} | values {...this, fr:_cm_rowq(fr)}
   | values {...this, fr:_cm_rowq(fr)}
 )
-fn _cm_rowq(crq): ( crq is null ? null : _cm_row(crq) )
+fn _cm_rowq(crq): ( crq is null or is_error(crq) ? crq : _cm_row(crq) )
 -- whether a pair is finished
-fn geo_frechet_done(cdn): ( cdn.fr is null or cdn.fr.i >= len(cdn.fr.p) )
+fn geo_frechet_done(cdn): ( cdn.fr is null or is_error(cdn.fr) or cdn.fr.i >= len(cdn.fr.p) )
 -- the finished pairs -> {..., d} (null for an empty geometry), without the program
 op geo_frechet_end: (
-  values {...this, d:fr is null ? null : sqrt(_cm_last(fr.c))} | drop fr
+  values {...this, d:fr is null or is_error(fr) ? fr : sqrt(_cm_last(fr.c))} | drop fr
 )
