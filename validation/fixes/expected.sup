@@ -67,3 +67,8 @@
 {fix:"T1 typed window, GeoJSON",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
 {fix:"T1 typed window, st_makeenvelope",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
 {fix:"T1 typed window, geo_typed",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
+{fix:"T3 geo_area",r:[5,{pid:1,e:"geo_area: a Polygon or a MultiPolygon is expected"},{pid:2,e:"geo_typed: not a valid Polygon"}]}
+{fix:"T3 geo_point_on_surface",r:[5,{pid:1,e:"geo_point_on_surface: a Polygon or a MultiPolygon is expected"},{pid:2,e:"geo_typed: not a valid Polygon"}]}
+{fix:"T3 geo_maximum_inscribed_circle",r:[5,{fid:1,e:"geo_maximum_inscribed_circle: a Polygon or a MultiPolygon is expected"},{fid:2,e:"geo_typed: not a valid Polygon"}]}
+{fix:"T3 geo_dp_vertices",r:[5,"geo_dp_vertices: a Polygon or a MultiPolygon is expected","geo_typed: not a valid Polygon"]}
+{fix:"T3 geo_makevalid_segments",r:[5,"geo_makevalid_segments: a Polygon or a MultiPolygon is expected","geo_typed: not a valid Polygon"]}

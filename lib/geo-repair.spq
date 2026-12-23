@@ -8,9 +8,17 @@
 -- PostGIS also keeps the collapsed parts as lines or points (a GeometryCollection); here only the polygons are kept.
 
 -- rows {fid, geometry (Polygon or MultiPolygon, degrees)} -> {l: "a", f: fid, x1, y1, x2, y2}: every edge of every
--- ring as it is, on the 1e-7 degree grid (repeated points dropped; an open ring is closed)
+-- ring as it is, on the 1e-7 degree grid (repeated points dropped; an open ring is closed).  A null or empty geometry
+-- gives no row; a value that is not a valid geometry, or another kind, an error row {message, on} (_gt_area_row)
 op geo_makevalid_segments: (
-  values {fid, rings:[unnest _gt_polys(_gt_in(geometry)) | unnest this]}
+  values {fid, g0:geometry, gt:_gt_in(geometry)}
+  | values {fid, gt, e:_gt_area_row(g0, gt, "geo_makevalid_segments")}
+  | fork
+    ( where is_error(e) | values e )
+    ( where not is_error(e) | _mv_segment_rows )
+)
+op _mv_segment_rows: (
+  values {fid, rings:[unnest _gt_polys(gt) | unnest this]}
   | unnest r:=rings with fid
   | values {fid, p:[unnest r | values [_geo_int(this[0]), _geo_int(this[1])]]}
   | values {fid, p:p[0] == p[len(p) - 1] ? p : [...p, p[0]]}

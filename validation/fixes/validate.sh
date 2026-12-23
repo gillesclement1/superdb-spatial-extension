@@ -154,5 +154,19 @@ for w in "GeoJSON|{type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2
     | sort k | aggregate r:=collect(is_error(this) ? under(this).message[0:40] : v)
     | values {fix:'T1 typed window, $wn', r}" 2>&1 | grep -v '^type '
 done
+# T3 (2.0): the table operators that take polygons, on a LineString, a Polygon whose bbox is not an array, null, an
+# empty polygon and a valid square: an error {message, on} for the first two (in the value fields of geo_area,
+# geo_point_on_surface and geo_maximum_inscribed_circle, the row itself for the two stages), no row for null and empty (before:
+# no row at all for the first two, and {x: null, y: null} of geo_point_on_surface for the LineString and the empty one)
+LT="$L -I $B/geo-simplify.spq -I $B/geo-repair.spq"
+TI="values {pid:1, geometry:{type:'LineString',coordinates:[[0,0],[1,1]]}}, {pid:2, geometry:{type:'Polygon',bbox:'x',coordinates:[[[0,0],[1,0],[1,1],[0,0]]]}}, {pid:3, geometry:null}, {pid:4, geometry:{type:'Polygon',coordinates:[]}}, {pid:5, geometry:{type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]]}}"
+for op in "geo_area|values this|is_error(a) ? {pid, e:under(a).message} : pid" \
+          "geo_point_on_surface|values this|is_error(x) and is_error(y) ? {pid, e:under(x).message} : pid" \
+          "geo_maximum_inscribed_circle|values {fid:pid, geometry}|is_error(radius) and is_error(center) and is_error(nearest) ? {fid, e:under(radius).message} : fid" \
+          "geo_dp_vertices|values {fid:pid, geometry}|fid" "geo_makevalid_segments|values {fid:pid, geometry}|f"; do
+  o=${op%%|*}; r=${op#*|}; pre=${r%%|*}; k=${r#*|}
+  $S $LT -s -c "$TI | $pre | $o | values is_error(this) ? under(this).message : $k
+    | aggregate r:=union(this) | values {fix:'T3 $o', r:[unnest r | sort this]}" 2>&1
+done
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

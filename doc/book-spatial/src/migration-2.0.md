@@ -82,6 +82,18 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   a row lacks as null, in a layer that mixes kinds.
 * **Null gives null** in the writers (`st_asbinary(null)` and the like), as
   PostGIS.
+* **The table operators that take polygons** (`geo_area`,
+  `geo_point_on_surface`, `geo_maximum_inscribed_circle`,
+  `geo_dp_vertices`, `geo_makevalid_segments`) give an error, `{message,
+  on}`, for a value that is not a valid geometry (the error of `geo_typed`)
+  or of another kind ("geo_area: a Polygon or a MultiPolygon is
+  expected"), where 1.x dropped the row: in the value fields of the row
+  for the first three (`{pid, a}`, `{pid, x, y}`, `{fid, center, nearest,
+  radius}`: a SQL `JOIN` on the key still resolves the columns), as the
+  row itself for the two stages.  `geo_point_on_surface` of a
+  LineString is that error, and of an empty polygon no row; 1.x gave
+  `{x: null, y: null}` for both.  A null or empty geometry gives no row,
+  as before.
 * **The drivers of `scripts/`** give the form of their input: GeoJSON in,
   GeoJSON out, byte for byte as 1.x; typed in, typed out; never a mix in
   one output (a layer with any GeoJSON geometry gives GeoJSON).

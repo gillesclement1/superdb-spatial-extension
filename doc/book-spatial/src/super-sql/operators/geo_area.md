@@ -40,7 +40,9 @@ Differences from PostGIS:
   formula for the azimuths; shorter edges use an equal-area (authalic)
   sphere.  On layers of real polygons, the results agree with a native implementation based on
   GeographicLib within a relative 1e-7.
-- A null or empty geometry gives no output row (PostGIS returns 0 or null).
+- A null or empty geometry gives no output row (PostGIS returns 0 or null).  A value that is not a valid
+  geometry gives the row `{pid, a}` with the error of `geo_typed`, `{message, on}`, in `a`, and another kind
+  (a LineString, ...) the error "geo_area: a Polygon or a MultiPolygon is expected" (2.0; 1.x dropped the row).
 
 ## Examples
 

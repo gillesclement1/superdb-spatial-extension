@@ -102,7 +102,8 @@ square cells cover the polygon's box and are refined: each of 12 rounds keeps th
 better centre and cuts them in four.  The centre is then within the box's size / 4,000 of the best one; GEOS's
 default tolerance is the box / 1,000.  On the 41 boroughs of Québec, the radius is that of GEOS (with a tolerance of
 1e-5 degree) within 4e-4 relative, 6e-5 on average.  An operator rather than a function, because the rounds work on many cells at
-once.
+once.  A null or empty geometry gives no row; a value that is not a valid geometry, or another kind, the row with
+the error `{message, on}` in `center`, `nearest` and `radius`.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}} | geo_maximum_inscribed_circle | values {fid, center:center.coordinates, radius}"

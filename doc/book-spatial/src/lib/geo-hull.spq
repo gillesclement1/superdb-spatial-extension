@@ -254,8 +254,17 @@ op _hl_mic_round: (
                                  | values {x:q.c.x + k[0] * q.c.h / 2.0, y:q.c.y + k[1] * q.c.h / 2.0, h:q.c.h / 2.0}]}
 )
 
+-- (a null or empty geometry gives no row; a value that is not a valid geometry, or another kind, the row {fid,
+-- center, nearest, radius} with the error {message, on} in each: _gt_area_row)
 op geo_maximum_inscribed_circle: (
-  values {fid, rings:[unnest _gt_polys(_gt_in(geometry)) | unnest this]}
+  values {fid, g0:geometry, gt:_gt_in(geometry)}
+  | values {fid, gt, e:_gt_area_row(g0, gt, "geo_maximum_inscribed_circle")}
+  | fork
+    ( where is_error(e) | values {fid, center:e, nearest:e, radius:e} )
+    ( where not is_error(e) | _hl_mic_rows )
+)
+op _hl_mic_rows: (
+  values {fid, rings:[unnest _gt_polys(gt) | unnest this]}
   | values {fid, e:[unnest rings | values {r:this} | unnest i:=_st_range(len(r) - 1) with r
                     | values [r[i][0]::float64, r[i][1]::float64, r[i + 1][0]::float64, r[i + 1][1]::float64]]}
   | values {fid, e, b:[unnest e | aggregate x0:=min(least(this[0], this[2])), x1:=max(greatest(this[0], this[2])),

@@ -26,7 +26,10 @@ not guarantee (a crescent's centroid is outside it).  It is computed operation f
 - the point is the middle of the widest interior section of that line;
 - for a MultiPolygon, the first polygon with the widest section wins.
 
-A null or empty geometry gives no row; a polygon the scan line does not cross gives its first vertex.  The edges
+A null or empty geometry gives no row; a polygon the scan line does not cross gives its first vertex.  A value
+that is not a valid geometry gives the row `{pid, x, y}` with the error of `geo_typed`, `{message, on}`, in `x`
+and `y`, and another kind the error "geo_point_on_surface: a Polygon or a MultiPolygon is expected" (2.0; 1.x gave `{x: null, y: null}` for a
+LineString or an empty polygon, and dropped an invalid one).  The edges
 are formed by index, at most 4,096 crossings of the scan line per polygon.
 
 Differences from PostGIS: an operator on a stream of rows, not a scalar; join back on `pid` to keep the other

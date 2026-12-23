@@ -92,9 +92,17 @@ fn _geo_dp_lt(a, b): ( a.X < b.X or (a.X == b.X and a.Y < b.Y) )
 fn _geo_dp_lt2(a, b, c, d): ( _geo_dp_lt(a, c) or (a.X == c.X and a.Y == c.Y and _geo_dp_lt(b, d)) )
 
 -- polygons {fid, geometry (MultiPolygon)} -> vertices {fid, j, h, rid, k, X, Y, x, y, NX, NY}: (X, Y) the vertex on
--- the 1e-7 grid, (NX, NY) the next one; consecutive repeated vertices dropped
+-- the 1e-7 grid, (NX, NY) the next one; consecutive repeated vertices dropped.  A null or empty geometry gives no row;
+-- a value that is not a valid geometry, or another kind, an error row {message, on} (_gt_area_row)
 op geo_dp_vertices: (
-  values {fid, ps:[unnest _gt_polys(_gt_in(geometry)) | count {p:this, j}]}
+  values {fid, g0:geometry, gt:_gt_in(geometry)}
+  | values {fid, gt, e:_gt_area_row(g0, gt, "geo_dp_vertices")}
+  | fork
+    ( where is_error(e) | values e )
+    ( where not is_error(e) | _geo_dp_vertex_rows )
+)
+op _geo_dp_vertex_rows: (
+  values {fid, ps:[unnest _gt_polys(gt) | count {p:this, j}]}
   | unnest p:=ps with fid
   | values {fid, j:p.j, rs:[unnest p.p | count {r:this, h}]}
   | unnest r:=rs with fid, j

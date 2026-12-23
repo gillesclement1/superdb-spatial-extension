@@ -228,6 +228,16 @@ fn _gt_lines(gln): (
 )
 -- the polygons of a polygonal geometry, each an array of rings (outer first)
 fn _gt_polys(gpo): ( is(gpo, <Polygon>) ? [gpo.coordinates] : is(gpo, <MultiPolygon>) ? gpo.coordinates : [] )
+-- the check of the geometry of a row, in a table operator that takes polygons (geo_area, geo_point_on_surface, ...):
+-- null for a row to compute (a null geometry too: it gives no row, as an empty one); else the error, {message, on},
+-- that the operator gives for the row: the error of geo_typed for a value that is not a valid geometry, "OP: a Polygon or a MultiPolygon is
+-- expected" for another kind (g0 the geometry as given, t _gt_in(g0), name the operator's)
+fn _gt_area_row(gar0, gart, garn): (
+  gar0 is null ? null
+    : is_error(gart) ? gart
+    : _gt_is_area(gart) ? null
+    : error({message:f"{garn}: a Polygon or a MultiPolygon is expected", on:gar0})
+)
 fn _gt_point(gpx, gpy): ( cast({coordinates:[gpx::float64, gpy::float64]}, <Point>) )
 -- during the transition: a geometry computed in the typed form goes out in the form of the function's argument
 fn _gt_out(gou0, gour): ( gour is null or is_error(gour) or is(gou0, <Geometry>) ? gour : geo_untyped(gour) )

@@ -211,9 +211,20 @@ fn _gs_add(gsaa, gsab): ( gsaa is null ? gsab : gsab is null ? gsaa : gsaa + gsa
 fn _gs_fsum(gfsa): ( gfsa is null ? null : _gs_sum([unnest gfsa | sort this]) )
 
 -- Rows {pid, geometry} (Polygon or MultiPolygon, either form) -> {pid, a}: the geodesic area in square metres (geo_edge_area, or
--- geo_edge_area_short under 0.01 degree). A null or empty geometry gives no row. The edges of a ring are formed by index.
+-- geo_edge_area_short under 0.01 degree). A null or empty geometry gives no row; a value that is not a valid geometry,
+-- or another kind, the row {pid, a: the error {message, on}} (_gt_area_row). The edges of a ring are formed by index.
 op geo_area: (
-  values {pid, parts:_gt_polys(_gt_in(geometry))}
+  values {pid, g0:geometry, gt:_gt_in(geometry)}
+  | values {pid, gt, e:_gt_area_row(g0, gt, "geo_area")}
+  | fork
+    ( where is_error(e) | values {pid, a:e} )
+    ( where not is_error(e) | _geo_area_rows )
+  -- in the order of pid (sorted: the same bytes on every run); the error in a, so that the output keeps its columns
+  -- (a SQL JOIN on pid resolves them)
+  | sort this
+)
+op _geo_area_rows: (
+  values {pid, parts:_gt_polys(gt)}
   | unnest part:=parts with pid
   | values {pid, rs:[unnest part | count {r:this, j}]}
   | unnest e:=rs with pid
@@ -230,7 +241,6 @@ op geo_area: (
   | values {pid, rid, v:sign * abs(_gs_fsum(_s))}
   | aggregate _v:=collect(v) by pid
   | values {pid, a:_gs_fsum(_v)}
-  | sort pid
 )
 
 -- Polygons {fid, geometry (MultiPolygon), ymin, ymax} (geo_polygons) -> their edges {fid, cy, x1, y1, x2, y2}, cy the
@@ -296,11 +306,22 @@ op geo_near_boxes: (
 -- operation for operation as GEOS InteriorPointArea (what PostGIS returns): for each polygon, the scan line sits halfway between the two vertex ordinates nearest the centre of
 -- its box, and the point is the middle of the widest interior section of that line (a polygon the line does not cross
 -- gives its first vertex, with width 0); for a MultiPolygon, the first polygon with the widest section wins. A null or
--- empty geometry, or a degenerate one whose polygons all have a single crossing, gives no row. At most 4096 crossings
--- of the scan line per polygon. The edges of a ring are formed by index (no join on the vertices).
+-- empty geometry, or a degenerate one whose polygons all have a single crossing, gives no row; a value that is not a
+-- valid geometry, or another kind (a LineString: 1.x gave {x: null, y: null}), the row {pid, x, y} with the error
+-- {message, on} in x and y (_gt_area_row). At most 4096 crossings of the scan line per polygon. The edges of a ring are formed by index (no
+-- join on the vertices).
 op geo_point_on_surface: (
-  values {g:pid, parts:_gt_polys(_gt_in(geometry))}
+  values {pid, g0:geometry, gt:_gt_in(geometry)}
+  | values {pid, gt, e:_gt_area_row(g0, gt, "geo_point_on_surface")}
+  | fork
+    ( where is_error(e) | values {pid, x:e, y:e} )
+    ( where not is_error(e) | _geo_pos_rows )
+)
+op _geo_pos_rows: (
+  values {g:pid, parts:_gt_polys(gt)}
   | unnest part:=parts with g
+  -- (an empty polygon, or an empty part of a MultiPolygon: nothing to scan; 1.x gave {x: null, y: null})
+  | where len(part) > 0 and len(part[0]) > 0
   | count {g, part, q}
   | fork
     ( values {g, q, fx:part[0][0][0]::float64, fy:part[0][0][1]::float64} )

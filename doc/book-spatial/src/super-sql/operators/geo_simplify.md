@@ -55,7 +55,8 @@ vertex).  The kept vertices are those of GDAL's `ST_Simplify` (GEOS).
 
 Simplifying each polygon on its own opens gaps and overlaps between neighbours.  Here the layer is cut into
 *chains*, simplified once each:
-- `geo_dp_vertices` lists the vertices of every ring on the 1e-7 degree grid (repeated vertices dropped);
+- `geo_dp_vertices` lists the vertices of every ring on the 1e-7 degree grid (repeated vertices dropped; a null or
+  empty geometry gives none, a value that is not a valid geometry, or another kind, an error row `{message, on}`);
 - `geo_dp_degrees` counts the distinct neighbours of each point over the whole layer: a point with other than 2
   neighbours is a *node* (where three polygons meet, or where a shared boundary ends);
 - `geo_dp_chains` cuts the rings at the nodes, and keeps each chain once, in a canonical direction; a ring without
