@@ -277,7 +277,7 @@ op _gs_values NAME: (
 -- and j
 op _gs_pairs W: (
   fork
-    ( join (from geo_weights | where wid == W) as {X, R} on X.id = R.j
+    ( join (from geo_weights@main | where wid == W) as {X, R} on X.id = R.j
       | values {i:R.i, j:R.j, w:R.w * 1.0, rj:X} )
     ( pass )
   | join as {P, X} on P.i = X.id

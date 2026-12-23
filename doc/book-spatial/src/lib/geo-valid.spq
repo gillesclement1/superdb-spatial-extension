@@ -155,8 +155,8 @@ op geo_prepare_valid: (
 -- (load into geo_vpairs; spikes are loaded by geo_prepare_valid): kind "self" (crossing, overlap on a length, spike), "ring" (a ring touching itself at a point), or
 -- "touch" (two rings touching at the point x, y; ra < rb)
 op geo_valid_pairs L, LO, HI: (
-  from geo_vcells | where layer == L and fid >= LO and fid < HI
-  | join (from geo_vcells | where layer == L and fid >= LO and fid < HI) as {A, B} on A.key = B.key and A.fid = B.fid
+  from geo_vcells@main | where layer == L and fid >= LO and fid < HI
+  | join (from geo_vcells@main | where layer == L and fid >= LO and fid < HI) as {A, B} on A.key = B.key and A.fid = B.fid
   | where (A.rid < B.rid or (A.rid == B.rid and A.k < B.k))
           and not (A.rid == B.rid and (B.k - A.k == 1 or (A.k == 0 and B.k == A.n - 1)))
           and _geo_iv_meet(A, B)
@@ -193,7 +193,7 @@ op geo_valid_pairs L, LO, HI: (
 op _geo_iv_locate L: (
   unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y
   | values {pid, fid, g, X, Y, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
-  | join (from geo_vbands | where layer == L) as {P, E} on P.key = E.key
+  | join (from geo_vbands@main | where layer == L) as {P, E} on P.key = E.key
   | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
   | where Y >= 2 * least(y1, y2) and Y <= 2 * greatest(y1, y2) and X <= 2 * greatest(x1, x2)
   | values {pid, fid, g, X, x1, x2, y2gt:y2 > y1, cy:(2 * y1 > Y) != (2 * y2 > Y),
@@ -213,11 +213,11 @@ op _geo_iv_locate L: (
 op _geo_iv_round L: (
   fork
     ( pass )
-    ( join (from geo_vpairs | where layer == L and kind == "touch"
+    ( join (from geo_vpairs@main | where layer == L and kind == "touch"
             | unnest [{u:ra, v:rb}, {u:rb, v:ra}]) as {N, E} on N.n = E.u
       | values {n:E.v, l:N.l} )
     ( fork
-        ( join (from geo_vpairs | where layer == L and kind == "touch"
+        ( join (from geo_vpairs@main | where layer == L and kind == "touch"
                 | unnest [{u:ra, v:rb}, {u:rb, v:ra}]) as {N, E} on N.n = E.u
           | values {v:E.v, lu:N.l} )
         ( pass )
@@ -232,17 +232,17 @@ op geo_validate L: (
   fork
     -- rings: not closed, too few points
     ( fork
-        ( from geo_vrings | where layer == L | values {fid, rid, npts, closed} )
-        ( from geo_vedges | where layer == L
+        ( from geo_vrings@main | where layer == L | values {fid, rid, npts, closed} )
+        ( from geo_vedges@main | where layer == L
           | aggregate n:=sum(z ? 0 : 1), rep:=sum(z ? 1 : 0) by rid )
       | join as {R, E} on R.rid = E.rid
       | values {fid:R.fid, p:not R.closed ? 0 : E.n < 3 or R.npts < 4 ? 1 : 99, rep:E.rep, ns:E.n < 3 or R.npts < 4} )
     -- contacts: crossings and overlaps, rings touching themselves
-    ( from geo_vpairs | where layer == L and (kind == "self" or kind == "ring")
+    ( from geo_vpairs@main | where layer == L and (kind == "self" or kind == "ring")
       | values {fid, p:kind == "self" ? 2 : 3, rep:0, ns:ra == rb} )
     -- interior disconnected: the graph of rings and touch points has a cycle (edges > nodes - components)
     ( fork
-        ( from geo_vpairs | where layer == L and kind == "touch"
+        ( from geo_vpairs@main | where layer == L and kind == "touch"
           | fork ( values {fid, part, n:f"r{ra}", m:f"p{x},{y}"} ) ( values {fid, part, n:f"r{rb}", m:f"p{x},{y}"} )
           | distinct this
           | fork
@@ -250,7 +250,7 @@ op geo_validate L: (
             ( fork ( values {fid, part, n} ) ( values {fid, part, n:m} ) | distinct this
               | aggregate v:=count() by fid, part | values {fid, part, e:0, v, c:0} ) )
         -- components: 32 steps of _geo_iv_round
-        ( from geo_vpairs | where layer == L and kind == "touch"
+        ( from geo_vpairs@main | where layer == L and kind == "touch"
           | fork ( values {n:ra, l:ra} ) ( values {n:rb, l:rb} )
           | distinct this
           | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
@@ -262,7 +262,7 @@ op geo_validate L: (
           | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
           | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L | _geo_iv_round L
           | values {r:n, l}
-          | fork ( pass ) ( from geo_vrings | where layer == L | values {rid, fid, part} )
+          | fork ( pass ) ( from geo_vrings@main | where layer == L | values {rid, fid, part} )
           | join as {N, R} on N.r = R.rid
           | values {fid:R.fid, part:R.part, l:N.l} | distinct this
           | aggregate c:=count() by fid, part
@@ -272,14 +272,14 @@ op geo_validate L: (
       | values {fid, p:7, rep:0, ns:false} )
     -- nesting: the first positions of each ring, located in the other rings of its polygon whose box holds them
     ( fork
-        ( from geo_vrings | where layer == L
+        ( from geo_vrings@main | where layer == L
           | values {fid, part, rid, hole, pts:[unnest pts | count {p:this, j}]}
           | unnest q:=pts with fid, part, rid, hole
           | values {fid, part, rid, hole, j:q.j, X:q.p[0], Y:q.p[1]}
           | unnest l:=GEO_SEQ[0:21] with fid, part, rid, hole, j, X, Y
           | values {fid, part, rid, hole, j, X, Y,
                     cell:_geo_grid_key(l, (X + 2 * GEO_OX) / 2 - GEO_OX, (Y + 2 * GEO_OY) / 2 - GEO_OY)}
-          | join (from geo_vrings | where layer == L | values {fid:rid, x0, y0, x1, y1} | _geo_box_cells) as {P, B} on P.cell = B.cell
+          | join (from geo_vrings@main | where layer == L | values {fid:rid, x0, y0, x1, y1} | _geo_box_cells) as {P, B} on P.cell = B.cell
           | where P.X >= 2 * B.x0 and P.X <= 2 * B.x1 and P.Y >= 2 * B.y0 and P.Y <= 2 * B.y1
             and B.fid != P.rid and B.fid / 1048576 == P.fid
           | values {r1:P.rid, r2:B.fid, j:P.j, X:P.X, Y:P.Y}
@@ -290,19 +290,19 @@ op geo_validate L: (
           -- the first test point not on the other ring decides (all on it: undecided, null)
           | aggregate d:=min(loc == 2 ? 99 : j * 4 + loc) by r1, r2
           | values {r1, r2, inside:d == 99 ? null : d % 4 == 1} )
-        ( from geo_vrings | where layer == L | values {fid, part, rid, hole} )
+        ( from geo_vrings@main | where layer == L | values {fid, part, rid, hole} )
       | join as {I, R} on I.r1 = R.rid
       | values {r1:I.r1, r2:I.r2, inside:I.inside, fid:R.fid, part1:R.part, hole1:R.hole}
       | fork
         ( pass )
-        ( from geo_vrings | where layer == L | values {fid, part, rid, hole} )
+        ( from geo_vrings@main | where layer == L | values {fid, part, rid, hole} )
       | join as {I, R} on I.r2 = R.rid
       | values {fid:I.fid, r1:I.r1, part1:I.part1, hole1:I.hole1, part2:R.part, hole2:R.hole, inside:I.inside}
       | fork
         -- a hole must be inside its shell
         ( fork
             ( where hole1 and not hole2 and part1 == part2 and (inside is null or inside) | values {fid, r1, ok:1} )
-            ( from geo_vrings | where layer == L and hole | values {fid, r1:rid, ok:0} )
+            ( from geo_vrings@main | where layer == L and hole | values {fid, r1:rid, ok:0} )
           | aggregate ok:=max(ok) by fid, r1
           | where ok == 0
           | values {fid, p:4, rep:0, ns:false} )
@@ -314,7 +314,7 @@ op geo_validate L: (
           | where s and not h
           | values {fid, p:6, rep:0, ns:false} ) )
     -- every polygon
-    ( from geo_vrings | where layer == L | values {fid, p:99, rep:0, ns:false} )
+    ( from geo_vrings@main | where layer == L | values {fid, p:99, rep:0, ns:false} )
   | aggregate p:=min(p), rep:=sum(rep), ns:=or(ns) by fid
   | values {fid, valid:p == 99,
             reason:p == 0 ? "Ring is not closed" : p == 1 ? "Too few points in geometry component"

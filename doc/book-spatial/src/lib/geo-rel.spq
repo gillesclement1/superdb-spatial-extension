@@ -158,7 +158,7 @@ op geo_prepare_locate: (
 op _geo_locate L: (
   unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y
   | values {pid, fid, g, X, Y, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
-  | join (from geo_bands | where layer == L) as {P, E} on P.key = E.key
+  | join (from geo_bands@main | where layer == L) as {P, E} on P.key = E.key
   | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2,
             w:_geo_edge_sw(E.x1, E.y1, E.x2, E.y2)}
   | values {pid, fid, g, X, Y, x1:w ? x2 : x1, y1:w ? y2 : y1, x2:w ? x1 : x2, y2:w ? y1 : y2}
@@ -198,7 +198,7 @@ op geo_locate L: (
   values {pid, x:_geo_int(lon), y:_geo_int(lat)}
   | unnest l:=GEO_SEQ[0:21] with pid, x, y
   | values {pid, x, y, cell:_geo_grid_key(l, x, y)}
-  | join (from geo_boxes | where layer == L | distinct this | _geo_box_cells) as {P, B} on P.cell = B.cell
+  | join (from geo_boxes@main | where layer == L | distinct this | _geo_box_cells) as {P, B} on P.cell = B.cell
   | where P.x >= B.x0 and P.x <= B.x1 and P.y >= B.y0 and P.y <= B.y1
   | values {pid:P.pid, fid:B.fid, g:0, X:2 * P.x, Y:2 * P.y}
   | _geo_locate L
@@ -211,8 +211,8 @@ op geo_locate L: (
 -- once -> {la, lb, a, b, x, t}, x a proper crossing, t a touch (load them
 -- into geo_contacts before geo_relate LA, LB)
 op geo_contacts LA, LB: (
-  from geo_cells | where layer == LA
-  | join (from geo_cells | where layer == LB) as {A, B} on A.key = B.key
+  from geo_cells@main | where layer == LA
+  | join (from geo_cells@main | where layer == LB) as {A, B} on A.key = B.key
   | where _geo_boxes_meet(A, B)
   | values {a:A.fid, b:B.fid,
             o1:_geo_sgn(_geo_orient(A.x1, A.y1, A.x2, A.y2, B.x1, B.y1)),
@@ -234,19 +234,19 @@ op _geo_evidence LA, LB: (
     -- contacts of the boundaries (geo_contacts): x a proper crossing, t a touch
     ( fork
         ( values {ab:_geo_pair(a, b)} )
-        ( from geo_contacts | where la == LA and lb == LB | values {ab:_geo_pair(a, b), a, b, x, t} )
+        ( from geo_contacts@main | where la == LA and lb == LB | values {ab:_geo_pair(a, b), a, b, x, t} )
       | join as {P, K} on P.ab = K.ab
       | values {a:K.a, b:K.b, x:K.x, t:K.t, mi:0, mb:0, nr:0, zi:0, zb:0} )
     -- one vertex of each ring of a, located in b
-    ( join (from geo_rings | where layer == LA) as {P, R} on P.a = R.fid
+    ( join (from geo_rings@main | where layer == LA) as {P, R} on P.a = R.fid
       | values {pid:R.rid, fid:P.b, g:P.a, X:2 * R.x, Y:2 * R.y}
       | _geo_locate LB
       | values {a:g, b:fid, x:false, t:false, mi:loc == 1 ? 1 : 0, mb:loc == 2 ? 1 : 0, nr:0, zi:0, zb:0} )
     -- the number of rings of a
-    ( join (from geo_rings | where layer == LA) as {P, R} on P.a = R.fid
+    ( join (from geo_rings@main | where layer == LA) as {P, R} on P.a = R.fid
       | values {a:P.a, b:P.b, x:false, t:false, mi:0, mb:0, nr:1, zi:0, zb:0} )
     -- one vertex of each ring of b, located in a
-    ( join (from geo_rings | where layer == LB) as {P, R} on P.b = R.fid
+    ( join (from geo_rings@main | where layer == LB) as {P, R} on P.b = R.fid
       | values {pid:R.rid, fid:P.a, g:P.b, X:2 * R.x, Y:2 * R.y}
       | _geo_locate LA
       | values {a:fid, b:g, x:false, t:false, mi:0, mb:0, nr:0, zi:loc == 1 ? 1 : 0, zb:loc == 2 ? 1 : 0} )
@@ -255,7 +255,7 @@ op _geo_evidence LA, LB: (
 
 -- fids {fid} of layer L -> their boxes {fid, x0, y0, x1, y1}
 op _geo_boxes L: (
-  fork ( distinct fid ) ( from geo_edges | where layer == L )
+  fork ( distinct fid ) ( from geo_edges@main | where layer == L )
   | join as {S, E} on S.fid = E.fid
   | aggregate x0:=min(least(E.x1, E.x2)), x1:=max(greatest(E.x1, E.x2)),
               y0:=min(least(E.y1, E.y2)), y1:=max(greatest(E.y1, E.y2)) by fid:=E.fid
@@ -269,7 +269,7 @@ op _geo_boxes L: (
 op _geo_cut_points L, LO: (
   fork
     -- the edges of the polygons f that meet the box
-    ( fork ( aggregate x0:=min(x0), y0:=min(y0), x1:=max(x1), y1:=max(y1) by f ) ( from geo_edges | where layer == L )
+    ( fork ( aggregate x0:=min(x0), y0:=min(y0), x1:=max(x1), y1:=max(y1) by f ) ( from geo_edges@main | where layer == L )
       | join as {S, E} on S.f = E.fid
       | where least(E.x1, E.x2) <= S.x1 and greatest(E.x1, E.x2) >= S.x0
               and least(E.y1, E.y2) <= S.y1 and greatest(E.y1, E.y2) >= S.y0
@@ -278,12 +278,12 @@ op _geo_cut_points L, LO: (
     ( fork
         ( values {fo:_geo_pair(f, o)} )
         ( fork
-            ( fork ( aggregate x0:=min(x0), y0:=min(y0), x1:=max(x1), y1:=max(y1) by f ) ( from geo_cells | where layer == L )
+            ( fork ( aggregate x0:=min(x0), y0:=min(y0), x1:=max(x1), y1:=max(y1) by f ) ( from geo_cells@main | where layer == L )
               | join as {S, C} on S.f = C.fid
               | where least(C.x1, C.x2) <= S.x1 and greatest(C.x1, C.x2) >= S.x0
                       and least(C.y1, C.y2) <= S.y1 and greatest(C.y1, C.y2) >= S.y0
               | values C )
-            ( fork ( distinct o ) ( from geo_cells | where layer == LO )
+            ( fork ( distinct o ) ( from geo_cells@main | where layer == LO )
               | join as {S, C} on S.o = C.fid | values C )
           | join as {A, B} on A.key = B.key
           | where A.layer == L and B.layer == LO and _geo_boxes_meet(A, B)

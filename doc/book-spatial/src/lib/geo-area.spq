@@ -114,8 +114,8 @@ const GEO_AREA_BLOCK = 16
 op geo_crossings LA, LB: ( _geo_crossings LA, LB | values {la:LA, lb:LB, ...this} )
 
 op _geo_crossings LA, LB: (
-  from geo_acells | where layer == LA
-  | join (from geo_acells | where layer == LB) as {A, B} on A.key = B.key
+  from geo_acells@main | where layer == LA
+  | join (from geo_acells@main | where layer == LB) as {A, B} on A.key = B.key
   | where _geo_boxes_meet(A, B)
   -- an edge pair meets in up to as many cells as they share: once each
   | values {A:{fid:A.fid, rid:A.rid, eid:A.eid, x1:A.x1, y1:A.y1, x2:A.x2, y2:A.y2},
@@ -143,11 +143,11 @@ op _geo_crossings LA, LB: (
 
 -- the edges of layer L whose end lies in the box of a polygon of layer LO -> {fid, o, rid, k, x1, y1, x2, y2, s12}
 op _geo_edges_in L, LO: (
-  from geo_aedges | where layer == L
+  from geo_aedges@main | where layer == L
   | values {fid, rid, k:eid, x1, y1, x:x2, y:y2, s12}
   | unnest l:=GEO_SEQ[0:21] with fid, rid, k, x1, y1, x, y, s12
   | values {fid, rid, k, x1, y1, x, y, s12, cell:_geo_grid_key(l, x, y)}
-  | join (from geo_boxes | where layer == LO | distinct this | _geo_box_cells) as {P, B} on P.cell = B.cell
+  | join (from geo_boxes@main | where layer == LO | distinct this | _geo_box_cells) as {P, B} on P.cell = B.cell
   | where P.x >= B.x0 and P.x <= B.x1 and P.y >= B.y0 and P.y <= B.y1
   | values {fid:P.fid, o:B.fid, rid:P.rid, k:P.k, x1:P.x1, y1:P.y1, x2:P.x, y2:P.y, s12:P.s12}
 )
@@ -157,7 +157,7 @@ op _geo_edges_in L, LO: (
 op _geo_plocate L: (
   unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y, s
   | values {pid, fid, g, X, Y, s, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
-  | join (from geo_bands | where layer == L) as {P, E} on P.key = E.key
+  | join (from geo_bands@main | where layer == L) as {P, E} on P.key = E.key
   | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, s:P.s, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2,
             w:_geo_edge_sw(E.x1, E.y1, E.x2, E.y2)}
   | values {pid, fid, g, X, Y, s, x1:w ? x2 : x1, y1:w ? y2 : y1, x2:w ? x1 : x2, y2:w ? y1 : y2}
@@ -182,7 +182,7 @@ op geo_intersection_area LA, LB: (
   -- a pair is kept when it has an area or its boundaries meet
   | fork
     ( pass )
-    ( from geo_across | where la == LA and lb == LB and side == 2 | values {a, b, m2:0.0, c:1} )
+    ( from geo_across@main | where la == LA and lb == LB and side == 2 | values {a, b, m2:0.0, c:1} )
   | aggregate m2:=sum(m2), c:=max(c) by a, b
   | where m2 > 0.0 or c == 1
   | values {a, b, m2}
@@ -204,7 +204,7 @@ op geo_length_in LA, LB: (
 -- pieces inside the other polygon (side 0 only when LINE)
 op _geo_measure LA, LB, LINE: (
   fork
-    ( from geo_across | where la == LA and lb == LB and side < (LINE ? 1 : 2)
+    ( from geo_across@main | where la == LA and lb == LB and side < (LINE ? 1 : 2)
       | values {side, a, b, rid, k, t, u1, u2, delta, x1, y1, X, Y, e:true, s12:0.0, x2:0, y2:0} )
     ( values {...this, kb:k / GEO_AREA_BLOCK}
       | fork
@@ -212,13 +212,13 @@ op _geo_measure LA, LB, LINE: (
         ( fork
             ( aggregate s12:=sum(s12), k:=max(k), x2:=any(x2), y2:=any(y2) by side, a, b, rid, kb
               | values {side, a, b, rid, kb, k, x2, y2, s12, c:0} )
-            ( from geo_across | where la == LA and lb == LB and side < 2 | values {side, a, b, rid, kb:k / GEO_AREA_BLOCK} | distinct this
+            ( from geo_across@main | where la == LA and lb == LB and side < 2 | values {side, a, b, rid, kb:k / GEO_AREA_BLOCK} | distinct this
               | values {side, a, b, rid, kb, k:0, x2:0, y2:0, s12:0.0, c:1} )
           | aggregate s12:=sum(s12), k:=max(k), x2:=max(x2), y2:=max(y2), c:=max(c) by side, a, b, rid, kb
           | where c == 0
           | values {side, a, b, rid, k, t:2.0, u1:0.0, u2:0.0, delta:0, x1:0, y1:0, X:0.0, Y:0.0, e:false, s12, x2, y2} )
         -- the edges of the blocks a crossing touches, one by one
-        ( join (from geo_across | where la == LA and lb == LB and side < 2
+        ( join (from geo_across@main | where la == LA and lb == LB and side < 2
                 | values {side, a, b, rid, kb:k / GEO_AREA_BLOCK} | distinct this) as {E, C}
             on E.side = C.side and E.a = C.a and E.b = C.b and E.rid = C.rid and E.kb = C.kb
           | values {side:E.side, a:E.a, b:E.b, rid:E.rid, k:E.k, t:2.0, u1:0.0, u2:0.0, delta:0, x1:E.x1, y1:E.y1,
@@ -275,12 +275,12 @@ op _geo_measure LA, LB, LINE: (
 op geo_area_shares LA, LB: (
   fork
     ( geo_intersection_area LA, LB )
-    ( from geo_aedges | where layer == LA | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+    ( from geo_aedges@main | where layer == LA | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
   | join as {I, A} on I.a = A.fid
   | values {a:I.a, b:I.b, m2:I.m2, pa:A.area > 0.0 ? I.m2 / A.area : 0.0}
   | fork
     ( pass )
-    ( from geo_aedges | where layer == LB | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+    ( from geo_aedges@main | where layer == LB | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
   | join as {I, B} on I.b = B.fid
   | values {a:I.a, b:I.b, m2:I.m2, pa:I.pa, pb:B.area > 0.0 ? I.m2 / B.area : 0.0}
 )
