@@ -57,20 +57,33 @@ Differences from PostGIS:
   a few square metres, and lengths of lines to a few millimetres;
 - the polygons should be valid.  An edge and its exact reverse in one polygon (two parts that share an edge, a hole
   and the island that fills it, a spike) are left out in pairs, and the ring is followed piece by piece, so that
-  polygon is measured as the union of its parts, as GEOS's MakeValid gives it; parts that share only part of an edge
-  too.  Two checks give an error value in place of a row, never a wrong number they can see:
+  polygon is measured as the union of its parts (as `ST_Union` gives it; not `ST_MakeValid`, whose parity rule
+  makes an island in a hole cancel it).  Parts that share only part of an edge are measured as their union too, to
+  about 1e-5 of the area (the shared edges cut the other polygon's edges, whose pieces follow other geodesics: 28,600
+  m² in 2,548 km² in the tests).  These checks give an error value in place of a row:
+  - the antimeridian: a polygon that reaches both -180 and 180 degrees of longitude (cut there into parts) is
+    refused, `geo_intersection_area: polygon b reaches both -180 and 180 degrees of longitude (cut at the
+    antimeridian): not supported`; the plane of longitude and latitude keeps its two sides apart, and the area would
+    be wrong (`geo_length_in` does not check it);
   - the depth: along a's boundary the crossings of b's boundary alternate between entering and leaving, from the
-    depth of the chain's start (and b's against a); parts that overlap, or a part given twice, break it:
-    `geo_intersection_area: the crossings do not alternate between entering and leaving (depth 2 or -1) in polygon b`
-    (the pair, the layer and the fid in its `on`); `geo_length_in` checks the same;
+    depth `_geo_plocate` finds at one of its edge ends (and b's against a); parts that overlap, or a part given twice,
+    break it: `geo_intersection_area: depth 2 or -1 in polygon b (crossings that do not alternate between entering
+    and leaving)` (the pair, the layer and the fid in its `on`); `geo_length_in` checks the same;
   - the excess: an area of a ∩ b above the smaller polygon by more than 1 % and 1 m² (`a`, `b`, `m2`, `area_a` and
     `area_b` in its `on`).  The 1 % is slack for long edges: a crossing lies on the straight line in longitude and
     latitude, the edge's area is that of its geodesic, so a long edge cut at a crossing does not keep its geodesic
-    exactly; a valid pair can exceed the smaller polygon by 0.1 % (a polygon of 4 vertices), as with GEOS and
+    exactly; a valid pair can exceed the smaller polygon by 0.12 % (a polygon of 4 vertices), as with GEOS and
     SpatiaLite.
 
-  An overlap that no boundary crosses (a part inside another, inside the other polygon) is seen only by the excess.
-  `geo_area_shares` checks the same.
+  Not seen: a part inside another part of the same polygon that no boundary crosses, both inside the other polygon
+  (its area counts twice, in m2 and in the polygon's own area, so the excess does not show it either).  Locating a
+  point of every such chain in its own polygon would find it, but doubled the memory on Quebec's municipalities; run
+  [geo_validate](geo_validate.md) on layers that may have such parts.  `geo_area_shares` checks the same.
+
+  Memory: the checks add 0 % to 30 % to the peak of the measuring query, mostly the depth located at one edge end
+  of every chain that crosses (a second pass of `_geo_plocate`): 2.47 to 2.91 GB on Quebec's 2025 polling sections
+  crossed with the federal polling divisions, 1.93 to 2.51 GB on those of 2015, 986 MB to 1.03 GB on the
+  municipalities crossed with the regions.
 
 ## Examples
 

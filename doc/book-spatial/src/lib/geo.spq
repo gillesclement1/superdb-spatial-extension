@@ -195,7 +195,7 @@ fn _geo_auth_q(s): (
 -- The sum of an array, pairwise, in its order: the same bytes on every run.  The aggregate's sum is not: on a
 -- whole batch it multiplies a repeated value by its count, so its result depends on how the rows are batched,
 -- which changes from run to run after a join or a fork.  The library collects the values and sums the array with
--- _gs_fsum, which sorts it first (geo-area, geo-build, geo_area), or with _gs_sum after a sort (the spatial
+-- _gs_fsum, which sorts it first (the areas of geo-area.spq's checks), or with _gs_sum after a sort (the spatial
 -- statistics); nulls are skipped, and an array of nulls (or none) sums to null, as sum.
 fn _gs_sum(gsma): ( gsma is null or len(gsma) == 0 ? null : _gs_sumr(gsma, 0, len(gsma)) )
 fn _gs_sumr(gsra, gsrl, gsrh): (
@@ -203,8 +203,8 @@ fn _gs_sumr(gsra, gsrl, gsrh): (
     : _gs_add(_gs_sumr(gsra, gsrl, gsrl + (gsrh - gsrl) / 2), _gs_sumr(gsra, gsrl + (gsrh - gsrl) / 2, gsrh))
 )
 fn _gs_add(gsaa, gsab): ( gsaa is null ? gsab : gsab is null ? gsaa : gsaa + gsab )
--- the sum of the values of an array, whatever their order: sorted, then summed pairwise (the order of collect is the
--- order of its input only within a batch: after a join, a sort before the aggregate does not fix it)
+-- the sum of the values of an array, whatever their order: sorted, then summed pairwise (after a join or a fork, the
+-- order in which collect receives the values is not fixed)
 fn _gs_fsum(gfsa): ( gfsa is null ? null : _gs_sum([unnest gfsa | sort this]) )
 
 -- Rows {pid, geometry} (Polygon or MultiPolygon) -> {pid, a}: the geodesic area in square metres (geo_edge_area, or
