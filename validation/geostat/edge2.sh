@@ -251,4 +251,5 @@ c "nonfinite: gwr, BW +Inf" "$G | geo_gwr 'gaussian', 1.0 / 0.0 | values is_erro
 c "nonfinite: chisq_sf, df +Inf (null), x +Inf (0)" "values [geo_chisq_sf(1.0, 1.0 / 0.0), geo_chisq_cdf(1.0, 1.0 / 0.0), geo_chisq_sf(1.0 / 0.0, 3.0)]"
 c "chisq: df 1e6 at its mean (R 0.4998119368033945), df 1e7 (R 0.4999405291960622)" "values [geo_chisq_sf(1e6, 1e6), geo_chisq_sf(1e7, 1e7)]"
 c "chisq: on each side of Temme's zone at df 1e4 (0.4 df from the mean; R 2.2353486705475e-243, 4.3560379063563e-243, 1.8279323499268e-140, 1.372965045998e-140)" "values [geo_chisq_cdf(5999.0, 1e4), geo_chisq_cdf(6001.0, 1e4), geo_chisq_sf(13999.0, 1e4), geo_chisq_sf(14001.0, 1e4)]"
-
+# Web Mercator (3857) is not for measuring: its scale is 1 / cos(latitude), its areas 2.1 times too large in Quebec
+c "planar: EPSG 3857 refused (kest, quadrat, variogram, idw_points)" "values 1 | fork (values 0 | $P3 | geo_kest 3857, $R, 100.0, 4) (values 0 | $P3 | geo_quadrat_test 3857, $R, 2, 2) (values 0 | $P3 | values {lon, lat, v:1.0} | geo_variogram 3857, 1000.0, 100.0) (values 0 | $P3 | values {tid:lat, lon, lat, v:1.0} | geo_idw_points 3857, 2.0, null, null) | sort this"

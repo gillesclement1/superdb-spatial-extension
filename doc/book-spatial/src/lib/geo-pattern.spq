@@ -37,6 +37,8 @@
 fn _pp_win(pwsrid, pww, pwname): (
   is_error(_st_crs(pwsrid)) ? _st_crs(pwsrid)
     : _st_crs(pwsrid).k == "geo" ? error({message:f"{pwname}: EPSG must be a projected system in metres (such as 32198), not degrees", on:pwsrid})
+    -- Web Mercator: metres only at the equator (scale 1 / cos(latitude): areas 2.1 times too large in Quebec)
+    : pwsrid == 3857 ? error({message:f"{pwname}: EPSG 3857 (Web Mercator) does not measure distances or areas: use a projection such as 32198", on:pwsrid})
     : pww is null ? error({message:f"{pwname}: the window is null", on:null})
     : kind(pww) == "record" and has(pww, "xmin") and has(pww, "ymin") and has(pww, "xmax") and has(pww, "ymax")
       ? (not _gp_num(pww.xmin) or not _gp_num(pww.ymin) or not _gp_num(pww.xmax) or not _gp_num(pww.ymax)
