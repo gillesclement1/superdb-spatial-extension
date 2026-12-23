@@ -333,8 +333,7 @@ fn _st_dsph_t(dst0a, dst0b, dsta, dstb): (
 -- the smallest angle kept: {a (radians), qx, qy (closest point), i (edge index in its line), li (line index)}.  The
 -- gnomonic view of the sphere makes this exact for arcs; on the ellipsoid the foot moves by less than a metre at
 -- 100 km.
-fn _st_near_edge(gne, nex, ney): ( _st_near_edge_l(_st_lines(gne), nex, ney) )
--- the same on the lines or rings rs (each an array of positions)
+-- (on the lines or rings rs, each an array of positions: _gt_lines)
 fn _st_near_edge_l(gnel, nelx, nely): (
   [unnest [{P:_st_v3(nelx, nely), rs:gnel}]
    | unnest r:=rs with P

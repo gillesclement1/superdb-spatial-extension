@@ -18,42 +18,14 @@
 
 -- ---------------------------------------------------------------- internals
 
--- every position of a geometry, as [x, y, ...]
-fn _st_pts(gp): (
-  gp is null ? error({message:"st: null geometry", on:gp})
-    : gp.type == "Point" ? (len(gp.coordinates) == 0 ? [] : [gp.coordinates])
-    : gp.type == "MultiPoint" or gp.type == "LineString" ? gp.coordinates
-    : gp.type == "MultiLineString" or gp.type == "Polygon" ? [unnest gp.coordinates | unnest this]
-    : gp.type == "MultiPolygon" ? [unnest gp.coordinates | unnest this | unnest this]
-    : error({message:"st: unsupported geometry type", on:gp})
-)
--- Checks of the argument: _st_chk(g, gcok) is null for a geometry the function supports, else the error to return.
--- A null, a value that is not a record, a type outside the six simple ones (and GeometryCollection when gcok, whose
--- members must then be simple) is an error, never a silent 0 or null.
-fn _st_bad(gb0, gcok): (
-  gb0 is null ? error({message:"st: null geometry", on:gb0})
-    : kind(gb0) != "record" or not has(gb0, "type") ? error({message:"st: unsupported geometry type", on:gb0})
-    : gb0.type in ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"] ? null
-    : gcok and gb0.type == "GeometryCollection" and has(gb0, "geometries") ? null
-    : error({message:"st: unsupported geometry type", on:gb0})
-)
-fn _st_chk(gch, gcok2): ( _st_chk2(_st_bad(gch, gcok2), gch) )
-fn _st_chk2(cb, cg): (
-  is_error(cb) ? cb
-    : cg.type == "GeometryCollection" ? _st_first_err([unnest cg.geometries | values _st_bad(this, false)])
-    : null
-)
 fn _st_first_err(fe): ( _st_first_err2([unnest fe | where is_error(this)]) )
 fn _st_first_err2(fe2): ( len(fe2) > 0 ? fe2[0] : null )
-fn _st_is_gc(ggc): ( ggc.type == "GeometryCollection" )
--- every position of a geometry or of the members of a collection
-fn _st_pts_all(gpl): ( _st_is_gc(gpl) ? [unnest gpl.geometries | unnest _st_pts(this)] : _st_pts(gpl) )
 -- the sum of a measure over the members of a collection
 fn _st_gc_sum(gsv): ( _st_gc_sum2(_st_first_err(gsv), gsv) )
 fn _st_gc_sum2(gse, gsv2): ( is_error(gse) ? gse : coalesce([unnest gsv2 | aggregate s:=sum(this) | values s][0], 0.0) )
 -- the error for an empty geometry, where a function has no value to give
 fn _st_empty_err(gee): ( error({message:"st: empty geometry", on:gee}) )
--- The same checks for a function that takes both forms (types-geo pilot): t0 is the argument, t its typed form
+-- Checks of the argument, for a function that takes both forms: t0 is the argument, t its typed form
 -- (_gt_in(t0)).  null gives "st: null geometry"; a value that is not a valid geometry, the error of geo_typed
 -- ({message, on}: "geo_typed: not a valid Polygon", "geo_typed: unknown geometry type", ...); a GeometryCollection
 -- where the function takes none, or with a nested collection, "st: unsupported geometry type".
@@ -66,23 +38,10 @@ fn _st_tbad(tb0, tbt, tbgc): (
     : null
 )
 
--- the lines of a linear geometry, or the rings of a polygonal one, each an array of positions
-fn _st_lines(gl): (
-  gl.type == "LineString" ? [gl.coordinates]
-    : gl.type == "MultiLineString" or gl.type == "Polygon" ? gl.coordinates
-    : gl.type == "MultiPolygon" ? [unnest gl.coordinates | unnest this]
-    : []
-)
--- the polygons of a polygonal geometry, each an array of rings (outer first)
-fn _st_polys(gq): ( gq.type == "Polygon" ? [gq.coordinates] : gq.type == "MultiPolygon" ? gq.coordinates : [] )
-fn _st_is_point(g1): ( g1.type == "Point" )
-fn _st_is_area(g2): ( g2.type == "Polygon" or g2.type == "MultiPolygon" )
-fn _st_is_line(g3): ( g3.type == "LineString" or g3.type == "MultiLineString" )
 
 -- location of a point in a polygonal geometry: 0 outside, 1 inside, 2 on the boundary (exact, int64, even-odd over
 -- all rings: valid polygons)
-fn _st_locate(gk, lx, ly): ( _st_locate_r(_st_lines(gk), lx, ly) )
--- the same, from the rings (each an array of positions)
+-- (from the rings, each an array of positions: _gt_lines)
 fn _st_locate_r(gkr, lrx, lry): (
   [unnest [{X:_geo_int(lrx), Y:_geo_int(lry), rs:gkr}]
    | unnest r:=rs with X, Y

@@ -20,6 +20,11 @@ SuperDB binary, `$GEO_LIB` the library, `GEO_WORK=DIR` keeps the work files.
 
 ## Description
 
+The first step, the operator `geo_makevalid_segments` (rows `{fid, geometry}` -> the segments of every ring), gives
+for a geometry that is not valid, or not a Polygon or MultiPolygon, the error `{message, on}` as the row itself; a
+null or empty geometry gives no row.  The driver filters the other kinds out before it, and gives an invalid
+geometry as `{fid, geometry: the error}` (above).
+
 The rings of each feature are taken as they are (no orientation forced, no ring dropped), cut where they cross,
 touch or overlap (the overlay's snap rounding), and the faces that the rings go around an odd number of times are
 kept:
