@@ -21,9 +21,9 @@
 -- the smaller tid.
 -- Limits: at most 300 points per target (the system of a target is solved alone, in blocks of 16 steps: about
 -- 160 MB and 0.5 to 1 s at n = 300, whatever the number of targets; a target with more is refused, with one error
--- and no prediction: give NMAX, or a smaller MAXDIST); the sum of n³ over the targets at most 20,000,000,000 (the
--- time grows as n³: 0.66 s a target at n = 300, n³ = 2.7e7, so at most about 8 minutes; above, one error and no
--- prediction); at most 20,000,000 pairs of a target and a point to examine (as geo_idw_points: give MAXDIST, or
+-- and no prediction: give NMAX, or a smaller MAXDIST); the sum over the targets of n³ + 120,000 at most
+-- 20,000,000,000 (_gk_cost: the elimination grows as n³, and any target costs about as much as n³ = 120,000; so
+-- at most about 8 minutes, whatever n; above, one error and no prediction, at once without MAXDIST); at most 20,000,000 pairs of a target and a point to examine (as geo_idw_points: give MAXDIST, or
 -- lower it; about 4.4 GB at that limit).
 -- The model is divided by its sill (nugget + psill) before the systems are built, and the variance multiplied
 -- back: the same prediction, and numbers near 1 in the elimination whatever the sill.
@@ -180,6 +180,28 @@ fn _gk_step(sm, sn): (
    | values m[(k / (n + 2) + 1) * (n + 3) + k % (n + 2) + 1] - m[k / (n + 2) + 1] * m[k % (n + 2) + 1] / m[0]]
 )
 
+-- the cost of the system of a target of n points, in units of about 20 ns on the reference machine: n³ for the
+-- elimination, 120,000 for the work of any target (measured: 1.25 ms a target at n = 30, 10.8 ms at 75, 68 ms at
+-- 150, 0.54 s at 300); a target with no point costs nothing
+fn _gk_cost(gcn): ( gcn == 0 ? 0 : gcn * gcn * gcn + 120000 )
+fn _gk_costerr(gcec, gcename): (
+  error({message:f"{gcename}: the systems would take more than about 8 minutes (the sum over the targets of n³ + 120,000 is above 20,000,000,000): give NMAX, a smaller MAXDIST, or fewer targets",
+         on:gcec})
+)
+-- without MAXDIST every target has the same n (NMAX, or all the points, less itself in cross-validation): the cost
+-- and the 300 points are checked before the neighbourhoods are built
+fn _gk_pre(gpok, gpnp, gpnt, gpnmax, gpmax, gpcv, gpname): (
+  is_error(gpok) or gpmax is not null ? gpok
+    : _gk_pre2(gpnt, least(coalesce(gpnmax, gpnp), gpcv ? gpnp - 1 : gpnp), gpname)
+)
+fn _gk_pre2(gp2nt, gp2n, gp2name): (
+  gp2n > 300
+    ? error({message:f"{gp2name}: more than 300 points for a target (the kriging system grows as n³): give NMAX, or a smaller MAXDIST",
+             on:{targets:gp2nt, most:gp2n}})
+    : gp2nt * _gk_cost(gp2n) > 20000000000 ? _gk_costerr(gp2nt * _gk_cost(gp2n), gp2name)
+    : true
+)
+
 -- ---------------------------------------------------------------- the operators
 
 op geo_krige_points EPSG, MODEL, NMAX, MAXDIST: (
@@ -210,8 +232,8 @@ op _gk_run EPSG, MODEL, NMAX, MAXDIST, CV, NAME: (
       | count {r:this, k}
       | fork
         ( values {c:0, p:this} )
-        ( aggregate n:=count() by c:=0
-          | values {c, m:_gk_model(MODEL, NAME), ok:_gk_nchk(NMAX, MAXDIST, NAME)} )
+        ( aggregate np:=count() filter (r.s != 0), nt:=count() filter (r.s != 1) by c:=0
+          | values {c, m:_gk_model(MODEL, NAME), ok:_gk_pre(_gk_nchk(NMAX, MAXDIST, NAME), np, nt, NMAX, MAXDIST, CV, NAME)} )
       | join as {R, G} on R.c = G.c
       | where not ((is_error(G.m) or is_error(G.ok)) and R.p.k > 1)
       | values is_error(G.m) ? G.m : is_error(G.ok) ? G.ok : R.p.r
@@ -228,8 +250,8 @@ op _gk_run EPSG, MODEL, NMAX, MAXDIST, CV, NAME: (
               | fork
                 ( values {c:0, p, k} )
                 -- more than 300 points for a target: one error, no prediction
-                -- the cost: the sum of n³ over the targets (integers, exact in any order)
-                ( aggregate big:=count() filter (len(p.nb) > 300), most:=max(len(p.nb)), cost:=sum(len(p.nb) * len(p.nb) * len(p.nb)) by c:=0
+                -- the cost: the sum of n³ + 120,000 over the targets (integers, exact in any order)
+                ( aggregate big:=count() filter (len(p.nb) > 300), most:=max(len(p.nb)), cost:=sum(_gk_cost(len(p.nb))) by c:=0
                   | values {c, big, most, cost} )
               | join as {R, G} on R.c = G.c
               | where not ((G.big > 0 or G.cost > 20000000000) and R.k > 1)
@@ -238,9 +260,7 @@ op _gk_run EPSG, MODEL, NMAX, MAXDIST, CV, NAME: (
               | values G.big > 0
                   ? error({message:f"{NAME}: more than 300 points for a target (the kriging system grows as n³): give NMAX, or a smaller MAXDIST",
                            on:{targets:G.big, most:G.most}})
-                  : G.cost > 20000000000
-                    ? error({message:f"{NAME}: the systems would take more than about 8 minutes (the sum of n³ over the targets is above 20,000,000,000): give NMAX, a smaller MAXDIST, or fewer targets",
-                             on:G.cost})
+                  : G.cost > 20000000000 ? _gk_costerr(G.cost, NAME)
                   : {cid:R.p.cid, obs:R.p.obs, r:[unnest [{m:_gk_model(MODEL, NAME), nb:R.p.nb, name:NAME}] | values _gk_ok(m, nb, name)][0]}
               | values is_error(this) ? this : is_error(r) ? r : {cid, n:r.n, pred:r.pred, var:r.var, vs:r.vs, sc:r.sc, obs} ) ) )
 )

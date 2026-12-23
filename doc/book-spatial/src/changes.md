@@ -95,8 +95,10 @@ fixed by working at the scale of the data rather than by bounds:
 pid) is now one error that names it, and its rows are left out.  A longitude outside [-180, 180] or a latitude
 outside [-90, 90] is refused (it was projected to some place), in lot 3 and in the operators of lots 1 and 2 that
 take lon and lat (geo_mean_center, geo_std_distance, geo_std_ellipse, geo_kde_bandwidth, the centres of geo_kde,
-geo_kest, geo_quadrat_test, geo_idw_points and geo_variogram).  Kriging refuses more than 20,000,000,000 for the sum of n³ over the targets (about 8 minutes, at
-0.66 s a target of 300 points, as the review measured); the memory reaches 4.4 GB at the limit of 20,000,000 pairs.
+geo_kest, geo_quadrat_test, geo_idw_points and geo_variogram).  Kriging refuses more than 20,000,000,000 for the sum over the targets of n³ + 120,000:
+the fixed part per target holds the limit for small n, where the time per unit of n³ grows (the review measured
+30 points and 660,000 targets, 820 s, under a bound on n³ alone; they are now refused at once).  The worst cases
+allowed take 158 s (136,054 targets of 30 points) and 381 s (737 targets of 300 points); the memory reaches 4.4 GB at the limit of 20,000,000 pairs.
 
 **Changed in lot 2.**  [geo_idw and geo_idw_points](super-sql/operators/geo_idw.md) sum their weights with `_gs_sum`
 (pairwise, in the order of the points) instead of the aggregate's sum, as every other sum of the library, and their

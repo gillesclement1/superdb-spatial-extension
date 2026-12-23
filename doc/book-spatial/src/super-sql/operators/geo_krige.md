@@ -68,9 +68,12 @@ values, are compared relative to the observed value: within 6e-10.
 give `nmax`, or a smaller `maxdist`); it is solved alone, in blocks, in about 160 MB and 1 s at 300 points, 0.04 s
 at 64, whatever the number of targets.  The time grows as n³: it is the arithmetic of the elimination, one
 number at a time (0.03 s at 75 points, 0.14 s at 150, 0.5 to 0.9 s at 300; the review measured 0.66 s a target
-at 300), not the cost of the subqueries.  So the work is bounded: the sum of n³ over the targets at most
-20,000,000,000 (about 8 minutes; 740 targets of 300 points, 76,000 of 64), above which the operator gives one error
-and no prediction.  More than 20,000,000 pairs of a target and a point to examine is refused, as by
+at 300), not the cost of the subqueries.  A target also costs a fixed part, which dominates for small n (1.25 ms
+a target at 30 points, 10.8 ms at 75, 68 ms at 150, 0.54 s at 300).  So the work is bounded by a cost of n³ +
+120,000 a target (a target with no point costs nothing): the sum over the targets at most 20,000,000,000, above
+which the operator gives one error and no prediction (at once without `maxdist`, before the neighbourhoods are
+built).  The worst cases allowed, measured: 136,054 targets of 30 points, 158 s and 1.2 GB; 737 targets of 300
+points, 381 s and 250 MB (52,335 of 64 points are allowed).  More than 20,000,000 pairs of a target and a point to examine is refused, as by
 geo_idw_points; near that limit the memory reaches 4.4 GB (measured: 4,470 points and 4,470 targets, `nmax` 1).
 The model is divided by its sill before the systems are built, and the variance multiplied back: the same
 prediction, and no underflow or overflow whatever the sill (from 1e-310 to 1e150).  Measured on the 1,334 municipal centroids of Quebec (a synthetic field), an exponential model:
