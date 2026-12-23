@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq"
 T=$1/edge2
 rm -rf "$T"; mkdir -p "$T"
 A="-attach $T/lake"
@@ -133,3 +133,21 @@ c "fit: a bin at distance 0, np 0, a negative gamma, a null (errors)" "$F, {np:1
 c "fit: a flat variogram (the range at the lower end: the sill acts as a nugget)" "values {np:10,dist:100.,gamma:2.},{np:10,dist:200.,gamma:2.},{np:10,dist:300.,gamma:2.},{np:10,dist:400.,gamma:2.} | geo_variogram_fit 'Exp' | values {nugget:round(nugget * 1e9) / 1e9, psill:round(psill * 1e9) / 1e9, at_limit}"
 c "fit: an exact spherical model (nugget 0.5, psill 2, range 250) is found" "values {np:10,dist:50.,gamma:0.5 + 2.0 * (1.5 * 0.2 - 0.5 * 0.008)},{np:10,dist:100.,gamma:0.5 + 2.0 * (1.5 * 0.4 - 0.5 * 0.064)},{np:10,dist:150.,gamma:0.5 + 2.0 * (1.5 * 0.6 - 0.5 * 0.216)},{np:10,dist:200.,gamma:0.5 + 2.0 * (1.5 * 0.8 - 0.5 * 0.512)},{np:10,dist:300.,gamma:2.5},{np:10,dist:400.,gamma:2.5} | geo_variogram_fit 'Sph' | values {nugget:round(nugget * 1e9) / 1e9, psill:round(psill * 1e9) / 1e9, range:round(range * 1e6) / 1e6, sse:sse < 1e-20}"
 c "fit: a straight line (no sill: at_limit)" "values {np:10,dist:100.,gamma:1.},{np:10,dist:200.,gamma:2.},{np:10,dist:300.,gamma:3.},{np:10,dist:400.,gamma:4.} | geo_variogram_fit 'Sph' | values {at_limit}"
+# ---------------------------------------------------------------- GWR, gwss
+G='values {cid:1,tid:1,d:0.,y:1.,x1:1.},{cid:1,tid:2,d:1.,y:2.,x1:2.},{cid:1,tid:3,d:2.,y:2.5,x1:3.},{cid:1,tid:4,d:3.,y:4.5,x1:4.5},{cid:2,tid:1,d:1.,y:1.,x1:1.},{cid:2,tid:2,d:0.,y:2.,x1:2.},{cid:2,tid:3,d:1.,y:2.5,x1:3.},{cid:2,tid:4,d:2.,y:4.5,x1:4.5},{cid:3,tid:1,d:2.,y:1.,x1:1.},{cid:3,tid:2,d:1.,y:2.,x1:2.},{cid:3,tid:3,d:0.,y:2.5,x1:3.},{cid:3,tid:4,d:1.,y:4.5,x1:4.5},{cid:4,tid:1,d:3.,y:1.,x1:1.},{cid:4,tid:2,d:2.,y:2.,x1:2.},{cid:4,tid:3,d:1.,y:2.5,x1:3.},{cid:4,tid:4,d:0.,y:4.5,x1:4.5}'
+c "gwr: a boxcar wider than the data is the global regression (lm: -0.0514, 0.97196)" "$G | geo_gwr 'boxcar', 10.0 | head 1 | values {b0:round(beta[0] * 1e4) / 1e4, b1:round(beta[1] * 1e4) / 1e4, b2:beta[2], r2:round(diag.r2 * 1e6) / 1e6, enp:round(diag.enp * 1e9) / 1e9}"
+c "gwr: an unknown kernel, BW 0" "$G | geo_gwr 'epanechnikov', 1.0"
+c "gwr: BW 0" "$G | geo_gwr 'bisquare', 0.0"
+c "gwr: a bisquare of 1.5 (2 or 3 points by place for 2 parameters: an exact fit at the ends)" "$G | geo_gwr 'bisquare', 1.5 | values {cid, beta, residual, edf:round(diag.edf * 1e9) / 1e9}"
+c "gwr: x2 in some rows only" "$G | values {...this, x2:tid == 1 ? 1.0 : null} | geo_gwr 'boxcar', 10.0"
+c "gwr: a cid without its own pair" "$G | where not (cid == 4 and tid == 4) | geo_gwr 'boxcar', 10.0"
+c "gwr: x2 = 2 x1 (collinear: singular everywhere)" "$G | values {...this, x2:2.0 * x1} | geo_gwr 'boxcar', 10.0 | where is_error(this) | count()"
+c "gwr: a NaN y and a null x1 (errors only for them, then the data is incomplete)" "$G | values {...this, y:cid == 1 and tid == 2 ? 0.0 / 0.0 : y, x1:cid == 2 and tid == 3 ? null : x1} | geo_gwr 'boxcar', 10.0 | where is_error(this)"
+c "gwr: 3 data points" "$G | where cid < 4 and tid < 4 | geo_gwr 'boxcar', 10.0"
+c "gwr_bw: BWS empty" "$G | geo_gwr_bw 'boxcar', []"
+c "gwr_bw: a negative bandwidth" "$G | geo_gwr_bw 'boxcar', [1.0, -2.0]"
+c "gwr_bw: 1 (one point left without the point: singular) and 10 (the global leave-one-out)" "$G | geo_gwr_bw 'boxcar', [1.0, 10.0] | values {bw, cv:cv is null ? null : round(cv * 1e6) / 1e6, singular}"
+c "gwss: one point of weight > 0 (var 0: skew, cv of 0, corr null; cov null: 1 - Σw² = 0)" "$G | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 0.5"
+c "gwss: x constant, y absent" "values {cid:1,tid:1,d:0.,x:2.},{cid:1,tid:2,d:1.,x:2.} | geo_gwss 'gaussian', 1.0"
+c "gwss: ties in the ranks (averaged)" "values {cid:1,tid:1,d:0.,x:1.,y:5.},{cid:1,tid:2,d:1.,x:1.,y:5.},{cid:1,tid:3,d:1.,x:2.,y:6.} | geo_gwss 'boxcar', 5.0 | values {corr:round(corr * 1e12) / 1e12, spearman:round(spearman * 1e12) / 1e12}"
+c "gwss: a string x, a NaN y, a null d (errors)" "values {cid:1,tid:1,d:0.,x:'a'},{cid:1,tid:2,d:1.,x:1.,y:0.0 / 0.0},{cid:1,tid:3,d:null,x:1.},{cid:1,tid:4,d:0.5,x:3.} | geo_gwss 'boxcar', 5.0"

@@ -96,3 +96,19 @@ fit: a bin at distance 0, np 0, a negative gamma, a null (errors)	{model:"Sph",n
 fit: a flat variogram (the range at the lower end: the sill acts as a nugget)	{nugget:0.,psill:2.,at_limit:true}
 fit: an exact spherical model (nugget 0.5, psill 2, range 250) is found	{nugget:0.5,psill:2.,range:250.,sse:true}
 fit: a straight line (no sill: at_limit)	{at_limit:true}
+gwr: a boxcar wider than the data is the global regression (lm: -0.0514, 0.97196)	{b0:-0.0514,b1:0.972,b2:null,r2:0.971963,enp:2.}
+gwr: an unknown kernel, BW 0	error({message:"geo_gwr: KERNEL is gaussian, exponential, bisquare, tricube or boxcar",on:"epanechnikov"})
+gwr: BW 0	error({message:"geo_gwr: BW must be a number > 0 (in the units of d)",on:0.})
+gwr: a bisquare of 1.5 (2 or 3 points by place for 2 parameters: an exact fit at the ends)	{cid:1,beta:[0.,1.,null],residual:0.,edf:0.429391119} {cid:2,beta:[0.4045801526717554,0.75,null],residual:0.0954198473282446,edf:0.429391119} {cid:3,beta:[-0.4585816448152551,1.0482717520858162,null],residual:-0.18623361144219341,edf:0.429391119} {cid:4,beta:[-1.5000000000000009,1.3333333333333335,null],residual:0.,edf:0.429391119}
+gwr: x2 in some rows only	error({message:"geo_gwr: x2 must be given in every row or in none",on:4})
+gwr: a cid without its own pair	error({message:"geo_gwr: the cids are the data points: each tid a cid, with its pair to itself (d 0)",on:{cids:4,tids:4,self_pairs:3}})
+gwr: x2 = 2 x1 (collinear: singular everywhere)	4
+gwr: a NaN y and a null x1 (errors only for them, then the data is incomplete)	error({message:"geo_gwr: y and x1 must be numbers (not NaN)",on:{cid:1,tid:2,d:1.,y:NaN,x1:2.}}) error({message:"geo_gwr: y and x1 must be numbers (not NaN)",on:{cid:2,tid:3,d:1.,y:2.5,x1:null}})
+gwr: 3 data points	error({message:"geo_gwr: fewer than 4 data points",on:3})
+gwr_bw: BWS empty	error({message:"geo_gwr_bw: BWS must be an array of 1 to 200 bandwidths",on:[]})
+gwr_bw: a negative bandwidth	error({message:"geo_gwr_bw: every bandwidth must be a number > 0",on:[1.,-2.]})
+gwr_bw: 1 (one point left without the point: singular) and 10 (the global leave-one-out)	{bw:1.,cv:null,singular:2} {bw:10.,cv:0.950922,singular:0}
+gwss: one point of weight > 0 (var 0: skew, cv of 0, corr null; cov null: 1 - Σw² = 0)	{cid:1,n:1,sum_w:1.,mean_x:1.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:1.,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null} {cid:2,n:1,sum_w:1.,mean_x:2.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:2.,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null} {cid:3,n:1,sum_w:1.,mean_x:3.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:2.5,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null} {cid:4,n:1,sum_w:1.,mean_x:4.5,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:4.5,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null}
+gwss: x constant, y absent	{cid:1,n:2,sum_w:1.6065306597126334,mean_x:2.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null}
+gwss: ties in the ranks (averaged)	{corr:1.,spearman:1.}
+gwss: a string x, a NaN y, a null d (errors)	{cid:1,n:1,sum_w:1.,mean_x:3.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null} error({message:"geo_gwss: x must be a number (not NaN)",on:{cid:1,tid:1,d:0.,x:"a"}}) error({message:"geo_gwss: the distance d must be a number >= 0",on:{cid:1,tid:3,d:null,x:1.}}) error({message:"geo_gwss: y must be a number (not NaN), or null",on:{cid:1,tid:2,d:1.,x:1.,y:NaN}})

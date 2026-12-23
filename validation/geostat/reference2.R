@@ -287,3 +287,46 @@ for (m in c("Sph", "Exp", "Gau")) {
   }
   out(t = "variogram_fit", key = m, nugget = best$psill[1], psill = best$psill[2], range = best$range[2], sse = attr(best, "SSErr"))
 }
+
+# ---------------------------------------------------------------- GWR and local statistics (GWmodel)
+# gw.jsonl: 60 points in a 10 km square (planar coordinates px, py), y = 3 + (1 + px / 5000) x1 - 0.02 x2 + noise,
+# made once by R (set.seed(11)); fixed bandwidths, Euclidean distances.
+suppressMessages({ library(sp); library(GWmodel) })
+gw <- stream_in(file(file.path(if (length(args) > 0) args[1] else "validation/geostat", "gw.jsonl")), verbose = FALSE)
+gsp <- SpatialPointsDataFrame(cbind(gw$px, gw$py), gw)
+gdm <- gw.dist(cbind(gw$px, gw$py))
+for (cfg in list(list(k = "bisquare 4000 x1 x2", f = y ~ x1 + x2, kernel = "bisquare", bw = 4000),
+                 list(k = "gaussian 1500 x1", f = y ~ x1, kernel = "gaussian", bw = 1500),
+                 list(k = "boxcar 5000 x1 x2", f = y ~ x1 + x2, kernel = "boxcar", bw = 5000))) {
+  g <- gwr.basic(cfg$f, data = gsp, bw = cfg$bw, kernel = cfg$kernel, adaptive = FALSE)
+  r <- as.data.frame(g$SDF); two <- "x2" %in% names(r)
+  for (i in seq_len(nrow(r))) out(t = "gwr", key = paste(cfg$k, gw$tid[i]), b0 = r$Intercept[i], b1 = r$x1[i], b2 = if (two) r$x2[i] else NULL,
+                                  se0 = r$Intercept_SE[i], se1 = r$x1_SE[i], se2 = if (two) r$x2_SE[i] else NULL,
+                                  t0 = r$Intercept_TV[i], t1 = r$x1_TV[i], t2 = if (two) r$x2_TV[i] else NULL, yhat = r$yhat[i],
+                                  residual = r$residual[i], stud_residual = r$Stud_residual[i], local_r2 = r$Local_R2[i])
+  dg <- g$GW.diagnostic
+  out(t = "gwr_diag", key = cfg$k, rss = dg$RSS.gw, aic = dg$AIC, aicc = dg$AICc, enp = dg$enp, edf = dg$edf, r2 = dg$gw.R2,
+      r2_adj = dg$gwR2.adj, bic = dg$BIC)
+}
+X2 <- as.matrix(cbind(1, gw$x1, gw$x2))
+for (b in c(3000, 3906.399, 4000, 8000)) {
+  # (gwr.cv, gwr.aic and bw.gwr print their scores: kept out of the output)
+  invisible(capture.output(cv <- gwr.cv(b, X2, gw$y, "bisquare", FALSE, cbind(gw$px, gw$py), dMat = gdm)))
+  invisible(capture.output(ai <- gwr.aic(b, X2, gw$y, "bisquare", FALSE, cbind(gw$px, gw$py), dMat = gdm)))
+  out(t = "gwr_bw", key = paste("bisquare", b), cv = cv, aicc = ai)
+}
+invisible(capture.output(bwb <- bw.gwr(y ~ x1 + x2, data = gsp, kernel = "bisquare", adaptive = FALSE)))
+out(t = "gwr_bw_best", key = "bisquare", bw = bwb)
+for (cfg in list(list(k = "bisquare 4000 x1 y", vars = c("x1", "y"), kernel = "bisquare", bw = 4000),
+                 list(k = "gaussian 2000 x2", vars = c("x2"), kernel = "gaussian", bw = 2000))) {
+  s <- as.data.frame(gwss(gsp, vars = cfg$vars, kernel = cfg$kernel, adaptive = FALSE, bw = cfg$bw)$SDF)
+  for (i in seq_len(nrow(s))) {
+    v1 <- cfg$vars[1]; two <- length(cfg$vars) == 2; v2 <- if (two) cfg$vars[2] else ""
+    out(t = "gwss", key = paste(cfg$k, gw$tid[i]), mean_x = s[i, paste0(v1, "_LM")], sd_x = s[i, paste0(v1, "_LSD")], var_x = s[i, paste0(v1, "_LVar")],
+        skew_x = s[i, paste0(v1, "_LSKe")], cv_x = s[i, paste0(v1, "_LCV")],
+        mean_y = if (two) s[i, paste0(v2, "_LM")] else NULL, sd_y = if (two) s[i, paste0(v2, "_LSD")] else NULL,
+        var_y = if (two) s[i, paste0(v2, "_LVar")] else NULL, skew_y = if (two) s[i, paste0(v2, "_LSKe")] else NULL,
+        cv_y = if (two) s[i, paste0(v2, "_LCV")] else NULL, cov = if (two) s[i, paste0("Cov_", v1, ".", v2)] else NULL,
+        corr = if (two) s[i, paste0("Corr_", v1, ".", v2)] else NULL, spearman = if (two) s[i, paste0("Spearman_rho_", v1, ".", v2)] else NULL)
+  }
+}

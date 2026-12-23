@@ -15,6 +15,7 @@ geo-concave.spq: geo-hull.spq st-extra.spq
 geo-de9im.spq: geo-rel.spq
 geo-formats.spq: st-extra.spq
 geo-geocode.spq:
+geo-gw.spq: geo-points.spq
 geo-hex.spq: st-extra.spq
 geo-hull.spq: geo-rel.spq st-extra.spq st.spq
 geo-interp.spq: geo-pattern.spq geo-points.spq st-extra.spq

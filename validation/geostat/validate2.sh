@@ -12,6 +12,7 @@
 #     border) and a small rectangle (the limits of r): every number within a relative 1e-9;
 #   - geary.test, joincount.test and lee.test on the queen weights (binary and by row): within a relative 1e-9;
 #   - gstat's idw and variogram on a field over the points: within a relative 1e-9; fit.variogram: sse at most gstat's;
+#   - GWmodel's gwr.basic (3 kernels, 1 or 2 covariates), gwr.cv and gwr.aic, gwss: within a relative 1e-9;
 #   - quadrat.test on the rectangle and the polygon (the polygon against the exact areas of GEOS; spatstat's own,
 #     rounded by polyclip, within 1e-6) and pchisq over a grid of df: within a relative 1e-9;
 #   - edge cases, against expected-edge2.sup.
@@ -19,7 +20,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 V=validation/geostat
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq"
 T=${GEOSTAT_WORK:-$(mktemp -d)}; [ -n "${GEOSTAT_WORK:-}" ] || trap 'rm -rf "$T"' EXIT; mkdir -p "$T"; rm -rf "$T/lake2"
 A="-attach $T/lake2"
 $S db init -q "$T/lake2" > /dev/null
@@ -89,6 +90,22 @@ done
 for m in Sph Exp Gau; do
   q -j -c "from pts | $FV | geo_variogram 32198, 30000.0, 2000.0 | where bin < 10 | geo_variogram_fit '$m' | values {t:'variogram_fit_x', key:'$m', f:this}"
 done
+# GWR and the local statistics: all the pairs of gw.jsonl, planar
+GP="values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k
+  | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), x1:B.p.x1, x2:B.p.x2, y:B.p.y}"
+for a in "bisquare 4000 x1 x2|'bisquare', 4000.0|x2" "gaussian 1500 x1|'gaussian', 1500.0|null" "boxcar 5000 x1 x2|'boxcar', 5000.0|x2"; do
+  k=${a%%|*}; o=${a#*|}; x2=${o#*|}; o=${o%|*}
+  $S $L -j -c "$GP | values {...this, x2:$x2} | geo_gwr $o
+    | fork
+      ( values {t:'gwr', key:f'$k {cid}', f:{b0:beta[0], b1:beta[1], b2:beta[2], se0:se[0], se1:se[1], se2:se[2], t0:t[0], t1:t[1], t2:t[2],
+                                             yhat, residual, stud_residual, local_r2}} )
+      ( head 1 | values {t:'gwr_diag', key:'$k', f:{rss:diag.rss, aic:diag.aic, aicc:diag.aicc, enp:diag.enp, edf:diag.edf, r2:diag.r2, r2_adj:diag.r2_adj, bic:diag.bic}} )" $V/gw.jsonl
+done
+for b in 3000 3906.399 4000 8000; do
+  $S $L -j -c "$GP | geo_gwr_bw 'bisquare', [$b * 1.0] | values {t:'gwr_bw', key:'bisquare $b', f:{cv, aicc}, singular}" $V/gw.jsonl
+done
+$S $L -j -c "$GP | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 | values {t:'gwss', key:f'bisquare 4000 x1 y {cid}', f:{mean_x, sd_x, var_x, skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}}" $V/gw.jsonl
+$S $L -j -c "$GP | values {cid, tid, d, x:x2} | geo_gwss 'gaussian', 2000.0 | values {t:'gwss', key:f'gaussian 2000 x2 {cid}', f:{mean_x, sd_x, var_x, skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}}" $V/gw.jsonl
 # the chi-squared distribution
 $S $L -j -c "where t == 'chisq' | values {t, key, f:{sf:geo_chisq_sf(x, df), cdf:geo_chisq_cdf(x, df)}}" $V/expected-r2.jsonl
 } > "$T/ours2.jsonl"
@@ -98,7 +115,7 @@ pr=$($S -f line -c "where t == 'kest_win' and key == 'poly' | values 400 - n_in"
 if [ "$po" = "$pr" ]; then echo "ok      geo_kest: $po points outside the polygon, as spatstat" > "$T/cmp2a.txt"; else echo "FAILED  geo_kest: $po points outside the polygon, spatstat $pr" > "$T/cmp2a.txt"; fi
 $S $L -j -c "unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours2.jsonl" > "$T/ours2-flat.jsonl"
-$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq', 'geary', 'joincount', 'lee', 'idw', 'variogram'] or (t == 'quadrat' and not grep('spatstat', key))
+$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq', 'geary', 'joincount', 'lee', 'idw', 'variogram', 'gwr', 'gwr_diag', 'gwss'] or (t == 'gwr_bw' and key != 'bisquare 3000') or (t == 'quadrat' and not grep('spatstat', key))
   | values {t, key, f:this}
   | unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], r:e.value}
@@ -123,6 +140,11 @@ $S -f line -c "where t == 'variogram_fit'
             q:O.f.sse / R.sse}
   | aggregate n:=count(), bad:=count() filter (not ok), q:=max(q)
   | values f'{n == 3 and bad == 0 ? \"ok     \" : \"FAILED \"} variogram_fit (gstat): {n} models, {bad} worse than gstat, largest sse ratio {round(q * 1e6) / 1e6}'" $V/expected-r2.jsonl >> "$T/cmp2a.txt"
+# the CV of a bandwidth where a local fit without its point is singular: null here (GWmodel: a score from the
+# rounding errors of the solve)
+$S -f line -c "where t == 'gwr_bw' and key == 'bisquare 3000' | values singular > 0 and f.cv is null
+  ? 'ok      gwr_bw: at 3000 a local fit without its point is singular: reported, cv null (GWmodel: a score from rounding)'
+  : 'FAILED  gwr_bw: at 3000, the singular local fits'" "$T/ours2.jsonl" >> "$T/cmp2a.txt"
 # spatstat's own quadrat tests on a polygon (its areas rounded by polyclip): within a relative 1e-6
 $S -f line -c "where t == 'quadrat' and grep('spatstat', key) | values {key, f:this} | unnest e:=flatten(f) with key
   | where e.path[0] not in ['t', 'key'] | values {key, field:e.path[0], r:e.value}
