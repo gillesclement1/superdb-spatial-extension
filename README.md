@@ -56,7 +56,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(s
 Operators work on whole layers:
 
 ```sh
-super -I geo.spq -s -c "values {pid:name, geometry} | geo_area | values {name:pid, km2:a / 1e6}" areas.json
+super -I geo-types.spq -I geo.spq -s -c "values {pid:name, geometry} | geo_area | values {name:pid, km2:a / 1e6}" areas.json
 ```
 
 Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `geo_intersection_area`,
