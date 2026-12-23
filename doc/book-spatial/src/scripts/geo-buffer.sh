@@ -27,7 +27,7 @@ if [ "${GEO_BUFFER:-}" = capsules ]; then
     "$S" $I -o "$T/a.bsup" -c "values {fid, geometry} | geo_buffer_pieces $dd, $Q" "$A"
     geo_sub geo-overlay.sh difference "$T/a.bsup" - "$T/res.bsup"
   else
-    "$S" -o "$T/a.bsup" -c "where geometry.type == 'Polygon' or geometry.type == 'MultiPolygon' | values {fid, geometry}" "$A"
+    "$S" $I -o "$T/a.bsup" -c "where geo_kind(geometry) in ['Polygon', 'MultiPolygon'] | values {fid, geometry}" "$A"
     "$S" $I -o "$T/b.bsup" -c "geo_buffer_capsules $dd, $Q" "$T/a.bsup"
     geo_sub geo-overlay.sh difference-by-fid "$T/a.bsup" "$T/b.bsup" "$T/res.bsup"
   fi

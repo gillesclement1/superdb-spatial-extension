@@ -192,10 +192,10 @@ fn _geo_auth_q(s): (
   (1.0 - _GEO_E2) * (s / (1.0 - _GEO_E2 * s * s) - log((1.0 - _GEO_E * s) / (1.0 + _GEO_E * s)) / (2.0 * _GEO_E))
 )
 
--- Rows {pid, geometry} (Polygon or MultiPolygon) -> {pid, a}: the geodesic area in square metres (geo_edge_area, or
+-- Rows {pid, geometry} (Polygon or MultiPolygon, either form) -> {pid, a}: the geodesic area in square metres (geo_edge_area, or
 -- geo_edge_area_short under 0.01 degree). A null or empty geometry gives no row. The edges of a ring are formed by index.
 op geo_area: (
-  values {pid, parts:geometry.type == "Polygon" ? [geometry.coordinates] : geometry.coordinates}
+  values {pid, parts:_gt_polys(_gt_in(geometry))}
   | unnest part:=parts with pid
   | values {pid, rs:[unnest part | count {r:this, j}]}
   | unnest e:=rs with pid
@@ -277,7 +277,7 @@ op geo_near_boxes: (
 -- empty geometry, or a degenerate one whose polygons all have a single crossing, gives no row. At most 4096 crossings
 -- of the scan line per polygon. The edges of a ring are formed by index (no join on the vertices).
 op geo_point_on_surface: (
-  values {g:pid, parts:geometry.type == "Polygon" ? [geometry.coordinates] : geometry.coordinates}
+  values {g:pid, parts:_gt_polys(_gt_in(geometry))}
   | unnest part:=parts with g
   | count {g, part, q}
   | fork

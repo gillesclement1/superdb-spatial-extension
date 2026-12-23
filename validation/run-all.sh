@@ -31,6 +31,9 @@ echo ok
 step "named types (pilot)"
 sh validation/types/validate.sh > "$X/ty.log" 2>&1 || { echo; tail -20 "$X/ty.log"; exit 1; }
 echo ok
+step "named types (drivers)"
+sh validation/types/drivers.sh > "$X/td.log" 2>&1 || { echo; grep -v '^geo-' "$X/td.log" | tail -20; exit 1; }
+echo ok
 step "fixed defects"
 sh validation/fixes/validate.sh > "$X/fix.log" 2>&1 || { echo; tail -20 "$X/fix.log"; exit 1; }
 echo ok

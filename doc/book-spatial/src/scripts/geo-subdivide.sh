@@ -24,9 +24,9 @@ while n=$(geo_count "not done" "$T/cur.bsup") && [ -n "$n" ] && [ "$n" != 0 ]; d
   i=$((i + 1)); [ "$i" -le 30 ] || { echo "geo-subdivide: still too many positions after 30 cuts" >&2; exit 1; }
   run -o "$T/todo.bsup" -c "where not done" "$T/cur.bsup"
   # lines: clipped by the half boxes
-  run -o "$T/lines.bsup" -c "where geometry.type == 'LineString' | values {pid, geometry} | geo_subdivide_lines" "$T/todo.bsup"
+  run -o "$T/lines.bsup" -c "where geo_kind(geometry) == 'LineString' | values {pid, geometry} | geo_subdivide_lines" "$T/todo.bsup"
   # polygons: intersected with the half boxes by the overlay; only a piece's own halves count
-  run -o "$T/a.bsup" -c "where geometry.type == 'Polygon' | values {fid:pid, geometry}" "$T/todo.bsup"
+  run -o "$T/a.bsup" -c "where geo_kind(geometry) == 'Polygon' | values {fid:pid, geometry}" "$T/todo.bsup"
   : > "$T/poly.bsup"
   if [ "$(run -f line -c "count()" "$T/a.bsup")" != 0 ]; then
     run -o "$T/b.bsup" -c "values {pid:fid, geometry} | geo_subdivide_boxes" "$T/a.bsup"

@@ -155,9 +155,9 @@ op _geo_voronoi_xy L, B, R: (
 op geo_voronoi L, B, R: (
   _geo_voronoi_xy L, B, R
   | values ok
-      ? {pid, geometry:{type:"Polygon", coordinates:[[...[unnest [{v, px, py}] | unnest q:=v with px, py
-                                                          | values _st_lcci(px + q.x, py + q.y)],
-                                                      _st_lcci(px + v[0].x, py + v[0].y)]]}}
+      ? {pid, geometry:_gt_build("Polygon", [[...[unnest [{v, px, py}] | unnest q:=v with px, py
+                                                  | values _st_lcci(px + q.x, py + q.y)],
+                                              _st_lcci(px + v[0].x, py + v[0].y)]])}
       : error({message:"geo_voronoi: cell not proven exact after 5 passes", on:pid})
 )
 

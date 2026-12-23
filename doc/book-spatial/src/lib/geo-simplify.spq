@@ -94,7 +94,7 @@ fn _geo_dp_lt2(a, b, c, d): ( _geo_dp_lt(a, c) or (a.X == c.X and a.Y == c.Y and
 -- polygons {fid, geometry (MultiPolygon)} -> vertices {fid, j, h, rid, k, X, Y, x, y, NX, NY}: (X, Y) the vertex on
 -- the 1e-7 grid, (NX, NY) the next one; consecutive repeated vertices dropped
 op geo_dp_vertices: (
-  values {fid, ps:[unnest geometry.coordinates | count {p:this, j}]}
+  values {fid, ps:[unnest _gt_polys(_gt_in(geometry)) | count {p:this, j}]}
   | unnest p:=ps with fid
   | values {fid, j:p.j, rs:[unnest p.p | count {r:this, h}]}
   | unnest r:=rs with fid, j
@@ -159,7 +159,7 @@ op geo_dp_rebuild: (
   | aggregate rs:=collect({h, r}) by fid, j
   | values {fid, j, p:[unnest rs | sort h | values r]}
   | aggregate ps:=collect({j, p}) by fid
-  | values {fid, geometry:{type:"MultiPolygon", coordinates:[unnest ps | sort j | values p]}}
+  | values {fid, geometry:_gt_build("MultiPolygon", [unnest ps | sort j | values p])}
 )
 
 -- ---------------------------------------------------------------- crossings between simplified chains

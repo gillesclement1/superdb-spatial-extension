@@ -339,6 +339,57 @@ Not adopted (decision of 2026-12-22): to try again once the any/null defect is f
 About 12 sessions in all.  This is an estimate from one pilot: the delicate files are slower than the pilot's
 functions, the mechanical ones faster.  Each step keeps both forms, so the work can stop after any of them.
 
+## Step 5: how the table operators hold geometries (written before the migration, 2026-12-22)
+
+**Where a geometry lives.**  The table operators (overlay, build, buffer, repair, simplify, subdivide, voronoi, hex,
+the polygon operators of `geo.spq`, `geo_maximum_inscribed_circle`) and their drivers (`scripts/*.sh`) hold a
+geometry in three places only:
+1. **at the entry**, the user's rows `{fid, geometry}`, read from a file by the driver and passed on untouched to the
+   first operator (`geo_overlay_segments`, `geo_buffer_*`, `geo_makevalid_segments`, `geo_dp_*`, `geo_polygons`,
+   `_sd_parts`).  That operator takes the geometry apart into rows of scalars;
+2. **between processes and tables**, never a geometry: segments `{l, f, x1, y1, x2, y2}` (int64 on the 1e-7 degree
+   grid), cells, nodes, labels, rings as arrays of int64 pairs.  The BSUP files and the tables of the throwaway
+   database (`geo_oseg`, `geo_bnode`, `geo_brings`…) hold these, and they do not change with the types.  Two
+   exceptions: `geo-subdivide.sh` passes the pieces (geometries) from one round to the next, and `geo-build.sh` makes
+   GeoJSON shells for `geo_prepare_locate` (internal, GeoJSON accepted for good: left as it is);
+3. **at the exit**, the operator that builds the result (`geo_build_polygons`, `geo_dp_rebuild`, the capsules,
+   `geo_voronoi`, `geo_hex_bin`, the boxes of subdivide, the centre of the inscribed circle).
+
+**What changes with the types.**
+- entry: each first operator reads its geometry through `_gt_in` (either form, fused or not), with the typed
+  vocabulary (`_gt_polys`, `_gt_lines`, `_gt_pts`, `geo_kind`) instead of `geometry.type` and
+  `geometry.coordinates`; the filters of the drivers (`where geometry.type == 'Polygon'`) become `geo_kind(...)`,
+  which needs the library on those commands (`$I`);
+- between processes: nothing;
+- exit: a result built from scalars is a constructor's: it goes out through `_gt_build` (GeoJSON until 2.0, typed
+  after, all the drivers at once).  A result that is a piece of the input (subdivide's lines) keeps the input's form;
+- a typed layer stored in BSUP is passed as it is: the drivers copy `geometry` without looking into it.
+
+**The atlas's patch 02** (`geo-overlay.sh`, `geo-build.sh`, fewer processes): neither script needs a change for the
+types (the overlay passes `geometry` to `geo_overlay_segments`; the build reads segments and writes through
+`geo_build_polygons`), so both are left as they are and the patch is checked to apply unchanged (`patch --dry-run`
+on the migrated scripts, below).  The earlier note that it would break at step 5 assumed edits that turn out to be
+unnecessary.
+
+**Done** (21:54 to 22:10, design note included).  Entries: `geo_area`, `geo_point_on_surface`, the buffer
+(`_buf_lines`, `_buf_paths`, the pieces' filter), `geo_makevalid_segments`, `geo_dp_vertices`,
+`geo_maximum_inscribed_circle`, the subdivide operators (`_sd_box`, `_sd_parts`, the mark, the lines: a piece keeps
+the form of its geometry) read through `_gt_in`.  Exits through `_gt_build`: `geo_build_polygons`, `geo_dp_rebuild`,
+the capsules, `geo_voronoi`, `geo_hex_polygon`, the boxes of subdivide, the centre and nearest point of the inscribed
+circle.  Drivers: `geo-buffer.sh`, `geo-makevalid.sh`, `geo-subdivide.sh` filter with `geo_kind` (and
+`geo-buffer.sh` passes `$I` there); `geo-overlay.sh` and `geo-build.sh` unchanged.  The operators that read
+`geometry.coordinates` of a MultiPolygon made by `geo_polygons` or `geo_to_multipolygon` (`geo-area`, `geo-rel`,
+`geo-valid`, `geo-scan`, the build's segments) need no change: the field is there in both forms.
+
+Tested by `validation/types/drivers.sh` (in run-all.sh): the overlay (intersection, union), the buffer (d > 0 on
+points, lines and polygons; d < 0; the capsules), makevalid, subdivide and the build, then `geo_area`,
+`geo_point_on_surface`, `geo_maximum_inscribed_circle`, `geo_dp_vertices` and `geo_hex_bin`, on layers stored in BSUP
+in four forms (GeoJSON, fused, typed, typed and fused): the rows of the base's drivers on the GeoJSON layer, exactly.
+The same with the drivers patched by the atlas's patch 02 (`NEW_TREE`): identical, and `patch --dry-run` applies it
+to the migrated scripts unchanged; no new version of the patch is needed.  `geo_area` on 20 000 polygons: 0.28 s,
+243 MB before, 0.29 s and 256 MB in either form now.  Found: `count {...this, fid}` on rows that have a `fid` (as
+`geo_polygons` does) panics super Rust (`duplicate field`) on a BSUP input, where JSON passes; for the SuperDB list.
+
 ## Risks, and what changes for a user
 
 During the transition (both forms accepted) nothing changes in JSON output.  What changes:
@@ -357,8 +408,8 @@ During the transition (both forms accepted) nothing changes in JSON output.  Wha
 - **user queries on typed layers**: `geometry.type` no longer exists (use `nameof(geometry)`), and the type checker
   rejects a field that only some kinds have outside a conditional (see above);
 - **the atlas's patches** (`scripts/spatial/correctifs/*.diff`) are made against the library: the first one
-  (`geo.spq`, `st.spq`) will not apply after the migration, and `02-pilotes-moins-de-processus.diff` (the drivers)
-  will not apply after step 5; both must be made again.
+  (`geo.spq`, `st.spq`) will not apply after the migration and must be made again;
+  `02-pilotes-moins-de-processus.diff` (the drivers) still applies after step 5 and gives the same rows (tested).
 
 At the switch (end of the transition):
 - the constructors and readers (`st_point`, `st_makeenvelope`, `st_geomfromwkb`, `st_geomfromtext`…) return the typed

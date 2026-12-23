@@ -40,8 +40,8 @@ fn _hex_vertex(c, r, a, k): (
 )
 fn geo_hex_polygon(c, r, s): ( _hex_polygon(c, r, _hex_side(s::float64)) )
 fn _hex_polygon(c, r, a): (
-  {type:"Polygon", coordinates:[[_hex_vertex(c, r, a, 0), _hex_vertex(c, r, a, 1), _hex_vertex(c, r, a, 2),
-    _hex_vertex(c, r, a, 3), _hex_vertex(c, r, a, 4), _hex_vertex(c, r, a, 5), _hex_vertex(c, r, a, 0)]]}
+  _gt_build("Polygon", [[_hex_vertex(c, r, a, 0), _hex_vertex(c, r, a, 1), _hex_vertex(c, r, a, 2),
+    _hex_vertex(c, r, a, 3), _hex_vertex(c, r, a, 4), _hex_vertex(c, r, a, 5), _hex_vertex(c, r, a, 0)]])
 )
 
 op geo_hex_bin s: (

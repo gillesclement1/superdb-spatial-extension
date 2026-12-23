@@ -13,7 +13,7 @@ A=$1 O=$2
 geo_libs geo-repair
 geo_work
 run -o "$T/a.bsup" \
-  -c "where geometry.type == 'Polygon' or geometry.type == 'MultiPolygon' | geo_makevalid_segments" "$A"
+  -c "where geo_kind(geometry) in ['Polygon', 'MultiPolygon'] | geo_makevalid_segments" "$A"
 n=$("$S" -f line -c "count()" "$T/a.bsup")
 if [ -z "$n" ] || [ "$n" = 0 ]; then : > "$O"; exit 0; fi
 geo_sub GEO_SEGMENTS=1 geo-overlay.sh even-odd "$T/a.bsup" - "$T/res.bsup"

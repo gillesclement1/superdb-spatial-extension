@@ -258,8 +258,7 @@ op _hl_mic_round: (
 )
 
 op geo_maximum_inscribed_circle: (
-  values {fid, rings:geometry.type == "Polygon" ? geometry.coordinates
-                     : geometry.type == "MultiPolygon" ? [unnest geometry.coordinates | unnest this] : []}
+  values {fid, rings:[unnest _gt_polys(_gt_in(geometry)) | unnest this]}
   | values {fid, e:[unnest rings | values {r:this} | unnest i:=_st_range(len(r) - 1) with r
                     | values [r[i][0]::float64, r[i][1]::float64, r[i + 1][0]::float64, r[i + 1][1]::float64]]}
   | values {fid, e, b:[unnest e | aggregate x0:=min(least(this[0], this[2])), x1:=max(greatest(this[0], this[2])),
@@ -269,6 +268,6 @@ op geo_maximum_inscribed_circle: (
                                  | values {x:b.x0 + (2 * i + 1) * h / 2.0, y:b.y0 + (2 * j + 1) * h / 2.0, h:h / 2.0}]}
   | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round
   | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round | _hl_mic_round
-  | values {fid, center:{type:"Point", coordinates:[best.x, best.y]}, nearest:{type:"Point", coordinates:[best.nx, best.ny]},
+  | values {fid, center:_gt_build("Point", [best.x, best.y]), nearest:_gt_build("Point", [best.nx, best.ny]),
             radius:best.d}
 )

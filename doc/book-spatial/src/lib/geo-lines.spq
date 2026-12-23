@@ -2,7 +2,8 @@
 -- splitting, merging and subdividing.  After geo.spq, geo-rel.spq, st.spq and st-extra.spq.  Measures along a line
 -- are geodesic, as st_lineinterpolatepoint (PostGIS on geography); noding, splitting and merging are planar on the
 -- coordinates, as GEOS.  Either form (geo-types.spq): the result has the form of the (first) argument; the internals
--- take typed geometries.  The table operators of st_subdivide are still GeoJSON only (step 5 of the named types).
+-- take typed geometries; so do the table operators of st_subdivide (a piece keeps the form of its geometry, a box is
+-- built by _gt_build).
 
 -- ---------------------------------------------------------------- st_linelocatepoint
 
@@ -317,7 +318,7 @@ fn _lm_out(lmc): ( len(lmc) == 1 ? cast({coordinates:lmc[0]}, <LineString>) : ca
 -- (st_clipbybox2d); polygons by the overlay (intersection with the half boxes, so the pieces are valid polygons on
 -- the 1e-7 degree grid).  A piece made of several parts gives one piece per part.
 fn _sd_box(sdg): (
-  [unnest _st_pts(sdg) | aggregate xmin:=min(this[0]::float64), xmax:=max(this[0]::float64),
+  [unnest _gt_pts(_gt_in(sdg)) | aggregate xmin:=min(this[0]::float64), xmax:=max(this[0]::float64),
                                    ymin:=min(this[1]::float64), ymax:=max(this[1]::float64)][0]
 )
 fn _sd_halves(sdb): (
@@ -328,17 +329,19 @@ fn _sd_halves(sdb): (
        {xmin:sdb.xmin, xmax:sdb.xmax, ymin:(sdb.ymin + sdb.ymax) / 2.0, ymax:sdb.ymax}]
 )
 fn _sd_boxpoly(sdq): (
-  {type:"Polygon", coordinates:[[[sdq.xmin, sdq.ymin], [sdq.xmax, sdq.ymin], [sdq.xmax, sdq.ymax], [sdq.xmin, sdq.ymax], [sdq.xmin, sdq.ymin]]]}
+  _gt_build("Polygon", [[[sdq.xmin, sdq.ymin], [sdq.xmax, sdq.ymin], [sdq.xmax, sdq.ymax], [sdq.xmin, sdq.ymax], [sdq.xmin, sdq.ymin]]])
 )
--- the parts of a geometry, each a geometry of its own
-fn _sd_parts(sdp): (
-  sdp.type == "MultiPolygon" ? [unnest sdp.coordinates | values {type:"Polygon", coordinates:this}]
-    : sdp.type == "MultiLineString" ? [unnest sdp.coordinates | values {type:"LineString", coordinates:this}]
-    : [sdp]
+-- the parts of a MultiPolygon or a MultiLineString, each a geometry of its own in the form of g; another geometry
+-- alone
+fn _sd_parts(sdp): ( _sd_parts2(sdp, _gt_in(sdp)) )
+fn _sd_parts2(sdp0, sdpt): (
+  is(sdpt, <MultiPolygon>) or is(sdpt, <MultiLineString>)
+    ? [unnest [{a:_gt_parts(sdpt), o:sdp0}] | unnest p:=a with o | values _gt_out(o, p)]
+    : [sdp0]
 )
 -- rows {pid, geometry} (one part each) -> {pid, geometry, done}
 op geo_subdivide_mark M: (
-  values {...this, done:st_npoints(geometry) <= M or geometry.type == "Point" or geometry.type == "MultiPoint"}
+  values {...this, done:st_npoints(geometry) <= M or geo_kind(geometry) == "Point" or geo_kind(geometry) == "MultiPoint"}
 )
 -- the lines to cut once more: {pid, geometry} -> two halves each, {pid (parent), geometry}
 op geo_subdivide_lines: (
@@ -347,8 +350,9 @@ op geo_subdivide_lines: (
   | values {pid:r.pid, geometry:st_clipbybox2d(r.geometry, h)}
   | where st_npoints(geometry) > 0
   | unnest g:=_sd_parts(geometry) with pid
-  | values {pid, geometry:g.type == "LineString" ? {type:"LineString", coordinates:_sd_dedup(g.coordinates)} : g}
+  | values {pid, geometry:geo_kind(g) == "LineString" ? _sd_dedup_g(g, _gt_in(g)) : g}
 )
+fn _sd_dedup_g(sdd0, sddt): ( _gt_out(sdd0, _gt_with(sddt, _sd_dedup(sddt.coordinates))) )
 -- a line without repeated consecutive positions (a vertex on the cut comes out twice)
 fn _sd_dedup(sdd): (
   [unnest [{a:sdd}] | unnest k:=_st_range(len(a)) with a | where k == 0 or a[k] != a[k - 1] | values a[k]]
