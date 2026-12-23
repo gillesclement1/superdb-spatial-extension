@@ -99,11 +99,11 @@ fn _wb_out(wo0, wot, wok, wosrid): (
     : _wb_geom(wot, _wb_dims(wot), wok, wosrid)
 )
 -- PostGIS: ST_AsBinary(geom): ISO WKB, little-endian
-fn st_asbinary(gab): ( hex(_wb_out(gab, geo_typed(gab), "iso", false)) )
+fn st_asbinary(gab): ( hex(_wb_out(gab, _gt_in(gab), "iso", false)) )
 -- PostGIS: ST_AsEWKB(geom): EWKB with the SRID 4326
-fn st_asewkb(gae): ( hex(_wb_out(gae, geo_typed(gae), "ewkb", true)) )
+fn st_asewkb(gae): ( hex(_wb_out(gae, _gt_in(gae), "ewkb", true)) )
 -- PostGIS: ST_AsHEXEWKB(geom): the EWKB in upper-case hex digits
-fn st_ashexewkb(ghx): ( upper(_wb_out(ghx, geo_typed(ghx), "ewkb", true)) )
+fn st_ashexewkb(ghx): ( upper(_wb_out(ghx, _gt_in(ghx), "ewkb", true)) )
 
 -- ---------------------------------------------------------------- WKB input
 --

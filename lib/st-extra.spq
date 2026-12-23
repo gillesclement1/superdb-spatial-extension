@@ -386,8 +386,8 @@ fn _st_bs3(b3a, b3t, b3lo, b3hi, b3m, b3s): (
 fn _st_along(ala, alb, alr, alel): (
   alel == 0.0 or alr <= 1e-9 ? [ala[0]::float64, ala[1]::float64]
     : alr >= alel - 1e-9 ? [alb[0]::float64, alb[1]::float64]
-    : _st_pj(ala[0]::float64, ala[1]::float64, alr,
-             _st_az(ala[0]::float64, ala[1]::float64, alb[0]::float64, alb[1]::float64)).coordinates
+    : _st_xy(_st_pj(ala[0]::float64, ala[1]::float64, alr,
+                    _st_az(ala[0]::float64, ala[1]::float64, alb[0]::float64, alb[1]::float64)).coordinates)
 )
 fn _st_lr_ok(glr): ( glr.type == "LineString" and len(glr.coordinates) >= 2 )
 fn _st_lr_err(glr2, lrfname): ( error({message:concat(lrfname, ": a LineString of 2 positions or more expected"), on:glr2}) )

@@ -3,8 +3,8 @@
 # Needs: super on the PATH or $SUPER.
 # 1. validation/types-cas.json: GeoJSON values (geometries, features, a collection) through geo_typed,
 #    geo_typed_feature and geo_typed_collection, with the expected name of the type (or the error) and the GeoJSON
-#    written back (geo_untyped...): the input, its numbers aside (1 becomes 1.0), without foreign members.  Public and
-#    synthetic, no data of the atlas.
+#    written back (geo_untyped...): the input, its numbers aside (1 becomes 1.0); a geometry with foreign members is
+#    refused, those of a Feature or a FeatureCollection are kept.  Public and synthetic, no data of the atlas.
 # 2. The functions of the pilot (validation/types/pilot.spq) give the same results on a geometry in the GeoJSON form,
 #    typed, typed then fused (fuse), superfused (superfuse), fused then defused, superfused then superdefused.
 # 3. The round trip GeoJSON -> typed -> GeoJSON on the layers of validation/ gives the input back (numbers compared as
@@ -30,11 +30,12 @@ n = 0
 for line in open(sys.argv[1]):
     c = json.loads(line)
     if c["geojson"] is None: continue
-    def strip(v, top=True):
+    def strip(v):
+        if isinstance(v, dict) and ("coordinates" in v or "geometries" in v):
+            return {k: strip(x) for k, x in v.items() if k in ("type", "coordinates", "geometries", "bbox")}
         if isinstance(v, dict):
-            keep = {"type", "coordinates", "geometries", "bbox", "features", "geometry", "properties", "id"}
-            return {k: strip(x, False) if k != "properties" else x for k, x in v.items() if k in keep}
-        if isinstance(v, list): return [strip(x, False) for x in v]
+            return {k: (x if k == "properties" else strip(x)) for k, x in v.items()}
+        if isinstance(v, list): return [strip(x) for x in v]
         return v
     want = strip(c["in"])
     if c["f"] == "feature" and "properties" not in want: want["properties"] = None
@@ -46,7 +47,8 @@ print("types-cas.json:", n, "round trips equal to the input")' validation/types-
 
 # 2
 G="validation/buffer/sample.jsonl validation/overlay/sample/a.json validation/overlay/sample/b.json"
-cat $G | $S -j -c 'count {g:geometry, i}' - > "$X/g.json"
+{ cat $G; $S -j -I lib/geo-types.spq -c 'where f == "geometry" and not is_error(geo_typed(in)) and in is not null | values {geometry:in}' validation/types-cas.json; } \
+  | $S -j -c 'count {g:geometry, i}' - > "$X/g.json"
 for v in "values {i, g}" \
          "values {i, g:geo_typed(g)}" \
          "values {i, g:geo_typed(g)} | fuse" \

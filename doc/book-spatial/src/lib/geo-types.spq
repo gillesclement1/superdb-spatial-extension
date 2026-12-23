@@ -4,9 +4,10 @@
 -- - the typed form, a value of a named type per kind (Point, ..., GeometryCollection), without a "type" field: the
 --   kind is in the value's type (nameof, is, match), and every coordinate is a float64.
 --
--- geo_typed is the only function of the extension that reads the "type" field to choose a type: the functions that
--- take the typed form depend on the named types only, not on how a value got them.  geo_untyped writes the field
--- back, for GeoJSON output: defuse and the named types do not recreate it.
+-- geo_typed (and _gt_in, the same without the check of foreign members) is the only place of the extension that
+-- reads the "type" field to choose a type: the functions that take the typed form depend on the named types only, not
+-- on how a value got them.  geo_untyped writes the field back, for GeoJSON output: defuse and the named types do not
+-- recreate it.
 --
 -- Decisions:
 -- - geo_typed is idempotent: a geometry already typed comes back as it is;
@@ -15,11 +16,15 @@
 --   of the wrong depth or not numbers, a null coordinate, a null or invalid member of a collection;
 -- - the check is structural (the depth of the arrays, numbers): a ring that does not close, a line of one position or
 --   a position of one number pass, as in GeoJSON readers; geo_validate checks the geometry itself;
--- - other members of a GeoJSON object ("foreign members", RFC 7946 section 6.1) are dropped, the bbox is kept;
+-- - other members of a GeoJSON geometry ("foreign members", RFC 7946 section 6.1, such as "crs") have no place in
+--   the named types (SuperDB has no type "any" for them): geo_typed refuses such a geometry with an error that names
+--   them, rather than drop them silently.  The functions of the extension type their arguments with _gt_in, which
+--   ignores them, as they always did (their results never carried them).  The foreign members of a Feature or of a
+--   FeatureCollection are kept: those are plain records;
 -- - Feature and FeatureCollection are not named types: SuperDB has no type "any" for the properties (`any` in a type
 --   is read as the name of a new type, bound to the type of the first value, and a null is refused), so a Feature is
---   a record {id?, geometry, properties, bbox?} whose geometry is typed; the "type" field "Feature" is dropped and
---   geo_untyped_feature writes it back;
+--   a record {id?, geometry, properties, bbox?, ...foreign members} whose geometry is typed; the "type" field
+--   "Feature" is dropped and geo_untyped_feature writes it back;
 -- - the field order of the GeoJSON form written back: type, then coordinates (or geometries), then bbox; for a Feature
 --   type, id, geometry, properties, bbox; for a FeatureCollection type, features, bbox.
 
@@ -36,12 +41,27 @@ type Geometry = Point | MultiPoint | LineString | MultiLineString | Polygon | Mu
 
 -- ---------------------------------------------------------------- GeoJSON -> typed
 
-fn geo_typed(gty): (
+fn geo_typed(gtz): ( _geo_typed_strict(gtz, _gt_in(gtz)) )
+fn _geo_typed_strict(gts, gtst): (
+  gtst is null or is_error(gtst) or is(gts, <Geometry>) ? gtst : _geo_typed_strict2(gts, gtst, _geo_foreign(gts))
+)
+fn _geo_typed_strict2(gts2, gtst2, gtsf): (
+  len(gtsf) > 0 ? error({message:concat("geo_typed: foreign members, not kept by the named types: ", join(gtsf, ", ")), on:gts2})
+    : gtst2
+)
+-- the foreign members of a GeoJSON geometry, of the members of a collection too (none for a typed geometry)
+fn _geo_foreign(gfo): (
+  gfo is null or is(gfo, <Geometry>) or kind(gfo) != "record" ? []
+    : [...[unnest keys(gfo) | where this not in ["type", "coordinates", "geometries", "bbox"]],
+       ...(has(gfo, "geometries") and kind(gfo.geometries) == "array" ? [unnest gfo.geometries | unnest _geo_foreign(this)] : [])]
+)
+-- the typing of the functions' arguments: foreign members ignored
+fn _gt_in(gty): (
   gty is null ? null
     : is(gty, <Geometry>) ? gty
     : kind(gty) != "record" or not has(gty, "type") ? error({message:"geo_typed: not a GeoJSON geometry", on:gty})
     : gty.type == "GeometryCollection" ? _geo_typed_gc(gty, has(gty, "geometries") and kind(gty.geometries) == "array"
-                                                              ? [unnest gty.geometries | values geo_typed(this)] : null)
+                                                              ? [unnest gty.geometries | values _gt_in(this)] : null)
     : _geo_typed_ok(gty,
         case gty.type
         when "Point" then cast(gty, <Point>)
@@ -60,7 +80,7 @@ fn _geo_typed_ok(gtg, gtc): (
     : is(gtc, <Geometry>) and _geo_typed_nums(gtg.coordinates) and _geo_typed_nums(has(gtg, "bbox") ? gtg.bbox : null) ? gtc
     : error({message:concat("geo_typed: not a valid ", gtg.type), on:gtg})
 )
-fn _geo_typed_nums(gtn): ( gtn is null or regexp_replace(f"{typeof(gtn)}", "u?int(8|16|32|64)|float(16|32|64)|null|none|[][|()<>, ]", "") == "" )
+fn _geo_typed_nums(gtn): ( gtn is null or regexp_replace(f"{typeof(gtn)}", "u?int(8|16|32|64)|float(16|32|64)|null|none|Position|BBox|[][|()<>, ]", "") == "" )
 fn _geo_typed_gc(gtcg, gtcm): (
   gtcm is null ? error({message:"geo_typed: not a valid GeometryCollection", on:gtcg})
     : len([unnest gtcm | where this is null]) > 0 ? error({message:"geo_typed: null member of a GeometryCollection", on:gtcg})
@@ -74,20 +94,20 @@ fn _geo_typed_gc3(gtg3, gtc3): (
     : error({message:"geo_typed: not a valid GeometryCollection", on:gtg3})
 )
 
--- a Feature: its geometry typed (or null), its properties as they are (null when missing), id and bbox kept
+-- a Feature: its geometry typed (or null), its properties as they are (null when missing), the "type" field dropped,
+-- every other member kept (id, bbox, foreign members), in its place
 fn geo_typed_feature(gtf): (
   gtf is null ? null
     : kind(gtf) != "record" or not has(gtf, "geometry") ? error({message:"geo_typed_feature: a Feature needs a geometry member (null for none)", on:gtf})
-    : _geo_typed_feature2(gtf, geo_typed(gtf.geometry), has(gtf, "properties") ? gtf.properties : null)
+    : _geo_typed_feature2(gtf, geo_typed(gtf.geometry))
 )
-fn _geo_typed_feature2(gtf2, gtfg, gtfp): (
+fn _geo_typed_feature2(gtf2, gtfg): (
   is_error(gtfg) ? gtfg
-    : has(gtf2, "id") and has(gtf2, "bbox") ? {id:gtf2.id, geometry:gtfg, properties:gtfp, bbox:cast(gtf2.bbox, <BBox>)}
-    : has(gtf2, "id") ? {id:gtf2.id, geometry:gtfg, properties:gtfp}
-    : has(gtf2, "bbox") ? {geometry:gtfg, properties:gtfp, bbox:cast(gtf2.bbox, <BBox>)}
-    : {geometry:gtfg, properties:gtfp}
+    : has(gtf2, "bbox") and not _geo_typed_nums(gtf2.bbox) ? error({message:"geo_typed_feature: not a valid bbox", on:gtf2})
+    : {...[unnest [gtf2] | drop type][0], geometry:gtfg, ...(has(gtf2, "properties") ? {} : {properties:null}),
+       ...(has(gtf2, "bbox") ? {bbox:cast(gtf2.bbox, <BBox>)} : {})}
 )
--- a FeatureCollection: every feature typed; the first error, if any feature is not valid
+-- a FeatureCollection: every feature typed (the first error, if any feature is not valid), the other members kept
 fn geo_typed_collection(gtfc): (
   gtfc is null ? null
     : kind(gtfc) != "record" or not has(gtfc, "features") or kind(gtfc.features) != "array"
@@ -96,9 +116,7 @@ fn geo_typed_collection(gtfc): (
 )
 fn _geo_typed_coll2(gtc2, gtcf): ( _geo_typed_coll3(gtc2, gtcf, [unnest gtcf | where is_error(this)]) )
 fn _geo_typed_coll3(gtc3, gtcf3, gtce3): (
-  len(gtce3) > 0 ? gtce3[0]
-    : has(gtc3, "bbox") ? {features:gtcf3, bbox:cast(gtc3.bbox, <BBox>)}
-    : {features:gtcf3}
+  len(gtce3) > 0 ? gtce3[0] : {...[unnest [gtc3] | drop type][0], features:gtcf3}
 )
 
 -- ---------------------------------------------------------------- typed -> GeoJSON
@@ -109,27 +127,25 @@ fn geo_untyped(guy): (
   guy is null ? null
     : is(guy, <GeometryCollection>)
       ? _geo_untyped_bb({type:"GeometryCollection", geometries:[unnest guy.geometries | values geo_untyped(this)]}, guy.bbox ?? null)
+    : not is(guy, <Geometry>) ? (kind(guy) == "record" and has(guy, "type") ? guy : error({message:"geo_untyped: not a geometry", on:guy}))
+    : len(guy.coordinates) == 0 ? _geo_untyped_bb({type:nameof(guy), coordinates:[]}, guy.bbox ?? null)
     : is(guy, <Point>) ? _geo_untyped_bb(cast({type:"Point", coordinates:guy.coordinates}, <{type:string,coordinates:[float64]}>), guy.bbox ?? null)
     : is(guy, <MultiPoint>) or is(guy, <LineString>)
       ? _geo_untyped_bb(cast({type:nameof(guy), coordinates:guy.coordinates}, <{type:string,coordinates:[[float64]]}>), guy.bbox ?? null)
     : is(guy, <MultiLineString>) or is(guy, <Polygon>)
       ? _geo_untyped_bb(cast({type:nameof(guy), coordinates:guy.coordinates}, <{type:string,coordinates:[[[float64]]]}>), guy.bbox ?? null)
-    : is(guy, <MultiPolygon>)
-      ? _geo_untyped_bb(cast({type:"MultiPolygon", coordinates:guy.coordinates}, <{type:string,coordinates:[[[[float64]]]]}>), guy.bbox ?? null)
-    : kind(guy) == "record" and has(guy, "type") ? guy
-    : error({message:"geo_untyped: not a geometry", on:guy})
+    : _geo_untyped_bb(cast({type:"MultiPolygon", coordinates:guy.coordinates}, <{type:string,coordinates:[[[[float64]]]]}>), guy.bbox ?? null)
 )
 -- the bbox last, when there is one
 fn _geo_untyped_bb(gub, gubb): ( gubb is null ? gub : {...gub, bbox:cast(gubb, <[float64]>)} )
 fn geo_untyped_feature(guf): (
-  guf is null ? null
-    : {type:"Feature", ...(has(guf, "id") ? {id:guf.id} : {}), geometry:geo_untyped(guf.geometry),
-       properties:guf.properties, ...(has(guf, "bbox") ? {bbox:cast(guf.bbox, <[float64]>)} : {})}
+  guf is null or is_error(guf) ? guf
+    : {type:"Feature", ...guf, geometry:geo_untyped(guf.geometry),
+       ...(has(guf, "bbox") ? {bbox:cast(guf.bbox, <[float64]>)} : {})}
 )
 fn geo_untyped_collection(gufc): (
-  gufc is null ? null
-    : {type:"FeatureCollection", features:[unnest gufc.features | values geo_untyped_feature(this)],
-       ...(has(gufc, "bbox") ? {bbox:cast(gufc.bbox, <[float64]>)} : {})}
+  gufc is null or is_error(gufc) ? gufc
+    : {type:"FeatureCollection", ...gufc, features:[unnest gufc.features | values geo_untyped_feature(this)]}
 )
 
 -- ---------------------------------------------------------------- the typed vocabulary of the extension
@@ -162,3 +178,53 @@ fn _gt_polys(gpo): ( is(gpo, <Polygon>) ? [gpo.coordinates] : is(gpo, <MultiPoly
 fn _gt_point(gpx, gpy): ( cast({coordinates:[gpx::float64, gpy::float64]}, <Point>) )
 -- during the transition: a geometry computed in the typed form goes out in the form of the function's argument
 fn _gt_out(gou0, gour): ( gour is null or is_error(gour) or is(gou0, <Geometry>) ? gour : geo_untyped(gour) )
+-- a member of a collection, or a fused value, as a value of its own named type (the union taken off)
+fn _gt_member(gmb): ( kind(gmb) != "union" ? gmb : _gt_member(under(gmb)) )
+-- the same kind as g, with other coordinates (the bbox, which they may no longer fit, is dropped)
+fn _gt_with(gwg, gwc): (
+  is(gwg, <Point>) ? cast({coordinates:gwc}, <Point>)
+    : is(gwg, <MultiPoint>) ? cast({coordinates:gwc}, <MultiPoint>)
+    : is(gwg, <LineString>) ? cast({coordinates:gwc}, <LineString>)
+    : is(gwg, <MultiLineString>) ? cast({coordinates:gwc}, <MultiLineString>)
+    : is(gwg, <Polygon>) ? cast({coordinates:gwc}, <Polygon>)
+    : is(gwg, <MultiPolygon>) ? cast({coordinates:gwc}, <MultiPolygon>)
+    : error({message:"geo: a geometry with coordinates is expected", on:gwg})
+)
+fn _gt_gc(ggm): ( cast({geometries:ggm}, <GeometryCollection>) )
+-- the parts of a typed geometry: the members of a collection, the parts of a Multi kind, a single geometry itself
+fn _gt_parts(gpa): (
+  is(gpa, <GeometryCollection>) ? [unnest gpa.geometries | values _gt_member(this)]
+    : is(gpa, <MultiPoint>) ? [unnest gpa.coordinates | values cast({coordinates:this}, <Point>)]
+    : is(gpa, <MultiLineString>) ? [unnest gpa.coordinates | values cast({coordinates:this}, <LineString>)]
+    : is(gpa, <MultiPolygon>) ? [unnest gpa.coordinates | values cast({coordinates:this}, <Polygon>)]
+    : [gpa]
+)
+-- what a constructor gives (a geometry built from numbers, text or bytes, with no geometry argument to take the
+-- form of): the GeoJSON form until version 2.0 of the extension, then the typed form (this function returns its
+-- argument)
+fn _gt_emit(gem): ( gem is null or is_error(gem) ? gem : geo_untyped(gem) )
+
+-- ---------------------------------------------------------------- accessors for queries on geometries
+--
+-- On a layer whose geometries are typed, the type checker of SuperDB knows the union Geometry, and it refuses a field
+-- that only some kinds have (coordinates, geometries) outside a conditional: these functions take either form and
+-- give the parts without that error (see the book, "Queries on Typed Geometries").
+
+-- the kind, "Point" to "GeometryCollection"; null for null; an error for a value that is not a geometry
+fn geo_kind(gkd): ( _geo_kind2(_gt_in(gkd)) )
+fn _geo_kind2(gkd2): ( gkd2 is null or is_error(gkd2) ? gkd2 : nameof(gkd2) )
+-- the coordinates (float64) of a geometry that is not a collection; an error for a collection
+fn geo_coords(gcd): ( _geo_coords2(gcd, _gt_in(gcd)) )
+fn _geo_coords2(gcd0, gcd2): (
+  gcd2 is null or is_error(gcd2) ? gcd2
+    : is(gcd2, <GeometryCollection>) ? error({message:"geo_coords: a GeometryCollection has no coordinates (geo_parts gives its members)", on:gcd0})
+    : gcd2.coordinates
+)
+-- the parts, each a geometry in the form of g: the members of a collection, the points, lines or polygons of a Multi
+-- kind, a single geometry as itself
+fn geo_parts(gpr0): ( _geo_parts2(is(gpr0, <Geometry>), _gt_in(gpr0)) )
+fn _geo_parts2(gprt, gpr2): (
+  gpr2 is null or is_error(gpr2) ? gpr2
+    : gprt ? _gt_parts(gpr2)
+    : [unnest _gt_parts(gpr2) | values geo_untyped(this)]
+)
