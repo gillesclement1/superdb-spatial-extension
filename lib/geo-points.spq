@@ -472,7 +472,7 @@ fn _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart, gbacc, gbround): (
                                | values {part:_gn_pick(q, u), s, k}
                                | values {part, p:[part.b.xmin + _gn_u(s, 3 * k + 1) * (part.b.xmax - part.b.xmin),
                                                    part.b.ymin + _gn_u(s, 3 * k + 2) * (part.b.ymax - part.b.ymin)]}
-                               | where _st_locate_r(_gt_lines(part.p), p[0], p[1]) > 0
+                               | where _st_locate_r(part.p, p[0], p[1]) > 0
                                | values p]],
                 gbround + 1)
 )

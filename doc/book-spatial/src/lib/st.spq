@@ -41,9 +41,10 @@ fn _st_tbad(tb0, tbt, tbgc): (
 
 -- location of a point in a polygonal geometry: 0 outside, 1 inside, 2 on the boundary (exact, int64, even-odd over
 -- all rings: valid polygons)
--- (from the rings, each an array of positions: _gt_lines)
+-- (gkr typed; its rings, _gt_lines, computed inside the subquery, as 1.x did: given as an argument, the array of
+-- rings of every row of a batch stayed in memory, 4 to 5 times the memory of 1.x on point x polygon predicates)
 fn _st_locate_r(gkr, lrx, lry): (
-  [unnest [{X:_geo_int(lrx), Y:_geo_int(lry), rs:gkr}]
+  [unnest [{X:_geo_int(lrx), Y:_geo_int(lry), rs:_gt_lines(gkr)}]
    | unnest r:=rs with X, Y
    | values {X, Y, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
    | unnest i:=idx with X, Y, r
@@ -56,7 +57,7 @@ fn _st_locate_r(gkr, lrx, lry): (
 -- location of point pt relative to geometry gt (point or polygonal)
 -- (typed)
 fn _st_loc(gt, pt): (
-  _gt_is_area(gt) ? (len(gt.coordinates) == 0 ? 0 : _st_locate_r(_gt_lines(gt), pt.coordinates[0], pt.coordinates[1]))
+  _gt_is_area(gt) ? (len(gt.coordinates) == 0 ? 0 : _st_locate_r(gt, pt.coordinates[0], pt.coordinates[1]))
     : is(gt, <Point>) ? (_geo_int(gt.coordinates[0]) == _geo_int(pt.coordinates[0])
                           and _geo_int(gt.coordinates[1]) == _geo_int(pt.coordinates[1]) ? 1 : 0)
     : _st_pair_err()
@@ -181,7 +182,7 @@ fn _st_dist_pt(gd, pd): (
     ? [unnest [{c:gd.coordinates, p:pd.coordinates}] | unnest q:=c with p
        | values geo_geodesic(p[0], p[1], q[0], q[1])::float64 | aggregate m:=min(this) | values m][0]
     : is(gd, <Point>) ? geo_geodesic(pd.coordinates[0], pd.coordinates[1], gd.coordinates[0], gd.coordinates[1])::float64
-    : _gt_is_area(gd) and _st_locate_r(_gt_lines(gd), pd.coordinates[0], pd.coordinates[1]) > 0 ? 0.0
+    : _gt_is_area(gd) and _st_locate_r(gd, pd.coordinates[0], pd.coordinates[1]) > 0 ? 0.0
     : _st_dist_edges(_gt_lines(gd), pd.coordinates[0], pd.coordinates[1])
 )
 
@@ -262,8 +263,16 @@ fn st_geometryn(gn, n): ( _st_geometryn_t(gn, _gt_in(gn), n) )
 fn _st_geometryn_t(gnt0, gnt, gntn): (
   is_error(_st_tbad(gnt0, gnt, true)) ? _st_tbad(gnt0, gnt, true)
     : is(gnt, <Point>) or is(gnt, <LineString>) or is(gnt, <Polygon>) ? (gntn == 1 ? _gt_out(gnt0, gnt) : null)
-    : gntn >= 1 and gntn <= len(_gt_parts(gnt)) ? _gt_out(gnt0, _gt_parts(gnt)[gntn - 1])
+    : gntn >= 1 and gntn <= _st_nparts(gnt) ? _gt_out(gnt0, _st_part(gnt, gntn - 1))
     : null
+)
+-- the number of parts of a Multi kind or a collection, and part i alone (as _gt_parts, without building the others)
+fn _st_nparts(gnp): ( is(gnp, <GeometryCollection>) ? len(gnp.geometries) : len(gnp.coordinates) )
+fn _st_part(gpt, gpti): (
+  is(gpt, <GeometryCollection>) ? _gt_member(gpt.geometries[gpti])
+    : is(gpt, <MultiPoint>) ? cast({coordinates:gpt.coordinates[gpti]}, <Point>)
+    : is(gpt, <MultiLineString>) ? cast({coordinates:gpt.coordinates[gpti]}, <LineString>)
+    : cast({coordinates:gpt.coordinates[gpti]}, <Polygon>)
 )
 fn st_exteriorring(ger): ( _st_exteriorring_t(ger, _gt_in(ger)) )
 fn _st_exteriorring_t(gert0, gert): (

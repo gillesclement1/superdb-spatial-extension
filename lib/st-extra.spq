@@ -229,7 +229,14 @@ fn st_collect(gcoa, gcob): (
   gcoa is null ? gcob : gcob is null ? gcoa : _st_collect_t(gcoa, _gt_in(gcoa), _gt_in(gcob))
 )
 fn _st_collect_t(gcot0, gcota, gcotb): (
-  is_error(gcota) ? gcota : is_error(gcotb) ? gcotb : _gt_out(gcot0, _st_coll_t([gcota, gcotb]))
+  is_error(gcota) ? gcota : is_error(gcotb) ? gcotb : _gt_out(gcot0, _st_coll2_t(gcota, gcotb))
+)
+-- two geometries: their kinds compared, as 1.x did (the array path sorts the kinds of every row: 37 times slower)
+fn _st_coll2_t(gc2a, gc2b): ( _st_coll2_t2(gc2a, gc2b, nameof(_gt_member(gc2a)), nameof(_gt_member(gc2b))) )
+fn _st_coll2_t2(gc3a, gc3b, gc3na, gc3nb): (
+  gc3na == gc3nb and gc3na in ["Point", "LineString", "Polygon"]
+    ? _st_multi_of(gc3na, [_geo_coords2(gc3a, gc3a), _geo_coords2(gc3b, gc3b)])
+    : _gt_gc([gc3a, gc3b])
 )
 -- PostGIS: ST_Collect(geometry[]) and the aggregate ST_Collect(geom): nulls skipped; all single geometries of one
 -- type make the Multi type, anything else a GeometryCollection; null for no geometry.  As an aggregate:
@@ -305,7 +312,7 @@ fn _st_sph_pt(gsph, psp): (
     : is(gsph, <MultiPoint>)
       ? [unnest [{p:psp.coordinates, a:gsph.coordinates}] | unnest q:=a with p
          | values _st_sph_pp(p[0], p[1], q[0], q[1]) | aggregate m:=min(this) | values m][0]
-    : _gt_is_area(gsph) and _st_locate_r(_gt_lines(gsph), psp.coordinates[0], psp.coordinates[1]) > 0 ? 0.0
+    : _gt_is_area(gsph) and _st_locate_r(gsph, psp.coordinates[0], psp.coordinates[1]) > 0 ? 0.0
     : _st_sph_edges(_gt_lines(gsph), psp.coordinates[0], psp.coordinates[1])
 )
 fn _st_one_point_err(fname): (
@@ -371,7 +378,7 @@ fn _st_near_pt(gnp2, nx2, ny2): (
 fn _st_cp(gcp1, pcp1): (
   is(gcp1, <Point>) ? gcp1
     : is(gcp1, <MultiPoint>) ? _st_cp_pos(_st_near_pt(gcp1, pcp1.coordinates[0], pcp1.coordinates[1]))
-    : _gt_is_area(gcp1) and _st_locate_r(_gt_lines(gcp1), pcp1.coordinates[0], pcp1.coordinates[1]) > 0 ? pcp1
+    : _gt_is_area(gcp1) and _st_locate_r(gcp1, pcp1.coordinates[0], pcp1.coordinates[1]) > 0 ? pcp1
     : _st_cp2(_st_near_edge_l(_gt_lines(gcp1), pcp1.coordinates[0], pcp1.coordinates[1]))
 )
 fn _st_cp_pos(cpp): ( _gt_point(cpp[0], cpp[1]) )
