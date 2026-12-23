@@ -37,7 +37,7 @@ Parses a GeoJSON geometry given as text.  A GeoJSON file read by `super` needs n
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geomfromgeojson('{\"type\":\"Point\",\"coordinates\":[-71.2,46.8]}')"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geomfromgeojson('{\"type\":\"Point\",\"coordinates\":[-71.2,46.8]}')"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.2,46.8]}
@@ -56,7 +56,7 @@ A point at longitude `x` and latitude `y`, as `float64`.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.2,46.8]}
@@ -75,7 +75,7 @@ The same as `st_point`.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepoint(-71, 46)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepoint(-71, 46)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.,46.]}
@@ -94,7 +94,7 @@ The rectangle with these bounds, its ring in the order of PostGIS: (xmin ymin), 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeenvelope(-71.3, 46.8, -71.2, 46.9)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeenvelope(-71.3, 46.8, -71.2, 46.9)"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}
@@ -115,7 +115,7 @@ Difference from PostGIS: two points only (PostGIS also takes lines, and an aggre
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeline(st_point(-71.3, 46.8), st_point(-71.2, 46.9))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeline(st_point(-71.3, 46.8), st_point(-71.2, 46.9))"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.9]]}
@@ -134,7 +134,7 @@ The polygon whose outer ring is the closed line `ring`, without holes.  The ring
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepolygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepolygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}
@@ -153,7 +153,7 @@ The geometry as a collection: a `Point` becomes a `MultiPoint`, a `LineString` a
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_multi(st_point(-71.2, 46.8))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_multi(st_point(-71.2, 46.8))"
 ```
 ```mdtest-output
 {type:"MultiPoint",coordinates:[[-71.2,46.8]]}
@@ -174,7 +174,7 @@ Difference from PostGIS: the SRID is ignored; to change coordinates, use [st_tra
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_setsrid(st_point(-71.2, 46.8), 4326)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_setsrid(st_point(-71.2, 46.8), 4326)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.2,46.8]}
@@ -193,7 +193,7 @@ Always 4326: the geometry does not carry its system (after `st_transform` too).
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_srid(st_point(-71.2, 46.8))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_srid(st_point(-71.2, 46.8))"
 ```
 ```mdtest-output
 4326
@@ -210,7 +210,7 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
   SELECT id, st_srid(g) AS srid, st_multi(g).type AS multi FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output

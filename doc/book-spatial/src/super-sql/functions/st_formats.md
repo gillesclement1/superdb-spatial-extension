@@ -38,7 +38,7 @@ takes much memory on large layers ([Benchmarks](../../benchmarks.md#st_formats))
 GeoParquet ([geo_from_geoarrow](geo_from_geoarrow.md)) instead of WKT.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('MULTIPOINT((-71.2 46.8),(-71.3 46.9))'), st_geomfromtext('GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9))')"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('MULTIPOINT((-71.2 46.8),(-71.3 46.9))'), st_geomfromtext('GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9))')"
 ```
 ```mdtest-output
 {type:"MultiPoint",coordinates:[[-71.2,46.8],[-71.3,46.9]]}
@@ -46,7 +46,7 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomf
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('SRID=32198;POINT(-205749.442 315495.610)')"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('SRID=32198;POINT(-205749.442 315495.610)')"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.19999999471099,46.80000000167801]}
@@ -63,7 +63,7 @@ PostGIS: `ST_AsEWKT(geom)`.
 `SRID=4326;` then the WKT, in PostGIS's extended form (`MULTIPOINT(1 2,3 4)`); GeometryCollection included.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_asewkt(st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_asewkt(st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)))"
 ```
 ```mdtest-output
 "SRID=4326;MULTIPOINT(-71.2 46.8,-71.3 46.9)"
@@ -85,7 +85,7 @@ indexes every position to take differences, which is slower and takes more memor
 ([Benchmarks](../../benchmarks.md#st_formats)).  Fine for a few geometries; prefer the absolute form for whole layers.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_assvg({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_assvg_opts({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 1, 2)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_assvg({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_assvg_opts({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 1, 2)"
 ```
 ```mdtest-output
 "M -71.3 -46.8 L -71.2 -46.8 -71.2 -46.9 -71.3 -46.9 Z"
@@ -104,7 +104,7 @@ PostGIS: `ST_AsKML(geom, maxdecimaldigits)`.
 KML 2.2 geometry; Multi types and collections as `MultiGeometry`.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_askml(st_point(-71.2, 46.8)), st_askml_digits({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 2)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_askml(st_point(-71.2, 46.8)), st_askml_digits({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 2)"
 ```
 ```mdtest-output
 "<Point><coordinates>-71.2,46.8</coordinates></Point>"
@@ -123,7 +123,7 @@ PostGIS: `ST_AsGML(geom)` (GML 2, short srsName).
 GML 2, `srsName="EPSG:4326"` on the outer element.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_asgml(st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_asgml(st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)))"
 ```
 ```mdtest-output
 "<gml:MultiPoint srsName=\"EPSG:4326\"><gml:pointMember><gml:Point><gml:coordinates>-71.2,46.8</gml:coordinates></gml:Point></gml:pointMember><gml:pointMember><gml:Point><gml:coordinates>-71.3,46.9</gml:coordinates></gml:Point></gml:pointMember></gml:MultiPoint>"
@@ -144,7 +144,7 @@ Performance: without bitwise operators, each character takes ten integer divisio
 ([Benchmarks](../../benchmarks.md#st_formats)).
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geohash(st_point(-126, 48)), st_geohash_n(st_point(-71.2, 46.8), 7), st_geohash({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geohash(st_point(-126, 48)), st_geohash_n(st_point(-71.2, 46.8), 7), st_geohash({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
 ```
 ```mdtest-output
 "c0w3hf1s70w3hf1s70w3"
@@ -167,7 +167,7 @@ Performance: as for `st_geohash`, the bits are taken apart with integer arithmet
 ([Benchmarks](../../benchmarks.md#st_formats)).
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_pointfromgeohash('f2m673k'), st_pointfromgeohash_n('f2m673k', 3)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_pointfromgeohash('f2m673k'), st_pointfromgeohash_n('f2m673k', 3)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.21818542480469,46.80931091308594]}

@@ -30,14 +30,14 @@ PostGIS: `ST_Polygon(aLineString, srid)`.
 A closed line of four positions or more becomes the outer ring of a polygon.  The SRID is accepted and ignored, as in `st_setsrid`.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_polygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]}, 4326)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_polygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]}, 4326)"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_polygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 4326)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_polygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 4326)"
 ```
 ```mdtest-output
 error({message:"st_polygon: the line must be closed and have 4 positions or more",on:{type:"LineString",coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}})
@@ -54,7 +54,7 @@ PostGIS: `ST_Collect(g1, g2)`.
 Two single geometries of the same type make the Multi type; anything else makes a `GeometryCollection`, `{type:"GeometryCollection", geometries:[a, b]}`, the inputs kept as they are; a null argument gives the other one.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_collect(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_collect(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 {type:"MultiPoint",coordinates:[[-71.2,46.8],[-71.3,46.9]]}
@@ -74,7 +74,7 @@ The same rule over an array; nulls are skipped, null for no geometry.
 As an aggregate, by group:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {k:'a', g:st_point(1, 2)}, {k:'a', g:st_point(3, 4)}, {k:'b', g:st_point(5, 6)} | aggregate gs:=collect(g) by k | sort k | values {k, g:st_collect_array(gs)}"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {k:'a', g:st_point(1, 2)}, {k:'a', g:st_point(3, 4)}, {k:'b', g:st_point(5, 6)} | aggregate gs:=collect(g) by k | sort k | values {k, g:st_collect_array(gs)}"
 ```
 ```mdtest-output
 {k:"a",g:{type:"MultiPoint",coordinates:[[1.,2.],[3.,4.]]}}
@@ -96,7 +96,7 @@ PostGIS: the aggregate `ST_Extent(geom)` (a `box2d`).
 The bounding box of all the positions of an array of geometries, in degrees; nulls skipped.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_extent([st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, null])"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_extent([st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, null])"
 ```
 ```mdtest-output
 {xmin:-71.3,ymin:46.8,xmax:-71.2,ymax:46.85}
@@ -105,7 +105,7 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_exten
 In SQL, on `array_agg`:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "SELECT st_extent(array_agg(g)) AS box FROM (VALUES (st_point(-71.2, 46.8)), (st_point(-71.3, 46.9))) AS t(g)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "SELECT st_extent(array_agg(g)) AS box FROM (VALUES (st_point(-71.2, 46.8)), (st_point(-71.3, 46.9))) AS t(g)"
 ```
 ```mdtest-output
 {box:{xmin:-71.3,ymin:46.8,xmax:-71.2,ymax:46.9}}
@@ -122,7 +122,7 @@ PostGIS: `ST_NumPoints(geom)`.
 The positions of a `LineString`; null for any other type (`st_npoints` counts the positions of any geometry).
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values [st_numpoints({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}), st_numpoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values [st_numpoints({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}), st_numpoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
 ```
 ```mdtest-output
 [3,null]

@@ -31,7 +31,7 @@ integers).  Aligned positions give a LineString, a single one a Point.  On rando
 hull is the one of GEOS; GEOS sometimes keeps a vertex that is aligned with its neighbours to 1e-17.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_convexhull({type:'MultiPoint',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.85],[-71.2,46.9],[-71.3,46.9],[-71.22,46.82]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_convexhull({type:'MultiPoint',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.85],[-71.2,46.9],[-71.3,46.9],[-71.22,46.82]]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}
@@ -53,7 +53,7 @@ algorithm uses).  `st_minimumboundingcircle` draws it with `4 q` sides (PostGIS 
 Welzl's algorithm on 60 random sets: the same circle within 1e-11 relative.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_minimumboundingradius({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_minimumboundingradius({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9]]})"
 ```
 ```mdtest-output
 {center:{type:"Point",coordinates:[-71.25,46.8375]},radius:0.06249999999999912}
@@ -75,7 +75,7 @@ The rectangle of smallest area, of any orientation, holding the geometry.  One o
 hull, so each edge of the hull is tried.  Against GEOS on 45 random sets: the same area within 3e-10 relative.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_orientedenvelope({type:'MultiPoint',coordinates:[[0,0],[2,2],[3,1],[1,-1]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_orientedenvelope({type:'MultiPoint',coordinates:[[0,0],[2,2],[3,1],[1,-1]]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[0.,0.],[0.9999999999999998,-0.9999999999999998],[2.999999999999999,0.9999999999999998],[1.9999999999999996,1.9999999999999996],[0.,0.]]]}
@@ -105,7 +105,7 @@ default tolerance is the box / 1,000.  On the 41 boroughs of Québec, the radius
 once.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}} | geo_maximum_inscribed_circle | values {fid, center:center.coordinates, radius}"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}} | geo_maximum_inscribed_circle | values {fid, center:center.coordinates, radius}"
 ```
 ```mdtest-output
 {fid:1,center:[3.0001220703125,1.0001220703125],radius:0.9998779296875}

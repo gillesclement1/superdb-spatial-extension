@@ -96,8 +96,8 @@ Nine districts in a 3 × 3 grid: the number of neighbours of each, queen and roo
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers" "key geo_knn_points" "key geo_knn_counts"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'tour', false | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'tour', false | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | aggregate n:=count() by wid, i | aggregate ns:=collect(n) by wid | sort wid"
 ```
 ```mdtest-output
@@ -112,8 +112,8 @@ A corner district has 3 queen neighbours but 2 rook ones; the centre 8 and 4.
 Standardised by row, then the spatial lag of the value, the mean of the neighbours' values:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'tour' | geo_weights_row | values {...this, wid:'tour_w'} | load geo_weights"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_spatial_lag 'tour_w' | where id <= 3"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'tour' | geo_weights_row | values {...this, wid:'tour_w'} | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_spatial_lag 'tour_w' | where id <= 3"
 ```
 ```mdtest-output
 {id:1,v:2.,lag:3.,nn:2}
@@ -129,8 +129,8 @@ Weights between points: the centres of the districts as a layer, then the neighb
 inverse of the distance:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -o /dev/null -c "from quartiers | values {layer:'centres', tid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | geo_prepare_knn"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | where id == 1 | values {pid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | geo_weights_dist 'd1200', 'centres', 0.0, 1200.0, 1.0 | values {i, j, w:round(w * 1e6) / 1e6}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from quartiers | values {layer:'centres', tid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | geo_prepare_knn"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | where id == 1 | values {pid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | geo_weights_dist 'd1200', 'centres', 0.0, 1200.0, 1.0 | values {i, j, w:round(w * 1e6) / 1e6}"
 ```
 ```mdtest-output
 {i:1,j:2,w:0.00131}

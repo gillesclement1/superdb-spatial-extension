@@ -69,8 +69,8 @@ neighbours still count it in their row sums.
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -83,8 +83,8 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Gi* on the binary weights, and Gi on the standardised ones:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | where id in [1, 9] | values {id, g:round(g * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi 'reine_w' | where id in [1, 9] | values {id, z:round(z * 1e3) / 1e3}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | where id in [1, 9] | values {id, g:round(g * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi 'reine_w' | where id in [1, 9] | values {id, z:round(z * 1e3) / 1e3}"
 ```
 ```mdtest-output
 {id:1,g:0.2653,z:-1.815,p:0.0696}

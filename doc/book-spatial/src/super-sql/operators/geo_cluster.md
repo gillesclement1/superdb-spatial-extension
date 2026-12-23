@@ -26,7 +26,7 @@ rounds are [geo_dbscan](geo_dbscan.md)'s (message passing, hooking, pointer jump
 would still change after them is an error ("geo_components: not converged after 10 rounds").
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | geo_components | sort pid"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | geo_components | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}
@@ -69,7 +69,7 @@ done
 super db -attach ~/lake load -q -use blobs ~/blobs.json
 super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from blobs | values {layer:'b', fid, geometry} | geo_prepare"
 super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'b', 'b' | load geo_contacts"
-super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'b' | sort pid"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'b' | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}

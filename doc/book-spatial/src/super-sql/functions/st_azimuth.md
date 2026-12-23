@@ -33,7 +33,7 @@ Difference from PostGIS: PostGIS on `geometry` gives the planar angle; this is t
 Example (in degrees):
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azimuth(st_point(-73, 45), st_point(-72, 46)) * 180.0 / pi()"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azimuth(st_point(-73, 45), st_point(-72, 46)) * 180.0 / pi()"
 ```
 ```mdtest-output
 34.7604069643036
@@ -52,7 +52,7 @@ The point at `d` metres from `p` along the geodesic that leaves it in direction 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_project(st_point(-73, 45), 135869.091, 34.7604069643 * pi() / 180.0)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_project(st_point(-73, 45), 135869.091, 34.7604069643 * pi() / 180.0)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-72.00000000185008,45.99999999819076]}

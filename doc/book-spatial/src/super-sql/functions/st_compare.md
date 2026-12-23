@@ -30,7 +30,7 @@ densified form, `ST_HausdorffDistance(a, b, densifyFrac)`, is not provided.  Aga
 lines: the same value.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values st_hausdorffdistance({type:'LineString',coordinates:[[0,0],[2,0]]}, {type:'LineString',coordinates:[[0,1],[1,2],[2,1]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values st_hausdorffdistance({type:'LineString',coordinates:[[0,0],[2,0]]}, {type:'LineString',coordinates:[[0,1],[1,2],[2,1]]})"
 ```
 ```mdtest-output
 2.
@@ -49,7 +49,7 @@ The largest distance between a point of `a` and a point of `b` (always reached a
 those two points, from `a` to `b`.  Against GEOS on the same 39 pairs: within 7e-18 degree.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {d:st_maxdistance(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75)), l:st_longestline(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75))}"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {d:st_maxdistance(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75)), l:st_longestline(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75))}"
 ```
 ```mdtest-output
 {d:0.14142135623730148,l:{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.7]]}}

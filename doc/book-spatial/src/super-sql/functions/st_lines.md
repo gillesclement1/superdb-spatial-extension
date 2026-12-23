@@ -31,7 +31,7 @@ the sphere, as [st_closestpoint](st_closest.md)), so that `st_lineinterpolatepoi
 p))` is that nearest point.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values {l:st_geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8,-71.2 46.9)')} | values {at:st_linelocatepoint(l, st_point(-71.2, 46.85)), back:st_astext(st_lineinterpolatepoint(l, st_linelocatepoint(l, st_point(-71.15, 46.85))))}"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values {l:st_geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8,-71.2 46.9)')} | values {at:st_linelocatepoint(l, st_point(-71.2, 46.85)), back:st_astext(st_lineinterpolatepoint(l, st_linelocatepoint(l, st_point(-71.15, 46.85))))}"
 ```
 ```mdtest-output
 {at:0.7035623870409723,back:"POINT(-71.2 46.850010885571976)"}
@@ -50,7 +50,7 @@ lie on the geodesic between the ends, so an east-west edge bows slightly north, 
 left as they are.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_segmentize(st_geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8)'), 3000.0))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_segmentize(st_geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8)'), 3000.0))"
 ```
 ```mdtest-output
 "LINESTRING(-71.3 46.8,-71.2666666686651 46.80000970770316,-71.2333333313349 46.80000970770316,-71.2 46.8)"
@@ -71,7 +71,7 @@ floating point, and nodes within 1e-9 of each other are taken as one.  Against G
 sets of lines, half of them on an integer grid (touches, overlaps): the same pieces.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_node(st_geomfromtext('MULTILINESTRING((0 0,10 10),(0 10,10 0),(0 5,10 5))'))), st_astext(st_node(st_geomfromtext('LINESTRING(0 0,10 10,10 0,0 10)')))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_node(st_geomfromtext('MULTILINESTRING((0 0,10 10),(0 10,10 0),(0 5,10 5))'))), st_astext(st_node(st_geomfromtext('LINESTRING(0 0,10 10,10 0,0 10)')))"
 ```
 ```mdtest-output
 "MULTILINESTRING((0 0,5 5),(5 5,10 10),(0 10,5 5),(5 5,10 0),(0 5,5 5),(5 5,10 5))"
@@ -93,7 +93,7 @@ PostGIS.  A polygon input is not handled: it gives an error.  Against GEOS on 60
 of `geosop intersection`, and the pieces put end to end give the line back.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_split(st_geomfromtext('LINESTRING(0 0,10 0,10 10)'), st_geomfromtext('MULTIPOINT((5 0),(10 5),(3 3))'))), st_astext(st_split(st_geomfromtext('LINESTRING(0 0,10 0)'), st_geomfromtext('POLYGON((2 -1,4 -1,4 1,2 1,2 -1))'))), st_split(st_geomfromtext('LINESTRING(0 0,10 0)'), st_geomfromtext('LINESTRING(2 0,4 0)'))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_split(st_geomfromtext('LINESTRING(0 0,10 0,10 10)'), st_geomfromtext('MULTIPOINT((5 0),(10 5),(3 3))'))), st_astext(st_split(st_geomfromtext('LINESTRING(0 0,10 0)'), st_geomfromtext('POLYGON((2 -1,4 -1,4 1,2 1,2 -1))'))), st_split(st_geomfromtext('LINESTRING(0 0,10 0)'), st_geomfromtext('LINESTRING(2 0,4 0)'))"
 ```
 ```mdtest-output
 "GEOMETRYCOLLECTION(LINESTRING(0 0,5 0),LINESTRING(5 0,10 0,10 5),LINESTRING(10 5,10 10))"
@@ -121,7 +121,7 @@ reversed pieces: the same chains; the same way and start in 77 (the other 3 are 
 both ways have as many lines).
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_linemerge(st_geomfromtext('MULTILINESTRING((0 0,1 1),(2 2,1 1),(2 2,3 0))'))), st_astext(st_linemerge(st_geomfromtext('MULTILINESTRING((0 0,5 0),(5 0,10 0),(10 0,10 5),(10 5,5 0))')))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_linemerge(st_geomfromtext('MULTILINESTRING((0 0,1 1),(2 2,1 1),(2 2,3 0))'))), st_astext(st_linemerge(st_geomfromtext('MULTILINESTRING((0 0,5 0),(5 0,10 0),(10 0,10 5),(10 5,5 0))')))"
 ```
 ```mdtest-output
 "LINESTRING(0 0,1 1,2 2,3 0)"
@@ -151,7 +151,7 @@ up to each polygon's within 1e-7 (time in [Benchmarks](../../benchmarks.md#st_li
 ```mdtest-command dir=lib
 echo '{fid:1,geometry:{type:"LineString",coordinates:[[0,0],[1,1],[2,0],[3,1],[4,0],[5,1],[6,0],[7,1],[8,0],[9,1],[10,0]]}}' > ~/zigzag.sup
 sh ../scripts/geo-subdivide.sh 5 ~/zigzag.sup ~/pieces.bsup
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext(geometry)" ~/pieces.bsup
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext(geometry)" ~/pieces.bsup
 ```
 ```mdtest-output
 "LINESTRING(0 0,1 1,2 0,2.5 0.5)"

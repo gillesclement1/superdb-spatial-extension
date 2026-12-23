@@ -57,7 +57,7 @@ square with a hole:
 Pipe syntax:
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "geo_area | values {pid, km2:a / 1e6}" ~/polys.json
+super -I geo-types.spq -I geo.spq -s -c "geo_area | values {pid, km2:a / 1e6}" ~/polys.json
 ```
 ```mdtest-output
 {pid:1,km2:84.78617970122528}
@@ -73,7 +73,7 @@ rings are not checked: a "hole" drawn outside its outer ring is subtracted all t
 SQL, with the operator in a subquery:
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "
+super -I geo-types.spq -I geo.spq -s -c "
   SELECT pid, round(a / 10000.0) AS hectares
   FROM (FROM '$HOME/polys.json' | geo_area)
   ORDER BY pid"
@@ -89,7 +89,7 @@ The output joined back to its input, to keep the other fields (`-static`
 lets SQL resolve the columns of a JSON file):
 
 ```mdtest-command dir=lib
-super -I geo.spq -static -s -c "
+super -I geo-types.spq -I geo.spq -static -s -c "
   SELECT p.name AS name, round(q.a / 10000.0) AS hectares
   FROM '$HOME/polys.json' AS p
   JOIN (FROM '$HOME/polys.json' | geo_area) AS q ON p.pid = q.pid

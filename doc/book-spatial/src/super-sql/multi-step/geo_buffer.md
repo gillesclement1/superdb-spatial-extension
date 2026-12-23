@@ -67,7 +67,7 @@ Within 100 m: a disk, a band with round ends, and the rectangle grown by 100 m, 
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 100 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -I geo-types.spq -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 ```
 ```mdtest-output
 {fid:1,polygons:1,rings:1,km2:0.031}
@@ -84,7 +84,7 @@ Within 20 m, the hole is still there, smaller:
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 20 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo.spq -I st.spq -s -c "where fid == 3 | values {fid, rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -I geo-types.spq -I geo.spq -I st.spq -s -c "where fid == 3 | values {fid, rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 ```
 ```mdtest-output
 {fid:3,rings:2,km2:1.804}
@@ -100,7 +100,7 @@ left:
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh -300 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -I geo-types.spq -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 sh ../scripts/geo-buffer.sh -600 ~/lieux.json ~/b.bsup 2> /dev/null
 super -s -c "count()" ~/b.bsup
 ```

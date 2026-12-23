@@ -81,8 +81,8 @@ super db init -q ~/lake
 super db -attach ~/lake create -q -orderby wid geo_weights
 super db -attach ~/lake create -q -orderby id quartiers
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'reine' and i == 5 | values j"
 ```
 ```mdtest-output
@@ -103,7 +103,7 @@ The centre district has all eight others as neighbours.
 Moran's I over the grid:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
 ```
 ```mdtest-output
 {n:9,I:0.316,z:3.14,p:0.002}
@@ -120,7 +120,7 @@ The local statistic says where: each district against its neighbours, with its q
 its neighbours, each high or low against the averages):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_lisa 'reine_w' | values {id, ii:round(ii * 100) / 100, p:round(p * 1000) / 1000, quadrant}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_lisa 'reine_w' | values {id, ii:round(ii * 100) / 100, p:round(p * 1000) / 1000, quadrant}"
 ```
 ```mdtest-output
 {id:1,ii:0.65,p:0.128,quadrant:"LL"}
@@ -142,7 +142,7 @@ not corrected for the many tests made at once: read them as a ranking, not as ni
 The hot spots by Getis and Ord's G*i, on the binary weights (the district itself counts, with weight 1):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | values {id, z:round(z * 100) / 100}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | values {id, z:round(z * 100) / 100}"
 ```
 ```mdtest-output
 {id:1,z:-1.81}

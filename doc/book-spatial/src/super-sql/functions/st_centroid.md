@@ -33,7 +33,7 @@ Difference from PostGIS: planar, as on `geometry`; PostGIS on `geography` uses a
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_centroid({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}), st_centroid({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})]"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_centroid({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}), st_centroid({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})]"
 ```
 ```mdtest-output
 [{type:"Point",coordinates:[-71.24999999999999,46.849999999999994]},{type:"Point",coordinates:[-71.25000000000001,46.825]}]
@@ -54,7 +54,7 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
   SELECT id, st_centroid(g).coordinates AS c FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output

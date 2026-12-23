@@ -64,8 +64,8 @@ The twelve places of Québec City, in the 485 km² of the city:
 super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
-super db -attach ~/lake -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {d} | geo_clark_evans 485.0e6, null | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {d} | geo_clark_evans 485.0e6, null | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {n:12,d_obs:2867.,d_exp:3179.,r:0.902,z:-0.65,p:0.5161}

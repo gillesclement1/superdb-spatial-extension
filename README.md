@@ -49,7 +49,7 @@ instead of bolting a geometry column type onto it:
 
 ```sh
 cd lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
 # 84786180.
 ```
 
@@ -66,7 +66,8 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 
 | File | Role | Needs |
 |---|---|---|
-| `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | |
+| `geo-types.spq` | Named types for the kinds of geometry (`Point`, …, `GeometryCollection`, as proposed by the SuperDB team); `geo_typed`, `geo_untyped` and their Feature and FeatureCollection forms. Being adopted function by function (`docs/plan-types.md`) | |
+| `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | `geo-types.spq` |
 | `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | |
 | `geo-area.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo.spq`, `geo-rel.spq` |
 | `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo.spq`, `geo-rel.spq`, `geo-area.spq` |
@@ -88,7 +89,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` |
 | `geo-knn.spq` | Nearest neighbours (`geo_prepare_knn`, `geo_knn`, `geo_knn_others`) and clusters of density (`geo_dbscan`, `geo_cluster_within`) | `geo.spq` |
 | `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`geo_voronoi`, `geo_delaunay`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-knn.spq` |
-| `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo.spq`, `geo-rel.spq` |
+| `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo-types.spq`, `geo.spq`, `geo-rel.spq` |
 | `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo.spq`, `geo-rel.spq`, `st.spq` |
 | `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | |
 | `geo-stats.spq` | Spatial statistics on weights kept in a table: contiguity, k-nearest and distance weights, spatial lag, Moran's I and LISA, Getis-Ord Gi and Gi*, empirical Bayes rates; the normal distribution (p-values); the same numbers as R's spdep | `geo.spq`, `geo-knn.spq` |

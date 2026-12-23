@@ -64,7 +64,7 @@ A triangle and a 10 × 10 square with a 4 × 4 hole, on a grid of unit squares c
 The runs of the triangle: the centre (3.5, 0.5) lies on the edge and is left out.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
   where id == 1 | geo_scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | sort r" ~/polys.json
 ```
 ```mdtest-output
@@ -81,7 +81,7 @@ run; a polygon on the other side of the edge would get them.
 The number of cells of each polygon (the square: 100 − 16):
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
   geo_scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | aggregate cells:=sum(n) by id | sort id" ~/polys.json
 ```
 ```mdtest-output
@@ -99,7 +99,7 @@ Hexagons 2 units wide (rows √3 apart, odd rows shifted by 1): the holed square
 area 3.46 each.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
   where id == 2 | geo_scan 0.0, 0.0, 2.0, 1.7320508075688772, 1.0, 100, 100 | aggregate cells:=sum(n)" ~/polys.json
 ```
 ```mdtest-output

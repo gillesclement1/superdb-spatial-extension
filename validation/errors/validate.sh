@@ -8,7 +8,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq"
+L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq"
 $S $L -s -c '
   values
     {f:"st_area", k, r:st_area(g)}, {f:"st_length", k, r:st_length(g)}, {f:"st_perimeter", k, r:st_perimeter(g)},

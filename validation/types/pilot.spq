@@ -1,0 +1,15 @@
+-- The functions of the types-geo pilot on one geometry g (either form), as one record: geometries in the GeoJSON
+-- form (geo_untyped) so that the record does not depend on the form of g.
+-- an error by its message only: the error's "on" is the argument, in the form it was given
+fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
+op pilot_results: (
+  values {i, r:{
+    area:_pm(st_area(g)), length:_pm(st_length(g)), empty:_pm(st_isempty(g)),
+    centroid:_pm(geo_untyped(st_centroid(g))),
+    distance:_pm(st_distance(g, st_point(-71.2, 46.8))),
+    contains:_pm(st_contains(g, st_point(0.005, 0.005))), intersects:_pm(st_intersects(st_point(-71.45, 46.5), g)),
+    geojson:_pm(st_asgeojson(g)), wkb:_pm(st_asbinary(g)), wkb_back:_pm(st_geomfromwkb(st_asbinary(g))),
+    bbox:_pm(geo_bbox(g)), multi:_pm(geo_untyped(geo_to_multipolygon(g)))}}
+  | values {i, r:f"{r}"}
+  | sort i
+)

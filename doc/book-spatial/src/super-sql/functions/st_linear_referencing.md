@@ -30,7 +30,7 @@ PostGIS: `ST_LineInterpolatePoint(geography, fraction)`.
 The point at fraction `f` (0 to 1) of the length of the line.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25), st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.5)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25), st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.5)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.27501158976295,46.82500278498426]}
@@ -48,14 +48,14 @@ PostGIS: `ST_LineSubstring(geography, from, to)`.
 The part of the line between two fractions of its length; a `Point` when they are equal.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_linesubstring({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25, 0.75)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_linesubstring({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25, 0.75)"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.27501158976295,46.82500278498426],[-71.25,46.85],[-71.22498841023705,46.82500278498426]]}
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values round(st_length(st_linesubstring({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25, 0.75)) / st_length({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}) * 1000.0) / 1000.0"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values round(st_length(st_linesubstring({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 0.25, 0.75)) / st_length({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}) * 1000.0) / 1000.0"
 ```
 ```mdtest-output
 0.5

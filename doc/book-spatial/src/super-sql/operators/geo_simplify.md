@@ -137,7 +137,7 @@ Two polygons sharing a wavy boundary, simplified with a tolerance of 0.1:
 The chains: the shared boundary (from node (0, 0) to node (4, 0)), and the rest of each ring.
 
 ```mdtest-command dir=lib
-I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
+I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 super db init -q ~/lakep
 for t in "fid geo_dp_v" "fid geo_dp_deg" "fid geo_dp_ch" "c geo_dp_keep" "fid geo_dp_pts" "c geo_dp_drop" \
          "c geo_dp_lp" "key geo_dp_cel" "c st0"; do
@@ -165,7 +165,7 @@ direction makes the two walks one.
 The rounds on the chains, then the rebuilt polygons:
 
 ```mdtest-command dir=lib
-I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
+I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | geo_dp_start | load st0"
 r=0
 while :; do
@@ -193,7 +193,7 @@ forced split (`fr` 1: the boundary is a chain between two nodes), as is (2, 4.05
 The repair checks on the result: no segment crosses another, none swallows a ring.
 
 ```mdtest-command dir=lib
-I="-I geo.spq -I geo-rel.spq -I geo-simplify.spq"
+I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 OFFS="[$(seq -s, -f %.0f 0 4095 | sed 's/,$//')]"
 super db -attach ~/lakep $I -o /dev/null -c "geo_dp_segments | geo_dp_cells $OFFS | load geo_dp_cel"
 super db -attach ~/lakep $I -o /dev/null -c "geo_dp_loops | load geo_dp_lp"

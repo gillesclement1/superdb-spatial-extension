@@ -65,7 +65,7 @@ Every position of `g`, from the system `from` to the system `to`; an altitude is
 To Québec Lambert and back:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 32198), st_transform(st_transform(st_point(-71.2, 46.8), 4326, 32198), 32198, 4326)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 32198), st_transform(st_transform(st_point(-71.2, 46.8), 4326, 32198), 32198, 4326)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-205749.44240987583,315495.6098290887]}
@@ -79,7 +79,7 @@ to the metre: no datum is shifted.
 To UTM zone 19N (Québec City) and 19S (Santiago, Chile):
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 32619), st_transform(st_point(-70.5, -33.4), 4326, 32719)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 32619), st_transform(st_point(-70.5, -33.4), 4326, 32719)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[332123.17033558304,5.185289256364311e+06]}
@@ -93,7 +93,7 @@ of the equator.
 To MTM zone 7 (NAD83(CSRS)) and Web Mercator:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 2949), st_transform(st_point(-71.2, 46.8), 4326, 3857)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 2949), st_transform(st_point(-71.2, 46.8), 4326, 3857)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[251367.88759310008,5.184732669197864e+06]}
@@ -106,7 +106,7 @@ is 11 132 m there, 7 634 m on the ground).
 The width of the square of the examples along its southern edge, in Québec Lambert (m):
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}, 4326, 32198) | values round(this.coordinates[0][1][0] - this.coordinates[0][0][0])"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}, 4326, 32198) | values round(this.coordinates[0][1][0] - this.coordinates[0][0][0])"
 ```
 ```mdtest-output
 7617.
@@ -120,7 +120,7 @@ longitude and latitude).  For lengths on the ground, measure in longitude and la
 An unknown code:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 2154)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 2154)"
 ```
 ```mdtest-output
 error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:2154})

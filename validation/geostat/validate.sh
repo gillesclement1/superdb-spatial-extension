@@ -15,7 +15,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 V=validation/geostat
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq"
+L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq"
 T=${GEOSTAT_WORK:-$(mktemp -d)}; [ -n "${GEOSTAT_WORK:-}" ] || trap 'rm -rf "$T"' EXIT; mkdir -p "$T"; rm -rf "$T/lake"
 A="-attach $T/lake"
 $S db init -q "$T/lake" > /dev/null

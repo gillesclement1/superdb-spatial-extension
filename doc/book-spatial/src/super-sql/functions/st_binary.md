@@ -41,7 +41,7 @@ a NaN or infinite coordinate, -0.0 and the subnormal numbers as IEEE 754 writes 
 Against SpatiaLite's `AsBinary` on 120 geometries of the six types: the same bytes.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asbinary(st_point(-71.2, 46.8)), st_ashexewkb(st_point(-71.2, 46.8))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asbinary(st_point(-71.2, 46.8)), st_ashexewkb(st_point(-71.2, 46.8))"
 ```
 ```mdtest-output
 0x0101000000cdcccccccccc51c06666666666664740
@@ -68,7 +68,7 @@ adds to the plan of the query, not to each row: a query that reads WKB costs abo
 of rows.  Against SpatiaLite on the same 120 geometries: the same geometries.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_astext(st_geomfromwkb(0x0101000000cdcccccccccc51c06666666666664740)), st_astext(st_geomfromewkb('0101000020E6100000CDCCCCCCCCCC51C06666666666664740')), st_astext(st_geomfromwkb('00000000013ff00000000000004000000000000000'))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_astext(st_geomfromwkb(0x0101000000cdcccccccccc51c06666666666664740)), st_astext(st_geomfromewkb('0101000020E6100000CDCCCCCCCCCC51C06666666666664740')), st_astext(st_geomfromwkb('00000000013ff00000000000004000000000000000'))"
 ```
 ```mdtest-output
 "POINT(-71.2 46.8)"
@@ -92,7 +92,7 @@ difference from the previous position, in blocks of 5 bits shown as printable ch
 implementation on 200 random lines, at precisions 5 and 6: the same text, and the same positions read back.
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asencodedpolyline(st_geomfromtext('LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)')), st_astext(st_linefromencodedpolyline('_p~iF~ps|U_ulLnnqC_mqNvxq\`@'))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asencodedpolyline(st_geomfromtext('LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)')), st_astext(st_linefromencodedpolyline('_p~iF~ps|U_ulLnnqC_mqNvxq\`@'))"
 ```
 ```mdtest-output
 "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
@@ -124,7 +124,7 @@ exterior rings with a positive area in tile coordinates (the winding of the spec
 `null` when nothing is left.  The rows then go to [geo_asmvt](../operators/geo_formats.md#geo_asmvt).
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256), st_asmvtgeom(st_geomfromtext('LINESTRING(-71.3 46.75,-71.1 46.85)'), st_tileenvelope(10, 309, 361), 4096, 64)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256), st_asmvtgeom(st_geomfromtext('LINESTRING(-71.3 46.75,-71.1 46.85)'), st_tileenvelope(10, 309, 361), 4096, 64)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[1948,1]}

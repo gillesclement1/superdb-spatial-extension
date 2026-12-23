@@ -7,12 +7,13 @@
 -- area (geo_area) here, the point in polygon in geo-rel.spq and the area of intersections in geo-area.spq.
 
 -- Polygon as a MultiPolygon, MultiPolygon rebuilt as is, null kept: one geometry type per table avoids the cost of
--- fused types (Polygon and MultiPolygon mixed).
-fn geo_to_multipolygon(g): (
-  g is null ? null
-    : g.type == "Polygon" ? {type:"MultiPolygon", coordinates:[g.coordinates]}
-    : g.type == "MultiPolygon" ? {type:"MultiPolygon", coordinates:g.coordinates}
-    : error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon", on:g})
+-- fused types (Polygon and MultiPolygon mixed).  Both forms (geo-types.spq): the result has the form of the argument.
+fn geo_to_multipolygon(g): ( _geo_to_mp_t(g, geo_typed(g)) )
+fn _geo_to_mp_t(gmp0, gmpt): (
+  gmp0 is null ? null
+    : is(gmpt, <Polygon>) ? _gt_out(gmp0, cast({coordinates:[gmpt.coordinates]}, <MultiPolygon>))
+    : is(gmpt, <MultiPolygon>) ? _gt_out(gmp0, cast({coordinates:gmpt.coordinates}, <MultiPolygon>))
+    : error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon", on:gmp0})
 )
 
 -- Indexed point-in-polygon join, as a hash join: each polygon box gets the grid level where it fits in a cell (1 to 4
@@ -59,15 +60,12 @@ op geo_point_cells lon, lat: (
 
 -- Bounding box {xmin, ymin, xmax, ymax} of a Polygon or MultiPolygon (null for null), in SuperSQL: the minimum and
 -- maximum of its positions' first two values (an altitude is ignored).
-fn geo_bbox(g): (
-  g is null ? null
-    : kind(g) != "record" or not has(g, "type") or not has(g, "coordinates")
-      ? error({message:"geo_bbox: a Polygon or a MultiPolygon is expected", on:g})
-    : (g.type == "Polygon" or g.type == "MultiPolygon") and len(g.coordinates) == 0
-      ? error({message:"geo_bbox: empty geometry", on:g})
-    : g.type == "Polygon" ? _geo_bbox_of([unnest g.coordinates | unnest this])
-    : g.type == "MultiPolygon" ? _geo_bbox_of([unnest g.coordinates | unnest this | unnest this])
-    : error({message:"geo_bbox: a Polygon or a MultiPolygon is expected", on:g})
+fn geo_bbox(g): ( _geo_bbox_t(g, geo_typed(g)) )
+fn _geo_bbox_t(gbb0, gbbt): (
+  gbb0 is null ? null
+    : not _gt_is_area(gbbt) ? error({message:"geo_bbox: a Polygon or a MultiPolygon is expected", on:gbb0})
+    : len(gbbt.coordinates) == 0 ? error({message:"geo_bbox: empty geometry", on:gbb0})
+    : _geo_bbox_of(_gt_pts(gbbt))
 )
 fn _geo_bbox_of(pts): (
   [unnest pts | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64),

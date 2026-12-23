@@ -40,7 +40,7 @@ Both functions as scalars, in SQL:
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "
+super -I geo-types.spq -I geo.spq -s -c "
   SELECT code, geo_to_multipolygon(geometry).type AS type, geo_bbox(geometry).xmax AS xmax
   FROM '$HOME/polys.json' ORDER BY code"
 ```
@@ -54,7 +54,7 @@ super -I geo.spq -s -c "
 The extent of a layer, from the boxes and SuperSQL's own aggregates:
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "
+super -I geo-types.spq -I geo.spq -s -c "
   values geo_bbox(geometry)
   | aggregate xmin:=min(xmin), ymin:=min(ymin), xmax:=max(xmax), ymax:=max(ymax)" ~/polys.json
 ```

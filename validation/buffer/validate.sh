@@ -20,7 +20,7 @@ for m in construction capsules; do
     || { tail -5 "$D/$m.log"; exit 1; }
   printf '%-13s %6s s %5d MB\n' $m "$(awk '/real/ {print $1}' "$D/$m.log")" "$(awk '/maximum resident set size/ {printf "%d", $1 / 1048576}' "$D/$m.log")"
 done
-I="-I $P/geo.spq -I $P/geo-rel.spq -I $P/st.spq -I $P/st-extra.spq -I $P/geo-buffer.spq"
+I="-I $P/geo-types.spq -I $P/geo.spq -I $P/geo-rel.spq -I $P/st.spq -I $P/st-extra.spq -I $P/geo-buffer.spq"
 "$S" $I -j -c "values {type:'Feature', properties:{k:'in', num:fid, s:geo_lambert_scale(st_y(st_centroid(geometry)))}, geometry}" "$A" > "$D/cmp.geojsonl"
 "$S" -j -c "values {type:'Feature', properties:{k:'ours', num:fid, s:0.0}, geometry}" "$D/construction.bsup" >> "$D/cmp.geojsonl"
 "$S" -j -c "values {type:'Feature', properties:{k:'ref', num:fid, s:0.0}, geometry}" "$D/capsules.bsup" >> "$D/cmp.geojsonl"

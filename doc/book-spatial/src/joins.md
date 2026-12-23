@@ -51,7 +51,7 @@ super db init -q ~/lake
 for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use regions ~/regions.json
 super db -attach ~/lake load -q -use pts ~/pts.json
-super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p JOIN regions AS m
     ON st_contains(m.geometry, st_point(p.lon, p.lat))
@@ -78,7 +78,7 @@ write it.
 **As in PostGIS: `AND`.**  The form a PostGIS user writes, in SQL:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
   JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
@@ -97,7 +97,7 @@ super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 and in pipe syntax:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   from pts
   | join (from regions | values {name, geometry,
                              x0:st_xmin(geometry), x1:st_xmax(geometry),
@@ -129,7 +129,7 @@ evaluates each branch only on the rows that take it, so the exact test only runs
 In SQL, with `CASE`:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
   JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
@@ -148,7 +148,7 @@ super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 and in pipe syntax, with `? :`:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   from pts
   | join (from regions | values {name, geometry,
                              x0:st_xmin(geometry), x1:st_xmax(geometry),

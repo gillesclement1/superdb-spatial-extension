@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 B=${1:-lib}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-L="-I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-hull.spq -I $B/geo-compare.spq -I $B/geo-lines.spq -I $B/geo-area.spq -I $B/geo-de9im.spq"
+L="-I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-hull.spq -I $B/geo-compare.spq -I $B/geo-lines.spq -I $B/geo-area.spq -I $B/geo-de9im.spq"
 {
 # each case alone, so that a failing case does not hide the others (see cases.tsv: label, expression)
 C='const gc = {type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]}]}
@@ -28,7 +28,7 @@ for t in "key geo_bands" "fid geo_boxes" "eid geo_aedges" "key geo_acells" "fid 
 echo '{"layer":"r","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}' | $S db $A load -q -use r -
 printf '%s\n' '{"pid":1,"lon":-71.25,"lat":46.85}' '{"pid":2,"lon":-71.2,"lat":46.85}' | $S db $A load -q -use p -
 $S db $A -I $B/geo-rel.spq -o /dev/null -c "from r | geo_prepare_locate"
-$S db $A -I $B/geo.spq -I $B/geo-rel.spq -I $B/geo-area.spq -o /dev/null -c "from r | geo_prepare_area"
+$S db $A -I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/geo-area.spq -o /dev/null -c "from r | geo_prepare_area"
 $S db $A -I $B/geo-rel.spq -s -c "from p | geo_locate 'r' | sort pid | values {fix:'L2 locate after two preparations', r:this}" 2>&1
 # L9: the concave hull of a GeometryCollection is an error, the other features are built
 printf '%s\n' '{"fid":1,"geometry":{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[0,0]}]}}' \
@@ -52,7 +52,7 @@ $S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -o /dev/null -c "from h | values 
 $S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -o /dev/null -c "geo_valid_pairs 'h', 0, 100 | load geo_vpairs"
 $S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -s -c "geo_validate 'h' | sort fid | values {fix:'L11 chain of holes', r:{fid, valid, reason}}" 2>&1
 if command -v geosop > /dev/null 2>&1; then
-  $S -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -f line \
+  $S -I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -f line \
      -c "sort fid | values f'{fid} {st_astext(st_geometryn(geometry, 1))}'" validation/fixes/holes.jsonl > "$T/h.txt"
   $S db $V -I $B/geo-rel.spq -I $B/geo-valid.spq -f line -c "geo_validate 'h' | sort fid | values f'{fid} {valid}'" > "$T/ours.txt"
   while read -r fid wkt; do echo "$wkt" > "$T/h.wkt"; echo "$fid $(geosop -a "$T/h.wkt" isValid | head -1)"; done < "$T/h.txt" > "$T/geos.txt"
@@ -65,19 +65,19 @@ $S db init -q "$T/klake" > /dev/null
 for t in "key geo_knn_points" "key geo_knn_counts" "tid kp"; do $S db create $K -q -orderby $t; done
 printf '%s\n' '{layer:"k",tid:1,lon:100.0,lat:10.0}' '{layer:"k",tid:2,lon:-75.0,lat:-40.0}' '{layer:"k",tid:3,lon:-70.0,lat:46.0}' \
   | $S db $K load -q -use kp -
-$S db $K -I $B/geo.spq -I $B/geo-knn.spq -o /dev/null -c "from kp | geo_prepare_knn"
-$S db $K -I $B/geo.spq -I $B/geo-knn.spq -s -c "values {pid:1,lon:-71.0,lat:46.0}, {pid:2,lon:10.0,lat:50.0}
+$S db $K -I $B/geo-types.spq -I $B/geo.spq -I $B/geo-knn.spq -o /dev/null -c "from kp | geo_prepare_knn"
+$S db $K -I $B/geo-types.spq -I $B/geo.spq -I $B/geo-knn.spq -s -c "values {pid:1,lon:-71.0,lat:46.0}, {pid:2,lon:10.0,lat:50.0}
   | geo_knn 'k', 3 | sort pid, rang | values {fix:'L12 knn beyond the block', r:{pid, tid, rang, d:round(d)}}" 2>&1
 # L13: WKB of a NaN or infinite coordinate is IEEE 754's, as PostGIS writes POINT(1 NaN) (before: an error), and reads
 # back; NaN is found whatever the build (SuperDB makes NaN equal to itself and above the numbers, as Postgres, since
 # super #7687; older builds follow IEEE 754)
-$S -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {fix:'L13 WKB of NaN and infinities',
+$S -I $B/geo-types.spq -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {fix:'L13 WKB of NaN and infinities',
   r:{nan:st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}), inf:st_asbinary({type:'Point',coordinates:[1e308 * 10.0, -1e308 * 10.0]}),
      back:st_geomfromwkb(st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}))}}" 2>&1
 # L14: WKB of -0.0 (sign kept), of the smallest numbers and the subnormals (2^1074 was +Inf: "cannot cast to int64"):
 # _wb_hf64 against Python's struct.pack('<d') on 400 doubles (validation/fixes/f64.jsonl: powers of 2 and their
 # neighbours from 2^-1074 to 2^1023, random bit patterns, coordinates; before: 18 different or errors)
-$S -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {ok:_wb_hf64(x) == hex}
+$S -I $B/geo-types.spq -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {ok:_wb_hf64(x) == hex}
   | aggregate n:=count(), bad:=count() filter (is_error(ok) or not ok)
   | values {fix:'L14 WKB of -0.0 and subnormals', r:{n, bad,
      neg0:st_asbinary({type:'Point',coordinates:[-0.0, 5e-324]})}}" validation/fixes/f64.jsonl 2>&1

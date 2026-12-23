@@ -60,7 +60,9 @@ fn _wb_hbytes(wbs, wbe, wbm): (
 --
 -- ISO WKB, little-endian (NDR), as PostGIS ST_AsBinary(geom): types 1 to 7, 1001 to 1007 when the positions carry an
 -- altitude (Z).  EWKB adds the SRID 4326 (flag 0x20000000; Z: flag 0x80000000), as PostGIS ST_AsEWKB.
-fn _wb_dims(wdg): ( len([unnest _st_pts_any(wdg) | where len(this) >= 3 | head 1]) > 0 ? 3 : 2 )
+-- Both forms (geo-types.spq, the types-geo pilot): the writers take the typed form, the WKB type code is the code of
+-- the type's name; null gives null, as PostGIS; a value that is not a geometry gives an error.
+fn _wb_dims(wdg): ( len([unnest _gt_pts(wdg) | where len(this) >= 3 | head 1]) > 0 ? 3 : 2 )
 fn _wb_code(wct): (
   wct == "Point" ? 1 : wct == "LineString" ? 2 : wct == "Polygon" ? 3 : wct == "MultiPoint" ? 4
     : wct == "MultiLineString" ? 5 : wct == "MultiPolygon" ? 6 : wct == "GeometryCollection" ? 7
@@ -70,27 +72,38 @@ fn _wb_pos(wpp, wpd): ( wpd == 3 ? f"{_wb_hf64(wpp[0]::float64)}{_wb_hf64(wpp[1]
                                  : f"{_wb_hf64(wpp[0]::float64)}{_wb_hf64(wpp[1]::float64)}" )
 fn _wb_seq(wsq, wsd): ( f"{_wb_hu32(len(wsq))}{join([unnest [{a:wsq, d:wsd}] | unnest p:=a with d | values _wb_pos(p, d)], '')}" )
 fn _wb_rings(wrr, wrd): ( f"{_wb_hu32(len(wrr))}{join([unnest [{a:wrr, d:wrd}] | unnest r:=a with d | values _wb_seq(r, d)], '')}" )
--- the hex WKB of g with dims d (2 or 3); kind: "iso", or "ewkb" (flags), srid only on the outer geometry
-fn _wb_geom(wgg, wgd, wgk, wgsrid): ( f"01{_wb_hu32(_wb_type(wgg.type, wgd, wgk, wgsrid))}{wgsrid ? _wb_hu32(4326) : ''}{_wb_body(wgg, wgd, wgk)}" )
+-- the hex WKB of typed g with dims d (2 or 3); kind: "iso", or "ewkb" (flags), srid only on the outer geometry
+fn _wb_geom(wgg, wgd, wgk, wgsrid): ( f"01{_wb_hu32(_wb_type(nameof(wgg), wgd, wgk, wgsrid))}{wgsrid ? _wb_hu32(4326) : ''}{_wb_body(wgg, wgd, wgk)}" )
+-- a part of a Multi geometry, from its kind and its coordinates
+fn _wb_part(wpn, wpc, wpd2, wpk): (
+  f"01{_wb_hu32(_wb_type(wpn, wpd2, wpk, false))}{wpn == 'Point' ? _wb_pos(wpc, wpd2) : wpn == 'LineString' ? _wb_seq(wpc, wpd2) : _wb_rings(wpc, wpd2)}"
+)
 fn _wb_type(wtt, wtd, wtk, wtsrid): (
   wtk == "iso" ? _wb_code(wtt) + (wtd == 3 ? 1000 : 0)
     : _wb_code(wtt) + (wtd == 3 ? 2147483648 : 0) + (wtsrid ? 536870912 : 0)
 )
 fn _wb_body(wbg, wbd, wbk): (
-  wbg.type == "Point" ? (len(wbg.coordinates) == 0 ? (wbd == 3 ? "000000000000f87f000000000000f87f000000000000f87f" : "000000000000f87f000000000000f87f") : _wb_pos(wbg.coordinates, wbd))
-    : wbg.type == "LineString" ? _wb_seq(wbg.coordinates, wbd)
-    : wbg.type == "Polygon" ? _wb_rings(wbg.coordinates, wbd)
-    : wbg.type == "MultiPoint" ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom({type:'Point', coordinates:p}, d, k, false)], '')}"
-    : wbg.type == "MultiLineString" ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom({type:'LineString', coordinates:p}, d, k, false)], '')}"
-    : wbg.type == "MultiPolygon" ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom({type:'Polygon', coordinates:p}, d, k, false)], '')}"
+  is(wbg, <Point>) ? (len(wbg.coordinates) == 0 ? (wbd == 3 ? "000000000000f87f000000000000f87f000000000000f87f" : "000000000000f87f000000000000f87f") : _wb_pos(wbg.coordinates, wbd))
+    : is(wbg, <LineString>) ? _wb_seq(wbg.coordinates, wbd)
+    : is(wbg, <Polygon>) ? _wb_rings(wbg.coordinates, wbd)
+    : is(wbg, <MultiPoint>) ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('Point', p, d, k)], '')}"
+    : is(wbg, <MultiLineString>) ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('LineString', p, d, k)], '')}"
+    : is(wbg, <MultiPolygon>) ? f"{_wb_hu32(len(wbg.coordinates))}{join([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('Polygon', p, d, k)], '')}"
     : f"{_wb_hu32(len(wbg.geometries))}{join([unnest [{a:wbg.geometries, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom(p, d, k, false)], '')}"
 )
+-- the WKB of argument g0 (either form), t its typed form
+fn _wb_out(wo0, wot, wok, wosrid): (
+  wo0 is null ? null
+    : is_error(wot) ? (under(wot).message[0:22] == "geo_typed: not a valid" ? wot
+                       : error({message:"st_asbinary: unsupported geometry type", on:wo0}))
+    : _wb_geom(wot, _wb_dims(wot), wok, wosrid)
+)
 -- PostGIS: ST_AsBinary(geom): ISO WKB, little-endian
-fn st_asbinary(gab): ( hex(_wb_geom(gab, _wb_dims(gab), "iso", false)) )
+fn st_asbinary(gab): ( hex(_wb_out(gab, geo_typed(gab), "iso", false)) )
 -- PostGIS: ST_AsEWKB(geom): EWKB with the SRID 4326
-fn st_asewkb(gae): ( hex(_wb_geom(gae, _wb_dims(gae), "ewkb", true)) )
+fn st_asewkb(gae): ( hex(_wb_out(gae, geo_typed(gae), "ewkb", true)) )
 -- PostGIS: ST_AsHEXEWKB(geom): the EWKB in upper-case hex digits
-fn st_ashexewkb(ghx): ( upper(_wb_geom(ghx, _wb_dims(ghx), "ewkb", true)) )
+fn st_ashexewkb(ghx): ( upper(_wb_out(ghx, geo_typed(ghx), "ewkb", true)) )
 
 -- ---------------------------------------------------------------- WKB input
 --
@@ -165,8 +178,9 @@ op _wr_walk: (
 op _wr_walk1024: ( _wr_walk | _wr_walk | _wr_walk | _wr_walk )
 fn _wr_hex(wxh): ( typeof(wxh) == <bytes> ? hex(wxh) : lower(wxh) )
 -- PostGIS: ST_GeomFromWKB(bytes), ST_GeomFromEWKB(bytes) (or a string of hex digits)
-fn st_geomfromwkb(gwb): ( _wr_top(_wr_hex(gwb)) )
-fn st_geomfromewkb(gew): ( _wr_top(_wr_hex(gew)) )
+fn st_geomfromwkb(gwb): ( _wr_out(_wr_top(_wr_hex(gwb))) )
+fn st_geomfromewkb(gew): ( _wr_out(_wr_top(_wr_hex(gew))) )
+fn _wr_out(wog): ( wog is null or is_error(wog) ? wog : geo_untyped(wog) )
 fn _wr_top(wth): ( _wr_top2(wth, _wr_head(wth, 0)) )
 -- a simple geometry is one part; a Multi type or a collection, n parts
 fn _wr_top2(wt2h, wt2t): (
@@ -181,15 +195,16 @@ fn _wr_end(weh, wet, wes): (
                       | values {g:it.g, k:it.k, p:it.k == 0 ? [] : _wr_pos(h, it.o, it.n, it.d, it.le)}
                       | aggregate k:=max(k), rs:=collect(p) filter (k == 3), p0:=any(p) filter (k != 3) by g
                       | sort g
-                      | values k == 1 ? {type:"Point", coordinates:p0[0]} : k == 2 ? {type:"LineString", coordinates:p0}
-                             : {type:"Polygon", coordinates:coalesce(rs, [])}])
+                      | values k == 1 ? cast({coordinates:p0[0]}, <Point>) : k == 2 ? cast({coordinates:p0}, <LineString>)
+                             : cast({coordinates:coalesce(rs, [])}, <Polygon>)])
 )
+-- the geometry, typed (types-geo pilot); st_geomfromwkb gives it in the GeoJSON form during the transition
 fn _wr_build(wbt, wbg): (
   wbt <= 3 ? wbg[0]
-    : wbt == 4 ? {type:"MultiPoint", coordinates:[unnest wbg | values this.coordinates]}
-    : wbt == 5 ? {type:"MultiLineString", coordinates:[unnest wbg | values this.coordinates]}
-    : wbt == 6 ? {type:"MultiPolygon", coordinates:[unnest wbg | values this.coordinates]}
-    : {type:"GeometryCollection", geometries:wbg}
+    : wbt == 4 ? cast({coordinates:[unnest wbg | values this.coordinates]}, <MultiPoint>)
+    : wbt == 5 ? cast({coordinates:[unnest wbg | values this.coordinates]}, <MultiLineString>)
+    : wbt == 6 ? cast({coordinates:[unnest wbg | values this.coordinates]}, <MultiPolygon>)
+    : cast({geometries:wbg}, <GeometryCollection>)
 )
 
 -- ---------------------------------------------------------------- encoded polylines

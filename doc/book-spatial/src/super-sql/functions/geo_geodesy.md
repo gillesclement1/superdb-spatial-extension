@@ -40,7 +40,7 @@ For the distance from every point of a layer to the polygons of another, use the
 The distance between two points about 230 km apart, in metres:
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "values geo_geodesic(-71.2080, 46.8139, -73.5673, 45.5017)"
+super -I geo-types.spq -I geo.spq -s -c "values geo_geodesic(-71.2080, 46.8139, -73.5673, 45.5017)"
 ```
 ```mdtest-output
 233402.2463010439
@@ -51,7 +51,7 @@ super -I geo.spq -s -c "values geo_geodesic(-71.2080, 46.8139, -73.5673, 45.5017
 The area of a square of 0.1° from the S12 of its edges, both ways:
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "
+super -I geo-types.spq -I geo.spq -s -c "
   values [[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]
   | values {r:this, i:[0,1,2,3]}
   | unnest i:=i with r

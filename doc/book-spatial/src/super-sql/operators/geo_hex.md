@@ -63,7 +63,7 @@ that lie in polygons (rasterization), and [geo_voronoi](geo_voronoi.md) the Voro
 The hexagon of a point, in hexagons of 1 km²:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "values geo_hex_cell(-71.2056, 46.8118, 1)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "values geo_hex_cell(-71.2056, 46.8118, 1)"
 ```
 ```mdtest-output
 {s:1.,id:"-192_340",c:-192,r:340}
@@ -74,7 +74,7 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
 Five places of Québec City in hexagons of 1 km², then 25 km²:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
   geo_hex_bin 1 | values {id, n} | sort -r n, id" ~/pts.json
 ```
 ```mdtest-output
@@ -85,7 +85,7 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
   geo_hex_bin 25 | values {id, n} | sort -r n, id" ~/pts.json
 ```
 ```mdtest-output
@@ -103,7 +103,7 @@ of 25 km² is not made of hexagons of 1 km², so counts at one size cannot be ad
 The centre of a hexagon, and the area of its outline on the ellipsoid, in km²:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
   values geo_hex_center(-192, 340, 1) | values [round(this[0] * 10000) / 10000, round(this[1] * 10000) / 10000]"
 ```
 ```mdtest-output
@@ -111,7 +111,7 @@ super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
   values round(st_area(geo_hex_polygon(-192, 340, 1)) / 1000) / 1000"
 ```
 ```mdtest-output

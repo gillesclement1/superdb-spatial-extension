@@ -11,14 +11,14 @@ uses, in any order (see the table in
 [Installation](../getting-started/install.md#the-library), and `lib/DEPENDS`):
 
 ```
-super -I geo.spq -I geo-rel.spq -I st.spq -c "<query>" <input>
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -c "<query>" <input>
 ```
 
 A query of your own may also go in a file, after its declarations, and be
 included the same way:
 
 ```
-super -I geo.spq -I geo-rel.spq -I st.spq -I my-query.spq <input>
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I my-query.spq <input>
 ```
 
 ## Pipes and SQL
@@ -33,7 +33,7 @@ three areas of [Where Are You?](../getting-started/where-are-you.md):
 {"name":"Plains","geometry":{"type":"Polygon","coordinates":[[[-71.230,46.795],[-71.215,46.795],[-71.215,46.808],[-71.230,46.808],[-71.230,46.795]]]}}
 ```
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "SELECT name, round(st_area(geometry) / 1e4) AS hectares ORDER BY hectares DESC" ~/areas.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "SELECT name, round(st_area(geometry) / 1e4) AS hectares ORDER BY hectares DESC" ~/areas.json
 ```
 ```mdtest-output
 {name:"Plains",hectares:165.}
@@ -47,7 +47,7 @@ The operators are pipe stages.  Each takes rows of a documented shape and
 emits rows of another, so they compose with SuperSQL's own operators:
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "values {pid:name, geometry} | geo_area | sort -r a | head 2 | values {name:pid, hectares:round(a / 1e4)}" ~/areas.json
+super -I geo-types.spq -I geo.spq -s -c "values {pid:name, geometry} | geo_area | sort -r a | head 2 | values {name:pid, hectares:round(a / 1e4)}" ~/areas.json
 ```
 ```mdtest-output
 {name:"Plains",hectares:165.}

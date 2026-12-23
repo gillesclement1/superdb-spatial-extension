@@ -32,7 +32,7 @@ for two polygons; they are pure string tests, so they fit anywhere an expression
 Two squares that share an edge, then one square inside another:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
   values {pair:'side by side', im:'FF2F11212'}, {pair:'inside', im:'2FF1FF212'}
   | values {pair, touches:geo9_touches(im), within:geo9_within(im), intersects:geo9_intersects(im)}"
 ```

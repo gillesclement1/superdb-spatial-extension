@@ -13,7 +13,7 @@ mkdir -p "$D"
 awk '/real/ {print "time", $1, "s"}' "$D/log"
 "$S" -f line -c "sort fid | values {s:join([unnest geometry.coordinates | values f'{this[0]} {this[1]}'], ',')} | values f'MULTIPOINT({s})'" "$A" > "$D/in.wkt"
 geosop -a "$D/in.wkt" -f wkt concaveHull "$R" > "$D/geos.wkt"
-"$S" -I "$P/geo.spq" -I "$P/geo-rel.spq" -I "$P/st.spq" -I "$P/st-extra.spq" -f line -c "sort fid | values st_astext(geometry)" "$D/ours.bsup" > "$D/ours.wkt"
+"$S" -I "$P/geo-types.spq" -I "$P/geo.spq" -I "$P/geo-rel.spq" -I "$P/st.spq" -I "$P/st-extra.spq" -f line -c "sort fid | values st_astext(geometry)" "$D/ours.bsup" > "$D/ours.wkt"
 { echo "fid,a,b"; paste -d '|' "$D/geos.wkt" "$D/ours.wkt" | awk -F'|' '{printf "%d,\"%s\",\"%s\"\n", NR, $1, $2}'; } > "$D/cmp.csv"
 ogrinfo "$D/cmp.csv" -q -dialect sqlite -sql "SELECT fid, ST_Equals(GeomFromText(a), GeomFromText(b)) AS eq,
   ST_Area(ST_SymDifference(GeomFromText(a), GeomFromText(b))) / ST_Area(GeomFromText(a)) AS d FROM cmp" \

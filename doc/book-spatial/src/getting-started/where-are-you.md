@@ -9,7 +9,7 @@ of the library files (see [Installation](install.md)).
 A point is built with `st_point(lon, lat)`, and a polygon is a GeoJSON
 value written inline.  Is the point inside?
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_within(st_point(-71.207, 46.812), {type:'Polygon',coordinates:[[[-71.215,46.808],[-71.200,46.808],[-71.200,46.818],[-71.215,46.818],[-71.215,46.808]]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_within(st_point(-71.207, 46.812), {type:'Polygon',coordinates:[[[-71.215,46.808],[-71.200,46.808],[-71.200,46.818],[-71.215,46.818],[-71.215,46.808]]]})"
 ```
 ```mdtest-output
 true
@@ -30,7 +30,7 @@ Name the point once with a
 [constant](https://superdb.org/super-sql/declarations/constants.html), and
 ask each area where it stands:
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.207, 46.812) values {name, where: st_contains(geometry, here) ? 'inside' : st_intersects(geometry, here) ? 'on the boundary' : 'outside'}" ~/areas.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.207, 46.812) values {name, where: st_contains(geometry, here) ? 'inside' : st_intersects(geometry, here) ? 'on the boundary' : 'outside'}" ~/areas.json
 ```
 ```mdtest-output
 {name:"Old Town",where:"inside"}
@@ -47,7 +47,7 @@ matters: `st_intersects` is true inside as well as on the boundary, so
 Old Town and Harbour share the meridian -71.2.  A point exactly on it is in
 neither interior, but it touches both:
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.2, 46.812) where st_intersects(geometry, here) | values {name, inside: st_contains(geometry, here)}" ~/areas.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.2, 46.812) where st_intersects(geometry, here) | values {name, inside: st_contains(geometry, here)}" ~/areas.json
 ```
 ```mdtest-output
 {name:"Old Town",inside:false}
@@ -64,7 +64,7 @@ reported on it.
 Distances are geodesic, in metres on the WGS 84 ellipsoid, and 0 for an
 area that holds the point:
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.207, 46.812) values {name, m: round(st_distance(here, geometry))::int64} | sort m" ~/areas.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = st_point(-71.207, 46.812) values {name, m: round(st_distance(here, geometry))::int64} | sort m" ~/areas.json
 ```
 ```mdtest-output
 {name:"Old Town",m:0}

@@ -47,7 +47,7 @@ need a recent SuperDB build (see [Installation](getting-started/install.md)).
 The area of a square of 0.1 degree, in square metres:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
 ```
 ```mdtest-output
 84786180.

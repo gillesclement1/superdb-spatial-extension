@@ -29,7 +29,7 @@ Drops any third value (altitude) of every position; a GeometryCollection member 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_force2d({type:'LineString',coordinates:[[-71.3,46.8,120.],[-71.2,46.9,80.]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_force2d({type:'LineString',coordinates:[[-71.3,46.8,120.],[-71.2,46.9,80.]]})"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.9]]}
@@ -48,7 +48,7 @@ Swaps x and y in every position (latitude, longitude to longitude, latitude); a 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_flipcoordinates(st_point(46.8, -71.2))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_flipcoordinates(st_point(46.8, -71.2))"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.2,46.8]}
@@ -67,7 +67,7 @@ Reverses the order of the positions of each line or ring; points are returned as
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_reverse({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_reverse({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.2,46.8],[-71.25,46.85],[-71.3,46.8]]}
@@ -84,7 +84,7 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
   SELECT id, st_reverse(g).coordinates AS reversed FROM '$HOME/places.json' WHERE id = 2"
 ```
 ```mdtest-output

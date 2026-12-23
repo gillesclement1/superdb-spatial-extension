@@ -43,7 +43,7 @@ A U-shaped polygon, whose centroid lies in its notch:
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   from '$HOME/u.json'
   | fork (geo_point_on_surface | values {what:'point on surface', p:[x, y]})
          (values {what:'centroid', p:st_centroid(geometry).coordinates})
@@ -65,7 +65,7 @@ not a distance from the boundary: where the widest section is narrow, the point 
 SQL:
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "SELECT pid, x, y FROM (FROM '$HOME/u.json' | geo_point_on_surface)"
+super -I geo-types.spq -I geo.spq -s -c "SELECT pid, x, y FROM (FROM '$HOME/u.json' | geo_point_on_surface)"
 ```
 ```mdtest-output
 {pid:1,x:0.5,y:2.}

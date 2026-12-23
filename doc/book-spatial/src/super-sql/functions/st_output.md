@@ -32,7 +32,7 @@ Difference from PostGIS: PostGIS writes at most 15 significant digits; the two a
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
 ```
 ```mdtest-output
 "POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8),(-71.27 46.83,-71.27 46.87,-71.23 46.87,-71.23 46.83,-71.27 46.83))"
@@ -51,7 +51,7 @@ The GeoJSON text of the geometry, without spaces, numbers rounded to at most 9 d
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson(st_point(-71.123456789123, 46.8))"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson(st_point(-71.123456789123, 46.8))"
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123456789,46.8]}"
@@ -72,7 +72,7 @@ Difference from PostGIS: a separate name: SuperSQL functions have a fixed number
 Example:
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson_digits(st_point(-71.123456789123, 46.8), 3)"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson_digits(st_point(-71.123456789123, 46.8), 3)"
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123,46.8]}"
@@ -89,7 +89,7 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
   SELECT id, st_astext(g) AS wkt FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output

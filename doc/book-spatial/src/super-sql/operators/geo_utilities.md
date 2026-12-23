@@ -52,7 +52,7 @@ Normalised polygons with their boxes:
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -s -c "geo_polygons | values {fid, code, type:geometry.type, xmin, ymin, xmax, ymax} | sort fid" ~/polys.json
+super -I geo-types.spq -I geo.spq -s -c "geo_polygons | values {fid, code, type:geometry.type, xmin, ymin, xmax, ymax} | sort fid" ~/polys.json
 ```
 ```mdtest-output
 {fid:1,code:"W",type:"MultiPolygon",xmin:-71.3,ymin:46.8,xmax:-71.2,ymax:46.9}
@@ -73,8 +73,8 @@ Points in boxes by the grid join, then the exact test ([st_covers](../functions/
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -o ~/p.bsup -c "geo_polygons" ~/polys.json
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -I geo-types.spq -I geo.spq -o ~/p.bsup -c "geo_polygons" ~/polys.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   from '$HOME/pts.json' | geo_point_cells lon, lat
   | join (from '$HOME/p.bsup' | geo_box_cells xmin, ymin, xmax, ymax) as {P, C} on P.geo_cell = C.geo_cell
   | where P.lon >= C.xmin and P.lon <= C.xmax and P.lat >= C.ymin and P.lat <= C.ymax

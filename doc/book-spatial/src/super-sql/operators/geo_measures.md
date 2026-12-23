@@ -63,9 +63,9 @@ operators):
 ```
 
 ```mdtest-command dir=lib
-super -I geo.spq -o ~/p.bsup -c "geo_polygons" ~/polys.json
-super -I geo.spq -o ~/e.bsup -c "geo_edge_rows" ~/p.bsup
-super -I geo.spq -s -c "
+super -I geo-types.spq -I geo.spq -o ~/p.bsup -c "geo_polygons" ~/polys.json
+super -I geo-types.spq -I geo.spq -o ~/e.bsup -c "geo_edge_rows" ~/p.bsup
+super -I geo-types.spq -I geo.spq -s -c "
   from '$HOME/pts.json'
   | join (from '$HOME/p.bsup' | values {fid, xmin, ymin, xmax, ymax}) as {P, B} on true
   | values {...P, ...B}

@@ -129,7 +129,7 @@ can test for it with
 (see [Error Functions](https://superdb.org/super-sql/functions/errors/intro.html)):
 
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
 ```
 ```mdtest-output
 error({message:"st: unsupported geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
@@ -190,7 +190,7 @@ squares, West and East, and three points, one of them outside both:
 {"pid":3,"lon":-71.12,"lat":46.81}
 ```
 ```mdtest-command dir=lib
-super -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
   from $HOME/points.json
   | left join (from $HOME/regions.json) on st_contains(right.geometry, st_point(left.lon, left.lat))
   | values {pid:left.pid, region:right.name.ok() ?? 'outside'}

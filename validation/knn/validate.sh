@@ -9,7 +9,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-knn.spq"
+L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-knn.spq"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 python3 -I - "$T" <<'EOF'
 import json, random, sys
