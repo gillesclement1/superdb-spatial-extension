@@ -215,7 +215,7 @@ op _pp_k2 RMAX, NR: (
         ( unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, m
           | values {cx:cx + o[0], cy:cy + o[1], m} )
       | join as {A, B} on A.cx = B.cx and A.cy = B.cy
-      | sort this | aggregate _a1:=collect(A.m * B.m) by c:=0 | values {c, np:_gs_sum(_a1)} )
+      | sort this | aggregate _a1:=collect(A.m * B.m) by c:=0 | values {c, np:_gs_fsum(_a1)} )
   | join as {P, G} on P.c = G.c
   | where not (G.np > 20000000 and P.p.k > 0)
   | values G.np > 20000000
@@ -245,7 +245,7 @@ op _pp_k2 RMAX, NR: (
                     iso:e.s == 1 and i.win.rect ? _pp_eiso(i.win, i.x, i.y, d) : 0.0,
                     bn:kd <= i.kb ? e.s : 0, bd:0, n:i.n, win:i.win} )
       | where bin <= NR
-      | sort this | aggregate _a1:=collect(un), _a2:=collect(tr), _a3:=collect(iso), _a4:=collect(bn), _a5:=collect(bd), n:=any(n), win:=any(win) by bin | values {bin, un:_gs_sum(_a1), tr:_gs_sum(_a2), iso:_gs_sum(_a3), bn:_gs_sum(_a4), bd:_gs_sum(_a5), n, win}
+      | sort this | aggregate _a1:=collect(un), _a2:=collect(tr), _a3:=collect(iso), _a4:=collect(bn), _a5:=collect(bd), n:=any(n), win:=any(win) by bin | values {bin, un:_gs_fsum(_a1), tr:_gs_fsum(_a2), iso:_gs_fsum(_a3), bn:_gs_fsum(_a4), bd:_gs_fsum(_a5), n, win}
       | sort this | aggregate bins:=collect({bin, un, tr, iso, bn, bd}), n:=any(n), win:=any(win) by c:=0
       | values {n, win, a:_pp_dense(bins, NR)}
       | unnest k:=_st_range(NR + 1) with n, win, a

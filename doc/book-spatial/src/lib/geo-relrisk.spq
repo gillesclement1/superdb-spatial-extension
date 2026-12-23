@@ -192,10 +192,10 @@ op _rr_bw METHOD: (
   | unnest e with a, hs
   | sort this
   | aggregate a:=any(a), hs:=any(hs), _l:=collect(e.lp), _q:=collect(e.sq), nl:=count() filter (e.lp is null) by k:=e.k
-  | values {k, a, hs, cv:METHOD == "likelihood" ? (nl > 0 ? null : 0.0 - _gs_sum(_l) / a.n) : _gs_sum(_q) / a.n}
+  | values {k, a, hs, cv:METHOD == "likelihood" ? (nl > 0 ? null : 0.0 - _gs_fsum(_l) / a.n) : _gs_fsum(_q) / a.n}
   | sort k
-  | aggregate a:=any(a), hs:=any(hs), cv:=collect({h:hs[k].h, cv}) by g:=0
-  | values _rr_best(METHOD, a, hs, cv)
+  | aggregate a:=any(a), hs:=any(hs), cv:=collect({k, h:hs[k].h, cv}) by g:=0
+  | values _rr_best(METHOD, a, hs, [unnest cv | sort k | values {h, cv}])
 )
 fn _rr_first(rfa): ( len(rfa) == 0 ? null : rfa[0] )
 -- the 32 bandwidths {k, h, ca, ctc, ctk, cs, nnm}: h from hmin to hmax, geometrically (spatstat's geomseq: exp of

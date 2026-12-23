@@ -99,8 +99,8 @@ op _gk_hoods EPSG, MAXDIST, NAME: (
             ( where not g | values {cx, cy, nt:0, np} )
             ( where g | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, np
               | values {cx:cx + o[0], cy:cy + o[1], nt:0, np} )
-          | sort this | aggregate _a1:=collect(nt), _a2:=collect(np) by cx, cy | values {cx, cy, nt:_gs_sum(_a1), np:_gs_sum(_a2)}
-          | sort this | aggregate _a1:=collect(nt * np) by c:=0 | values {c, tt:_gs_sum(_a1)} )
+          | sort this | aggregate _a1:=collect(nt), _a2:=collect(np) by cx, cy | values {cx, cy, nt:_gs_fsum(_a1), np:_gs_fsum(_a2)}
+          | sort this | aggregate _a1:=collect(nt * np) by c:=0 | values {c, tt:_gs_fsum(_a1)} )
       | join as {R, G} on R.c = G.c
       | where not (G.tt > 20000000 and R.p.k > 1)
       | values G.tt > 20000000

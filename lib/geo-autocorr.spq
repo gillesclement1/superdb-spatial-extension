@@ -21,10 +21,10 @@ op _ga_consts: (
     ( fork ( pass ) ( values {ri:j, rj:i, wr:w} )
       | left join as {P, R} on P.i = R.ri and P.j = R.rj
       | values {w:P.w, w2:P.w * P.w + P.w * coalesce(ok(R.wr), 0.0)}
-      | sort this | aggregate _a1:=collect(w), _a2:=collect(w2) by k:=0 | values {k, s0:_gs_sum(_a1), s1:_gs_sum(_a2)} )
+      | sort this | aggregate _a1:=collect(w), _a2:=collect(w2) by k:=0 | values {k, s0:_gs_fsum(_a1), s1:_gs_fsum(_a2)} )
     ( unnest e:=[{k:i, w:w, out:true}, {k:j, w:w, out:false}]
-      | sort this | aggregate _a1:=collect(e.w), nout:=or(e.out) by node:=e.k | values {node, rc:_gs_sum(_a1), nout}
-      | sort this | aggregate _a1:=collect(rc * rc), nnb:=count() filter (nout) by k:=0 | values {k, s2:_gs_sum(_a1), nnb} )
+      | sort this | aggregate _a1:=collect(e.w), nout:=or(e.out) by node:=e.k | values {node, rc:_gs_fsum(_a1), nout}
+      | sort this | aggregate _a1:=collect(rc * rc), nnb:=count() filter (nout) by k:=0 | values {k, s2:_gs_fsum(_a1), nnb} )
   | join as {A, B} on A.k = B.k
   | values {k:0, s0:A.s0, s1:A.s1, s2:B.s2, nnb:B.nnb}
 )
@@ -42,7 +42,7 @@ op geo_geary W: (
         ( _gs_pairs W
           | fork
             ( _ga_consts )
-            ( sort this | aggregate _a1:=collect(w * (ri.z - rj.z) * (ri.z - rj.z)) by k:=0 | values {k, d:_gs_sum(_a1)} )
+            ( sort this | aggregate _a1:=collect(w * (ri.z - rj.z) * (ri.z - rj.z)) by k:=0 | values {k, d:_gs_fsum(_a1)} )
           | join as {C, D} on C.k = D.k
           | values {...C, d:D.d} )
       | left join as {M, C} on M.k = C.k
@@ -91,7 +91,7 @@ op geo_joincount W: (
         ( _gs_pairs W
           | fork
             ( _ga_consts )
-            ( where ri.v == rj.v | sort this | aggregate _a1:=collect(w) by v:=ri.v | values {v, bb:_gs_sum(_a1)} | sort this | aggregate bbs:=collect({v, bb}) by k:=0 )
+            ( where ri.v == rj.v | sort this | aggregate _a1:=collect(w) by v:=ri.v | values {v, bb:_gs_fsum(_a1)} | sort this | aggregate bbs:=collect({v, bb}) by k:=0 )
           | left join as {C, B} on C.k = B.k
           | values {...C, bbs:coalesce(ok(B.bbs), [])} )
       | left join as {T, C} on T.k = C.k
@@ -151,25 +151,25 @@ op _ga_lee W: (
   | values {id:R.id, x:R.x * _gs_scale(M.ax) - M.x0 * _gs_scale(M.ax), y:R.v * _gs_scale(M.ay) - M.y0 * _gs_scale(M.ay), n:M.n}
   | fork
     ( pass )
-    ( sort this | aggregate _a1:=collect(x), _a2:=count(x), _a3:=collect(y), _a4:=count(y) by k:=0 | values {k, mx:(_gs_sum(_a1) * 1.0 / _a2), my:(_gs_sum(_a3) * 1.0 / _a4)} )
+    ( sort this | aggregate _a1:=collect(x), _a2:=count(x), _a3:=collect(y), _a4:=count(y) by k:=0 | values {k, mx:(_gs_fsum(_a1) * 1.0 / _a2), my:(_gs_fsum(_a3) * 1.0 / _a4)} )
   | join as {R, M} on true
   | values {id:R.id, zx:R.x - M.mx, zy:R.y - M.my, n:R.n}
   | fork
     -- Σ over the units: zx², zy², zx zy and their squares, Σ zx, Σ zy
-    ( sort this | aggregate n:=any(n), _a1:=collect(zx * zx), _a2:=collect(zy * zy), _a3:=collect(zx * zy), _a4:=collect(zx * zy * zx * zy), _a5:=collect(zx), _a6:=collect(zy), _a7:=collect(zx * zx * zy), _a8:=collect(zx * zx * zx * zx) by k:=0 | values {k, n, sxx:_gs_sum(_a1), syy:_gs_sum(_a2), sxy:_gs_sum(_a3), sa2:_gs_sum(_a4), sx:_gs_sum(_a5), sy:_gs_sum(_a6), sax:_gs_sum(_a7), sxx2:_gs_sum(_a8)} )
+    ( sort this | aggregate n:=any(n), _a1:=collect(zx * zx), _a2:=collect(zy * zy), _a3:=collect(zx * zy), _a4:=collect(zx * zy * zx * zy), _a5:=collect(zx), _a6:=collect(zy), _a7:=collect(zx * zx * zy), _a8:=collect(zx * zx * zx * zx) by k:=0 | values {k, n, sxx:_gs_fsum(_a1), syy:_gs_fsum(_a2), sxy:_gs_fsum(_a3), sa2:_gs_fsum(_a4), sx:_gs_fsum(_a5), sy:_gs_fsum(_a6), sax:_gs_fsum(_a7), sxx2:_gs_fsum(_a8)} )
     ( _gs_pairs W
       | fork
         ( fork
             -- the lags of x and y, the row sums
-            ( sort this | aggregate _a1:=collect(w * rj.zx), _a2:=collect(w * rj.zy), _a3:=collect(w) by i | values {i, lx:_gs_sum(_a1), ly:_gs_sum(_a2), r:_gs_sum(_a3)}
-              | sort this | aggregate _a1:=collect(lx * ly), _a2:=collect(r * r) by k:=0 | values {k, lxy:_gs_sum(_a1), t:_gs_sum(_a2)} )
+            ( sort this | aggregate _a1:=collect(w * rj.zx), _a2:=collect(w * rj.zy), _a3:=collect(w) by i | values {i, lx:_gs_fsum(_a1), ly:_gs_fsum(_a2), r:_gs_fsum(_a3)}
+              | sort this | aggregate _a1:=collect(lx * ly), _a2:=collect(r * r) by k:=0 | values {k, lxy:_gs_fsum(_a1), t:_gs_fsum(_a2)} )
             -- the columns: Σ_i w_ij² and Σ_i w_ij r_i
             ( fork
                 ( pass )
-                ( sort this | aggregate _a1:=collect(w) by i | values {i, r:_gs_sum(_a1)} )
+                ( sort this | aggregate _a1:=collect(w) by i | values {i, r:_gs_fsum(_a1)} )
               | join as {P, R} on P.i = R.i
-              | sort this | aggregate _a1:=collect(P.w * P.w), _a2:=collect(P.w * R.r) by j:=P.j | values {j, c2:_gs_sum(_a1), m:_gs_sum(_a2)}
-              | sort this | aggregate _a1:=collect(c2), _a2:=collect(c2 * c2), _a3:=collect(m * m), _a4:=collect((m - c2) * (m - c2)) by k:=0 | values {k, sc2:_gs_sum(_a1), sc22:_gs_sum(_a2), sm2:_gs_sum(_a3), smc:_gs_sum(_a4)} )
+              | sort this | aggregate _a1:=collect(P.w * P.w), _a2:=collect(P.w * R.r) by j:=P.j | values {j, c2:_gs_fsum(_a1), m:_gs_fsum(_a2)}
+              | sort this | aggregate _a1:=collect(c2), _a2:=collect(c2 * c2), _a3:=collect(m * m), _a4:=collect((m - c2) * (m - c2)) by k:=0 | values {k, sc2:_gs_fsum(_a1), sc22:_gs_fsum(_a2), sm2:_gs_fsum(_a3), smc:_gs_fsum(_a4)} )
           | join as {A, B} on A.k = B.k
           | values {...A, ...B} )
         -- ||W'W||², from the pairs of neighbours of each unit
@@ -177,8 +177,8 @@ op _ga_lee W: (
             ( values {i, j, w} )
             ( values {i, j2:j, w2:w} )
           | join as {A, B} on A.i = B.i
-          | sort this | aggregate _a1:=collect(A.w * B.w2) by j:=A.j, j2:=B.j2 | values {j, j2, p:_gs_sum(_a1)}
-          | sort this | aggregate _a1:=collect(p * p) by k:=0 | values {k, f:_gs_sum(_a1)} )
+          | sort this | aggregate _a1:=collect(A.w * B.w2) by j:=A.j, j2:=B.j2 | values {j, j2, p:_gs_fsum(_a1)}
+          | sort this | aggregate _a1:=collect(p * p) by k:=0 | values {k, f:_gs_fsum(_a1)} )
       | join as {A, B} on A.k = B.k
       | values {...A, f:B.f} )
   | left join as {U, P} on U.k = P.k

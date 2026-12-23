@@ -84,7 +84,7 @@ op geo_mean_center SRID: (
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
-      | sort this | aggregate n:=count(), _a1:=collect(w), _a2:=collect(w * x), _a3:=collect(w * y) by g | values {g, n, ws:_gs_sum(_a1), sx:_gs_sum(_a2), sy:_gs_sum(_a3)}
+      | sort this | aggregate n:=count(), _a1:=collect(w), _a2:=collect(w * x), _a3:=collect(w * y) by g | values {g, n, ws:_gs_fsum(_a1), sx:_gs_fsum(_a2), sy:_gs_fsum(_a3)}
       | values ws <= 0.0 ? error({message:"geo_mean_center: the weights sum to 0", on:g})
           : {g, n, w_sum:ws, x:sx / ws, y:sy / ws, ll:_gp_inv(SRID, sx / ws, sy / ws)}
       | values is_error(this) ? this : {g, n, w_sum, x, y, lon:ll[0], lat:ll[1]} )
@@ -96,7 +96,7 @@ op geo_mean_center SRID: (
 op _gp_centre: (
   fork
     ( pass )
-    ( sort this | aggregate n:=count(), _a1:=collect(w), _a2:=collect(w * x), _a3:=collect(w * y) by g | values {g, n, ws:_gs_sum(_a1), sx:_gs_sum(_a2), sy:_gs_sum(_a3)} )
+    ( sort this | aggregate n:=count(), _a1:=collect(w), _a2:=collect(w * x), _a3:=collect(w * y) by g | values {g, n, ws:_gs_fsum(_a1), sx:_gs_fsum(_a2), sy:_gs_fsum(_a3)} )
   | join as {R, C} on R.g = C.g
   | values {...R, n:C.n, ws:C.ws, cx:C.sx / C.ws, cy:C.sy / C.ws}
 )
@@ -107,7 +107,7 @@ op geo_std_distance SRID: (
     ( where is_error(this) )
     ( where not is_error(this)
       | _gp_centre
-      | sort this | aggregate _a1:=collect(w * ((x - cx) * (x - cx) + (y - cy) * (y - cy))), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, s:_gs_sum(_a1), n, ws, cx, cy}
+      | sort this | aggregate _a1:=collect(w * ((x - cx) * (x - cx) + (y - cy) * (y - cy))), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, s:_gs_fsum(_a1), n, ws, cx, cy}
       | values n < 3 ? error({message:"geo_std_distance: fewer than 3 points", on:g})
           : ws <= 2.0 ? error({message:"geo_std_distance: the weights sum to 2 or less", on:g})
           : {g, n, x:cx, y:cy, ll:_gp_inv(SRID, cx, cy), sdd:sqrt(s / (ws - 2.0))}
@@ -128,7 +128,7 @@ op geo_std_ellipse SRID: (
     ( where is_error(this) )
     ( where not is_error(this)
       | _gp_centre
-      | sort this | aggregate _a1:=collect(w * (x - cx) * (x - cx)), _a2:=collect(w * (y - cy) * (y - cy)), _a3:=collect(w * (x - cx) * (y - cy)), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, sxx:_gs_sum(_a1), syy:_gs_sum(_a2), sxy:_gs_sum(_a3), n, ws, cx, cy}
+      | sort this | aggregate _a1:=collect(w * (x - cx) * (x - cx)), _a2:=collect(w * (y - cy) * (y - cy)), _a3:=collect(w * (x - cx) * (y - cy)), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, sxx:_gs_fsum(_a1), syy:_gs_fsum(_a2), sxy:_gs_fsum(_a3), n, ws, cx, cy}
       | values n < 3 ? error({message:"geo_std_ellipse: fewer than 3 points", on:g})
           : ws <= 2.0 ? error({message:"geo_std_ellipse: the weights sum to 2 or less", on:g})
           : _gp_sde(SRID, {g, n, ws, cx, cy, sxx, syy, sxy}) )
@@ -179,7 +179,7 @@ op geo_kde_bandwidth SRID, METHOD: (
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
-      | sort this | aggregate n:=count(), _a1:=collect(x), _a2:=collect(y), xs:=collect(x), ys:=collect(y) by g | values {g, n, sx:_gs_sum(_a1), sy:_gs_sum(_a2), xs, ys}
+      | sort this | aggregate n:=count(), _a1:=collect(x), _a2:=collect(y), xs:=collect(x), ys:=collect(y) by g | values {g, n, sx:_gs_fsum(_a1), sy:_gs_fsum(_a2), xs, ys}
       | values n < 2 ? error({message:"geo_kde_bandwidth: fewer than 2 points", on:g})
           : METHOD != "scott" and METHOD != "silverman"
             ? error({message:"geo_kde_bandwidth: the method is \"scott\" or \"silverman\"", on:METHOD})
@@ -218,7 +218,7 @@ op geo_kde_sum H: (
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
-      | sort this | aggregate n:=count() filter (inside), _a1:=collect(k) by cid | values {cid, n, s:_gs_sum(_a1)}
+      | sort this | aggregate n:=count() filter (inside), _a1:=collect(k) by cid | values {cid, n, s:_gs_fsum(_a1)}
       | values {cid, n, density:s * 1000000.0} )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort cid
@@ -240,7 +240,7 @@ op geo_kde L, H: (
             ( where lr < 0 | values {pid, lon, lat} | _knn_all L )
           | values {cid:pid, d:d::float64}
           | where d < H * 1.0
-          | sort this | aggregate n:=count(), _a1:=collect(_gp_quartic(d, H * 1.0)) by cid | values {cid, n, s:_gs_sum(_a1)}
+          | sort this | aggregate n:=count(), _a1:=collect(_gp_quartic(d, H * 1.0)) by cid | values {cid, n, s:_gs_fsum(_a1)}
           | values {cid, n, density:s * 1000000.0} )
       | left join as {C, K} on C.cid = K.cid
       | values {cid:C.cid, lon:C.lon, lat:C.lat, n:coalesce(ok(K.n), 0), density:coalesce(ok(K.density), 0.0)} )
@@ -261,7 +261,7 @@ op geo_clark_evans A, P: (
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
-      | sort this | aggregate n:=count(), _a1:=collect(d) | values {n, s:_gs_sum(_a1)}
+      | sort this | aggregate n:=count(), _a1:=collect(d) | values {n, s:_gs_fsum(_a1)}
       | values A is null or not _gp_num(A) or A <= 0.0 ? error({message:"geo_clark_evans: the area A must be a number > 0", on:A})
           : P is not null and (not _gp_num(P) or P < 0.0) ? error({message:"geo_clark_evans: the perimeter P must be null or a number >= 0", on:P})
           : n < 2 ? error({message:"geo_clark_evans: fewer than 2 points", on:n})

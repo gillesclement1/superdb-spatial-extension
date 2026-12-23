@@ -146,12 +146,17 @@ The forty stations of [geo_idw](geo_idw.md), and two places.  First the variogra
 super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 30000.0, 3000.0 | geo_variogram_fit 'Sph' | values {model, nugget:round(nugget * 10) / 10, psill:round(psill * 10) / 10, range:round(range)}" ~/krige-stations.json
 ```
 ```mdtest-output
-{model:"Sph",nugget:44.8,psill:232.2,range:4613.}
+{model:"Sph",nugget:27.8,psill:249.3,range:4443.}
 ```
+
+This fit is not unique: a single bin (2,317 m) lies under the range, so every spherical model that meets that bin
+and the sill of the farther ones has the same weighted error (0.0054342759134106), and the last bits of the bins
+choose among them.  Lot 2 found nugget 44.8, psill 232.2 and range 4613 (the bins summed in another order); the
+examples below keep that model, which gstat checks.
 
 ---
 
-Kriging with that model, from all the stations, then from the 8 nearest within 5 km:
+Kriging with the model of lot 2, from all the stations, then from the 8 nearest within 5 km:
 
 ```mdtest-command dir=lib
 super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (geo_krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | values {nmax:null, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) (geo_krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, 8, 5000.0 | values {nmax:8, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) | sort nmax, cid" ~/krige-stations.json ~/krige-targets.json

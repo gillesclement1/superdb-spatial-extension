@@ -49,7 +49,7 @@ op geo_idw P, NMAX, MAXDIST: (
         ( where is_error(this) | head 1 )
         ( where not is_error(this)
           | sort this | aggregate c:=collect({d, tid, v}) filter (MAXDIST is null or d <= MAXDIST) by cid
-          | values {cid, c:[unnest c | sort d, tid | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
+          | values {cid, c:[unnest c | sort d, tid, v | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
           | values {cid, n:len(c), pred:_gi_idw(c, P * 1.0)} )
       | sort this | aggregate a:=collect(this), ne:=count() filter (is_error(this)) by g:=0
       | fork
@@ -105,8 +105,8 @@ op _gi_pts EPSG, P, NMAX, MAXDIST: (
             ( where not g | values {cx, cy, nt:0, np} )
             ( where g | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, np
               | values {cx:cx + o[0], cy:cy + o[1], nt:0, np} )
-          | sort this | aggregate _a1:=collect(nt), _a2:=collect(np) by cx, cy | values {cx, cy, nt:_gs_sum(_a1), np:_gs_sum(_a2)}
-          | sort this | aggregate _a1:=collect(nt * np) by c:=0 | values {c, tt:_gs_sum(_a1)} )
+          | sort this | aggregate _a1:=collect(nt), _a2:=collect(np) by cx, cy | values {cx, cy, nt:_gs_fsum(_a1), np:_gs_fsum(_a2)}
+          | sort this | aggregate _a1:=collect(nt * np) by c:=0 | values {c, tt:_gs_fsum(_a1)} )
       | join as {R, G} on R.c = G.c
       | where not (G.tt > 20000000 and R.p.k > 1)
       | values G.tt > 20000000
@@ -176,7 +176,7 @@ op _gi_vario EPSG, CUTOFF, WIDTH: (
             ( unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, m
               | values {cx:cx + o[0], cy:cy + o[1], m} )
           | join as {A, B} on A.cx = B.cx and A.cy = B.cy
-          | sort this | aggregate _a1:=collect(A.m * B.m) by c:=0 | values {c, np:_gs_sum(_a1)} )
+          | sort this | aggregate _a1:=collect(A.m * B.m) by c:=0 | values {c, np:_gs_fsum(_a1)} )
       | join as {P, G} on P.c = G.c
       | where not (G.np > 40000000 and P.p.k > 1)
       | values G.np > 40000000
@@ -196,7 +196,7 @@ op _gi_vario EPSG, CUTOFF, WIDTH: (
           | where d <= CUTOFF
           | values {bin:d == 0.0 ? 0 : ceil(d / WIDTH)::int64 - 1, d, dv}
           | values {bin:bin < 0 ? 0 : bin, d, dv}
-          | sort this | aggregate np:=count(), _a1:=collect(d), _a2:=collect(dv * dv) by bin | values {bin, np, sd:_gs_sum(_a1), sg:_gs_sum(_a2)}
+          | sort this | aggregate np:=count(), _a1:=collect(d), _a2:=collect(dv * dv) by bin | values {bin, np, sd:_gs_fsum(_a1), sg:_gs_fsum(_a2)}
           | values {bin, np, dist:sd / np, gamma:sg / (2.0 * np)} ) )
 )
 fn _gi_vchk(vcwin, vccut, vcw): (
@@ -221,9 +221,9 @@ op geo_variogram_fit MODEL: (
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
-      | sort this | aggregate b:=collect(this), hmax:=max(h) by c:=0
+      | aggregate b:=collect(this), hmax:=max(h) by c:=0
       | values len(b) < 3 ? error({message:"geo_variogram_fit: fewer than 3 bins", on:len(b)})
-          : _gi_fit(MODEL, b, hmax) )
+          : _gi_fit(MODEL, [unnest b | sort this], hmax) )
   | sort this
 )
 -- the shape of the model at t = h / range

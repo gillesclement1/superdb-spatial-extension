@@ -100,6 +100,24 @@ the fixed part per target holds the limit for small n, where the time per unit o
 30 points and 660,000 targets, 820 s, under a bound on n³ alone; they are now refused at once).  The worst cases
 allowed take 158 s (136,054 targets of 30 points) and 381 s (737 targets of 300 points); the memory reaches 4.4 GB at the limit of 20,000,000 pairs.
 
+**Sums sorted by themselves, and super db checked against super -c.**  The parallel plan of `super db` splits an
+aggregate that follows a fork and a sort into partials, one per branch, and puts their arrays end to end in the
+order of the branches: collect then keeps the sorted order only within a branch (`super -c` is not affected).  The rule
+"sort, then collect, then _gs_sum" was therefore fragile.  Every array that comes from a collect is now summed with
+`_gs_fsum` (geo.spq: sorted, then summed pairwise, the function of the types' branch; `_gs_sum` moves to geo.spq
+with it), and every collected array whose order matters is sorted again after the aggregate (the pairs of
+geo_moran_mc, its simulated values, the bins of geo_variogram_fit, the neighbours of geo_emerging_hotspots, the
+points of geo_tps_points, the bandwidths of geo_relrisk_bw, by their index k: `sort this` orders a record with a float field by
+its bytes, not by its value); the sorts before the aggregates no longer matter for
+the sums (three that only ordered a collected array are gone; the others stay, for now: they cost little).  geo_idw breaks the ties of its pairs by v after d and tid.
+`validation/geostat/determinism.sh` runs under `LC_ALL=C` (it failed in fr_CA) and compares the output of `super
+db`, on a lake of several objects and its default parallelism, with a reading in order: `super -c` on the same rows
+for geo_krige_cv and geo_idw_points, a lake of one object for geo_moran, geo_geary and geo_lisa_perm (they read the
+pool geo_weights, which `super -c` reads again for each input row inside an operator): the same bytes.  The sums of
+geo_variogram move in their last bits (now summed in sorted order); on the example of geo_krige, whose fit is not
+unique (one bin under the range: the same weighted error, 0.0054342759134106, for a family of models), the fit moves
+from nugget 44.8, psill 232.2, range 4613 to 27.8, 249.3, 4443.
+
 **Changed in lot 2.**  [geo_idw and geo_idw_points](super-sql/operators/geo_idw.md) sum their weights with `_gs_sum`
 (pairwise, in the order of the points) instead of the aggregate's sum, as every other sum of the library, and their
 weights are relative to the nearest point (above).  Against the published lot 2, on the 150 predictions of

@@ -10,6 +10,8 @@
 # pool, some of them errors, a value per cell from a trend and a fixed pseudo-random noise, two record types (an
 # area in integers on some rows), several loads, and 6 times for the emerging hot spots.
 set -eu
+# the decimal point of awk and of the numbers printed (in fr_CA, a comma)
+export LC_ALL=C
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 N=${2:-20}
@@ -103,5 +105,32 @@ for q in "geo_moran 'q'" "geo_geary 'b'" "geo_geary 'q'" "geo_lee 'q'|x" "geo_li
   h=$(wc -l < "$T/h.txt" | tr -d ' ')
   if [ "$h" = 1 ]; then echo "ok      determinism: ${q%|*}, $N runs, the same bytes"
   else echo "FAILED  determinism: ${q%|*}, $N runs, $h different outputs"; failed=1; fi
+done
+# super db (a lake, its default parallelism: the plan splits an aggregate into partials, one per branch, over
+# several objects) against a reading in order: super -c on the same rows from files (-i sup, a directory of its
+# own, the library with absolute paths) for the operators that read no pool; for those that read geo_weights, a
+# lake where each pool is one object (super -c reruns the from of a join inside an op once per input row: 900
+# times the pairs).  The same bytes.
+F=$T/files
+mkdir -p "$F"
+$S db init -q "$T/lake1" > /dev/null
+for p in vals geo_weights pts; do
+  $S db $A -s -c "from $p" > "$F/$p"
+  case $p in vals) k=id ;; geo_weights) k=wid ;; *) k=tid ;; esac
+  $S db create -attach "$T/lake1" -q -orderby $k $p
+  $S db -attach "$T/lake1" load -q -use $p "$F/$p"
+done
+LA=$(echo "$L" | sed "s|-I lib/|-I $PWD/lib/|g")
+for q in "c|from pts | values {tid, lon, lat, v} | geo_krige_cv 32198, $KM, 12, null" \
+         "c|fork (from pts | values {tid, lon, lat, v}) (from pts | where tid % 7 == 1 | values {cid:tid, lon:lon + 0.0011, lat}) | geo_idw_points 32198, 2.0, 8, 1500.0" \
+         "1|from vals | values {id, v} | geo_moran 'q'" "1|from vals | values {id, v} | geo_geary 'q'" \
+         "1|from vals | values {id, v} | geo_lisa_perm 'q', 99, 3"; do
+  r=${q%%|*}; q=${q#*|}
+  $S db $A $L -s -c "$q" > "$T/db.sup"
+  if [ "$r" = c ]; then (cd "$F" && $S -i sup $LA -s -c "$q") > "$T/c.sup"; w="super -c"
+  else $S db -attach "$T/lake1" $L -s -c "$q" > "$T/c.sup"; w="one object"; fi
+  ne=$(grep -c "error(" "$T/db.sup" || true)
+  if [ "$ne" = 0 ] && [ -s "$T/db.sup" ] && cmp -s "$T/db.sup" "$T/c.sup"; then echo "ok      super db = $w: ${q##*| }"
+  else echo "FAILED  super db and $w differ (or an error): ${q##*| }"; failed=1; fi
 done
 exit $failed

@@ -168,8 +168,9 @@ op geo_tps_points EPSG, LAMBDA: (
         ( where not is_error(this)
           | values {s, id, x:xy[0], y:xy[1], v, l}
           | sort this
-          | aggregate p:=collect({x, y, v}) filter (s == 1), t:=collect({id, x, y}) filter (s == 0), l:=any(l) by c:=0
-          | values {m:[unnest [{p:coalesce(p, []), l}] | values _gt_fit(p, l)][0], t:coalesce(t, [])}
+          -- the points in the order of their id (collect keeps the order of its input only within a batch)
+          | aggregate p:=collect({id, x, y, v}) filter (s == 1), t:=collect({id, x, y}) filter (s == 0), l:=any(l) by c:=0
+          | values {m:[unnest [{p:coalesce(p, []), l}] | values _gt_fit([unnest p | sort this], l)][0], t:coalesce(t, [])}
           | values is_error(m) ? m : {m, t}
           | fork
             ( where is_error(this) )

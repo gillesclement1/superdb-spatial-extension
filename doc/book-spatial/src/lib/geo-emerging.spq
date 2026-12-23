@@ -74,12 +74,12 @@ op _ge_gi W, K, NSIM, SEED: (
   -- the mean and variance of each time
   fork
     ( pass )
-    ( sort this | aggregate _a1:=collect(x), _a2:=count(x) by r | values {r, mean:(_gs_sum(_a1) * 1.0 / _a2)} | sort r )
+    ( sort this | aggregate _a1:=collect(x), _a2:=count(x) by r | values {r, mean:(_gs_fsum(_a1) * 1.0 / _a2)} | sort r )
   | join as {X, M} on X.r = M.r
   | values {...X, mean:M.mean}
   | fork
     ( pass )
-    ( sort this | aggregate _a1:=collect((x - mean) * (x - mean)), _a2:=count(), _a3:=collect(x * x), _a4:=count(), n:=count() by r | values {r, s2:_gs_sum(_a1) / _a2, v2:_gs_sum(_a3) / _a4, n} | sort r )
+    ( sort this | aggregate _a1:=collect((x - mean) * (x - mean)), _a2:=count(), _a3:=collect(x * x), _a4:=count(), n:=count() by r | values {r, s2:_gs_fsum(_a1) / _a2, v2:_gs_fsum(_a3) / _a4, n} | sort r )
   | join as {X, S} on X.r = S.r
   | values {...X, s2:S.s2, v2:S.v2, z:0}
   -- a time whose values are all equal: one error, and nothing else
@@ -144,7 +144,8 @@ op _ge_nbk W: (
       | values {i:E.i, kj:P.k}
       | sort i, kj
       | uniq
-      | sort this | aggregate kjs:=collect(kj) by i
+      -- (collect keeps the order of its input only within a batch: sorted again)
+      | aggregate kjs:=collect(kj) by i | values {i, kjs:[unnest kjs | sort this]}
       | sort i )
   | left join as {P, N} on P.id = N.i
   | values {id:P.id, nk:[P.k, ...coalesce(ok(N.kjs), [])]}
