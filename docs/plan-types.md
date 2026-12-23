@@ -513,6 +513,28 @@ back) and the geostat edge case of `geo_square_grid` on a grid line; they now co
 comment (the form is checked by part 7).  `validation/overlay/validate.sh` hands our results to GDAL, which reads
 GeoJSON: `geo_untyped` at that boundary (the same areas and gaps as before).  Nothing else in the suite changed.
 
+The atlas (branch `types-2.0`, commit 2f8817e, pinned to 42cd7a1).  Its boundaries, each found and checked:
+- **the map** (static maps and the Leaflet map): `scripts/contours.sh` simplifies with `geo-simplifier.sh`, whose
+  `geo_dp_rebuild` now gives typed geometries, but its exporter writes its own GeoJSON from the coordinates: the three
+  files are the same bytes as main's (`CONTOURS_SORTIE`, 981,270, 4,002,852 and 42,790 bytes);
+- **the layers served**: `scripts/couches.sh` does not use the extension; the loaders call `geo_polygons` and scalar
+  functions on GeoJSON, which follow their argument: their outputs, `geo_bands` and `geo_boxes` (`geo_prepare_locate`
+  in a throwaway lake) and the table `geographie` are the same bytes as main's;
+- **the exports**: the contours above are the only GeoJSON files the atlas writes with the extension; `sols-prep.sh`
+  reads GeoArrow (now typed) into `geo_scan`, which takes either form, and writes CSV (not run: the IRDA file);
+- **the search and SuperLens**: their packages (`spatial.sh lecture` and `paquet`) go out as JSON to the browser and
+  to the model, so there the constructors give GeoJSON: `spatial.sh` swaps `_gt_build` and `_gt_emit` for
+  `_gt_build_j` and `_gt_emit_j` (and fails if they are not found).  Test first, `tests/spatial/frontiere.sh` (16
+  geometries built, JSON and SUP, against 4.4.2): failed without the swap, passes with it; one SUP line differs on
+  purpose (`st_geomfromgeojson` reads its text through `geo_typed`: `[1.,2.]` for `[1,2]`; the JSON is the same).
+  In `publier.sh`, with `geo-aire-determinisme.sh`.
+
+`geo-aire.sh` (regions x municipalities) differs from main, as expected after the sorted sums: 1,260 of 1,726 rows in
+the last digits (at most 5e-5 m2), and one pair that is wrong in both: Côte-Nord x 98904 gives 968,179 km2 on main
+and 1,016,395 km2 now, where the municipality has 57,537 km2 and the region 380,560 km2.  A defect of
+`geo_intersection_area` already there before 2.0 (the sums of region 09 exceed its area by 910,000 km2), to look
+into separately; `cptaq.sh` and `elections-prep.sh` use the same operator.
+
 
 
 During the transition (both forms accepted) nothing changes in JSON output.  What changes:
