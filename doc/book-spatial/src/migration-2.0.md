@@ -74,7 +74,8 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   like) in every function, where 1.x computed something or failed further
   on.  A script that tests an error message tests the new one.
 * **A malformed bbox makes the geometry refused**, more strictly than
-  PostGIS, which ignores the bbox.  A `null` bbox is read as none.
+  PostGIS, which ignores the bbox.  A `null` bbox is read as none, on a
+  geometry, a Feature or a FeatureCollection alike.
 * **`coordinates` in a GeometryCollection, or `geometries` in another
   kind**, is refused, with a message that names the member (RFC 7946,
   section 7.1).  A `null` one is read as none: Parquet writes the members

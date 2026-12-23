@@ -19,8 +19,8 @@
 -- - a member "coordinates" in a GeometryCollection, or "geometries" in another kind, is an error (RFC 7946, section
 --   7.1), not a foreign member: it would be lost or misread; a null one is read as none (Parquet writes the members a
 --   row lacks as null, in a layer that mixes kinds);
--- - a null bbox is read as none (as geo_typed_as): the typed value has no bbox, and geo_untyped writes none back; the
---   bbox of a Feature or a FeatureCollection, when present, must be an array;
+-- - a null bbox is read as none (as geo_typed_as), on a geometry, a Feature or a FeatureCollection alike: the typed
+--   value has no bbox, and geo_untyped writes none back; any other bbox must be an array of numbers;
 -- - other members of a GeoJSON geometry ("foreign members", RFC 7946 section 6.1, such as "crs") are kept, never
 --   dropped: a named type holds them, as a record, in its optional field "foreign" of type any (SuperDB's top type,
 --   super(all) in Rust: every value keeps its own type, {crs:null} included), and geo_untyped puts them back in their
@@ -112,8 +112,13 @@ fn _geo_typed_ok(gtg0, gtg, gtc): (
     : error({message:concat("geo_typed: not a valid ", gtg.type), on:gtg0})
 )
 fn _geo_typed_nums(gtn): ( gtn is null or regexp_replace(f"{typeof(gtn)}", "u?int(8|16|32|64)|float(16|32|64)|null|none|Position|BBox|[][|()<>, ]", "") == "" )
--- the bbox of a Feature or a FeatureCollection: absent, or an array of numbers
-fn _geo_bbox_ok(gbo): ( not has(gbo, "bbox") or (gbo.bbox is not null and kind(gbo.bbox) == "array" and _geo_typed_nums(gbo.bbox)) )
+-- the bbox of a Feature or a FeatureCollection: absent, null (read as none, as that of a geometry), or an array of
+-- numbers
+fn _geo_bbox_ok(gbo): ( not has(gbo, "bbox") or gbo.bbox is null or (kind(gbo.bbox) == "array" and _geo_typed_nums(gbo.bbox)) )
+-- r without its member "type", and without its bbox when that is null (read as none); the other members in place
+fn _geo_drop_tb(gdr): (
+  has(gdr, "bbox") and gdr.bbox is null ? [unnest [gdr] | drop type, bbox][0] : [unnest [gdr] | drop type][0]
+)
 fn _geo_typed_gc(gtcg0, gtcg, gtcf, gtcm): (
   gtcm is null ? error({message:"geo_typed: not a valid GeometryCollection", on:gtcg0})
     : len([unnest gtcm | where this is null]) > 0 ? error({message:"geo_typed: null member of a GeometryCollection", on:gtcg0})
@@ -143,8 +148,8 @@ fn _geo_typed_feature1(gtf0, gtf1): (
 )
 fn _geo_typed_feature2(gtf2, gtfg): (
   is_error(gtfg) ? gtfg
-    : {...[unnest [gtf2] | drop type][0], geometry:gtfg, ...(has(gtf2, "properties") ? {} : {properties:null}),
-       ...(has(gtf2, "bbox") ? {bbox:cast(gtf2.bbox, <BBox>)} : {})}
+    : {..._geo_drop_tb(gtf2), geometry:gtfg, ...(has(gtf2, "properties") ? {} : {properties:null}),
+       ...(has(gtf2, "bbox") and gtf2.bbox is not null ? {bbox:cast(gtf2.bbox, <BBox>)} : {})}
 )
 -- a FeatureCollection: every feature typed (the first error, if any feature is not valid), the other members kept
 fn geo_typed_collection(gtfc): (
@@ -161,7 +166,7 @@ fn _geo_typed_coll1(gtc10, gtc1): (
 fn _geo_typed_coll2(gtc2, gtcf): ( _geo_typed_coll3(gtc2, gtcf, [unnest gtcf | where is_error(this)]) )
 fn _geo_typed_coll3(gtc3, gtcf3, gtce3): (
   len(gtce3) > 0 ? gtce3[0]
-    : {...[unnest [gtc3] | drop type][0], features:gtcf3, ...(has(gtc3, "bbox") ? {bbox:cast(gtc3.bbox, <BBox>)} : {})}
+    : {..._geo_drop_tb(gtc3), features:gtcf3, ...(has(gtc3, "bbox") and gtc3.bbox is not null ? {bbox:cast(gtc3.bbox, <BBox>)} : {})}
 )
 
 -- ---------------------------------------------------------------- typed -> GeoJSON
