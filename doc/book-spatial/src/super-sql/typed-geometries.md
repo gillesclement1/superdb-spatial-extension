@@ -129,3 +129,22 @@ super -I geo-types.spq -j -c "fuse | values {fid, geometry:geo_untyped(geo_typed
 {"fid":2,"geometry":{"type":"LineString","coordinates":[[-71.3,46.8],[-71.2,46.9]],"bbox":[-71.3,46.8,-71.2,46.9]}}
 {"fid":3,"geometry":{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[-71.25,46.85]},{"type":"Point","coordinates":[-71.1,46.7]}]}}
 ```
+
+## Parquet and Arrow
+
+Parquet and Arrow hold neither a named type nor a union, nor the type `any`
+of the field `foreign`: a typed geometry cannot be written to them.  Write
+the GeoJSON form (`geo_untyped`), one kind per column, and type it again on
+reading with `geo_typed`.  A column written without its `type` field (by
+another tool, or an older version of the extension) is typed with its known
+kind by `geo_typed_as(g, kind)`; a `null` bbox is taken as none:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -s -c "values geo_typed_as({coordinates:[[[[0,0],[1,0],[1,1],[0,0]]]], bbox:null}, 'MultiPolygon')"
+```
+```mdtest-output
+type Position=[float64]
+type BBox=[float64]
+type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[[[0.,0.],[1.,0.],[1.,1.],[0.,0.]]]]}::MultiPolygon
+```

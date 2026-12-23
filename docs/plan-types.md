@@ -2,7 +2,8 @@
 
 Status: pilot done on branch `types-geo` (local), 2026-12-22; plan approved the same day: GeoJSON accepted on input
 for good, the constructors' outputs typed in version 2.0 of the extension, with the next release of the atlas, the
-whole migration before it.  Step 1 (`st.spq`) and step 2 (`st-extra.spq`) done; the copilot's review of the pilot
+whole migration before it.  Steps 1 to 4 done (`st.spq`, `st-extra.spq`, `geo-compare`, `geo-hull`, `geo-lines`, the
+formats; `geo-points` waits for lot 2); the copilot's review of the pilot
 applied (below, "Review of the pilot"); the foreign members are a record (`foreign?:any`).  This page is the plan for the rest of the work, written from what the pilot measured.
 
 ## The idea
@@ -302,6 +303,38 @@ defect of super remains, to report with a smaller query.
 
 On GeoJSON points, the reading by `geo_typed` costs 0.03 s per 100 000 (the points regression noted above); the
 typed form is as fast as before and lighter.
+
+**Step 3** (2026-12-22, 21:26 to 21:36, 10 minutes): `geo-compare`, `geo-hull`, `geo-lines`, 13 public functions
+and `geo_frechet_start`.  `st_node` and `st_split` on a geometry that is not linear now give the error their code
+meant (it was lost inside an unnest: an empty collection, or the members that were not lines dropped); a null gives
+`st: null geometry`; hulls and circles refuse a coordinate beyond the 1e-7 degree grid (1e300 built a geometry of
+errors).  No atlas query uses these functions (searched, read only).  The operators of `st_subdivide` and
+`geo_maximum_inscribed_circle` are step 5.
+
+**Step 4** (21:37 to 21:53, 16 minutes, the Feature trial included): the encoded polylines, `st_asmvtgeom` and `geo_asmvt`, `geo_asflatgeobuf` and
+`geo_fromflatgeobuf` take both forms.  Their bytes are those of bacd0c3 in four forms (GeoJSON, fused, typed, typed
+and fused; 99 geometries, `validation/types/ops.spq`).  `st_asmvtgeom` of a typed geometry gives a typed tile geometry
+(its integer coordinates are float64, as every `Position`; `geo_asmvt` writes them back as integers); of a
+collection, the refusal of `st_transform`; of an empty geometry, null, as PostGIS.  The constructors of these formats
+build through `_gt_build(kind, coordinates)`: GeoJSON until 2.0, at no cost; `_gt_build_t` is the typed form it will
+give, tested equal to `geo_typed` of the GeoJSON one.  `geo_typed_as(g, kind)` types a geometry whose kind is known
+but not written (a Parquet column).  `geoarrow.spq` is left as it is: it is loaded alone (`-I geoarrow.spq`, no
+geo-types), and its GeoJSON output is accepted for good; at 2.0 it takes the dependency and `_gt_build`.
+
+**Parquet refuses a typed geometry**, since the field `foreign?:any` (`parquetio: unsupported type: super(all)`), even
+when the field is absent.  With `foreign?:string` a column of one kind could be written (its name lost).  Write
+`geo_untyped(g)` to Parquet and type it again on reading (`geo_typed`, or `geo_typed_as` for a column without
+`type`).  The atlas writes no geometry to Parquet (searched: it reads Parquet only, Overture and the soils).  For the
+SuperDB team: Parquet could write a field of type `any` as its SUP text, or leave an absent optional field out.
+
+**Feature and FeatureCollection as named types** (tried): `type Feature = {id?:any, geometry:Geometry|null,
+properties:any, bbox?:BBox, foreign?:any}` works, `properties.name` is read directly (no `under`), but only while
+`properties` is required: optional, every read needs `under(properties ?? {})`, which the type checker otherwise
+refuses.  A null `properties` (RFC 7946 allows it) fails the cast, the any/null defect; `any|null` does not get around
+it.  Measured on 50 000 features of mixed kinds and properties: 1.41 MB stored against 1.23 MB for the plain records
+(+15 %), the same times (`where properties.i % 7 == 0`: 0.03 s against 0.02 s; `st_area`: 1.42 s against 1.43 s),
+memory +4 MB.  The geometry, already typed, carries the gain; the name of the feature adds only `is(f, <Feature>)`.
+Not adopted: to try again once the any/null defect is fixed, if a query needs to tell a feature from another record.
 
 About 12 sessions in all.  This is an estimate from one pilot: the delicate files are slower than the pilot's
 functions, the mechanical ones faster.  Each step keeps both forms, so the work can stop after any of them.

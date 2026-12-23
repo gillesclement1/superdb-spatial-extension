@@ -24,6 +24,14 @@ def position(p):
 
 # (reason, test(function, before, now, input is not a valid geometry, input is null))
 CHANGES = [
+    ("st_linefromencodedpolyline of an error (the encoding refused) gives that error, where split made an empty line",
+     lambda f, a, b, bad, nul: f == "encpoly_back" and a == {"type": "LineString", "coordinates": []} and err(b)),
+    ("st_asencodedpolyline of null: \"st: null geometry\" (join failed)",
+     lambda f, a, b, bad, nul: nul and f == "encpoly" and b == {"error": "st: null geometry"}),
+    ("st_asmvtgeom: a collection is refused by st_transform (\"st: unsupported geometry type\"), an empty geometry "
+     "leaves nothing in the tile (null, as PostGIS); before, the operator == failed on them",
+     lambda f, a, b, bad, nul: f in ("mvt_qc", "mvt_0") and broken(a)
+                               and (b is None or b == {"error": "st: unsupported geometry type"})),
     ("st_node and st_split on a geometry that is not linear (a polygon, points, a collection holding them) give the "
      "error their code meant, \"geo-lines: a linear geometry expected\": the old functions lost it inside an unnest and "
      "gave an empty collection, or dropped the members that were not lines",

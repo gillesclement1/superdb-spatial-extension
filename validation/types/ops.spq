@@ -1,0 +1,12 @@
+-- The format operators on a layer {i, g}, in order of i: a FlatGeobuf file, an MVT tile over Quebec City (z 10) and
+-- one over (0, 0), and the FlatGeobuf file read back.  The results of bacd0c3 are validation/types/ops-bacd0c3.sup:
+--   super -I <bacd0c3>/geo.spq -I <bacd0c3>/geo-rel.spq -I <bacd0c3>/st.spq -I <bacd0c3>/st-extra.spq \
+--     -I <bacd0c3>/geo-formats.spq -I validation/types/ops.spq -s -c 'sort i | ops_results' <layer>
+op ops_results: (
+  fork
+    ( geo_asflatgeobuf 'layer', 'g' | values {fgb:hex(fgb)} )
+    ( values {i, g:st_asmvtgeom(g, st_tileenvelope(10, 309, 361), 4096, 64)} | geo_asmvt 'qc', 4096, 'g' | values {mvt_qc:hex(mvt)} )
+    ( values {i, g:st_asmvtgeom(g, st_tileenvelope(10, 512, 511), 4096, 64)} | geo_asmvt 'zero', 4096, 'g' | values {mvt_0:hex(mvt)} )
+    ( geo_asflatgeobuf 'layer', 'g' | geo_fromflatgeobuf 'fgb' | sort i | aggregate back:=collect(this) )
+  | sort this
+)

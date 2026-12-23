@@ -229,9 +229,13 @@ fn _pl_val2(pvz): (
         | values _PL_CH[(last ? b : b + 32):(last ? b : b + 32) + 1]], "")
 )
 fn st_asencodedpolyline(gep): ( st_asencodedpolyline_p(gep, 5) )
-fn st_asencodedpolyline_p(gpp, epp): (
-  gpp.type != "LineString" and gpp.type != "MultiPoint" ? error({message:"st_asencodedpolyline: a LineString expected", on:gpp})
-    : _pl_enc([unnest [{c:gpp.coordinates, p:epp}] | unnest q:=c with p | values [_pl_round(q[1]::float64, p), _pl_round(q[0]::float64, p)]])
+-- (either form)
+fn st_asencodedpolyline_p(gpp, epp): ( _pl_enc_t(gpp, _gt_in(gpp), epp) )
+fn _pl_enc_t(gpt0, gpt, gptp): (
+  gpt0 is null ? error({message:"st: null geometry", on:gpt0})
+    : is_error(gpt) ? gpt
+    : not (is(gpt, <LineString>) or is(gpt, <MultiPoint>)) ? error({message:"st_asencodedpolyline: a LineString expected", on:gpt0})
+    : _pl_enc([unnest [{c:gpt.coordinates, p:gptp}] | unnest q:=c with p | values [_pl_round(q[1], p), _pl_round(q[0], p)]])
 )
 fn _pl_enc(pea): (
   join([unnest [{a:pea}] | unnest i:=_st_range(len(a)) with a
@@ -244,7 +248,7 @@ fn _pl_sums(psa): (
     psa, 1), 2), 4), 8), 16), 32), 64), 128), 256), 512), 1024), 2048), 4096)
 )
 fn st_linefromencodedpolyline(tep): ( st_linefromencodedpolyline_p(tep, 5) )
-fn st_linefromencodedpolyline_p(tlp, elp): ( _pl_dec(split(tlp, ""), elp) )
+fn st_linefromencodedpolyline_p(tlp, elp): ( tlp is null ? null : _pl_dec(split(tlp, ""), elp) )
 -- characters -> codes; a value ends at a code below 32; its blocks, lowest first
 fn _pl_dec(pdc, pdp): ( _pl_dec2([unnest pdc | values position(this in _PL_CH) - 1], pdp) )
 fn _pl_dec2(pd2c, pd2p): ( _pl_dec3(pd2c, [unnest [{c:pd2c}] | unnest i:=_st_range(len(c)) with c | where c[i] < 32 | values i], pd2p) )
@@ -261,8 +265,8 @@ fn _pl_dec4(pd4v, pd4p): (
                _pl_sums([unnest [{v:pd4v}] | unnest k:=_st_range(len(v) / 2) with v | values v[2 * k + 1]]), pd4p)
 )
 fn _pl_dec5(pd5y, pd5x, pd5p): (
-  {type:"LineString", coordinates:[unnest [{y:pd5y, x:pd5x, p:pd5p}] | unnest k:=_st_range(len(y)) with y, x, p
-                                   | values [x[k]::float64 / pow(10.0, p * 1.0), y[k]::float64 / pow(10.0, p * 1.0)]]}
+  _gt_build("LineString", [unnest [{y:pd5y, x:pd5x, p:pd5p}] | unnest k:=_st_range(len(y)) with y, x, p
+                           | values [x[k]::float64 / pow(10.0, p * 1.0), y[k]::float64 / pow(10.0, p * 1.0)]])
 )
 
 -- ---------------------------------------------------------------- Mapbox Vector Tiles
@@ -281,11 +285,14 @@ fn _mvt_env(mvn, mvx, mvy): (
   {xmin:-_MVT_HALF + 2.0 * _MVT_HALF * mvx / mvn, xmax:-_MVT_HALF + 2.0 * _MVT_HALF * (mvx + 1.0) / mvn,
    ymin:_MVT_HALF - 2.0 * _MVT_HALF * (mvy + 1.0) / mvn, ymax:_MVT_HALF - 2.0 * _MVT_HALF * mvy / mvn}
 )
+-- (either form: the tile geometry has the form of g; typed, its integer coordinates are float64, as every Position)
 fn st_asmvtgeom(gmv, bmv, emv, bfmv): (
-  _mvt_geom(st_transform(gmv, 4326, 3857), _st_cbox(bmv), emv * 1.0, bfmv * 1.0)
+  _mvt_form(gmv, _mvt_geom(st_transform(_gt_in(gmv), 4326, 3857), _st_cbox(bmv), emv * 1.0, bfmv * 1.0))
 )
+fn _mvt_form(mfo0, mfor): ( mfor is null or is_error(mfor) or not is(mfo0, <Geometry>) ? mfor : _gt_in(mfor) )
 fn _mvt_geom(mgg, mgb, mge, mgf): (
-  _mvt_tile(st_clipbybox2d(mgg, {xmin:mgb.xmin - mgf * (mgb.xmax - mgb.xmin) / mge, xmax:mgb.xmax + mgf * (mgb.xmax - mgb.xmin) / mge,
+  mgg is null or is_error(mgg) ? mgg
+    : _mvt_tile(st_clipbybox2d(mgg, {xmin:mgb.xmin - mgf * (mgb.xmax - mgb.xmin) / mge, xmax:mgb.xmax + mgf * (mgb.xmax - mgb.xmin) / mge,
                                  ymin:mgb.ymin - mgf * (mgb.ymax - mgb.ymin) / mge, ymax:mgb.ymax + mgf * (mgb.ymax - mgb.ymin) / mge}),
             {x0:mgb.xmin, y1:mgb.ymax, sx:mge / (mgb.xmax - mgb.xmin), sy:mge / (mgb.ymax - mgb.ymin)})
 )
@@ -307,13 +314,15 @@ fn _mvt_poly(mpo, mpt): (
               | values {k, r:_mvt_orient(r, k == 0)}])
 )
 fn _mvt_poly2(mp2): ( len(mp2) == 0 or mp2[0].k != 0 ? null : [unnest mp2 | values this.r] )
+-- typed g in tile coordinates: GeoJSON with int64 coordinates (st_asmvtgeom types it for a typed argument)
 fn _mvt_tile(mtg, mtt): (
-  mtg.type == "Point" ? (len(mtg.coordinates) == 0 ? null : {type:"Point", coordinates:_mvt_p(mtg.coordinates, mtt)})
-    : mtg.type == "MultiPoint" ? _mvt_or_null("MultiPoint", [unnest [{c:mtg.coordinates, t:mtt}] | unnest p:=c with t | values _mvt_p(p, t)])
-    : mtg.type == "LineString" ? (len(_mvt_seq(mtg.coordinates, mtt)) < 2 ? null : {type:"LineString", coordinates:_mvt_seq(mtg.coordinates, mtt)})
-    : mtg.type == "MultiLineString" ? _mvt_or_null("MultiLineString", [unnest [{c:mtg.coordinates, t:mtt}] | unnest l:=c with t | values _mvt_seq(l, t) | where len(this) >= 2])
-    : mtg.type == "Polygon" ? _mvt_or_null("MultiPolygon", [unnest [_mvt_poly(mtg.coordinates, mtt)] | where this is not null])
-    : mtg.type == "MultiPolygon" ? _mvt_or_null("MultiPolygon", [unnest [{c:mtg.coordinates, t:mtt}] | unnest q:=c with t | values _mvt_poly(q, t) | where this is not null])
+  is_error(mtg) ? mtg
+    : is(mtg, <Point>) ? (len(mtg.coordinates) == 0 ? null : {type:"Point", coordinates:_mvt_p(mtg.coordinates, mtt)})
+    : is(mtg, <MultiPoint>) ? _mvt_or_null("MultiPoint", [unnest [{c:mtg.coordinates, t:mtt}] | unnest p:=c with t | values _mvt_p(p, t)])
+    : is(mtg, <LineString>) ? (len(_mvt_seq(mtg.coordinates, mtt)) < 2 ? null : {type:"LineString", coordinates:_mvt_seq(mtg.coordinates, mtt)})
+    : is(mtg, <MultiLineString>) ? _mvt_or_null("MultiLineString", [unnest [{c:mtg.coordinates, t:mtt}] | unnest l:=c with t | values _mvt_seq(l, t) | where len(this) >= 2])
+    : is(mtg, <Polygon>) ? _mvt_or_null("MultiPolygon", [unnest [_mvt_poly(mtg.coordinates, mtt)] | where this is not null])
+    : is(mtg, <MultiPolygon>) ? _mvt_or_null("MultiPolygon", [unnest [{c:mtg.coordinates, t:mtt}] | unnest q:=c with t | values _mvt_poly(q, t) | where this is not null])
     : error({message:"st_asmvtgeom: unsupported geometry type", on:mtg})
 )
 fn _mvt_or_null(mnt, mnc): (
@@ -356,14 +365,15 @@ fn _mvt_lines3(ml3o, ml3d, ml3c, ml3s): (
              ...(c ? [_mvt_cmd(7, 1)] : [])]
    | unnest this]
 )
+-- (typed g; its coordinates, integers of the tile, back to int64)
 fn _mvt_geomcmds(mgc): (
-  mgc.type == "Point" ? [_mvt_cmd(1, 1), _pb_zz(mgc.coordinates[0]), _pb_zz(mgc.coordinates[1])]
-    : mgc.type == "MultiPoint" ? [_mvt_cmd(1, len(mgc.coordinates)), ...[unnest _mvt_moves(mgc.coordinates) | unnest this]]
-    : mgc.type == "LineString" ? _mvt_lines([mgc.coordinates], false)
-    : mgc.type == "MultiLineString" ? _mvt_lines(mgc.coordinates, false)
-    : mgc.type == "Polygon" ? _mvt_lines(mgc.coordinates, true)
-    : _mvt_lines([unnest mgc.coordinates | unnest this], true)
+  is(mgc, <Point>) ? [_mvt_cmd(1, 1), _pb_zz(mgc.coordinates[0]::int64), _pb_zz(mgc.coordinates[1]::int64)]
+    : is(mgc, <MultiPoint>) ? [_mvt_cmd(1, len(mgc.coordinates)), ...[unnest _mvt_moves(_mvt_ints(mgc.coordinates)) | unnest this]]
+    : is(mgc, <LineString>) ? _mvt_lines([_mvt_ints(mgc.coordinates)], false)
+    : is(mgc, <MultiLineString>) or is(mgc, <Polygon>) ? _mvt_lines([unnest mgc.coordinates | values _mvt_ints(this)], is(mgc, <Polygon>))
+    : _mvt_lines([unnest mgc.coordinates | unnest this | values _mvt_ints(this)], true)
 )
+fn _mvt_ints(mic): ( [unnest mic | values [this[0]::int64, this[1]::int64]] )
 fn _mvt_gtype(mgt): ( mgt == "Point" or mgt == "MultiPoint" ? 1 : mgt == "LineString" or mgt == "MultiLineString" ? 2 : 3 )
 -- a value: string (1), double (3), sint64 (6), bool (7)
 fn _mvt_value(mvv): (
@@ -374,8 +384,9 @@ fn _mvt_value(mvv): (
 )
 op geo_asmvt NAME, EXTENT, GEOM: (
   where not is_error(this[GEOM]) and this[GEOM] is not null
+  | values {...this, _mvt_g:_gt_in(this[GEOM])}
   | aggregate fs:=collect(this)
-  | values {fs, props:[unnest fs | unnest flatten(this) | where this.path[0] != GEOM and this.value is not null
+  | values {fs, props:[unnest fs | unnest flatten(this) | where this.path[0] != GEOM and this.path[0] != "_mvt_g" and this.value is not null
                         | values {k:this.path[0], v:this.value}]}
   | values {fs, keys:[unnest props | values k | sort this | uniq],
             vals:[unnest props | values {t:typeof(v), s:f"{v}", v} | sort t, s | uniq | values v]}
@@ -383,11 +394,11 @@ op geo_asmvt NAME, EXTENT, GEOM: (
 )
 fn _mvt_features(mff, mfk, mfv, mfg): (
   _pb_cat([unnest [{fs:mff, ks:mfk, vs:mfv, g:mfg}] | unnest f:=fs with ks, vs, g
-           | values {gm:f[g],
+           | values {gm:f._mvt_g,
                      tags:[unnest [{f, ks, vs, g}] | unnest e:=flatten(f) with ks, vs, g
-                           | where e.path[0] != g and e.value is not null
+                           | where e.path[0] != g and e.path[0] != "_mvt_g" and e.value is not null
                            | values [_mvt_index(ks, e.path[0]), _mvt_vindex(vs, e.value)] | unnest this]}
-           | values _pb_len(2, f"{_pb_packed(2, tags)}{_pb_int(3, _mvt_gtype(gm.type))}{_pb_packed(4, _mvt_geomcmds(gm))}")])
+           | values is_error(gm) ? gm : _pb_len(2, f"{_pb_packed(2, tags)}{_pb_int(3, _mvt_gtype(nameof(gm)))}{_pb_packed(4, _mvt_geomcmds(gm))}")])
 )
 fn _mvt_index(mia, mix): ( [unnest [{a:mia, x:mix}] | unnest k:=_st_range(len(a)) with a, x | where a[k] == x | values k][0] )
 fn _mvt_vindex(mva, mvx): ( [unnest [{a:mva, x:mvx}] | unnest k:=_st_range(len(a)) with a, x | where typeof(a[k]) == typeof(x) and a[k] == x | values k][0] )
@@ -456,15 +467,20 @@ fn _fb_gtab(fge, fgx, fgk, fgp): (
   _fb_table([fge is null ? null : {k:"c", b:_fb_vu32(fge)}, fgx is null ? null : {k:"c", b:fgx}, null, null, null, null,
              {k:"s", h:_WB_HEX[fgk]}, fgp is null ? null : {k:"c", b:_fb_voff(fgp)}])
 )
+-- (typed geometries)
 fn _fb_gsimple(fgs): (
-  fgs.type == "Point" ? _fb_gtab(null, _fb_xy(len(fgs.coordinates) == 0 ? [] : [fgs.coordinates]), 1, null)
-    : fgs.type == "LineString" or fgs.type == "MultiPoint" ? _fb_gtab(null, _fb_xy(fgs.coordinates), _fb_gt(fgs.type), null)
-    : fgs.type == "Polygon" or fgs.type == "MultiLineString"
-      ? _fb_gtab(_pl_sums([unnest fgs.coordinates | values len(this)]), _fb_xy([unnest fgs.coordinates | unnest this]), _fb_gt(fgs.type), null)
-    : fgs.type == "MultiPolygon" ? _fb_gtab(null, null, 6, [unnest fgs.coordinates | values _fb_gsimple({type:"Polygon", coordinates:this})])
-    : error({message:"geo_asflatgeobuf: a GeometryCollection inside a GeometryCollection", on:fgs.type})
+  is(fgs, <Point>) ? _fb_gtab(null, _fb_xy(len(fgs.coordinates) == 0 ? [] : [fgs.coordinates]), 1, null)
+    : is(fgs, <LineString>) or is(fgs, <MultiPoint>) ? _fb_gtab(null, _fb_xy(fgs.coordinates), _fb_gt(nameof(fgs)), null)
+    : is(fgs, <Polygon>) or is(fgs, <MultiLineString>)
+      ? _fb_gtab(_pl_sums([unnest fgs.coordinates | values len(this)]), _fb_xy([unnest fgs.coordinates | unnest this]), _fb_gt(nameof(fgs)), null)
+    : is(fgs, <MultiPolygon>) ? _fb_gtab(null, null, 6, [unnest fgs.coordinates | values _fb_gsimple(cast({coordinates:this}, <Polygon>))])
+    : error({message:"geo_asflatgeobuf: a GeometryCollection inside a GeometryCollection", on:"GeometryCollection"})
 )
-fn _fb_geom(fgg): ( fgg.type == "GeometryCollection" ? _fb_gtab(null, null, 7, [unnest fgg.geometries | values _fb_gsimple(this)]) : _fb_gsimple(fgg) )
+fn _fb_geom(fgg): (
+  is_error(fgg) ? fgg
+    : is(fgg, <GeometryCollection>) ? _fb_gtab(null, null, 7, [unnest fgg.geometries | values _fb_gsimple(_gt_member(this))])
+    : _fb_gsimple(fgg)
+)
 
 -- columns: {k (name), t (ColumnType: 2 bool, 7 long, 10 double, 11 string)}
 fn _fb_ctype(fct): (
@@ -484,9 +500,8 @@ fn _fb_props(fpf, fpc): (
            | where not is_error(v) and v is not null
            | values f"{_fb_u16(i)}{_fb_pval(t, v)}"])
 )
-fn _fb_feature(fff, ffc): (
-  _fb_feature2(_fb_geom(fff.g), _fb_props(fff.p, ffc))
-)
+fn _fb_feature(fff, ffc): ( _fb_feature1(_fb_geom(fff.g), fff, ffc) )
+fn _fb_feature1(ff1g, ff1f, ff1c): ( is_error(ff1g) ? ff1g : _fb_feature2(ff1g, _fb_props(ff1f.p, ff1c)) )
 fn _fb_feature2(ff2g, ff2p): ( _fb_root(_fb_table([{k:"c", b:ff2g}, ff2p == "" ? null : {k:"c", b:_fb_vbytes(ff2p)}])) )
 fn _fb_header(fhn, fhc, fhk, fht): (
   _fb_root(_fb_table([{k:"c", b:_fb_str(fhn)}, null, {k:"s", h:_WB_HEX[fht]}, null, null, null, null,
@@ -496,10 +511,10 @@ fn _fb_header(fhn, fhc, fhk, fht): (
 )
 op geo_asflatgeobuf NAME, GEOM: (
   where not is_error(this[GEOM]) and this[GEOM] is not null
-  | values {g:this[GEOM], p:[unnest flatten(this) | where len(path) == 1 and path[0] != GEOM and value is not null | values {k:path[0], v:value}]}
+  | values {g:_gt_in(this[GEOM]), p:[unnest flatten(this) | where len(path) == 1 and path[0] != GEOM and value is not null | values {k:path[0], v:value}]}
   | aggregate fs:=collect(this)
   | values {fs, cols:[unnest fs | unnest p | values {k, t:typeof(v)} | aggregate ts:=union(t) by k | sort k | values {k, t:_fb_ctype(ts)}],
-            gts:[unnest fs | values g.type | sort this | uniq]}
+            gts:[unnest fs | values is_error(g) ? "" : nameof(g) | sort this | uniq]}
   | values {fs, cols, gt:len(gts) == 1 ? _fb_gt(gts[0]) : 0}
   | values {fgb:hex(f"6667620366676200{_fb_header(NAME, cols, len(fs), gt)}{_pb_cat([unnest [{fs, cols}] | unnest f:=fs with cols | values _fb_feature(f, cols)])}")}
 )
@@ -547,13 +562,13 @@ fn _fr_cut(fcp, fce): (
 )
 fn _fr_gsimple(fgsh, fgsg, fgst, fgsz): ( _fr_gs2(fgsh, fgsg, _fr_scalar(fgsh, fgsg, 6, fgst), fgsz) )
 fn _fr_gs2(fg2h, fg2g, fg2t, fg2z): (
-  fg2t == 1 ? {type:"Point", coordinates:coalesce(_fr_pos(fg2h, fg2g, fg2z)[0], [])}
-    : fg2t == 2 ? {type:"LineString", coordinates:_fr_pos(fg2h, fg2g, fg2z)}
-    : fg2t == 4 ? {type:"MultiPoint", coordinates:_fr_pos(fg2h, fg2g, fg2z)}
-    : fg2t == 3 ? {type:"Polygon", coordinates:_fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0)))}
-    : fg2t == 5 ? {type:"MultiLineString", coordinates:_fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0)))}
-    : fg2t == 6 ? {type:"MultiPolygon", coordinates:[unnest [{h:fg2h, z:fg2z, ps:_fr_vref(fg2h, _fr_get(fg2h, fg2g, 7))}] | unnest q:=ps with h, z
-                                                     | values _fr_cut(_fr_pos(h, q, z), _fr_vu32(h, _fr_get(h, q, 0)))]}
+  fg2t == 1 ? _gt_build("Point", coalesce(_fr_pos(fg2h, fg2g, fg2z)[0], []))
+    : fg2t == 2 ? _gt_build("LineString", _fr_pos(fg2h, fg2g, fg2z))
+    : fg2t == 4 ? _gt_build("MultiPoint", _fr_pos(fg2h, fg2g, fg2z))
+    : fg2t == 3 ? _gt_build("Polygon", _fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0))))
+    : fg2t == 5 ? _gt_build("MultiLineString", _fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0))))
+    : fg2t == 6 ? _gt_build("MultiPolygon", [unnest [{h:fg2h, z:fg2z, ps:_fr_vref(fg2h, _fr_get(fg2h, fg2g, 7))}] | unnest q:=ps with h, z
+                                             | values _fr_cut(_fr_pos(h, q, z), _fr_vu32(h, _fr_get(h, q, 0)))])
     : error({message:"geo_fromflatgeobuf: unsupported geometry type", on:fg2t})
 )
 fn _fr_geom(fgh, fgg, fgt, fgz): (

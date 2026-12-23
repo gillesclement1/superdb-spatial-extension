@@ -129,3 +129,23 @@ for f in "$X/fr.bsup" "$X/frf.bsup"; do
     { echo "foreign members: not read in place from $f: $(cat "$X/q")"; exit 1; }
 done
 echo "foreign members: read in place with geo_foreign, fused or not"
+
+# 6. The format operators (geo_asflatgeobuf, st_asmvtgeom with geo_asmvt, geo_fromflatgeobuf) give the bytes of
+#    bacd0c3 in every form, on the valid geometries that FlatGeobuf holds (no nested collection)
+$S -I lib/geo-types.spq -j -c 'where g is not null
+  | where geo_kind(g) != "GeometryCollection" or len([unnest geo_parts(g) | where geo_kind(this) == "GeometryCollection"]) == 0' \
+  "$X/gv.json" > "$X/ops.json"
+for q in 'values {i, g}' 'values {i, g} | fuse' 'values {i, g:geo_typed(g)}' 'values {i, g:geo_typed(g)} | fuse'; do
+  $S $L -I validation/types/ops.spq -s -c "$q | sort i | ops_results" "$X/ops.json" > "$X/o.sup"
+  cmp -s "$X/o.sup" validation/types/ops-bacd0c3.sup || { echo "formats: $q differs from bacd0c3"; diff "$X/o.sup" validation/types/ops-bacd0c3.sup | cut -c1-200 | head -6; exit 1; }
+done
+echo "formats: FlatGeobuf and MVT bytes of $(wc -l < "$X/ops.json" | tr -d ' ') geometries equal to bacd0c3's, in 4 forms"
+# what the constructors give at 2.0 (_gt_build_t) is what geo_typed makes of what they give now (_gt_build)
+$S -I lib/geo-types.spq -f line -c '
+  values {k:"Point", c:[1., 2.]}, {k:"LineString", c:[[1., 2.], [3., 4.]]}, {k:"MultiPoint", c:[[1., 2.]]},
+         {k:"Polygon", c:[[[0., 0.], [1., 0.], [1., 1.], [0., 0.]]]}, {k:"MultiLineString", c:[[[1., 2.], [3., 4.]]]},
+         {k:"MultiPolygon", c:[[[[0., 0.], [1., 0.], [1., 1.], [0., 0.]]]]}, {k:"Point", c:[]::[float64]}
+  | values geo_typed(_gt_build(k, c)) == _gt_build_t(k, c)
+  | aggregate a:=and(this) | values a ? "constructors: _gt_build_t is geo_typed of _gt_build" : "constructors: DIFFER"' | tee "$X/n"
+grep -q DIFFER "$X/n" && exit 1
+exit 0

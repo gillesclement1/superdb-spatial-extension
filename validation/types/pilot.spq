@@ -2,6 +2,10 @@
 -- form (geo_untyped) so that the record does not depend on the form of g.
 -- an error by its message only: the error's "on" is the argument, in the form it was given
 fn _cmb(cmbx): ( cmbx is null or is_error(cmbx) ? cmbx : {center:_cu(cmbx.center), radius:cmbx.radius} )
+fn _mvc(mvcx): ( mvcx is null or is_error(mvcx) ? mvcx : {k:geo_kind(mvcx), c:_mvt_geomcmds(_gt_in(mvcx))} )
+-- a geometry as a column of one kind comes back from Parquet: no type, no name
+fn _gta_strip(gsx): ( gsx is null or is_error(_gt_in(gsx)) ? null : _gta_strip2(geo_untyped(_gt_in(gsx))) )
+fn _gta_strip2(gs2x): ( [unnest [gs2x] | drop type][0] )
 fn _cu(cux): ( is(cux, <Geometry>) ? geo_untyped(cux) : cux )
 fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
 op pilot_results: (
@@ -52,6 +56,10 @@ op pilot_results: (
     split_pt:_pm(_cu(st_split(g, st_point(-71.3, 46.6)))),
     split_ln:_pm(_cu(st_split(g, {type:"LineString", coordinates:[[-71.3, 46.0], [-71.3, 47.5], [0.005, -1.0], [0.005, 1.0]]}))),
     split_pg:_pm(_cu(st_split(g, {type:"Polygon", coordinates:[[[-71.35, 46.5], [-71.1, 46.5], [-71.1, 46.9], [-71.35, 46.5]]]}))),
+    encpoly:_pm(st_asencodedpolyline(g)), encpoly_back:_pm(_cu(st_linefromencodedpolyline(st_asencodedpolyline(g)))),
+    mvt_qc:_pm(_mvc(st_asmvtgeom(g, st_tileenvelope(10, 309, 361), 4096, 64))),
+    mvt_0:_pm(_mvc(st_asmvtgeom(g, st_tileenvelope(10, 512, 511), 4096, 64))),
+    typed_as:_pm(_cu(geo_typed_as(_gta_strip(g), geo_kind(g)))),
     kind:_pm(geo_kind(g)), coords:_pm(len(geo_coords(g))), parts:is_error(geo_parts(g)) ? _pm(geo_parts(g)) : [unnest geo_parts(g) | values geo_untyped(this)]}}
   | values {i, r:f"{r}"}
   | sort i
