@@ -117,3 +117,91 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from l
 
 The links chain: the Château and the university, 6.3 km apart, share a cluster through the museum, so the width of a
 cluster is not bounded by `<eps>`.  The airport, alone, gets its own `pid` as its number.
+
+## Common uses
+
+Use DBSCAN to find groups of points without choosing their number: a point with at least `minpts` points
+within `eps` metres is a core point, and the points within reach of a core point join its cluster; the others are
+noise (`cluster` null).  `geo_cluster_within` is the simpler rule: points chained by gaps of at most `eps`.
+
+Made-up points in Québec City: 20 contaminated sites, 12 of them grouped around the old industrial area of
+Saint-Roch, and 20 other buildings:
+
+```mdtest-input sites.json
+{"tid":1,"kind":"site","lon":-71.2271,"lat":46.8122}
+{"tid":2,"kind":"site","lon":-71.2232,"lat":46.8116}
+{"tid":3,"kind":"site","lon":-71.2246,"lat":46.8139}
+{"tid":4,"kind":"site","lon":-71.2303,"lat":46.8151}
+{"tid":5,"kind":"site","lon":-71.2306,"lat":46.8145}
+{"tid":6,"kind":"site","lon":-71.2302,"lat":46.8117}
+{"tid":7,"kind":"site","lon":-71.2259,"lat":46.8176}
+{"tid":8,"kind":"site","lon":-71.2295,"lat":46.8128}
+{"tid":9,"kind":"site","lon":-71.2235,"lat":46.8186}
+{"tid":10,"kind":"site","lon":-71.2241,"lat":46.8142}
+{"tid":11,"kind":"site","lon":-71.2193,"lat":46.8114}
+{"tid":12,"kind":"site","lon":-71.2207,"lat":46.8133}
+{"tid":13,"kind":"site","lon":-71.2784,"lat":46.7718}
+{"tid":14,"kind":"site","lon":-71.2537,"lat":46.8416}
+{"tid":15,"kind":"site","lon":-71.2729,"lat":46.8182}
+{"tid":16,"kind":"site","lon":-71.2042,"lat":46.7972}
+{"tid":17,"kind":"site","lon":-71.2178,"lat":46.7663}
+{"tid":18,"kind":"site","lon":-71.2911,"lat":46.7806}
+{"tid":19,"kind":"site","lon":-71.1979,"lat":46.8028}
+{"tid":20,"kind":"site","lon":-71.2529,"lat":46.8186}
+{"tid":21,"kind":"building","lon":-71.232,"lat":46.79}
+{"tid":22,"kind":"building","lon":-71.1808,"lat":46.8299}
+{"tid":23,"kind":"building","lon":-71.2634,"lat":46.8174}
+{"tid":24,"kind":"building","lon":-71.2212,"lat":46.8475}
+{"tid":25,"kind":"building","lon":-71.1906,"lat":46.7888}
+{"tid":26,"kind":"building","lon":-71.153,"lat":46.7718}
+{"tid":27,"kind":"building","lon":-71.2373,"lat":46.8357}
+{"tid":28,"kind":"building","lon":-71.2772,"lat":46.8089}
+{"tid":29,"kind":"building","lon":-71.2941,"lat":46.8268}
+{"tid":30,"kind":"building","lon":-71.1853,"lat":46.8173}
+{"tid":31,"kind":"building","lon":-71.1687,"lat":46.7914}
+{"tid":32,"kind":"building","lon":-71.1957,"lat":46.8194}
+{"tid":33,"kind":"building","lon":-71.213,"lat":46.8056}
+{"tid":34,"kind":"building","lon":-71.174,"lat":46.8545}
+{"tid":35,"kind":"building","lon":-71.2289,"lat":46.8264}
+{"tid":36,"kind":"building","lon":-71.2909,"lat":46.8301}
+{"tid":37,"kind":"building","lon":-71.2029,"lat":46.8593}
+{"tid":38,"kind":"building","lon":-71.1767,"lat":46.7885}
+{"tid":39,"kind":"building","lon":-71.2421,"lat":46.8269}
+{"tid":40,"kind":"building","lon":-71.2966,"lat":46.8062}
+```
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby tid sites
+super db -attach ~/lake load -q -use sites ~/sites.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
+```
+```mdtest-output
+20
+```
+
+---
+
+**Hot spots of contaminated sites as clusters**: at least 4 sites within 500 m of each other:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_dbscan 'sites', 500, 4 | aggregate n:=count(), core:=sum(core ? 1 : 0) by cluster | sort cluster"
+```
+```mdtest-output
+{cluster:1,n:12,core:11}
+{cluster:null,n:8,core:0}
+```
+
+One cluster, in Saint-Roch; the null cluster is the noise, the scattered sites.
+
+---
+
+**Sites chained by gaps of at most 1 km**, each group with its size, the largest first:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_cluster_within 'sites', 1000 | aggregate n:=count() by cluster | sort -r n | head 3"
+```
+```mdtest-output
+{cluster:1,n:12}
+{cluster:16,n:2}
+{cluster:13,n:1}
+```

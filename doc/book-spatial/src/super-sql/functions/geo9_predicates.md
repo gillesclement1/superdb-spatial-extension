@@ -41,6 +41,60 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.sp
 {pair:"inside",touches:false,within:true,intersects:true}
 ```
 
+## Common uses
+
+The matrices below are those that [geo_de9im_staged](../operators/geo_de9im.md#common-uses) gives for protected
+areas and MRC north of Québec City (the last one, for two areas far apart, is the matrix of pairs that it does not
+output).
+
+---
+
+**Name the relation of each pair**, from the first predicate that holds:
+
+```mdtest-command dir=lib
+super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+  values {pair:'national park / La Jacques-Cartier', im:'212101212'}, {pair:'Mont-Sainte-Anne / La Côte-de-Beaupré', im:'2FF1FF212'}, {pair:'Plage-Jacques-Cartier / La Jacques-Cartier', im:'FF2F11212'}, {pair:'Montmorency falls / La Côte-de-Beaupré', im:'FF2FF1212'}
+  | values {pair, relation:geo9_equals(im) ? 'equals' : geo9_within(im) ? 'within' : geo9_contains(im) ? 'contains' : geo9_overlaps(im) ? 'overlaps' : geo9_touches(im) ? 'touches' : 'disjoint'}"
+```
+```mdtest-output
+{pair:"national park / La Jacques-Cartier",relation:"overlaps"}
+{pair:"Mont-Sainte-Anne / La Côte-de-Beaupré",relation:"within"}
+{pair:"Plage-Jacques-Cartier / La Jacques-Cartier",relation:"touches"}
+{pair:"Montmorency falls / La Côte-de-Beaupré",relation:"disjoint"}
+```
+
+---
+
+**Every predicate at once**, to see which hold for which pair (`intersects` is true for all but the last):
+
+```mdtest-command dir=lib
+super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+  values {pair:'national park / La Jacques-Cartier', im:'212101212'}, {pair:'Mont-Sainte-Anne / La Côte-de-Beaupré', im:'2FF1FF212'}, {pair:'Plage-Jacques-Cartier / La Jacques-Cartier', im:'FF2F11212'}, {pair:'Montmorency falls / La Côte-de-Beaupré', im:'FF2FF1212'}
+  | values {im, i:geo9_intersects(im), d:geo9_disjoint(im), t:geo9_touches(im), o:geo9_overlaps(im), w:geo9_within(im), cb:geo9_coveredby(im)}"
+```
+```mdtest-output
+{im:"212101212",i:true,d:false,t:false,o:true,w:false,cb:false}
+{im:"2FF1FF212",i:true,d:false,t:false,o:false,w:true,cb:true}
+{im:"FF2F11212",i:true,d:false,t:true,o:false,w:false,cb:false}
+{im:"FF2FF1212",i:false,d:true,t:false,o:false,w:false,cb:false}
+```
+
+---
+
+**Is the MRC containing the area properly, or does the area reach its limit?**  `contains` and `covers` of the MRC (the pair reversed: `geo9_contains` reads the matrix of a against b), and `containsproperly`, false as soon as the boundaries meet:
+
+```mdtest-command dir=lib
+super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+  values {pair:'La Côte-de-Beaupré / Mont-Sainte-Anne', im:'212FF1FF2'}, {pair:'La Jacques-Cartier / an area along its limit', im:'212F01FF2'}
+  | values {pair, contains:geo9_contains(im), covers:geo9_covers(im), properly:geo9_containsproperly(im)}"
+```
+```mdtest-output
+{pair:"La Côte-de-Beaupré / Mont-Sainte-Anne",contains:true,covers:true,properly:true}
+{pair:"La Jacques-Cartier / an area along its limit",contains:true,covers:true,properly:false}
+```
+
+A park drawn up to the limit of its MRC is contained, not properly contained.
+
 ## See also
 
 - [geo_de9im_staged, geo_de9im](../operators/geo_de9im.md), [st_predicates](st_predicates.md)

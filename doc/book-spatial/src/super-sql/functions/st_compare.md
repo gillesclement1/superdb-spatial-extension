@@ -36,6 +36,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 2.
 ```
 
+### Common uses
+
+**How far does a simplified river stray from the detailed one?**  A trace of 8 positions (as at 1:20 000) against one of 3 (degrees, so ×~111 km for metres in latitude):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values round(st_hausdorffdistance({type:'LineString',coordinates:[[-71.37,46.86],[-71.35,46.852],[-71.33,46.84],[-71.31,46.836],[-71.29,46.83],[-71.27,46.823],[-71.25,46.82],[-71.22,46.82]]}, {type:'LineString',coordinates:[[-71.37,46.86],[-71.29,46.83],[-71.22,46.82]]}) * 1e6) / 1e6"
+```
+```mdtest-output
+0.004682
+```
+
+About 0.005°, some 400 m: too coarse for a test "within 100 m of a watercourse".  Compare versions of a layer this way before choosing a scale.
+
 ## st_maxdistance, st_longestline
 
 ```
@@ -56,6 +69,17 @@ type Position=[float64]
 type BBox=[float64]
 type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 {d:0.14142135623730148,l:{coordinates:[[-71.2,46.8],[-71.3,46.7]]}::LineString}
+```
+
+### Common uses
+
+**The greatest extent of a lake**: the longest line between two points of its outline (Lac Saint-Charles, drawn roughly):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {type:'Polygon',coordinates:[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]} | values {line:st_astext(st_longestline(this, this)), m:round(st_length(st_longestline(this, this)))}"
+```
+```mdtest-output
+{line:"LINESTRING(-71.36 46.93,-71.39 46.9)",m:4043.}
 ```
 
 ## geo-frechet.sh
@@ -101,6 +125,21 @@ super -s -c "values {pair, d} | sort pair" ~/fr.bsup
 Pair 1 walks vertex by vertex, and the leash is set by (1 0) and (1 2), 2 apart; pair 2 is a line and its reverse,
 whose Hausdorff distance is 0.  The distance is discrete, so it depends on the vertices and not only on the shape:
 without the vertex (1 0), which does not change line a, pair 1 gives √5 ≈ 2.236, as GEOS does.
+
+### Common uses
+
+**Are two GPS traces the same route?**  A bike path recorded twice, the second time in the other direction: Hausdorff sees the same line, Fréchet the reversed walk.
+
+```mdtest-command dir=lib
+echo '{pair:"same direction",a:{type:"LineString",coordinates:[[-71.25,46.81],[-71.23,46.82],[-71.21,46.83]]},b:{type:"LineString",coordinates:[[-71.2501,46.8101],[-71.2299,46.8201],[-71.2101,46.8299]]}}
+{pair:"reversed",a:{type:"LineString",coordinates:[[-71.25,46.81],[-71.23,46.82],[-71.21,46.83]]},b:{type:"LineString",coordinates:[[-71.21,46.83],[-71.23,46.82],[-71.25,46.81]]}}' > ~/traces.sup
+sh ../scripts/geo-frechet.sh ~/traces.sup ~/tr.bsup
+super -s -c "values {pair, d:round(d * 1e4) / 1e4}" ~/tr.bsup
+```
+```mdtest-output
+{pair:"same direction",d:0.0001}
+{pair:"reversed",d:0.0447}
+```
 
 ## See also
 

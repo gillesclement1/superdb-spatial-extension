@@ -166,6 +166,95 @@ West holds the 0.1° run along 46.85° (7 627 m, as PROJ's `geod` measures it), 
 to 46.9° (3 813 + 5 558 m).  The parts west of -71.3° and north of 46.9° lie in no region and appear in no row: the two
 rows add up to 17.0 km of a 26.4 km road.
 
+## Common uses
+
+Two regional county municipalities (MRC) north of Québec City and five protected or recreation areas, all drawn
+as rough rectangles: the national park straddles the two MRC, Mont-Sainte-Anne lies inside La Côte-de-Beaupré,
+Duchesnay crosses the western limit of La Jacques-Cartier, the Montmorency falls are outside both, and the
+Plage-Jacques-Cartier park touches La Jacques-Cartier along its southern limit.
+
+```mdtest-input mrc.json
+{"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
+{"fid":11,"name":"La Côte-de-Beaupré","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.25,46.9],[-70.6,46.9],[-70.6,47.4],[-71.25,47.4],[-71.25,46.9]]]]}}
+```
+```mdtest-input aires.json
+{"fid":1,"name":"Parc national de la Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.55,47.05],[-71.1,47.05],[-71.1,47.25],[-71.55,47.25],[-71.55,47.05]]]]}}
+{"fid":2,"name":"Mont-Sainte-Anne","geometry":{"type":"MultiPolygon","coordinates":[[[[-70.95,47.05],[-70.85,47.05],[-70.85,47.12],[-70.95,47.12],[-70.95,47.05]]]]}}
+{"fid":3,"name":"Station touristique Duchesnay","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.68,46.86],[-71.58,46.86],[-71.58,46.89],[-71.68,46.89],[-71.68,46.86]]]]}}
+{"fid":4,"name":"Parc de la Chute-Montmorency","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.16,46.88],[-71.14,46.88],[-71.14,46.895],[-71.16,46.895],[-71.16,46.88]]]]}}
+{"fid":5,"name":"Parc de la Plage-Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.45,46.82],[-71.4,46.82],[-71.4,46.85],[-71.45,46.85],[-71.45,46.82]]]]}}
+```
+And two rivers, drawn as lines:
+
+```mdtest-input rivieres.json
+{"fid":21,"name":"Rivière Jacques-Cartier","geometry":{"type":"MultiLineString","coordinates":[[[-71.4,47.35],[-71.45,47.1],[-71.55,46.9],[-71.75,46.68]]]}}
+{"fid":22,"name":"Rivière Montmorency","geometry":{"type":"MultiLineString","coordinates":[[[-71.1,47.3],[-71.15,47.1],[-71.15,46.89]]]}}
+```
+
+Load and prepare them in the database of the examples:
+
+```mdtest-command dir=lib
+I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq"
+for t in "fid mrc" "fid aires" "fid rivieres"; do super db -attach ~/lake create -q -orderby $t; done
+for l in mrc aires rivieres; do super db -attach ~/lake load -q -use $l ~/$l.json; done
+for l in mrc aires; do
+  super db -attach ~/lake $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+done
+super db -attach ~/lake $I -o /dev/null -c "from rivieres | values {layer:'rivieres', fid, geometry} | geo_prepare_lines"
+super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'aires', 'mrc' | load geo_across"
+super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'rivieres', 'mrc' | load geo_across"
+super db -attach ~/lake -s -c "from geo_across | count()"
+```
+```mdtest-output
+48
+```
+
+---
+
+**How many km² of the national park lie in each MRC?**
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
+  geo_intersection_area 'aires', 'mrc' | where a == 1 | values {mrc:b, km2:round(m2 / 1e4) / 100} | sort mrc"
+```
+```mdtest-output
+{mrc:10,km2:505.9}
+{mrc:11,km2:252.95}
+```
+
+---
+
+**What share of each MRC is protected?**  `pb` is the share of the MRC covered by each area; add them up by MRC:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
+  geo_area_shares 'aires', 'mrc'
+  | aggregate km2:=sum(m2) / 1e6, share:=sum(pb) by b
+  | values {mrc:b, km2:round(km2), pct:round(share * 1000) / 10} | sort mrc"
+```
+```mdtest-output
+{mrc:10,km2:511.,pct:38.4}
+{mrc:11,km2:312.,pct:11.4}
+```
+
+The areas do not overlap each other here; where they do (a park and a wildlife reserve), merge them first ([geo_overlay](../multi-step/geo_overlay.md)) or the shares count the same land twice.
+
+---
+
+**How many km of each river run through each MRC?**
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
+  geo_length_in 'rivieres', 'mrc' | values {river:a, mrc:b, km:round(m / 100) / 10} | sort river, mrc"
+```
+```mdtest-output
+{river:21,mrc:10,km:52.5}
+{river:22,mrc:11,km:44.8}
+```
+
+Only the parts inside an MRC have a row: the upper course of the Jacques-Cartier, north of 47.3°, and its lower
+course, south-west of La Jacques-Cartier, are in no MRC of this example.
+
 ## See also
 
 - PostGIS [ST_Intersection](https://postgis.net/docs/ST_Intersection.html), [ST_Area](https://postgis.net/docs/ST_Area.html)

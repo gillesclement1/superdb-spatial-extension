@@ -128,6 +128,89 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 {zone:2,region:"West"}
 ```
 
+## Common uses
+
+Two regional county municipalities (MRC) north of Québec City and five protected or recreation areas, all drawn
+as rough rectangles: the national park straddles the two MRC, Mont-Sainte-Anne lies inside La Côte-de-Beaupré,
+Duchesnay crosses the western limit of La Jacques-Cartier, the Montmorency falls are outside both, and the
+Plage-Jacques-Cartier park touches La Jacques-Cartier along its southern limit.
+
+```mdtest-input mrc.json
+{"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
+{"fid":11,"name":"La Côte-de-Beaupré","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.25,46.9],[-70.6,46.9],[-70.6,47.4],[-71.25,47.4],[-71.25,46.9]]]]}}
+```
+```mdtest-input aires.json
+{"fid":1,"name":"Parc national de la Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.55,47.05],[-71.1,47.05],[-71.1,47.25],[-71.55,47.25],[-71.55,47.05]]]]}}
+{"fid":2,"name":"Mont-Sainte-Anne","geometry":{"type":"MultiPolygon","coordinates":[[[[-70.95,47.05],[-70.85,47.05],[-70.85,47.12],[-70.95,47.12],[-70.95,47.05]]]]}}
+{"fid":3,"name":"Station touristique Duchesnay","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.68,46.86],[-71.58,46.86],[-71.58,46.89],[-71.68,46.89],[-71.68,46.86]]]]}}
+{"fid":4,"name":"Parc de la Chute-Montmorency","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.16,46.88],[-71.14,46.88],[-71.14,46.895],[-71.16,46.895],[-71.16,46.88]]]]}}
+{"fid":5,"name":"Parc de la Plage-Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.45,46.82],[-71.4,46.82],[-71.4,46.85],[-71.45,46.85],[-71.45,46.82]]]]}}
+```
+
+Load and prepare the two layers in the database of the examples, then their contacts:
+
+```mdtest-command dir=lib
+for t in "fid mrc" "fid aires"; do super db -attach ~/lake create -q -orderby $t; done
+for l in mrc aires; do
+  super db -attach ~/lake load -q -use $l ~/$l.json
+  super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
+done
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'aires', 'mrc' | load geo_contacts"
+super db -attach ~/lake -s -c "from geo_contacts | where la == 'aires' | values {a, b, x, t} | sort a, b"
+```
+```mdtest-output
+{a:1,b:10,x:true,t:false}
+{a:1,b:11,x:true,t:false}
+{a:3,b:10,x:true,t:false}
+{a:5,b:10,x:false,t:true}
+```
+
+The national park and Duchesnay cross the limits of an MRC (`x`); the Plage-Jacques-Cartier park only touches one (`t`).
+
+---
+
+**Which MRC does each protected area lie in, and which areas straddle a limit?**
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-rel.spq -s -c "
+  from geo_boxes | where layer == 'aires'
+  | join (from geo_boxes | where layer == 'mrc') as {A, M}
+    on A.x0 <= M.x1 and A.x1 >= M.x0 and A.y0 <= M.y1 and A.y1 >= M.y0
+  | values {a:A.fid, b:M.fid}
+  | geo_relate 'aires', 'mrc'
+  | where intersects
+  | values {area:a, mrc:b, whole:within} | sort area, mrc"
+```
+```mdtest-output
+{area:1,mrc:10,whole:false}
+{area:1,mrc:11,whole:false}
+{area:2,mrc:11,whole:true}
+{area:3,mrc:10,whole:false}
+{area:5,mrc:10,whole:false}
+```
+
+Mont-Sainte-Anne (2) lies wholly in La Côte-de-Beaupré (11); the national park (1) is in both MRC, in neither as a whole; Duchesnay (3) is partly in La Jacques-Cartier.  The Plage-Jacques-Cartier park (5) touches it: `intersects` is true for a shared boundary too, and `within` false.  The Montmorency falls (4) meet no MRC.
+
+---
+
+**Count the protected areas wholly inside each MRC**, with the names:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-rel.spq -s -c "
+  SELECT a.fid AS a, m.fid AS b
+  FROM geo_boxes AS a JOIN geo_boxes AS m
+    ON a.x0 <= m.x1 AND a.x1 >= m.x0 AND a.y0 <= m.y1 AND a.y1 >= m.y0
+  WHERE a.layer = 'aires' AND m.layer = 'mrc'
+  | geo_relate 'aires', 'mrc'
+  | where within
+  | fork (pass) (from mrc)
+  | join as {R, M} on R.b = M.fid
+  | aggregate areas:=count() by mrc:=M.name"
+```
+```mdtest-output
+{mrc:"La Côte-de-Beaupré",areas:1}
+```
+
 ## See also
 
 - PostGIS [ST_Intersects](https://postgis.net/docs/ST_Intersects.html), [ST_Within](https://postgis.net/docs/ST_Within.html)

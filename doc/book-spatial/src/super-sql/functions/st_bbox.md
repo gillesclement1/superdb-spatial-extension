@@ -20,6 +20,16 @@ The bounding box is the smallest rectangle, in longitude and latitude, that hold
 | [`st_envelope`](#st_envelope) | Polygon \| Point |
 | [`st_expand`](#st_expand) | Polygon |
 
+The common uses below read a small file of shapes, drawn roughly: a lake with an island (a hole), a municipality of
+two islands, a river and a weather station.
+
+```mdtest-input formes.json
+{"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]],[[-71.38,46.915],[-71.375,46.915],[-71.375,46.92],[-71.38,46.92],[-71.38,46.915]]]}}
+{"name":"Saint-François-de-l'Île-d'Orléans","g":{"type":"MultiPolygon","coordinates":[[[[-70.85,46.97],[-70.80,46.97],[-70.80,47.01],[-70.85,47.01],[-70.85,46.97]]],[[[-70.78,47.02],[-70.77,47.02],[-70.77,47.03],[-70.78,47.03],[-70.78,47.02]]]]}}
+{"name":"Rivière Saint-Charles","g":{"type":"LineString","coordinates":[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}}
+{"name":"Québec/Jean-Lesage station","g":{"type":"Point","coordinates":[-71.38,46.79]}}
+```
+
 ## st_xmin
 
 ```
@@ -37,6 +47,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmin
 ```
 ```mdtest-output
 -71.3
+```
+
+### Common uses
+
+**The western limit of each shape**, to sort a layer from west to east:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, west:st_xmin(g)} | sort west"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",west:-71.39}
+{name:"Québec/Jean-Lesage station",west:-71.38}
+{name:"Rivière Saint-Charles",west:-71.37}
+{name:"Saint-François-de-l'Île-d'Orléans",west:-70.85}
 ```
 
 ## st_ymin
@@ -58,6 +82,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymin
 46.8
 ```
 
+### Common uses
+
+**Shapes that reach south of 46.85°**, a quick filter on the box before an exact test:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, south:st_ymin(g) < 46.85}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",south:false}
+{name:"Saint-François-de-l'Île-d'Orléans",south:false}
+{name:"Rivière Saint-Charles",south:true}
+{name:"Québec/Jean-Lesage station",south:true}
+```
+
 ## st_xmax
 
 ```
@@ -75,6 +113,18 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmax
 ```
 ```mdtest-output
 -71.2
+```
+
+### Common uses
+
+**The width in degrees of longitude** of each area:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where st_dimension(g) == 2 | values {name, deg:round((st_xmax(g) - st_xmin(g)) * 1000) / 1000}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",deg:0.03}
+{name:"Saint-François-de-l'Île-d'Orléans",deg:0.08}
 ```
 
 ## st_ymax
@@ -96,6 +146,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymax
 46.85
 ```
 
+### Common uses
+
+**The extent of the whole layer**, south to north, to frame a map:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | aggregate s:=min(st_ymin(g)), n:=max(st_ymax(g))"
+```
+```mdtest-output
+{s:46.79,n:47.03}
+```
+
 ## st_envelope
 
 ```
@@ -115,6 +176,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_enve
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.85],[-71.2,46.85],[-71.2,46.8],[-71.3,46.8]]]}
+```
+
+### Common uses
+
+**The box of the lake**, as a polygon to draw or to cut a raster with:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values st_astext(st_envelope(g))"
+```
+```mdtest-output
+"POLYGON((-71.39 46.9,-71.39 46.94,-71.36 46.94,-71.36 46.9,-71.39 46.9))"
 ```
 
 ## st_expand
@@ -140,6 +212,19 @@ type BBox=[float64]
 type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 {coordinates:[[[-71.21000000000001,46.79],[-71.21000000000001,46.809999999999995],[-71.19,46.809999999999995],[-71.19,46.79],[-71.21000000000001,46.79]]]}::Polygon
 ```
+
+### Common uses
+
+**A search box 0.01° around the station** (about 1.1 km north–south, 0.75 km east–west), for a first selection of nearby shapes:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values st_astext(st_expand(g, 0.01))"
+```
+```mdtest-output
+"POLYGON((-71.39 46.78,-71.39 46.8,-71.36999999999999 46.8,-71.36999999999999 46.78,-71.39 46.78))"
+```
+
+The box is in degrees: for a distance in metres, use [st_dwithin](st_measures.md#st_dwithin) after it.
 
 ## In SQL
 

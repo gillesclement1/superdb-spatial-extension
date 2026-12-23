@@ -37,6 +37,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 {type:"Point",coordinates:[-71.25,46.85]}
 ```
 
+### Common uses
+
+**Markers every quarter of a bike path** (drawn roughly along the river front), for the map:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values [0.25, 0.5, 0.75] | unnest this | values {f:this, p:st_astext(st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.25,46.80],[-71.23,46.81],[-71.21,46.81],[-71.19,46.82]]}, this))}"
+```
+```mdtest-output
+{f:0.25,p:"POINT(-71.23595981406027 46.807020847958)"}
+{f:0.5,p:"POINT(-71.22000149068045 46.81000043683644)"}
+{f:0.75,p:"POINT(-71.20404342860255 46.81297904063641)"}
+```
+
 ## st_linesubstring
 
 ```
@@ -59,4 +72,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 ```
 ```mdtest-output
 0.5
+```
+
+### Common uses
+
+**The reach of the path between 20 % and 40 % of its length**, for instance a stretch closed for works, and its length:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_linesubstring({type:'LineString',coordinates:[[-71.25,46.80],[-71.23,46.81],[-71.21,46.81],[-71.19,46.82]]}, 0.2, 0.4) | values {line:st_astext(this), m:round(st_length(this))}"
+```
+```mdtest-output
+{line:"LINESTRING(-71.23876814350234 46.805616816847085,-71.23 46.81,-71.2269497722913 46.81000022584734)",m:1061.}
 ```

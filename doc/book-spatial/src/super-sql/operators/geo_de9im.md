@@ -186,6 +186,83 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 {a:1,b:4,im:"2FFF1FFF2"}
 ```
 
+## Common uses
+
+Two regional county municipalities (MRC) north of Québec City and five protected or recreation areas, all drawn
+as rough rectangles: the national park straddles the two MRC, Mont-Sainte-Anne lies inside La Côte-de-Beaupré,
+Duchesnay crosses the western limit of La Jacques-Cartier, the Montmorency falls are outside both, and the
+Plage-Jacques-Cartier park touches La Jacques-Cartier along its southern limit.
+
+```mdtest-input mrc.json
+{"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
+{"fid":11,"name":"La Côte-de-Beaupré","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.25,46.9],[-70.6,46.9],[-70.6,47.4],[-71.25,47.4],[-71.25,46.9]]]]}}
+```
+```mdtest-input aires.json
+{"fid":1,"name":"Parc national de la Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.55,47.05],[-71.1,47.05],[-71.1,47.25],[-71.55,47.25],[-71.55,47.05]]]]}}
+{"fid":2,"name":"Mont-Sainte-Anne","geometry":{"type":"MultiPolygon","coordinates":[[[[-70.95,47.05],[-70.85,47.05],[-70.85,47.12],[-70.95,47.12],[-70.95,47.05]]]]}}
+{"fid":3,"name":"Station touristique Duchesnay","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.68,46.86],[-71.58,46.86],[-71.58,46.89],[-71.68,46.89],[-71.68,46.86]]]]}}
+{"fid":4,"name":"Parc de la Chute-Montmorency","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.16,46.88],[-71.14,46.88],[-71.14,46.895],[-71.16,46.895],[-71.16,46.88]]]]}}
+{"fid":5,"name":"Parc de la Plage-Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.45,46.82],[-71.4,46.82],[-71.4,46.85],[-71.45,46.85],[-71.45,46.82]]]]}}
+```
+
+The stages, in a database of their own (`geo9_pts` and `geo9_locs` hold the points of one pair of layers at a time):
+
+```mdtest-command dir=lib
+I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
+super db init -q ~/lakeq
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" \
+         "a geo9_pts" "a geo9_locs" "fid mrc" "fid aires"; do
+  super db -attach ~/lakeq create -q -orderby $t
+done
+for l in mrc aires; do
+  super db -attach ~/lakeq load -q -use $l ~/$l.json
+  super db -attach ~/lakeq $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+done
+super db -attach ~/lakeq $I -o /dev/null -c "geo9_contacts 'aires', 'mrc' | load geo9_contacts"
+super db -attach ~/lakeq $I -o /dev/null -c "geo9_points 'aires', 'mrc' | load geo9_pts"
+super db -attach ~/lakeq $I -o /dev/null -c "geo9_locate_points 'mrc', 0 | load geo9_locs"
+super db -attach ~/lakeq $I -o /dev/null -c "geo9_locate_points 'aires', 1 | load geo9_locs"
+super db -attach ~/lakeq -s -c "from geo9_contacts | count()"
+```
+```mdtest-output
+9
+```
+
+The step `geo9_nlocate_points 'mrc'` gives no row for these layers, and loading nothing is an error ("empty
+transaction"): it is left out here.  Run it, and load its rows, when it gives some.
+
+---
+
+**How does each protected area relate to each MRC?**  The matrix, and the name of the relation:
+
+```mdtest-command dir=lib
+super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+  geo_de9im_staged 'aires', 'mrc'
+  | values {area:a, mrc:b, im, relation:geo9_within(im) ? 'within' : geo9_overlaps(im) ? 'overlaps' : geo9_touches(im) ? 'touches' : 'disjoint'}
+  | sort area, mrc"
+```
+```mdtest-output
+{area:1,mrc:10,im:"212101212",relation:"overlaps"}
+{area:1,mrc:11,im:"212101212",relation:"overlaps"}
+{area:2,mrc:11,im:"2FF1FF212",relation:"within"}
+{area:3,mrc:10,im:"212101212",relation:"overlaps"}
+{area:5,mrc:10,im:"FF2F11212",relation:"touches"}
+```
+
+Unlike [geo_relate](geo_relate.md), the matrix tells a shared boundary (touches) from a shared surface (overlaps).  Mont-Sainte-Anne and La Jacques-Cartier, whose boxes do not meet, have no row.
+
+---
+
+**Protected areas that only touch an MRC**, to list the parks along its limit (SQL, with `geo_de9im` in one query):
+
+```mdtest-command dir=lib
+super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+  SELECT a, b FROM (geo_de9im 'aires', 'mrc') WHERE geo9_touches(im)"
+```
+```mdtest-output
+{a:5,b:10}
+```
+
 ## See also
 
 - PostGIS [ST_Relate](https://postgis.net/docs/ST_Relate.html),

@@ -89,6 +89,75 @@ within twice the bound); point 2 is inside the west square.
 row of each `pid` after the sort, or `min(d)` by `pid`.  The 3 813 m of point 1 is the geodesic to the side at -71.2°
 along its parallel, as `geod` gives it (3 813.4 m).
 
+## Common uses
+
+Five protected areas north of Québec City, drawn as rough rectangles, and four schools:
+
+```mdtest-input aires.json
+{"fid":1,"name":"Parc national de la Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.55,47.05],[-71.1,47.05],[-71.1,47.25],[-71.55,47.25],[-71.55,47.05]]]]}}
+{"fid":2,"name":"Mont-Sainte-Anne","geometry":{"type":"MultiPolygon","coordinates":[[[[-70.95,47.05],[-70.85,47.05],[-70.85,47.12],[-70.95,47.12],[-70.95,47.05]]]]}}
+{"fid":3,"name":"Station touristique Duchesnay","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.68,46.86],[-71.58,46.86],[-71.58,46.89],[-71.68,46.89],[-71.68,46.86]]]]}}
+{"fid":4,"name":"Parc de la Chute-Montmorency","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.16,46.88],[-71.14,46.88],[-71.14,46.895],[-71.16,46.895],[-71.16,46.88]]]]}}
+{"fid":5,"name":"Parc de la Plage-Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.45,46.82],[-71.4,46.82],[-71.4,46.85],[-71.45,46.85],[-71.45,46.82]]]]}}
+```
+```mdtest-input ecoles.json
+{"pid":1,"lon":-71.4,"lat":46.95}
+{"pid":2,"lon":-71.47,"lat":46.93}
+{"pid":3,"lon":-70.95,"lat":47.03}
+{"pid":4,"lon":-71.22,"lat":46.81}
+```
+
+---
+
+**How far is each school from the nearest protected area?**  The rows of `geo_point_distance`, then the smallest per school:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -o ~/ap.bsup -c "values {code:name, geometry} | geo_polygons" ~/aires.json
+super -I geo-types.spq -I geo.spq -o ~/ae.bsup -c "geo_edge_rows" ~/ap.bsup
+super -I geo-types.spq -I geo.spq -s -c "
+  from '$HOME/ecoles.json'
+  | join (from '$HOME/ap.bsup' | values {fid, xmin, ymin, xmax, ymax}) as {P, B} on true
+  | values {...P, ...B}
+  | geo_near_boxes
+  | join (from '$HOME/ae.bsup') as {N, E} on N.fid = E.fid
+  | values {pid:N.pid, fid:N.fid, lon:N.lon, lat:N.lat, cy:E.cy, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | geo_point_distance
+  | aggregate km:=round(min(d) / 100) / 10 by pid | sort pid"
+```
+```mdtest-output
+{pid:1,km:11.1}
+{pid:2,km:9.}
+{pid:3,km:2.2}
+{pid:4,km:9.}
+```
+
+For "within 100 m of a watercourse", the same chain on the polygons of lakes, with `where d <= 100.0` after `geo_point_distance`.
+
+---
+
+**Which area is the nearest, by name?**  `geo_polygons` numbers the polygons in `fid` and keeps the name in `code`:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -s -c "
+  from '$HOME/ecoles.json'
+  | join (from '$HOME/ap.bsup' | values {fid, xmin, ymin, xmax, ymax}) as {P, B} on true
+  | values {...P, ...B}
+  | geo_near_boxes
+  | join (from '$HOME/ae.bsup') as {N, E} on N.fid = E.fid
+  | values {pid:N.pid, fid:N.fid, lon:N.lon, lat:N.lat, cy:E.cy, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | geo_point_distance
+  | aggregate best:=min(d) by pid, fid | sort pid, best
+  | aggregate f:=collect(fid) by pid
+  | join (from '$HOME/ap.bsup') as {S, A} on S.f[0] = A.fid
+  | values {school:S.pid, nearest:A.code} | sort school"
+```
+```mdtest-output
+{school:1,nearest:"Parc de la Plage-Jacques-Cartier"}
+{school:2,nearest:"Parc de la Plage-Jacques-Cartier"}
+{school:3,nearest:"Mont-Sainte-Anne"}
+{school:4,nearest:"Parc de la Chute-Montmorency"}
+```
+
 ## See also
 
 - [geo_geodesic, geo_edge_area](../functions/geo_geodesy.md), [st_distance](../functions/st_measures.md#st_distance), [geo_area](geo_area.md), [geo_polygons](geo_utilities.md#geo_polygons)

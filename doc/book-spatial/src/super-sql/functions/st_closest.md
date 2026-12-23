@@ -21,6 +21,18 @@ layer against every polygon of another, use the [operators](../operators/geo_mea
 | [`st_closestpoint`](#st_closestpoint) | Point |
 | [`st_shortestline`](#st_shortestline) | LineString |
 
+The common uses below read a stretch of the Saint-Charles river, drawn roughly as a line, and points near it:
+
+```mdtest-input riviere.json
+{"name":"Rivière Saint-Charles","g":{"type":"LineString","coordinates":[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}}
+```
+```mdtest-input points.json
+{"id":1,"kind":"school","lon":-71.30,"lat":46.835}
+{"id":2,"kind":"school","lon":-71.28,"lat":46.85}
+{"id":3,"kind":"contaminated site","lon":-71.2905,"lat":46.8305}
+{"id":4,"kind":"contaminated site","lon":-71.26,"lat":46.835}
+```
+
 ## st_distancesphere
 
 ```
@@ -41,6 +53,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 [13471.288538459905,5558.543703293481,0.]
 ```
 
+### Common uses
+
+**A quick ranking of the points by distance to the river**, on the sphere (within about 0.3 % of the ellipsoid, enough to rank):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -static -s -c "SELECT p.id, round(st_distancesphere(st_point(p.lon, p.lat), r.g)) AS sphere, round(st_distance(st_point(p.lon, p.lat), r.g)) AS ellipsoid FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/riviere.json' AS r ORDER BY sphere"
+```
+```mdtest-output
+{id:3,sphere:39.,ellipsoid:39.}
+{id:1,sphere:261.,ellipsoid:261.}
+{id:4,sphere:1305.,ellipsoid:1306.}
+{id:2,sphere:2350.,ellipsoid:2350.}
+```
+
 ## st_closestpoint
 
 ```
@@ -57,6 +83,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 ```mdtest-output
 {type:"Point",coordinates:[-71.25,46.85]}
 {type:"Point",coordinates:[-71.25,46.900010884325475]}
+```
+
+### Common uses
+
+**Where on the river is a contaminated site closest?**  The place to sample the water downstream of site 3:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "from '$HOME/points.json' | where id == 3 | cross join (from '$HOME/riviere.json') as {p, r} | values st_astext(st_closestpoint(r.g, st_point(p.lon, p.lat)))"
+```
+```mdtest-output
+"POINT(-71.290676758414 46.83016933645202)"
 ```
 
 ## st_shortestline
@@ -77,4 +114,16 @@ type Position=[float64]
 type BBox=[float64]
 type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 {coordinates:[[-71.25,46.95],[-71.25,46.900010884325475]]}::LineString
+```
+
+### Common uses
+
+**Draw the line from each school to the river** on the map, with its length:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "from '$HOME/points.json' | where kind == 'school' | cross join (from '$HOME/riviere.json') as {p, r} | values {id:p.id, line:st_astext(st_shortestline(st_point(p.lon, p.lat), r.g)), m:round(st_length(st_shortestline(st_point(p.lon, p.lat), r.g)))}"
+```
+```mdtest-output
+{id:1,line:"LINESTRING(-71.3 46.835,-71.30117767163998 46.83279619552728)",m:261.}
+{id:2,line:"LINESTRING(-71.28 46.85,-71.29061324458192 46.830153444427324)",m:2350.}
 ```

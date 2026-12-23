@@ -63,6 +63,46 @@ super -I geo-types.spq -I geo.spq -s -c "
 {long:8.478617970122528e+07,short:8.478617981434631e+07}
 ```
 
+```mdtest-input points.json
+{"id":1,"kind":"school","lon":-71.30,"lat":46.835}
+{"id":2,"kind":"school","lon":-71.28,"lat":46.85}
+{"id":3,"kind":"contaminated site","lon":-71.2905,"lat":46.8305}
+{"id":4,"kind":"contaminated site","lon":-71.26,"lat":46.835}
+```
+
+### Common uses
+
+**How far is each point from the Parliament Building of Québec?**  `geo_geodesic` takes plain coordinates, no geometry to build:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -s -c "from '$HOME/points.json' | values {id, kind, km:round(geo_geodesic(-71.2141, 46.8087, lon, lat)::float64 / 10) / 100} | sort km"
+```
+```mdtest-output
+{id:4,kind:"contaminated site",km:4.56}
+{id:3,kind:"contaminated site",km:6.31}
+{id:2,kind:"school",km:6.81}
+{id:1,kind:"school",km:7.18}
+```
+
+---
+
+**The area of a lake from its ring**, with `geo_edge_area` on each edge (the ring of Lac Beauport, drawn as a square of 0.01°), then the same with the authalic sphere of `geo_edge_area_short`:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -s -c "
+  values {e:geo_edge_area(-71.30, 46.96, -71.29, 46.96)::float64 + geo_edge_area(-71.29, 46.96, -71.29, 46.97)::float64
+           + geo_edge_area(-71.29, 46.97, -71.30, 46.97)::float64 + geo_edge_area(-71.30, 46.97, -71.30, 46.96)::float64,
+          s:geo_edge_area_short(-71.30, 46.96, -71.29, 46.96)::float64 + geo_edge_area_short(-71.29, 46.96, -71.29, 46.97)::float64
+           + geo_edge_area_short(-71.29, 46.97, -71.30, 46.97)::float64 + geo_edge_area_short(-71.30, 46.97, -71.30, 46.96)::float64}
+  | values {ha:round(abs(e) / 100) / 100, diff_m2:round(abs(abs(e) - abs(s)) * 100) / 100}"
+```
+```mdtest-output
+{ha:84.61,diff_m2:0.}
+```
+
+The casts `::float64` tell the type checker that the results are numbers before they are added or divided.
+The sphere gives the same area within a fraction of a square metre on such short edges, which is why [geo_area](../operators/geo_area.md) uses it for them.
+
 ## See also
 
 - [geo_area](../operators/geo_area.md), [st_distance, st_area](st_measures.md), [distance to polygons](../operators/geo_measures.md)

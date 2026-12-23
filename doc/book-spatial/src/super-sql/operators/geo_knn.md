@@ -113,3 +113,75 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from l
 
 The relation is not mutual: the Parliament (2) is the nearest place to the museum (4), but its own nearest is the
 Château (1).  Being the nearest says nothing about being near: the airport's nearest place is 9 km away.
+
+## Common uses
+
+Eight charging stations and three schools in Québec City (made-up positions):
+
+```mdtest-input bornes.json
+{"tid":1,"lon":-71.29,"lat":46.81}
+{"tid":2,"lon":-71.23,"lat":46.82}
+{"tid":3,"lon":-71.21,"lat":46.84}
+{"tid":4,"lon":-71.33,"lat":46.78}
+{"tid":5,"lon":-71.25,"lat":46.86}
+{"tid":6,"lon":-71.18,"lat":46.80}
+{"tid":7,"lon":-71.17,"lat":46.76}
+{"tid":8,"lon":-71.24,"lat":46.74}
+```
+```mdtest-input ecoles-q.json
+{"pid":101,"lon":-71.30,"lat":46.835}
+{"pid":102,"lon":-71.28,"lat":46.85}
+{"pid":103,"lon":-71.20,"lat":46.79}
+```
+
+Load the stations and prepare them as the layer `bornes`:
+
+```mdtest-command dir=lib
+for t in "tid bornes" "pid ecoles_q"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use bornes ~/bornes.json
+super db -attach ~/lake load -q -use ecoles_q ~/ecoles-q.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from bornes | values {layer:'bornes', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -s -c "from bornes | count()"
+```
+```mdtest-output
+8
+```
+
+---
+
+**The nearest charging station of each school**, and how far:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles_q | geo_knn 'bornes', 1 | values {school:pid, station:tid, m:round(d)} | sort school"
+```
+```mdtest-output
+{school:101,station:1,m:2882.}
+{school:102,station:5,m:2544.}
+{school:103,station:6,m:1889.}
+```
+
+---
+
+**How many stations within 5 km of each school?**  Take enough neighbours, then keep those within the distance:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles_q | geo_knn 'bornes', 8 | where d <= 5000.0 | aggregate stations:=count() by school:=pid | sort school"
+```
+```mdtest-output
+{school:101,stations:2}
+{school:102,stations:2}
+{school:103,stations:3}
+```
+
+---
+
+**How isolated is each station?**  The distance to the nearest other station, the largest first (where a new station would help most):
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from bornes | values {pid:tid, lon, lat} | geo_knn_others 'bornes', 1 | values {station:pid, km:round(d / 100) / 10} | sort -r km | head 3"
+```
+```mdtest-output
+{station:8,km:5.8}
+{station:1,km:4.5}
+{station:4,km:4.5}
+```

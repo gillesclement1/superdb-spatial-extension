@@ -37,6 +37,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {at:0.7035623870409723,back:"POINT(-71.2 46.850010885571976)"}
 ```
 
+### Common uses
+
+**Order sampling stations from upstream to downstream** along the Saint-Charles river (drawn roughly): the fraction of the river's length at the point nearest each station.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values {s:'A', lon:-71.25, lat:46.823}, {s:'B', lon:-71.35, lat:46.851}, {s:'C', lon:-71.30, lat:46.832} | values {station:s, at:round(st_linelocatepoint({type:'LineString',coordinates:[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}, st_point(lon, lat)) * 1000) / 1000} | sort at"
+```
+```mdtest-output
+{station:"B",at:0.145}
+{station:"C",at:0.496}
+{station:"A",at:0.809}
+```
+
+Multiply by `st_length` of the river for the distance in metres from its upstream end.
+
 ## st_segmentize
 
 ```
@@ -54,6 +69,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 ```
 ```mdtest-output
 "LINESTRING(-71.3 46.8,-71.2666666686651 46.80000970770316,-71.2333333313349 46.80000970770316,-71.2 46.8)"
+```
+
+### Common uses
+
+**Densify a long straight limit before projecting it**: the 45th parallel between Québec and Vermont, drawn with two ends only, gets a position every 10 km so that its projection follows the parallel.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_segmentize({type:'LineString',coordinates:[[-73.35,45.0],[-71.5,45.0]]}, 10000.0) | values {positions:len(this.coordinates)}"
+```
+```mdtest-output
+{positions:16}
 ```
 
 ## st_node
@@ -76,6 +102,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 ```mdtest-output
 "MULTILINESTRING((0 0,5 5),(5 5,10 10),(0 10,5 5),(5 5,10 0),(0 5,5 5),(5 5,10 5))"
 "MULTILINESTRING((0 0,5 5),(5 5,10 10,10 0,5 5),(5 5,0 10))"
+```
+
+### Common uses
+
+**Cut two roads where they cross**, to build a network whose segments meet at the crossings:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_node({type:'MultiLineString',coordinates:[[[-71.30,46.80],[-71.20,46.85]],[[-71.30,46.85],[-71.20,46.80]]]}))"
+```
+```mdtest-output
+"MULTILINESTRING((-71.3 46.8,-71.25 46.825),(-71.25 46.825,-71.2 46.85),(-71.3 46.85,-71.25 46.825),(-71.25 46.825,-71.2 46.8))"
 ```
 
 ## st_split
@@ -104,6 +141,18 @@ type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 error({message:"st_split: the blade runs along the input (a linear intersection)",on:{coordinates:[[2.,0.],[4.,0.]]}::LineString})
 ```
 
+### Common uses
+
+**Split a river at a bridge**, to measure the reaches upstream and downstream of it:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_split({type:'LineString',coordinates:[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}, st_point(-71.29, 46.83)) | unnest this.geometries | values round(st_length(this))"
+```
+```mdtest-output
+7023.
+5538.
+```
+
 ## st_linemerge
 
 ```
@@ -130,6 +179,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 "LINESTRING(0 0,1 1,2 2,3 0)"
 "MULTILINESTRING((0 0,5 0),(5 0,10 0,10 5,5 0))"
 ```
+
+### Common uses
+
+**Join the pieces of a river** cut by the tiles of a source (three pieces that meet end to end):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_linemerge({type:'MultiLineString',coordinates:[[[-71.37,46.86],[-71.33,46.84]],[[-71.29,46.83],[-71.33,46.84]],[[-71.29,46.83],[-71.22,46.82]]]}))"
+```
+```mdtest-output
+"LINESTRING(-71.37 46.86,-71.33 46.84,-71.29 46.83,-71.22 46.82)"
+```
+
+The middle piece was drawn the other way: `st_linemerge` turns it around.
 
 ## geo-subdivide.sh
 
@@ -166,6 +228,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_aste
 The line of 11 positions was cut at x = 5, then each half at x = 2.5 and x = 7.5, leaving pieces of 4 positions.  The
 cuts at 2.5 and 7.5 add new positions, (2.5 0.5) and (7.5 0.5), repeated at the end of one piece and the start of the
 next; the cut at x = 5 fell on the vertex (5 1).
+
+### Common uses
+
+**Cut a river of 8 positions into pieces of at most 5**, so that the box of each piece is small and a test "within 100 m" reads few edges:
+
+```mdtest-command dir=lib
+echo '{fid:1,geometry:{type:"LineString",coordinates:[[-71.37,46.86],[-71.35,46.852],[-71.33,46.84],[-71.31,46.836],[-71.29,46.83],[-71.27,46.823],[-71.25,46.82],[-71.22,46.82]]}}' > ~/riviere.sup
+sh ../scripts/geo-subdivide.sh 5 ~/riviere.sup ~/morceaux.bsup
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {n:len(geometry.coordinates), m:round(st_length(geometry))}" ~/morceaux.bsup
+```
+```mdtest-output
+{n:5,m:6630.}
+{n:5,m:5981.}
+```
 
 ## See also
 

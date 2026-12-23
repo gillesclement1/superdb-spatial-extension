@@ -40,6 +40,30 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azim
 34.7604069643036
 ```
 
+### Common uses
+
+**In which direction is Lévis from the Château Frontenac?**  The azimuth in degrees from north, clockwise:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_azimuth(st_point(-71.2054, 46.8118), st_point(-71.1817, 46.8033)) * 180 / pi())"
+```
+```mdtest-output
+118.
+```
+
+About 118°, east-south-east, across the river.
+
+---
+
+**The bearing of each reach of a river**, from its positions (where it turns):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82]] | values [round(st_azimuth(st_point(this[0][0], this[0][1]), st_point(this[1][0], this[1][1])) * 180 / pi()), round(st_azimuth(st_point(this[1][0], this[1][1]), st_point(this[2][0], this[2][1])) * 180 / pi()), round(st_azimuth(st_point(this[2][0], this[2][1]), st_point(this[3][0], this[3][1])) * 180 / pi())]"
+```
+```mdtest-output
+[126.,110.,110.]
+```
+
 ## st_project
 
 ```
@@ -60,6 +84,17 @@ type Position=[float64]
 type BBox=[float64]
 type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
 {coordinates:[-72.00000000185008,45.99999999819076]}::Point
+```
+
+### Common uses
+
+**A point 500 m downstream**, in the direction of the river at a station (azimuth 110°): for instance to place a second sample.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_project(st_point(-71.29, 46.83), 500, 110 * pi() / 180) | values {lon:round(this.coordinates[0] * 1e5) / 1e5, lat:round(this.coordinates[1] * 1e5) / 1e5}"
+```
+```mdtest-output
+{lon:-71.28384,lat:46.82846}
 ```
 
 ## See also

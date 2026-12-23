@@ -29,6 +29,16 @@ These functions read a geometry without changing it.  Indexes start at 1, as in 
 | [`st_endpoint`](#st_endpoint) | Point |
 | [`st_isclosed`](#st_isclosed) | bool |
 
+The common uses below read a small file of shapes, drawn roughly: a lake with an island (a hole), a municipality of
+two islands, a river and a weather station.
+
+```mdtest-input formes.json
+{"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]],[[-71.38,46.915],[-71.375,46.915],[-71.375,46.92],[-71.38,46.92],[-71.38,46.915]]]}}
+{"name":"Saint-François-de-l'Île-d'Orléans","g":{"type":"MultiPolygon","coordinates":[[[[-70.85,46.97],[-70.80,46.97],[-70.80,47.01],[-70.85,47.01],[-70.85,46.97]]],[[[-70.78,47.02],[-70.77,47.02],[-70.77,47.03],[-70.78,47.03],[-70.78,47.02]]]]}}
+{"name":"Rivière Saint-Charles","g":{"type":"LineString","coordinates":[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}}
+{"name":"Québec/Jean-Lesage station","g":{"type":"Point","coordinates":[-71.38,46.79]}}
+```
+
 ## st_x
 
 ```
@@ -46,6 +56,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_x(st
 ```
 ```mdtest-output
 -71.2
+```
+
+### Common uses
+
+**Longitude of a station**, for a table or a CSV export:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, lon:st_x(g)}"
+```
+```mdtest-output
+{name:"Québec/Jean-Lesage station",lon:-71.38}
 ```
 
 ## st_y
@@ -67,6 +88,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_y(st
 46.8
 ```
 
+### Common uses
+
+**Stations north of the 47th parallel**, a filter on the latitude:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, north:st_y(g) > 47.0}"
+```
+```mdtest-output
+{name:"Québec/Jean-Lesage station",north:false}
+```
+
 ## st_geometrytype
 
 ```
@@ -84,6 +116,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 ```
 ```mdtest-output
 "ST_Polygon"
+```
+
+### Common uses
+
+**What kind of shape is each row?**  Useful before choosing a function (a predicate takes a point and a polygon):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, kind:st_geometrytype(g)}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",kind:"ST_Polygon"}
+{name:"Saint-François-de-l'Île-d'Orléans",kind:"ST_MultiPolygon"}
+{name:"Rivière Saint-Charles",kind:"ST_LineString"}
+{name:"Québec/Jean-Lesage station",kind:"ST_Point"}
 ```
 
 ## st_dimension
@@ -105,6 +151,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_dim
 [0,1,2]
 ```
 
+### Common uses
+
+**Separate areas, lines and points** of a mixed layer: 2, 1, 0.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, dim:st_dimension(g)}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",dim:2}
+{name:"Saint-François-de-l'Île-d'Orléans",dim:2}
+{name:"Rivière Saint-Charles",dim:1}
+{name:"Québec/Jean-Lesage station",dim:0}
+```
+
 ## st_isempty
 
 ```
@@ -122,6 +182,18 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_ise
 ```
 ```mdtest-output
 [true,false]
+```
+
+### Common uses
+
+**Find rows without a shape** before a computation (a geometry with no coordinates):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {name:'missing', g:{type:'Polygon', coordinates:[]}}, {name:'station', g:{type:'Point', coordinates:[-71.38, 46.79]}} | values {name, empty:st_isempty(g)}"
+```
+```mdtest-output
+{name:"missing",empty:true}
+{name:"station",empty:false}
 ```
 
 ## st_npoints
@@ -143,6 +215,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoi
 10
 ```
 
+### Common uses
+
+**How detailed is each shape?**  The number of positions, for instance to compare a layer at 1:20 000 with a simplified one:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, positions:st_npoints(g)}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",positions:10}
+{name:"Saint-François-de-l'Île-d'Orléans",positions:10}
+{name:"Rivière Saint-Charles",positions:5}
+{name:"Québec/Jean-Lesage station",positions:1}
+```
+
 ## st_numgeometries
 
 ```
@@ -160,6 +246,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numg
 ```
 ```mdtest-output
 2
+```
+
+### Common uses
+
+**How many parts does a municipality have?**  Islands count as parts:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, parts:st_numgeometries(g)}"
+```
+```mdtest-output
+{name:"Saint-François-de-l'Île-d'Orléans",parts:2}
 ```
 
 ## st_geometryn
@@ -182,6 +279,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 {type:"Polygon",coordinates:[[[-71.1,46.8],[-71.,46.8],[-71.,46.9],[-71.1,46.8]]]}
 ```
 
+### Common uses
+
+**The main island alone**, the first part (numbered from 1), and its area:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, km2:round(st_area(st_geometryn(g, 1)) / 1e4) / 100}"
+```
+```mdtest-output
+{name:"Saint-François-de-l'Île-d'Orléans",km2:16.91}
+```
+
 ## st_exteriorring
 
 ```
@@ -199,6 +307,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_exte
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]}
+```
+
+### Common uses
+
+**The shoreline of a lake without its islands**, as a line, and its length:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, km:round(st_length(st_exteriorring(g)) / 10) / 100}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",km:11.34}
 ```
 
 ## st_numinteriorrings
@@ -220,6 +339,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numi
 1
 ```
 
+### Common uses
+
+**Lakes with islands**: the number of holes of each polygon:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, islands:st_numinteriorrings(g)}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",islands:1}
+```
+
 ## st_interiorringn
 
 ```
@@ -237,6 +367,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_inte
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]}
+```
+
+### Common uses
+
+**The shore of the island** (the first hole) and its length in metres:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, island_shore_m:round(st_length(st_interiorringn(g, 1)))}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",island_shore_m:1873.}
 ```
 
 ## st_pointn
@@ -258,6 +399,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_poi
 [{type:"Point",coordinates:[-71.25,46.85]},{type:"Point",coordinates:[-71.2,46.8]}]
 ```
 
+### Common uses
+
+**The third position of the river**, for instance a known landmark on it:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_pointn(g, 3))"
+```
+```mdtest-output
+"POINT(-71.29 46.83)"
+```
+
 ## st_startpoint
 
 ```
@@ -275,6 +427,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_star
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.3,46.8]}
+```
+
+### Common uses
+
+**Where does the river start** (its first position, upstream as drawn)?
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_startpoint(g))"
+```
+```mdtest-output
+"POINT(-71.37 46.86)"
 ```
 
 ## st_endpoint
@@ -296,6 +459,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_endp
 {type:"Point",coordinates:[-71.2,46.8]}
 ```
 
+### Common uses
+
+**Where does it end?**  The mouth, for a line drawn from upstream:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_endpoint(g))"
+```
+```mdtest-output
+"POINT(-71.22 46.82)"
+```
+
 ## st_isclosed
 
 ```
@@ -313,6 +487,18 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_isc
 ```
 ```mdtest-output
 [false,true]
+```
+
+### Common uses
+
+**Is a line a loop?**  A shoreline traced as a line is closed, a river is not:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' or g.type == 'LineString' | values {name, closed:st_isclosed(g.type == 'Polygon' ? st_exteriorring(g) : g)}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",closed:true}
+{name:"Rivière Saint-Charles",closed:false}
 ```
 
 ## In SQL

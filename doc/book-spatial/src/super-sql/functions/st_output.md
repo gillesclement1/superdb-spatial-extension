@@ -18,6 +18,16 @@ These functions write geometries; to read WKT, WKB and other formats, see [st_fo
 | [`st_asgeojson`](#st_asgeojson) | string |
 | [`st_asgeojson_digits`](#st_asgeojson_digits) | string |
 
+The common uses below read a small file of shapes, drawn roughly: a lake with an island (a hole), a municipality of
+two islands, a river and a weather station.
+
+```mdtest-input formes.json
+{"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]],[[-71.38,46.915],[-71.375,46.915],[-71.375,46.92],[-71.38,46.92],[-71.38,46.915]]]}}
+{"name":"Saint-François-de-l'Île-d'Orléans","g":{"type":"MultiPolygon","coordinates":[[[[-70.85,46.97],[-70.80,46.97],[-70.80,47.01],[-70.85,47.01],[-70.85,46.97]]],[[[-70.78,47.02],[-70.77,47.02],[-70.77,47.03],[-70.78,47.03],[-70.78,47.02]]]]}}
+{"name":"Rivière Saint-Charles","g":{"type":"LineString","coordinates":[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}}
+{"name":"Québec/Jean-Lesage station","g":{"type":"Point","coordinates":[-71.38,46.79]}}
+```
+
 ## st_astext
 
 ```
@@ -39,6 +49,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_aste
 "POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8),(-71.27 46.83,-71.27 46.87,-71.23 46.87,-71.23 46.83,-71.27 46.83))"
 ```
 
+### Common uses
+
+**Show a shape in a report**, in WKT, readable and short for a point:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, wkt:st_astext(g)}"
+```
+```mdtest-output
+{name:"Québec/Jean-Lesage station",wkt:"POINT(-71.38 46.79)"}
+```
+
 ## st_asgeojson
 
 ```
@@ -56,6 +77,18 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123456789,46.8]}"
+```
+
+### Common uses
+
+**Write a layer for a web map**: the geometry of each row as a GeoJSON string, to put in a Feature with its
+properties:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, geometry:st_asgeojson(g)}"
+```
+```mdtest-output
+{name:"Québec/Jean-Lesage station",geometry:"{\"type\":\"Point\",\"coordinates\":[-71.38,46.79]}"}
 ```
 
 ## st_asgeojson_digits
@@ -77,6 +110,18 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123,46.8]}"
+```
+
+### Common uses
+
+**Lighter files for the web**: 5 decimals (about 1 m) are enough for a map of rivers.  A line as digitised, with all
+its digits and with 5:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'LineString', coordinates:[[-71.3712345678, 46.8601234567], [-71.3298765432, 46.8412345678], [-71.2901234567, 46.8298765432]]} | values {full:st_asgeojson(this), digits_5:st_asgeojson_digits(this, 5)}"
+```
+```mdtest-output
+{full:"{\"type\":\"LineString\",\"coordinates\":[[-71.371234568,46.860123457],[-71.329876543,46.841234568],[-71.290123457,46.829876543]]}",digits_5:"{\"type\":\"LineString\",\"coordinates\":[[-71.37123,46.86012],[-71.32988,46.84123],[-71.29012,46.82988]]}"}
 ```
 
 ## In SQL

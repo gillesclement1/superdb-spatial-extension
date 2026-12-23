@@ -125,6 +125,79 @@ Cluster 0 holds point 1, the farthest from the centroid (5.05, 1.72) and so the 
 x = 10, seeded next.  The numbers follow the seeds, not position or size, so they can change when the data change:
 compare two runs by their members, not their numbers.
 
+## Common uses
+
+Group things that touch or are linked: wetlands that form one complex, lakes joined by rivers, stations
+grouped into service areas.
+
+```mdtest-input milieux.json
+{"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.40,46.90],[-71.38,46.90],[-71.38,46.91],[-71.40,46.91],[-71.40,46.90]]]]}}
+{"fid":2,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.38,46.905],[-71.36,46.905],[-71.36,46.92],[-71.38,46.92],[-71.38,46.905]]]]}}
+{"fid":3,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.37,46.915],[-71.35,46.915],[-71.35,46.93],[-71.37,46.93],[-71.37,46.915]]]]}}
+{"fid":4,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.30,46.95],[-71.28,46.95],[-71.28,46.96],[-71.30,46.96],[-71.30,46.95]]]]}}
+```
+```mdtest-input bornes.json
+{"tid":1,"lon":-71.29,"lat":46.81}
+{"tid":2,"lon":-71.23,"lat":46.82}
+{"tid":3,"lon":-71.21,"lat":46.84}
+{"tid":4,"lon":-71.33,"lat":46.78}
+{"tid":5,"lon":-71.25,"lat":46.86}
+{"tid":6,"lon":-71.18,"lat":46.80}
+{"tid":7,"lon":-71.17,"lat":46.76}
+{"tid":8,"lon":-71.24,"lat":46.74}
+```
+
+---
+
+**Which lakes form one network?**  Each lake lists the lakes its outlet flows into (`nb`); `geo_components` gives each network the smallest id:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "
+  values {pid:'Lac Delage', nb:['Lac Saint-Charles']}, {pid:'Lac Saint-Charles', nb:[]}, {pid:'Lac-Beauport', nb:[]}, {pid:'Lac Bonhomme', nb:['Lac-Beauport']}
+  | geo_components | sort pid"
+```
+```mdtest-output
+{pid:"Lac Bonhomme",cluster:"Lac Bonhomme"}
+{pid:"Lac Delage",cluster:"Lac Delage"}
+{pid:"Lac Saint-Charles",cluster:"Lac Delage"}
+{pid:"Lac-Beauport",cluster:"Lac Bonhomme"}
+```
+
+---
+
+**Which wetlands form one complex?**  Four made-up wetlands near Lac Saint-Charles; the first three touch from one to the next:
+
+```mdtest-command dir=lib
+for t in "fid milieux"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use milieux ~/milieux.json
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from milieux | values {layer:'mh', fid, geometry} | geo_prepare"
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'mh', 'mh' | load geo_contacts"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'mh' | sort pid"
+```
+```mdtest-output
+{pid:1,cluster:1}
+{pid:2,cluster:1}
+{pid:3,cluster:1}
+{pid:4,cluster:4}
+```
+
+Wetlands 1, 2 and 3 are one complex (cluster 1); wetland 4 is alone.
+
+---
+
+**Three service areas for eight charging stations**, by k-means on their coordinates projected to Québec Lambert (metres):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {pid:tid, p:st_transform(st_point(lon, lat), 4326, 32198)} | values {pid, x:p.coordinates[0], y:p.coordinates[1]}" ~/bornes.json > ~/bornes.sup
+sh ../scripts/geo-kmeans.sh 3 ~/bornes.sup ~/zones.bsup
+super -s -c "aggregate stations:=collect(pid) by c | sort c" ~/zones.bsup
+```
+```mdtest-output
+{c:0,stations:[4,1]}
+{c:1,stations:[7,6,8]}
+{c:2,stations:[5,2,3]}
+```
+
 ## See also
 
 - [geo_dbscan, geo_cluster_within](geo_dbscan.md), clusters of density
