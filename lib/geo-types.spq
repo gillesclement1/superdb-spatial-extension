@@ -17,7 +17,8 @@
 -- - the check is structural (the depth of the arrays, numbers): a ring that does not close, a line of one position or
 --   a position of one number pass, as in GeoJSON readers; geo_validate checks the geometry itself;
 -- - a member "coordinates" in a GeometryCollection, or "geometries" in another kind, is an error (RFC 7946, section
---   7.1), not a foreign member: it would be lost or misread;
+--   7.1), not a foreign member: it would be lost or misread; a null one is read as none (Parquet writes the members a
+--   row lacks as null, in a layer that mixes kinds);
 -- - a null bbox is read as none (as geo_typed_as): the typed value has no bbox, and geo_untyped writes none back; the
 --   bbox of a Feature or a FeatureCollection, when present, must be an array;
 -- - other members of a GeoJSON geometry ("foreign members", RFC 7946 section 6.1, such as "crs") are kept, never
@@ -61,10 +62,11 @@ fn _gt_in(gty): (
 -- g0 as given, g the same without its absent (fused) members
 fn _gt_in1(gti0, gti): (
   not has(gti, "type") ? error({message:"geo_typed: not a GeoJSON geometry", on:gti0})
-    -- RFC 7946, section 7.1: coordinates only outside a GeometryCollection, geometries only in one (never dropped)
-    : gti.type == "GeometryCollection" and has(gti, "coordinates")
+    -- RFC 7946, section 7.1: coordinates only outside a GeometryCollection, geometries only in one (never dropped);
+    -- a null member is read as none: Parquet writes the members a row lacks as null, in a layer that mixes kinds
+    : gti.type == "GeometryCollection" and has(gti, "coordinates") and gti.coordinates is not null
       ? error({message:"geo_typed: a GeometryCollection cannot have a member coordinates (RFC 7946, section 7.1)", on:gti0})
-    : gti.type != "GeometryCollection" and has(gti, "geometries") and typeof(gti.type) == <string>
+    : gti.type != "GeometryCollection" and has(gti, "geometries") and gti.geometries is not null and typeof(gti.type) == <string>
       and gti.type in ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"]
       ? error({message:f"geo_typed: a {gti.type} cannot have a member geometries (RFC 7946, section 7.1)", on:gti0})
     : gti.type == "GeometryCollection" ? _geo_typed_gc(gti0, gti, _gt_foreign(gti0, gti),

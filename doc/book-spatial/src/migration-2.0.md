@@ -77,7 +77,8 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   PostGIS, which ignores the bbox.  A `null` bbox is read as none.
 * **`coordinates` in a GeometryCollection, or `geometries` in another
   kind**, is refused, with a message that names the member (RFC 7946,
-  section 7.1).
+  section 7.1).  A `null` one is read as none: Parquet writes the members
+  a row lacks as null, in a layer that mixes kinds.
 * **Null gives null** in the writers (`st_asbinary(null)` and the like), as
   PostGIS.
 * **Queries on typed layers**: `geometry.type` does not exist in the typed

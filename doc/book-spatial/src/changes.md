@@ -15,7 +15,8 @@ A layer stored typed takes half the memory for polygons; the functions take the 
 every function, where 1.x computed something or failed further on: coordinates of the wrong depth, strings, booleans
 or nulls.  A malformed bbox (not an array of numbers) makes the geometry refused, more strictly than PostGIS, which
 ignores it; a `null` bbox is read as none.  A member `coordinates` in a GeometryCollection, or `geometries` in another
-kind, is refused (RFC 7946, section 7.1) instead of being dropped.
+kind, is refused (RFC 7946, section 7.1) instead of being dropped; a `null` one is read as none (Parquet writes the
+members a row lacks as null).
 
 **Other changes.**  In SUP output, a geometry computed from a GeoJSON argument has float64 coordinates (`[0.,0.]`
 where 1.x printed `[0,0]`).  The writers give null for null, as PostGIS.  `st_node` and `st_split` refuse a geometry

@@ -31,6 +31,15 @@ def nobbox(v):
     return v
 
 
+def nonull(v):
+    """v without its null members coordinates and geometries"""
+    if isinstance(v, list):
+        return [nonull(x) for x in v]
+    if isinstance(v, dict):
+        return {k: nonull(x) for k, x in v.items() if not (k in ("coordinates", "geometries") and x is None)}
+    return v
+
+
 def position(p):
     return isinstance(p, list) and len(p) >= 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in p)
 
@@ -98,6 +107,10 @@ CHANGES = [
                                and b == {"type": "MultiPolygon", "coordinates": []}),
     ("a null bbox is read as none: the geometries built from one no longer carry \"bbox\": null",
      lambda f, a, b, bad, nul, lin: '"bbox": null' in json.dumps(a) and same(nobbox(a), b)),
+    ("a null member coordinates or geometries is read as none (Parquet writes the members a row lacks as null): the"
+     " geometries built from one no longer carry it",
+     lambda f, a, b, bad, nul, lin: ('"coordinates": null' in json.dumps(a) or '"geometries": null' in json.dumps(a))
+     and same(nonull(a), b)),
     ("an integer beyond 2^53 is a float64 now: its WKT is written as a float",
      lambda f, a, b, bad, nul, lin: f == "astext" and isinstance(a, str) and "9007199254740993" in a),
 ]

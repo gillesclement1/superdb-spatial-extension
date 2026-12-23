@@ -37,12 +37,25 @@ for line in open(sys.argv[1]):
     if c["geojson"] is None: continue
     want = c["in"]
     if c["f"] == "feature" and "properties" not in want: want["properties"] = None
-    if c["f"] == "geometry" and "bbox" in want and want["bbox"] is None: del want["bbox"]  # a null bbox is read as none
+    if "bbox" in want and want["bbox"] is None: del want["bbox"]  # a null bbox is read as none, everywhere
+    # a null member coordinates or geometries is read as none (Parquet writes the members a row lacks as null)
+    for m in ("coordinates", "geometries"):
+        if c["f"] == "geometry" and m in want and want[m] is None: del want[m]
     if c["f"] == "collection":
         for f in want["features"]: f.setdefault("properties", None)
     if want != c["geojson"]: print("round trip differs:", c["k"]); sys.exit(1)
     n += 1
 print("types-cas.json:", n, "round trips equal to the input")' validation/types-cas.json
+# a layer that mixes kinds comes back from Parquet (kinds whose coordinates have the same depth: Parquet has no union): Parquet writes the members a row lacks as null (coordinates:null in
+# a GeometryCollection, geometries:null in a Point), which geo_typed reads as none (RFC 7946, section 7.1 refuses only
+# a member that is there)
+printf '%s\n' '{"fid":1,"geometry":{"type":"Point","coordinates":[1,2]}}' \
+  '{"fid":2,"geometry":{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[3,4]},{"type":"Point","coordinates":[5,6]}]}}' \
+  '{"fid":3,"geometry":{"type":"Point","coordinates":[7,8]}}' > "$X/mix.json"
+$S -f parquet -o "$X/mix.parquet" -c 'fuse' "$X/mix.json"
+$S -I lib/geo-types.spq -j -c 'values {fid, geometry:geo_untyped(geo_typed(geometry))}' "$X/mix.parquet" > "$X/mix-back.json"
+cmp -s "$X/mix.json" "$X/mix-back.json" || { echo "Parquet: a mixed layer does not come back:"; diff "$X/mix.json" "$X/mix-back.json"; exit 1; }
+echo "Parquet: a layer of Point and GeometryCollection comes back as it went in"
 
 # 2
 G="validation/buffer/sample.jsonl validation/overlay/sample/a.json validation/overlay/sample/b.json"
