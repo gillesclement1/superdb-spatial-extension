@@ -46,6 +46,29 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 PostGIS's documentation gives `POINT(25.01778421249728 25.01778421249728)` for this example; the mean is (62.5,
 62.5).
 
+### Common uses
+
+**Where to put a service for four schools?**  The geometric median is the point with the smallest total distance to them (planar, in degrees, close enough over a few km):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_geometricmedian({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
+```
+```mdtest-output
+{lon:-71.2642,lat:46.8395}
+```
+
+---
+
+**The same, weighted by enrolment** (made up): the larger schools pull the point toward them.  Here the school of
+900 weighs more than the three others together (750), and the median is at that school.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values geo_geometric_median({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, [300.0, 200.0, 250.0, 900.0], 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
+```
+```mdtest-output
+{lon:-71.22,lat:46.81}
+```
+
 ## geo_square_grid
 
 ```
@@ -81,6 +104,28 @@ type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 
 The corners are `i × size` and `j × size` as computed in floating point, as in PostGIS: 2340 × 0.02 is
 46.800000000000004.
+
+### Common uses
+
+**Count contaminated sites in a grid of squares** of 0.05° over a municipality, for a map of counts: the squares, then the sites in each by their indices.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  values {name:'Lévis', geometry:{type:'Polygon',coordinates:[[[-71.29,46.71],[-71.11,46.71],[-71.11,46.79],[-71.29,46.79],[-71.29,46.71]]]}}
+  | geo_square_grid 0.05 | count()"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  values [-71.27, 46.72], [-71.26, 46.73], [-71.18, 46.78], [-71.12, 46.71], [-71.265, 46.725]
+  | values {i:floor(this[0] / 0.05)::int64, j:floor(this[1] / 0.05)::int64} | aggregate sites:=count() by i, j | sort -r sites"
+```
+```mdtest-output
+8
+{i:-1426,j:934,sites:3}
+{i:-1424,j:935,sites:1}
+{i:-1423,j:934,sites:1}
+```
+
+8 squares of 0.05° (4 by 2) cover the municipality.  A site falls in the square `(floor(lon / size), floor(lat /
+size))`: the count needs no geometric test, and joins the squares on `i` and `j`.
 
 ## st_generatepoints
 
@@ -119,4 +164,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 ```
 ```mdtest-output
 {type:"MultiPoint",coordinates:[[-71.22457817354666,46.85140042820434],[-71.23694294436842,46.80277741171237],[-71.22501453972713,46.85360995454567]]}
+```
+
+### Common uses
+
+**Random points in a park**, for a field sample or to compare a pattern with chance (the seed makes them repeatable):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_generatepoints({type:'Polygon',coordinates:[[[-71.55,47.05],[-71.25,47.05],[-71.25,47.45],[-71.55,47.45],[-71.55,47.05]]]}, 5, 42) | unnest this.coordinates | values {lon:round(this[0] * 1e4) / 1e4, lat:round(this[1] * 1e4) / 1e4}"
+```
+```mdtest-output
+{lon:-71.4635,lat:47.4112}
+{lon:-71.3237,lat:47.2556}
+{lon:-71.5054,lat:47.3373}
+{lon:-71.5317,lat:47.1531}
+{lon:-71.3904,lat:47.3648}
 ```

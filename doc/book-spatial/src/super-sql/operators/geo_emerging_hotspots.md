@@ -165,3 +165,73 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 ```
 
 From cold (-1.8, significant) to hot (0.9, significant at 0.05): tau 1, a steady rise.
+
+## Common uses
+
+Use it with a value per place and per period (years of declared contaminated sites, of collisions, of
+fires): it says whether a hot spot is new, growing, steady or fading.  Read `classification` with `tau`, the trend
+of Gi* over time (Mann-Kendall), and `p_value`, its significance.
+
+Sixteen municipalities of the Beauce, drawn as squares of 0.1° in a 4 × 4 grid (numbered from the south-west), with
+a made-up population and number of contaminated sites.  The rate of sites per 1,000 people is high in the north-west
+corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric):
+
+```mdtest-input munis.json
+{"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
+{"id":2,"name":"Saint-Benoît-Labre","pop":1800,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.1],[-70.8,46.1],[-70.8,46.2],[-70.9,46.2],[-70.9,46.1]]]}}
+{"id":3,"name":"Saint-Théophile","pop":700,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.1],[-70.7,46.1],[-70.7,46.2],[-70.8,46.2],[-70.8,46.1]]]}}
+{"id":4,"name":"Saint-Gédéon-de-Beauce","pop":2300,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.1],[-70.6,46.1],[-70.6,46.2],[-70.7,46.2],[-70.7,46.1]]]}}
+{"id":5,"name":"Beauceville","pop":10000,"sites":11,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.2],[-70.9,46.2],[-70.9,46.3],[-71.0,46.3],[-71.0,46.2]]]}}
+{"id":6,"name":"Saint-Odilon-de-Cranbourne","pop":1500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.2],[-70.8,46.2],[-70.8,46.3],[-70.9,46.3],[-70.9,46.2]]]}}
+{"id":7,"name":"Saint-Côme–Linière","pop":3200,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.2],[-70.7,46.2],[-70.7,46.3],[-70.8,46.3],[-70.8,46.2]]]}}
+{"id":8,"name":"Saint-Martin","pop":2500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.2],[-70.6,46.2],[-70.6,46.3],[-70.7,46.3],[-70.7,46.2]]]}}
+{"id":9,"name":"Saint-Joseph-de-Beauce","pop":4800,"sites":15,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.3],[-70.9,46.3],[-70.9,46.4],[-71.0,46.4],[-71.0,46.3]]]}}
+{"id":10,"name":"Saint-Frédéric","pop":1000,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.3],[-70.8,46.3],[-70.8,46.4],[-70.9,46.4],[-70.9,46.3]]]}}
+{"id":11,"name":"Tring-Jonction","pop":1400,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.3],[-70.7,46.3],[-70.7,46.4],[-70.8,46.4],[-70.8,46.3]]]}}
+{"id":12,"name":"Saint-Évariste-de-Forsyth","pop":1900,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.3],[-70.6,46.3],[-70.6,46.4],[-70.7,46.4],[-70.7,46.3]]]}}
+{"id":13,"name":"Sainte-Marie","pop":13000,"sites":49,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.4],[-70.9,46.4],[-70.9,46.5],[-71.0,46.5],[-71.0,46.4]]]}}
+{"id":14,"name":"Vallée-Jonction","pop":1900,"sites":6,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.4],[-70.8,46.4],[-70.8,46.5],[-70.9,46.5],[-70.9,46.4]]]}}
+{"id":15,"name":"Saint-Elzéar","pop":2400,"sites":4,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.4],[-70.7,46.4],[-70.7,46.5],[-70.8,46.5],[-70.8,46.4]]]}}
+{"id":16,"name":"Lac-Poulin","pop":600,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.4],[-70.6,46.4],[-70.6,46.5],[-70.7,46.5],[-70.7,46.4]]]}}
+```
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby id munis
+super db -attach ~/lake load -q -use munis ~/munis.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
+```
+```mdtest-output
+84
+```
+
+`mq` holds the neighbours by queen contiguity (weights 1), `mq_w` the same standardised by row.
+
+---
+
+**Which hot spots are growing?**  Six years of rates, made up from the rate of each municipality, rising each year in the north-west corner:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -I geo-emerging.spq -s -c "
+  from munis | unnest t:=[2019, 2020, 2021, 2022, 2023, 2024] with id, sites, pop
+  | values {id, t, v:1000.0 * sites / pop * (id in [9, 10, 13, 14] ? 0.6 + 0.15 * (t - 2019) : 1.0) + (id * t) % 3 * 0.05}
+  | geo_emerging_hotspots 'mq', 0, 199, 1, 0.05
+  | where classification != 'no pattern detected'
+  | values {id, classification, tau:round(tau * 100) / 100}"
+```
+```mdtest-output
+{id:1,classification:"sporadic coldspot",tau:1.}
+{id:2,classification:"sporadic coldspot",tau:0.73}
+{id:3,classification:"diminishing coldspot",tau:1.}
+{id:9,classification:"consecutive hotspot",tau:0.87}
+{id:10,classification:"consecutive hotspot",tau:-0.87}
+{id:13,classification:"consecutive hotspot",tau:1.}
+{id:14,classification:"consecutive hotspot",tau:-0.2}
+{id:15,classification:"new hotspot",tau:-1.}
+```
+
+The four municipalities of the north-west corner are consecutive hot spots: hot over the last periods in a row.
+Saint-Elzéar (15), next to them, is a new hot spot, hot in the last period only.  In the south, cold spots appear
+from time to time (sporadic) or fade (diminishing).  `tau` is the trend of each place's own Gi* z: a place can
+stay hot while its z falls, when its neighbours rise faster than itself.

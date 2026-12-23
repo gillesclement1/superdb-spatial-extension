@@ -151,3 +151,68 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {r:200.,n:18,area:1142121.,un:164227.,border:142765.,iso:null}
 22
 ```
+
+## Common uses
+
+Use Ripley's K (or its L form) to see at which distances points cluster: Clark-Evans looks at the nearest
+neighbour only, K at every distance up to `rmax`.  Read `l_border` against `l_theo` (= r): above, more neighbours
+within r than at random (clustering at that scale); below, fewer (regular spacing).
+
+```mdtest-input sites.json
+{"tid":1,"kind":"site","lon":-71.2271,"lat":46.8122}
+{"tid":2,"kind":"site","lon":-71.2232,"lat":46.8116}
+{"tid":3,"kind":"site","lon":-71.2246,"lat":46.8139}
+{"tid":4,"kind":"site","lon":-71.2303,"lat":46.8151}
+{"tid":5,"kind":"site","lon":-71.2306,"lat":46.8145}
+{"tid":6,"kind":"site","lon":-71.2302,"lat":46.8117}
+{"tid":7,"kind":"site","lon":-71.2259,"lat":46.8176}
+{"tid":8,"kind":"site","lon":-71.2295,"lat":46.8128}
+{"tid":9,"kind":"site","lon":-71.2235,"lat":46.8186}
+{"tid":10,"kind":"site","lon":-71.2241,"lat":46.8142}
+{"tid":11,"kind":"site","lon":-71.2193,"lat":46.8114}
+{"tid":12,"kind":"site","lon":-71.2207,"lat":46.8133}
+{"tid":13,"kind":"site","lon":-71.2784,"lat":46.7718}
+{"tid":14,"kind":"site","lon":-71.2537,"lat":46.8416}
+{"tid":15,"kind":"site","lon":-71.2729,"lat":46.8182}
+{"tid":16,"kind":"site","lon":-71.2042,"lat":46.7972}
+{"tid":17,"kind":"site","lon":-71.2178,"lat":46.7663}
+{"tid":18,"kind":"site","lon":-71.2911,"lat":46.7806}
+{"tid":19,"kind":"site","lon":-71.1979,"lat":46.8028}
+{"tid":20,"kind":"site","lon":-71.2529,"lat":46.8186}
+{"tid":21,"kind":"building","lon":-71.232,"lat":46.79}
+{"tid":22,"kind":"building","lon":-71.1808,"lat":46.8299}
+{"tid":23,"kind":"building","lon":-71.2634,"lat":46.8174}
+{"tid":24,"kind":"building","lon":-71.2212,"lat":46.8475}
+{"tid":25,"kind":"building","lon":-71.1906,"lat":46.7888}
+{"tid":26,"kind":"building","lon":-71.153,"lat":46.7718}
+{"tid":27,"kind":"building","lon":-71.2373,"lat":46.8357}
+{"tid":28,"kind":"building","lon":-71.2772,"lat":46.8089}
+{"tid":29,"kind":"building","lon":-71.2941,"lat":46.8268}
+{"tid":30,"kind":"building","lon":-71.1853,"lat":46.8173}
+{"tid":31,"kind":"building","lon":-71.1687,"lat":46.7914}
+{"tid":32,"kind":"building","lon":-71.1957,"lat":46.8194}
+{"tid":33,"kind":"building","lon":-71.213,"lat":46.8056}
+{"tid":34,"kind":"building","lon":-71.174,"lat":46.8545}
+{"tid":35,"kind":"building","lon":-71.2289,"lat":46.8264}
+{"tid":36,"kind":"building","lon":-71.2909,"lat":46.8301}
+{"tid":37,"kind":"building","lon":-71.2029,"lat":46.8593}
+{"tid":38,"kind":"building","lon":-71.1767,"lat":46.7885}
+{"tid":39,"kind":"building","lon":-71.2421,"lat":46.8269}
+{"tid":40,"kind":"building","lon":-71.2966,"lat":46.8062}
+```
+
+---
+
+**At which distances do contaminated sites cluster?**  L every 500 m up to 2 km, with the border correction:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 2000.0, 4 | where r > 0.0 | values {r, l_theo, l_border:round(l_border)}" ~/sites.json
+```
+```mdtest-output
+{r:500.,l_theo:500.,l_border:2733.}
+{r:1000.,l_theo:1000.,l_border:3877.}
+{r:1500.,l_theo:1500.,l_border:3990.}
+{r:2000.,l_theo:2000.,l_border:4193.}
+```
+
+L is well above r at every distance: the sites have about three times as many neighbours within 1 km as random sites would.  For a polygon window, `trans` and `iso` are null; a rectangle in projected coordinates gives all four corrections.

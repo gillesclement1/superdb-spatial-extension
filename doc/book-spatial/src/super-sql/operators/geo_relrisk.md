@@ -167,3 +167,96 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 ```
 
 spatstat: `relrisk(X, sigma = 2000, at = "points")`, 0.1549, 0, 0.9334, 0.0788, 0.
+
+## Common uses
+
+Use the relative risk when the points of interest (cases) must be compared with a background (controls): sites
+cluster where buildings cluster, so the question is where they are over-represented.  Read `p` as the probability that a point there is a case (0 to 1), and `rr` as the density of
+cases over that of controls; `rr_norm` is 1 where cases are as frequent as everywhere, above 1 where they are more
+frequent.
+
+```mdtest-input sites.json
+{"tid":1,"kind":"site","lon":-71.2271,"lat":46.8122}
+{"tid":2,"kind":"site","lon":-71.2232,"lat":46.8116}
+{"tid":3,"kind":"site","lon":-71.2246,"lat":46.8139}
+{"tid":4,"kind":"site","lon":-71.2303,"lat":46.8151}
+{"tid":5,"kind":"site","lon":-71.2306,"lat":46.8145}
+{"tid":6,"kind":"site","lon":-71.2302,"lat":46.8117}
+{"tid":7,"kind":"site","lon":-71.2259,"lat":46.8176}
+{"tid":8,"kind":"site","lon":-71.2295,"lat":46.8128}
+{"tid":9,"kind":"site","lon":-71.2235,"lat":46.8186}
+{"tid":10,"kind":"site","lon":-71.2241,"lat":46.8142}
+{"tid":11,"kind":"site","lon":-71.2193,"lat":46.8114}
+{"tid":12,"kind":"site","lon":-71.2207,"lat":46.8133}
+{"tid":13,"kind":"site","lon":-71.2784,"lat":46.7718}
+{"tid":14,"kind":"site","lon":-71.2537,"lat":46.8416}
+{"tid":15,"kind":"site","lon":-71.2729,"lat":46.8182}
+{"tid":16,"kind":"site","lon":-71.2042,"lat":46.7972}
+{"tid":17,"kind":"site","lon":-71.2178,"lat":46.7663}
+{"tid":18,"kind":"site","lon":-71.2911,"lat":46.7806}
+{"tid":19,"kind":"site","lon":-71.1979,"lat":46.8028}
+{"tid":20,"kind":"site","lon":-71.2529,"lat":46.8186}
+{"tid":21,"kind":"building","lon":-71.232,"lat":46.79}
+{"tid":22,"kind":"building","lon":-71.1808,"lat":46.8299}
+{"tid":23,"kind":"building","lon":-71.2634,"lat":46.8174}
+{"tid":24,"kind":"building","lon":-71.2212,"lat":46.8475}
+{"tid":25,"kind":"building","lon":-71.1906,"lat":46.7888}
+{"tid":26,"kind":"building","lon":-71.153,"lat":46.7718}
+{"tid":27,"kind":"building","lon":-71.2373,"lat":46.8357}
+{"tid":28,"kind":"building","lon":-71.2772,"lat":46.8089}
+{"tid":29,"kind":"building","lon":-71.2941,"lat":46.8268}
+{"tid":30,"kind":"building","lon":-71.1853,"lat":46.8173}
+{"tid":31,"kind":"building","lon":-71.1687,"lat":46.7914}
+{"tid":32,"kind":"building","lon":-71.1957,"lat":46.8194}
+{"tid":33,"kind":"building","lon":-71.213,"lat":46.8056}
+{"tid":34,"kind":"building","lon":-71.174,"lat":46.8545}
+{"tid":35,"kind":"building","lon":-71.2289,"lat":46.8264}
+{"tid":36,"kind":"building","lon":-71.2909,"lat":46.8301}
+{"tid":37,"kind":"building","lon":-71.2029,"lat":46.8593}
+{"tid":38,"kind":"building","lon":-71.1767,"lat":46.7885}
+{"tid":39,"kind":"building","lon":-71.2421,"lat":46.8269}
+{"tid":40,"kind":"building","lon":-71.2966,"lat":46.8062}
+```
+
+---
+
+**Where are contaminated sites over-represented among buildings?**  The sites are cases, the other buildings controls; the three highest:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "values {pid:tid, lon, lat, case:kind == 'site'} | geo_relrisk 32198, 1500.0 | where case | sort -r p | head 3 | values {pid, p:round(p * 100) / 100, rr:round(rr * 100) / 100}" ~/sites.json
+```
+```mdtest-output
+{pid:13,p:0.9,rr:8.77}
+{pid:6,p:0.81,rr:4.16}
+{pid:1,p:0.81,rr:4.14}
+```
+
+Around these sites, 8 or 9 points in 10 are contaminated sites, where half of all the points are: the three are in
+the cluster of Saint-Roch.
+
+---
+
+**Choose the smoothing.**  The bandwidth that best predicts which points are cases, by likelihood cross-validation:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "values {pid:tid, lon, lat, case:kind == 'site'} | geo_relrisk_bw 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 'likelihood' | values {method, sigma:round(sigma), at_limit}" ~/sites.json
+```
+```mdtest-output
+{method:"likelihood",sigma:1293.,at_limit:false}
+```
+
+`at_limit` false: the best `sigma`, 1.3 km, lies inside the range tried.
+
+---
+
+**The risk at chosen places**: give target rows `{cid, lon, lat}` with the points.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "fork (from '$HOME/sites.json' | values {pid:tid, lon, lat, case:kind == 'site'}) (values {cid:'Saint-Roch', lon:-71.225, lat:46.815}, {cid:'Sillery', lon:-71.25, lat:46.775}) | geo_relrisk 32198, 1500.0 | where has(this, 'cid') | values {cid, rr:round(rr * 100) / 100}"
+```
+```mdtest-output
+{cid:"Sillery",rr:1.95}
+{cid:"Saint-Roch",rr:4.19}
+```
+
+At Saint-Roch, the density of sites is 4.2 times that of the other buildings.

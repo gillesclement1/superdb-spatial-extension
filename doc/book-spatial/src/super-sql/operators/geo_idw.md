@@ -148,3 +148,63 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:1,n:1,pred:41.5}
 {cid:2,n:1,pred:46.}
 ```
+
+## Common uses
+
+Use inverse distance weighting for a quick estimate between measuring points: the value at a place is a mean
+of the nearby stations, the nearer the heavier.  It never goes beyond the range of the values measured, so it
+flattens trends and cannot extrapolate.
+
+Fifteen weather stations around Québec City, at the places of the municipalities they are named after, with a
+made-up mean annual temperature `t` (°C) that falls toward the north, and three places to estimate:
+
+```mdtest-input meteo.json
+{"sid":1,"place":"L'Ancienne-Lorette","lon":-71.39,"lat":46.79,"t":3.8}
+{"sid":2,"place":"Lévis","lon":-71.18,"lat":46.8,"t":3.9}
+{"sid":3,"place":"Stoneham","lon":-71.37,"lat":47.0,"t":3.0}
+{"sid":4,"place":"Lac-Beauport","lon":-71.29,"lat":46.96,"t":3.2}
+{"sid":5,"place":"Château-Richer","lon":-71.03,"lat":46.97,"t":3.1}
+{"sid":6,"place":"Saint-Augustin-de-Desmaures","lon":-71.46,"lat":46.74,"t":4.0}
+{"sid":7,"place":"Sainte-Catherine-de-la-Jacques-Cartier","lon":-71.62,"lat":46.85,"t":3.6}
+{"sid":8,"place":"Shannon","lon":-71.51,"lat":46.88,"t":3.8}
+{"sid":9,"place":"Sainte-Brigitte-de-Laval","lon":-71.2,"lat":47.0,"t":2.8}
+{"sid":10,"place":"L'Ange-Gardien","lon":-71.1,"lat":46.92,"t":3.1}
+{"sid":11,"place":"Boischatel","lon":-71.15,"lat":46.9,"t":3.6}
+{"sid":12,"place":"Saint-Lambert-de-Lauzon","lon":-71.21,"lat":46.59,"t":4.8}
+{"sid":13,"place":"Pont-Rouge","lon":-71.7,"lat":46.76,"t":4.4}
+{"sid":14,"place":"Lac-Delage","lon":-71.4,"lat":46.96,"t":3.2}
+{"sid":15,"place":"Saint-Gabriel-de-Valcartier","lon":-71.47,"lat":46.94,"t":3.4}
+```
+```mdtest-input cibles.json
+{"cid":"Québec, Parliament Hill","lon":-71.214,"lat":46.809}
+{"cid":"Wendake","lon":-71.36,"lat":46.87}
+{"cid":"Saint-Ferréol-les-Neiges","lon":-70.85,"lat":47.12}
+```
+
+---
+
+**What is the mean temperature at three places without a station?**  All the stations, power 2:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_idw_points 32198, 2.0, null, null | values {cid, n, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+```
+```mdtest-output
+{cid:"Québec, Parliament Hill",n:15,t:3.8}
+{cid:"Saint-Ferréol-les-Neiges",n:15,t:3.3}
+{cid:"Wendake",n:15,t:3.5}
+```
+
+Saint-Ferréol-les-Neiges, north-east of every station, gets a mean of the stations (3.3 °C), though it is likely colder: see [kriging](geo_krige.md#common-uses) and [thin plate splines](geo_tps.md#common-uses).
+
+---
+
+**Only the nearby stations**: at most 4 within 15 km.  A place with none gets a null, not a guess:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_idw_points 32198, 2.0, 4, 15000.0 | values {cid, n, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+```
+```mdtest-output
+{cid:"Québec, Parliament Hill",n:3,t:3.9}
+{cid:"Saint-Ferréol-les-Neiges",n:0,t:null}
+{cid:"Wendake",n:4,t:3.4}
+```

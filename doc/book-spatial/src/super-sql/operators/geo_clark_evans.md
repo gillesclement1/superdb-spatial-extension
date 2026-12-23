@@ -73,3 +73,81 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 
 The places are a little closer to each other than random places would be (r 0.90), but with twelve points the
 difference is well within chance (p 0.52): the test cannot tell this pattern from a random one.
+
+## Common uses
+
+Use the Clark-Evans ratio for a first answer to "are these points grouped?": `r` below 1 means points closer to
+each other than at random (clustered), near 1 random, above 1 regularly spaced.  `p` says whether the difference
+could be chance.
+
+Made-up points in Québec City, in a window of 0.15° by 0.1° (about 11 km by 11 km): 20 contaminated sites, 12 of them
+grouped around the old industrial area of Saint-Roch (near -71.225, 46.815), and 20 other buildings spread at random:
+
+```mdtest-input sites.json
+{"tid":1,"kind":"site","lon":-71.2271,"lat":46.8122}
+{"tid":2,"kind":"site","lon":-71.2232,"lat":46.8116}
+{"tid":3,"kind":"site","lon":-71.2246,"lat":46.8139}
+{"tid":4,"kind":"site","lon":-71.2303,"lat":46.8151}
+{"tid":5,"kind":"site","lon":-71.2306,"lat":46.8145}
+{"tid":6,"kind":"site","lon":-71.2302,"lat":46.8117}
+{"tid":7,"kind":"site","lon":-71.2259,"lat":46.8176}
+{"tid":8,"kind":"site","lon":-71.2295,"lat":46.8128}
+{"tid":9,"kind":"site","lon":-71.2235,"lat":46.8186}
+{"tid":10,"kind":"site","lon":-71.2241,"lat":46.8142}
+{"tid":11,"kind":"site","lon":-71.2193,"lat":46.8114}
+{"tid":12,"kind":"site","lon":-71.2207,"lat":46.8133}
+{"tid":13,"kind":"site","lon":-71.2784,"lat":46.7718}
+{"tid":14,"kind":"site","lon":-71.2537,"lat":46.8416}
+{"tid":15,"kind":"site","lon":-71.2729,"lat":46.8182}
+{"tid":16,"kind":"site","lon":-71.2042,"lat":46.7972}
+{"tid":17,"kind":"site","lon":-71.2178,"lat":46.7663}
+{"tid":18,"kind":"site","lon":-71.2911,"lat":46.7806}
+{"tid":19,"kind":"site","lon":-71.1979,"lat":46.8028}
+{"tid":20,"kind":"site","lon":-71.2529,"lat":46.8186}
+{"tid":21,"kind":"building","lon":-71.232,"lat":46.79}
+{"tid":22,"kind":"building","lon":-71.1808,"lat":46.8299}
+{"tid":23,"kind":"building","lon":-71.2634,"lat":46.8174}
+{"tid":24,"kind":"building","lon":-71.2212,"lat":46.8475}
+{"tid":25,"kind":"building","lon":-71.1906,"lat":46.7888}
+{"tid":26,"kind":"building","lon":-71.153,"lat":46.7718}
+{"tid":27,"kind":"building","lon":-71.2373,"lat":46.8357}
+{"tid":28,"kind":"building","lon":-71.2772,"lat":46.8089}
+{"tid":29,"kind":"building","lon":-71.2941,"lat":46.8268}
+{"tid":30,"kind":"building","lon":-71.1853,"lat":46.8173}
+{"tid":31,"kind":"building","lon":-71.1687,"lat":46.7914}
+{"tid":32,"kind":"building","lon":-71.1957,"lat":46.8194}
+{"tid":33,"kind":"building","lon":-71.213,"lat":46.8056}
+{"tid":34,"kind":"building","lon":-71.174,"lat":46.8545}
+{"tid":35,"kind":"building","lon":-71.2289,"lat":46.8264}
+{"tid":36,"kind":"building","lon":-71.2909,"lat":46.8301}
+{"tid":37,"kind":"building","lon":-71.2029,"lat":46.8593}
+{"tid":38,"kind":"building","lon":-71.1767,"lat":46.7885}
+{"tid":39,"kind":"building","lon":-71.2421,"lat":46.8269}
+{"tid":40,"kind":"building","lon":-71.2966,"lat":46.8062}
+```
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby tid sites
+super db -attach ~/lake load -q -use sites ~/sites.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
+```
+```mdtest-output
+20
+```
+
+---
+
+**Are contaminated sites clustered?**  Each site's distance to its nearest site, against the area of the window (about 127 km²):
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_knn_others 'sites', 1
+  | values {d} | geo_clark_evans 126.9e6, null
+  | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 100) / 100, p:round(p * 1e4) / 1e4}"
+```
+```mdtest-output
+{n:20,d_obs:770.,d_exp:1259.,r:0.61,p:0.0009}
+```
+
+The sites are about three times closer to each other than random sites would be, and p is very small: they cluster.

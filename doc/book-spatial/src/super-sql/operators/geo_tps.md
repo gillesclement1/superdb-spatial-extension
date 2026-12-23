@@ -124,3 +124,62 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 fields gives the same: `predict(Tps(x, z, lambda = 1e7, scale.type = "unscaled"), t)`, 49.0751 and 40.8026 (`x`
 and `t` the stations and the places in EPSG:32198).  Kriging gave 46.6408 and 49.8395: the smooth spline follows
 the general trend, the interpolating one the nearest stations.
+
+## Common uses
+
+Use a thin plate spline for a smooth surface through the stations, without choosing a variogram.  `lambda` 0
+passes exactly through every station; a larger `lambda` smooths, for noisy measures.
+
+Fifteen weather stations around Québec City, at the places of the municipalities they are named after, with a
+made-up mean annual temperature `t` (°C) that falls toward the north, and three places to estimate:
+
+```mdtest-input meteo.json
+{"sid":1,"place":"L'Ancienne-Lorette","lon":-71.39,"lat":46.79,"t":3.8}
+{"sid":2,"place":"Lévis","lon":-71.18,"lat":46.8,"t":3.9}
+{"sid":3,"place":"Stoneham","lon":-71.37,"lat":47.0,"t":3.0}
+{"sid":4,"place":"Lac-Beauport","lon":-71.29,"lat":46.96,"t":3.2}
+{"sid":5,"place":"Château-Richer","lon":-71.03,"lat":46.97,"t":3.1}
+{"sid":6,"place":"Saint-Augustin-de-Desmaures","lon":-71.46,"lat":46.74,"t":4.0}
+{"sid":7,"place":"Sainte-Catherine-de-la-Jacques-Cartier","lon":-71.62,"lat":46.85,"t":3.6}
+{"sid":8,"place":"Shannon","lon":-71.51,"lat":46.88,"t":3.8}
+{"sid":9,"place":"Sainte-Brigitte-de-Laval","lon":-71.2,"lat":47.0,"t":2.8}
+{"sid":10,"place":"L'Ange-Gardien","lon":-71.1,"lat":46.92,"t":3.1}
+{"sid":11,"place":"Boischatel","lon":-71.15,"lat":46.9,"t":3.6}
+{"sid":12,"place":"Saint-Lambert-de-Lauzon","lon":-71.21,"lat":46.59,"t":4.8}
+{"sid":13,"place":"Pont-Rouge","lon":-71.7,"lat":46.76,"t":4.4}
+{"sid":14,"place":"Lac-Delage","lon":-71.4,"lat":46.96,"t":3.2}
+{"sid":15,"place":"Saint-Gabriel-de-Valcartier","lon":-71.47,"lat":46.94,"t":3.4}
+```
+```mdtest-input cibles.json
+{"cid":"Québec, Parliament Hill","lon":-71.214,"lat":46.809}
+{"cid":"Wendake","lon":-71.36,"lat":46.87}
+{"cid":"Saint-Ferréol-les-Neiges","lon":-70.85,"lat":47.12}
+```
+
+---
+
+**The temperature at three places**, exact spline:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_tps_points 32198, 0.0 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+```
+```mdtest-output
+{cid:"Québec, Parliament Hill",t:3.9}
+{cid:"Saint-Ferréol-les-Neiges",t:2.6}
+{cid:"Wendake",t:3.7}
+```
+
+As kriging, the spline follows the trend beyond the stations (2.6 °C at Saint-Ferréol-les-Neiges).
+
+---
+
+**Smoothing**: a large `lambda` tends to a plane, the trend alone:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_tps_points 32198, 1e9 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+```
+```mdtest-output
+{cid:"Québec, Parliament Hill",t:3.8}
+{cid:"Saint-Ferréol-les-Neiges",t:2.3}
+{cid:"Wendake",t:3.6}
+```

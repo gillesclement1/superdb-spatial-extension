@@ -125,3 +125,107 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 ```
 
 The places near the Parliament weigh 2 or 3: the weighted density, 0.76 per km², is about twice the unweighted one.
+
+## Common uses
+
+Use a kernel density to turn points into a smooth surface: where contaminated sites are dense, in sites per km².
+Read `density` as a count per km² smoothed over `h` metres; a larger `h` gives a smoother, flatter map.
+
+Made-up points in Québec City, in a window of 0.15° by 0.1° (about 11 km by 11 km): 20 contaminated sites, 12 of them
+grouped around the old industrial area of Saint-Roch (near -71.225, 46.815), and 20 other buildings spread at random:
+
+```mdtest-input sites.json
+{"tid":1,"kind":"site","lon":-71.2271,"lat":46.8122}
+{"tid":2,"kind":"site","lon":-71.2232,"lat":46.8116}
+{"tid":3,"kind":"site","lon":-71.2246,"lat":46.8139}
+{"tid":4,"kind":"site","lon":-71.2303,"lat":46.8151}
+{"tid":5,"kind":"site","lon":-71.2306,"lat":46.8145}
+{"tid":6,"kind":"site","lon":-71.2302,"lat":46.8117}
+{"tid":7,"kind":"site","lon":-71.2259,"lat":46.8176}
+{"tid":8,"kind":"site","lon":-71.2295,"lat":46.8128}
+{"tid":9,"kind":"site","lon":-71.2235,"lat":46.8186}
+{"tid":10,"kind":"site","lon":-71.2241,"lat":46.8142}
+{"tid":11,"kind":"site","lon":-71.2193,"lat":46.8114}
+{"tid":12,"kind":"site","lon":-71.2207,"lat":46.8133}
+{"tid":13,"kind":"site","lon":-71.2784,"lat":46.7718}
+{"tid":14,"kind":"site","lon":-71.2537,"lat":46.8416}
+{"tid":15,"kind":"site","lon":-71.2729,"lat":46.8182}
+{"tid":16,"kind":"site","lon":-71.2042,"lat":46.7972}
+{"tid":17,"kind":"site","lon":-71.2178,"lat":46.7663}
+{"tid":18,"kind":"site","lon":-71.2911,"lat":46.7806}
+{"tid":19,"kind":"site","lon":-71.1979,"lat":46.8028}
+{"tid":20,"kind":"site","lon":-71.2529,"lat":46.8186}
+{"tid":21,"kind":"building","lon":-71.232,"lat":46.79}
+{"tid":22,"kind":"building","lon":-71.1808,"lat":46.8299}
+{"tid":23,"kind":"building","lon":-71.2634,"lat":46.8174}
+{"tid":24,"kind":"building","lon":-71.2212,"lat":46.8475}
+{"tid":25,"kind":"building","lon":-71.1906,"lat":46.7888}
+{"tid":26,"kind":"building","lon":-71.153,"lat":46.7718}
+{"tid":27,"kind":"building","lon":-71.2373,"lat":46.8357}
+{"tid":28,"kind":"building","lon":-71.2772,"lat":46.8089}
+{"tid":29,"kind":"building","lon":-71.2941,"lat":46.8268}
+{"tid":30,"kind":"building","lon":-71.1853,"lat":46.8173}
+{"tid":31,"kind":"building","lon":-71.1687,"lat":46.7914}
+{"tid":32,"kind":"building","lon":-71.1957,"lat":46.8194}
+{"tid":33,"kind":"building","lon":-71.213,"lat":46.8056}
+{"tid":34,"kind":"building","lon":-71.174,"lat":46.8545}
+{"tid":35,"kind":"building","lon":-71.2289,"lat":46.8264}
+{"tid":36,"kind":"building","lon":-71.2909,"lat":46.8301}
+{"tid":37,"kind":"building","lon":-71.2029,"lat":46.8593}
+{"tid":38,"kind":"building","lon":-71.1767,"lat":46.7885}
+{"tid":39,"kind":"building","lon":-71.2421,"lat":46.8269}
+{"tid":40,"kind":"building","lon":-71.2966,"lat":46.8062}
+```
+
+Load the sites and prepare them as the layer `sites`:
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby tid sites
+super db -attach ~/lake load -q -use sites ~/sites.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
+```
+```mdtest-output
+20
+```
+
+---
+
+**How dense are the sites in three neighbourhoods?**  The density at a point of each, with `h` = 1,500 m:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  values {cid:'Saint-Roch', lon:-71.225, lat:46.815}, {cid:'Sillery', lon:-71.25, lat:46.775}, {cid:'Charlesbourg', lon:-71.27, lat:46.855}
+  | geo_kde 'sites', 1500.0 | values {cid, n, density:round(density * 100) / 100}"
+```
+```mdtest-output
+{cid:"Charlesbourg",n:0,density:0.}
+{cid:"Saint-Roch",n:12,density:4.41}
+{cid:"Sillery",n:0,density:0.}
+```
+
+Saint-Roch has many sites within 1.5 km; the others few or none.  For a map, take as centres those of [hexagons](geo_hex.md) or of a [square grid](../functions/st_points.md#geo_square_grid).
+
+---
+
+**Choose a bandwidth.**  Scott's rule from the spread of the sites, a starting point to compare with smaller values:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "where kind == 'site' | values {g:0, lon, lat} | geo_kde_bandwidth 32198, 'scott' | values {n, h:round(h)}" ~/sites.json
+```
+```mdtest-output
+{n:20,h:3228.}
+```
+
+With a dense cluster and scattered points, the rule gives a large `h` (3.2 km) that blurs Saint-Roch: try 1,000 to 1,500 m.
+
+---
+
+**A weighted density**, each site counted by its area in hectares (made up), around Saint-Roch:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "where kind == 'site' | values {cid:'Saint-Roch', d:geo_geodesic(-71.225, 46.815, lon, lat), w:1.0 + tid % 3} | geo_kde_sum 1500.0 | values {cid, n, ha_per_km2:round(density * 100) / 100}" ~/sites.json
+```
+```mdtest-output
+{cid:"Saint-Roch",n:12,ha_per_km2:8.74}
+```

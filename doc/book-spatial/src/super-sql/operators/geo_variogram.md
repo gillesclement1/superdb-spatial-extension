@@ -125,7 +125,7 @@ The same as gstat's `variogram(z ~ 1, s, cutoff = 20000, width = 2000)`: `np` 3,
 A spherical model on the first five bins (up to 10 km), and a Gaussian one:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/meteo.json ~/stations.json
 ```
 ```mdtest-output
 {model:"Gau",nugget:0.,psill:321.423,range:2904.,sse:0.0071014,at_limit:false}
@@ -135,3 +135,68 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 gstat, from the best of six starting values: spherical, psill 314.0254, range 6,468 m, sse 0.0173587 (the same
 minimum, to its tolerance); Gaussian, psill 335.6951, range 3,180 m, sse 0.0080980, which the extension improves
 to 0.0071014.  Both put the nugget at 0: the stations close to each other measure nearly the same value.
+
+## Common uses
+
+Use the variogram to see how fast a measure changes with distance, before kriging.  `gamma` is half the mean
+squared difference of pairs about `dist` apart: low at short distances means nearby stations agree.  A fitted
+model gives the `nugget` (the difference at distance 0: measurement noise), the `psill` and the `range` (the
+distance beyond which stations no longer resemble each other).
+
+Fifteen weather stations around Québec City, at the places of the municipalities they are named after, with a
+made-up mean annual temperature `t` (°C) that falls toward the north, and three places to estimate:
+
+```mdtest-input meteo.json
+{"sid":1,"place":"L'Ancienne-Lorette","lon":-71.39,"lat":46.79,"t":3.8}
+{"sid":2,"place":"Lévis","lon":-71.18,"lat":46.8,"t":3.9}
+{"sid":3,"place":"Stoneham","lon":-71.37,"lat":47.0,"t":3.0}
+{"sid":4,"place":"Lac-Beauport","lon":-71.29,"lat":46.96,"t":3.2}
+{"sid":5,"place":"Château-Richer","lon":-71.03,"lat":46.97,"t":3.1}
+{"sid":6,"place":"Saint-Augustin-de-Desmaures","lon":-71.46,"lat":46.74,"t":4.0}
+{"sid":7,"place":"Sainte-Catherine-de-la-Jacques-Cartier","lon":-71.62,"lat":46.85,"t":3.6}
+{"sid":8,"place":"Shannon","lon":-71.51,"lat":46.88,"t":3.8}
+{"sid":9,"place":"Sainte-Brigitte-de-Laval","lon":-71.2,"lat":47.0,"t":2.8}
+{"sid":10,"place":"L'Ange-Gardien","lon":-71.1,"lat":46.92,"t":3.1}
+{"sid":11,"place":"Boischatel","lon":-71.15,"lat":46.9,"t":3.6}
+{"sid":12,"place":"Saint-Lambert-de-Lauzon","lon":-71.21,"lat":46.59,"t":4.8}
+{"sid":13,"place":"Pont-Rouge","lon":-71.7,"lat":46.76,"t":4.4}
+{"sid":14,"place":"Lac-Delage","lon":-71.4,"lat":46.96,"t":3.2}
+{"sid":15,"place":"Saint-Gabriel-de-Valcartier","lon":-71.47,"lat":46.94,"t":3.4}
+```
+```mdtest-input cibles.json
+{"cid":"Québec, Parliament Hill","lon":-71.214,"lat":46.809}
+{"cid":"Wendake","lon":-71.36,"lat":46.87}
+{"cid":"Saint-Ferréol-les-Neiges","lon":-70.85,"lat":47.12}
+```
+
+---
+
+**How does the temperature difference grow with distance?**  Bins of 5 km up to 30 km:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1000) / 1000}" ~/meteo.json
+```
+```mdtest-output
+{bin:0,np:2,dist:4696.,gamma:0.073}
+{bin:1,np:8,dist:7689.,gamma:0.03}
+{bin:2,np:13,dist:12428.,gamma:0.123}
+{bin:3,np:15,dist:17618.,gamma:0.1}
+{bin:4,np:18,dist:22438.,gamma:0.185}
+{bin:5,np:18,dist:27161.,gamma:0.241}
+```
+
+Gamma keeps rising: stations further apart differ more, the mark of a trend (north colder than south) rather than of a fixed range.
+
+---
+
+**Fit a model.**  A spherical model runs to the limit of its range (`at_limit`); a Gaussian one fits:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1000) / 1000, psill:round(psill * 1000) / 1000, range:round(range), at_limit} | sort model" ~/meteo.json
+```
+```mdtest-output
+{model:"Gau",nugget:0.044,psill:4.097,range:122694.,at_limit:false}
+{model:"Sph",nugget:0.002,psill:14.05,range:2716122.,at_limit:true}
+```
+
+The Gaussian model, with its range of 123 km, is the one passed to [geo_krige_points](geo_krige.md#common-uses).

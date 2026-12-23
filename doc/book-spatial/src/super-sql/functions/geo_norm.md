@@ -36,6 +36,30 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 4.906713927148187e-198
 ```
 
+### Common uses
+
+**The p-value of a hot spot.**  Gi* gave Sainte-Marie a z of 3.65 ([geo_gi](../operators/geo_gi.md#common-uses)): its two-sided p-value, and the one-sided one for "hotter than chance":
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values {p_two_sided:geo_norm_p2(3.65), p_hot:geo_norm_sf(3.65)}"
+```
+```mdtest-output
+{p_two_sided:0.0002622403088409693,p_hot:0.00013112015442048465}
+```
+
+---
+
+**The z thresholds of a map**, checked: the share of a normal below each level of confidence of a hot-spot map:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values [1.65, 1.96, 2.58] | unnest this | values {z:this, below:round(geo_norm_cdf(this) * 1000) / 1000}"
+```
+```mdtest-output
+{z:1.65,below:0.951}
+{z:1.96,below:0.975}
+{z:2.58,below:0.995}
+```
+
 ## The chi-squared distribution
 
 ```
@@ -63,3 +87,16 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 ```
 
 `3.84` is the 95 % quantile of one degree of freedom; with two, `P(X <= x) = 1 - exp(-x / 2)`.
+
+### Common uses
+
+**The p-value of a quadrat count.**  20 contaminated sites in 6 tiles gave X² = 27.1 with 5 degrees of freedom ([geo_quadrat_test](../operators/geo_quadrat_test.md#common-uses)):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values round(geo_chisq_sf(27.1, 5) * 1e5) / 1e5"
+```
+```mdtest-output
+5e-05
+```
+
+Far below 0.05: the sites are not spread evenly.
