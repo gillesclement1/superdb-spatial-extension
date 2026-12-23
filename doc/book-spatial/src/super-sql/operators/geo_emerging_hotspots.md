@@ -80,7 +80,7 @@ Validation: on 51 polygons over 8 times, Gi* within 1e-13 of sfdep's; with the e
 R, sfdep's own classify_hotspot gives the same class for every place (rules `"sfdep"`), tau within 1.2e-7 (Kendall computes in
 single precision); and sfdep's own p_sim (R's generator) is within the Monte Carlo error of the extension's.
 Measured on the 1,281 municipalities over 10 years (synthetic values, an emerging cluster around Montréal), k 1,
-199 permutations: 23 s and 75 MB (sfdep: 1.6 min); Gi* within 1.2e-11 of sfdep's; with rules `"sfdep"`, 91.6 % of
+199 permutations: 4 s and 75 MB (sfdep: 1.6 min); Gi* within 1.2e-11 of sfdep's; with rules `"sfdep"`, 91.6 % of
 the classes the same as sfdep's, as many as between two runs of sfdep with two seeds (91.1 %): at a threshold of 0.01 with 199
 permutations, the class of a place on the edge changes with the draws.  ArcGIS's rules are checked on series built
 by hand, one or more for each class.

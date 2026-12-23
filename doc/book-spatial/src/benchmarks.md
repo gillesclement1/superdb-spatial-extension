@@ -85,13 +85,13 @@ on a laptop.
 
 On the 1 334 municipalities of Québec: queen or rook weights (`geo_weights_contig`, 7 474 pairs) 0.3 s and 250 MB;
 `geo_moran`, `geo_lisa`, `geo_gi_star` and `geo_eb_rate` 0.1 s each (R's `poly2nb` alone: 1 s).  With 999
-permutations: `geo_moran_mc` 0.3 s (9 999: 2 s; R's `moran.mc`: 1.3 s), `geo_lisa_perm` 10 s and 0.6 GB (9 999:
-100 s; R's `localmoran_perm`, in C: 2.6 s).  `geo_geary`, `geo_joincount` and `geo_lee` 0.02 s each (R's
+permutations: `geo_moran_mc` 0.3 s (9 999: 2 s; R's `moran.mc`: 1.3 s), `geo_lisa_perm` 0.8 s and 100 MB (9 999:
+7 s and 490 MB; R's `localmoran_perm`, in C: 2.6 s).  `geo_geary`, `geo_joincount` and `geo_lee` 0.02 s each (R's
 `lee.test`, which builds the full matrix: 0.18 s).  `geo_variogram` on the 1,281 municipalities, cutoff 300 km:
 0.14 s (gstat 0.015 s); `geo_idw` from them to 3,617 schools over the 4.6 million pairs of a cross join, 12
 nearest: 2.0 s and 1.2 GB (gstat 0.09 s).  `geo_gwr` on 1,051 municipalities, bisquare of 100 km: 0.3 s and
 220 MB (GWmodel 0.04 s); `geo_gwss` 0.15 s (GWmodel 0.34 s).  `geo_emerging_hotspots` on 1,281 municipalities over 10 years, 199
-permutations: 23 s and 75 MB (sfdep 1.6 min).
+permutations: 4 s and 75 MB (sfdep 1.6 min).
 
 On the 3 617 public schools: 8 nearest neighbours (`geo_weights_knn`) 0.5 s, 220 MB; neighbours within 5 km
 (`geo_weights_dist`, 111 000 pairs) 0.8 s; within 50 km (2.2 million pairs) 5 s and 0.8 GB, then `geo_moran` 3.5 s

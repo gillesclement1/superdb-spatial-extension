@@ -165,13 +165,16 @@ op geo_lisa_perm W, NSIM, SEED: (
       | fork
         ( where is_error(this) )
         ( where not is_error(this) and len(ws) == 0 | values _gp_lp_island(this) )
+        -- the NSIM simulations of a unit inside a function: n × NSIM rows in one stream held 3.8 GB at NSIM 9,999
         ( where not is_error(this) and len(ws) > 0
-          | unnest p:=_st_range(g.nsim) with this
-          | values {r:that, x:that.z / that.m2 * _gp_lp_sum(_gp_mulst(that.sk, that.g.bp[p]), that.g.pw, that.ws, that.g.zs, that.k)}
-          | aggregate sims:=collect(x), r:=any(r) by id:=r.id
-          | values _gp_lp1(r, sims) ) ) )
+          | values _gp_lp1(this, _gp_lp_sims(z / m2, sk, g, ws, k)) ) ) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort id
+)
+-- the NSIM simulated local Morans of a unit, in the order of p
+fn _gp_lp_sims(lsf, lssk, lsg, lsws, lsk): (
+  [unnest [{f:lsf, sk:lssk, g:lsg, ws:lsws, k:lsk}] | unnest p:=_st_range(g.nsim) with f, sk, g, ws, k
+   | values f * _gp_lp_sum(_gp_mulst(sk, g.bp[p]), g.pw, ws, g.zs, k)]
 )
 -- the shared part: the values, Cmax, the powers a^(s + 1) (s < Cmax) and B^p = a^(p Cmax) (p < NSIM)
 fn _gp_lp_g(lgzs, lgcmax, lgn, lgnsim, lgseed, lgself): (
@@ -191,12 +194,14 @@ fn _gp_bpows(bpc, bpnsim): (
 -- a block's start times a power {b1, b2}
 fn _gp_mulst(msst, msb): ( {s1:_gn_mul(msst.s1, msb.b1, 2147483563), s2:_gn_mul(msst.s2, msb.b2, 2147483399)} )
 -- Σ_s w_s z_o(s): slot s draws the other unit o = floor(u (n - 1)), counted past k
-fn _gp_lp_sum(lsb, lspw, lsws, lszs, lsk): (
-  [unnest [{b:lsb, pw:lspw, ws:lsws, zs:lszs, k:lsk}] | unnest s:=_st_range(len(ws)) with b, pw, ws, zs, k
-   | values {w:ws[s], o:floor(_gp_draw(b, pw[s]) * (len(zs) - 1))::int64, k, zs}
-   | values w * zs[o >= k ? o + 1 : o]
-   | aggregate t:=sum(this) | values t][0]
+-- (a recursion over the slots, not a subquery: a subquery copied zs, all the values, at each call, 18 times slower)
+fn _gp_lp_sum(lsb, lspw, lsws, lszs, lsk): ( _gp_lp_sumr(lsb, lspw, lsws, lszs, lsk, 0, 0.0) )
+fn _gp_lp_sumr(lrb, lrpw, lrws, lrzs, lrk, lrs, lracc): (
+  lrs >= len(lrws) ? lracc
+    : _gp_lp_sumr(lrb, lrpw, lrws, lrzs, lrk, lrs + 1,
+                  lracc + lrws[lrs] * lrzs[_gp_lp_o(floor(_gp_draw(lrb, lrpw[lrs]) * (len(lrzs) - 1))::int64, lrk)])
 )
+fn _gp_lp_o(loo, lok): ( loo >= lok ? loo + 1 : loo )
 -- localmoran_perm's columns from the simulated values (R: mean, var, rank, Pr(z != E(Ii)) Sim, Pr(folded) Sim,
 -- e1071's skewness and kurtosis, type 3)
 fn _gp_lp1(lp1r, lp1s): (

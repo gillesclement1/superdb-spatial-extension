@@ -57,7 +57,8 @@ one side.
 a unit is its own neighbour (as spdep: the draws are among the other units).  All equal values (variance 0) are an
 error, as for `geo_moran`.  The work grows as units × `nsim` for `geo_moran_mc` (0.3 s for 999 permutations of
 1,277 municipalities, 2 s for 9,999) and as units × `nsim` × the largest number of neighbours for `geo_lisa_perm`
-(10 s for 999, 100 s for 9,999 on the same municipalities; spdep, in C, takes 3 s).
+(0.8 s and 100 MB for 999, 7 s and 490 MB for 9,999 on the same municipalities; spdep, in C, takes 2.6 s for
+9,999).
 
 ## Examples
 
