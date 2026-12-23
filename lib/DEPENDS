@@ -17,6 +17,7 @@ geo-formats.spq: st-extra.spq
 geo-geocode.spq:
 geo-hex.spq: st-extra.spq
 geo-hull.spq: geo-rel.spq st-extra.spq st.spq
+geo-interp.spq: geo-pattern.spq geo-points.spq st-extra.spq
 geo-knn.spq: geo.spq
 geo-lines.spq: geo.spq st-extra.spq st.spq
 geo-overlay.spq: geo-build.spq geo-rel.spq

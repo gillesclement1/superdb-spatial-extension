@@ -80,6 +80,8 @@
     - [geo_geary](super-sql/operators/geo_geary.md)
     - [geo_joincount](super-sql/operators/geo_joincount.md)
     - [geo_lee](super-sql/operators/geo_lee.md)
+    - [geo_idw](super-sql/operators/geo_idw.md)
+    - [geo_variogram, geo_variogram_fit](super-sql/operators/geo_variogram.md)
     - [geo_gi, geo_gi_star](super-sql/operators/geo_gi.md)
     - [geo_eb_rate](super-sql/operators/geo_eb_rate.md)
     - [geo_mean_center, geo_std_distance, geo_std_ellipse](super-sql/operators/geo_centrography.md)

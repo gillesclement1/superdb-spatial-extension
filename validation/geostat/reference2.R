@@ -255,3 +255,35 @@ for (wn in c("queen_w", "queen")) {
         p = a$p.value, p_greater = a1$p.value)
   }
 }
+
+# ---------------------------------------------------------------- IDW, the empirical variogram and its fit (gstat)
+# A field over the 400 points, from their coordinates and weight; the targets, a grid of 6 x 5 nodes; planar
+# distances in EPSG:32198 (gstat on projected coordinates).
+suppressMessages(library(gstat))
+fv <- 10 + 2 * sin(lon * 15) + 2 * cos(lat * 20) + sapply(pt, function(r) r$w) * 0.3
+fs <- st_sf(v = fv, geometry = st_sfc(lapply(1:nrow(xy), function(i) st_point(xy[i, 1:2])), crs = 32198))
+gl <- expand.grid(i = 0:5, j = 0:4); glon <- -71.8 + gl$i * 0.2; glat <- 46.5 + gl$j * 0.15
+gxy <- st_coordinates(st_transform(st_as_sf(data.frame(lon = glon, lat = glat), coords = c("lon", "lat"), crs = 4269), 32198))
+gs <- st_sf(geometry = st_sfc(lapply(1:nrow(gxy), function(i) st_point(gxy[i, 1:2])), crs = 32198))
+for (cfg in list(list(k = "p2", idp = 2), list(k = "p2 n8", idp = 2, nmax = 8), list(k = "p1 d5000", idp = 1, maxdist = 5000),
+                 list(k = "p3 n4 d8000", idp = 3, nmax = 4, maxdist = 8000), list(k = "p0", idp = 0))) {
+  a <- c(list(v ~ 1, fs, gs, idp = cfg$idp, debug.level = 0), cfg[intersect(names(cfg), c("nmax", "maxdist"))])
+  pr <- do.call(idw, a)$var1.pred
+  for (c in seq_along(pr)) out(t = "idw", key = paste(cfg$k, c), pred = pr[c])
+}
+for (c in seq_along(glon)) out(t = "idw_target", key = as.character(c), lon = glon[c], lat = glat[c])
+for (cfg in list(list(k = "30000/2000", cutoff = 30000, width = 2000), list(k = "8000/500", cutoff = 8000, width = 500))) {
+  vg <- variogram(v ~ 1, fs, cutoff = cfg$cutoff, width = cfg$width)
+  for (b in seq_len(nrow(vg))) out(t = "variogram", key = paste(cfg$k, round(vg$dist[b] / cfg$width - 0.5)), np = vg$np[b], dist = vg$dist[b], gamma = vg$gamma[b])
+}
+# the fit on the first 10 bins of 30000/2000: gstat's best of 8 starts, and its sse (fit.method 7, weights np / dist²);
+# the extension's minimum is at most this
+vg <- variogram(v ~ 1, fs, cutoff = 30000, width = 2000)[1:10, ]
+for (m in c("Sph", "Exp", "Gau")) {
+  best <- NULL
+  for (a in c(3000, 8000, 15000, 30000)) for (ps in c(1, 4)) {
+    f <- suppressWarnings(fit.variogram(vg, vgm(ps, m, a, 0.5), fit.method = 7))
+    if (is.null(best) || attr(f, "SSErr") < attr(best, "SSErr")) best <- f
+  }
+  out(t = "variogram_fit", key = m, nugget = best$psill[1], psill = best$psill[2], range = best$range[2], sse = attr(best, "SSErr"))
+}

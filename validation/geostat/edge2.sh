@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq"
 T=$1/edge2
 rm -rf "$T"; mkdir -p "$T"
 A="-attach $T/lake"
@@ -102,3 +102,34 @@ c "lee: a null, a string and a NaN (errors), the rest tested" "values {id:1,x:1.
 c "lee: 3 units" "values {id:1,x:1.,y:2.},{id:2,x:2.,y:1.},{id:3,x:4.,y:3.} | geo_lee 'c'"
 c "lee: no unit with a neighbour" "values {id:7,x:1.,y:2.},{id:20,x:2.,y:1.},{id:21,x:4.,y:3.},{id:22,x:3.,y:3.} | geo_lee 'c'"
 c "lee: x = y (L is Moran-like, positive here)" "values {id:1,x:1.,y:1.},{id:2,x:2.,y:2.},{id:3,x:4.,y:4.},{id:4,x:3.,y:3.},{id:5,x:6.,y:6.},{id:6,x:5.,y:5.} | geo_lee 'c' | values {n, L:round(L * 1e9) / 1e9}"
+# ---------------------------------------------------------------- IDW, variogram, fit
+D='values {cid:1,tid:2,d:10.,v:4.},{cid:1,tid:1,d:0.,v:1.},{cid:1,tid:3,d:0.,v:9.},{cid:2,tid:1,d:3.,v:1.},{cid:2,tid:2,d:3.,v:5.},{cid:2,tid:3,d:6.,v:8.}'
+c "idw: two points at distance 0 (the smaller tid); a tie at NMAX 1 (the smaller tid)" "$D | geo_idw 2.0, 1, null"
+c "idw: MAXDIST below every distance of cid 2 (pred null)" "$D | geo_idw 2.0, null, 2.0"
+c "idw: MAXDIST equal to the distances of cid 2 (kept)" "$D | geo_idw 2.0, null, 3.0"
+c "idw: P 0 (the mean, except at distance 0)" "$D | geo_idw 0.0, null, null"
+c "idw: P negative" "$D | geo_idw -1.0, null, null"
+c "idw: NMAX 0" "$D | geo_idw 2.0, 0, null"
+c "idw: NMAX 1.5" "$D | geo_idw 2.0, 1.5, null"
+c "idw: MAXDIST 0" "$D | geo_idw 2.0, null, 0.0"
+c "idw: a null, a negative, a NaN distance, a string value (errors)" "values {cid:1,tid:1,d:1.,v:2.},{cid:1,tid:2,d:null,v:1.},{cid:1,tid:3,d:-1.,v:1.},{cid:1,tid:4,d:0.0 / 0.0,v:1.},{cid:1,tid:5,d:1.,v:'a'} | geo_idw 2.0, null, null"
+c "idw: 1e9 + small values (to the precision of a float64 at 1e9)" "values {cid:1,tid:1,d:1.,v:1000000001.},{cid:1,tid:2,d:2.,v:1000000002.} | geo_idw 1.0, null, null | values round((pred - 1000000000.0) * 1e6) / 1e6"
+P='values {lon:-71.2,lat:46.8,v:1.},{lon:-71.2,lat:46.8,v:2.},{lon:-71.19,lat:46.8,v:4.},{lon:-71.18,lat:46.8,v:3.}'
+c "variogram: two points at the same place (bin 0, d 0)" "$P | geo_variogram 32198, 1000.0, 500.0 | values {bin, np, dist:round(dist), gamma}"
+c "variogram: CUTOFF 0 (one error)" "$P | geo_variogram 32198, 0.0, 500.0"
+c "variogram: WIDTH -1" "$P | geo_variogram 32198, 1000.0, -1.0"
+c "variogram: more than 10,000 bins" "$P | geo_variogram 32198, 1000.0, 0.05"
+c "variogram: EPSG 4326 (degrees, refused)" "$P | geo_variogram 4326, 1000.0, 500.0"
+c "variogram: EPSG 1234 (unknown)" "$P | geo_variogram 1234, 1000.0, 500.0 | values this.message"
+c "kest: EPSG 4269 (degrees, refused, once)" "$P | geo_kest 4269, {xmin:0.,ymin:0.,xmax:1.,ymax:1.}, 100.0, 10"
+c "quadrat: EPSG 4326 (degrees, refused, once)" "$P | geo_quadrat_test 4326, {xmin:0.,ymin:0.,xmax:1.,ymax:1.}, 2, 2"
+c "variogram: a null, a NaN and a string value (errors), the rest binned" "$P, {lon:-71.2,lat:46.8,v:null}, {lon:-71.2,lat:46.8,v:0.0 / 0.0}, {lon:-71.2,lat:'x',v:1.} | geo_variogram 32198, 1000.0, 500.0 | values is_error(this) ? this : {bin, np}"
+c "variogram: one point, no pair (nothing)" "values {lon:-71.2,lat:46.8,v:1.} | geo_variogram 32198, 1000.0, 500.0 | count()"
+c "variogram: a constant (gamma 0)" "values {lon:-71.2,lat:46.8,v:3.},{lon:-71.19,lat:46.8,v:3.} | geo_variogram 32198, 1000.0, 500.0 | values {bin, np, gamma}"
+F='values {np:10,dist:100.,gamma:1.},{np:10,dist:200.,gamma:2.},{np:10,dist:300.,gamma:2.5},{np:10,dist:400.,gamma:2.6}'
+c "fit: an unknown model" "$F | geo_variogram_fit 'Mat'"
+c "fit: 2 bins" "values {np:10,dist:100.,gamma:1.},{np:10,dist:200.,gamma:2.} | geo_variogram_fit 'Sph'"
+c "fit: a bin at distance 0, np 0, a negative gamma, a null (errors)" "$F, {np:10,dist:0.,gamma:0.5}, {np:0,dist:50.,gamma:0.5}, {np:3,dist:50.,gamma:-1.}, {np:3,dist:null,gamma:1.} | geo_variogram_fit 'Sph'"
+c "fit: a flat variogram (the range at the lower end: the sill acts as a nugget)" "values {np:10,dist:100.,gamma:2.},{np:10,dist:200.,gamma:2.},{np:10,dist:300.,gamma:2.},{np:10,dist:400.,gamma:2.} | geo_variogram_fit 'Exp' | values {nugget:round(nugget * 1e9) / 1e9, psill:round(psill * 1e9) / 1e9, at_limit}"
+c "fit: an exact spherical model (nugget 0.5, psill 2, range 250) is found" "values {np:10,dist:50.,gamma:0.5 + 2.0 * (1.5 * 0.2 - 0.5 * 0.008)},{np:10,dist:100.,gamma:0.5 + 2.0 * (1.5 * 0.4 - 0.5 * 0.064)},{np:10,dist:150.,gamma:0.5 + 2.0 * (1.5 * 0.6 - 0.5 * 0.216)},{np:10,dist:200.,gamma:0.5 + 2.0 * (1.5 * 0.8 - 0.5 * 0.512)},{np:10,dist:300.,gamma:2.5},{np:10,dist:400.,gamma:2.5} | geo_variogram_fit 'Sph' | values {nugget:round(nugget * 1e9) / 1e9, psill:round(psill * 1e9) / 1e9, range:round(range * 1e6) / 1e6, sse:sse < 1e-20}"
+c "fit: a straight line (no sill: at_limit)" "values {np:10,dist:100.,gamma:1.},{np:10,dist:200.,gamma:2.},{np:10,dist:300.,gamma:3.},{np:10,dist:400.,gamma:4.} | geo_variogram_fit 'Sph' | values {at_limit}"

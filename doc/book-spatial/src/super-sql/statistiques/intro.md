@@ -14,6 +14,8 @@ same numbers as R, computed in SuperSQL on the rows of a database.
 | [geo_geary](../operators/geo_geary.md) | operator | autocorrelation from the differences between neighbours | `spdep::geary.test` |
 | [geo_joincount](../operators/geo_joincount.md) | operator | units of the same category side by side | `spdep::joincount.test` |
 | [geo_lee](../operators/geo_lee.md) | operator | two values varying together across neighbourhoods | `spdep::lee.test` |
+| [geo_idw](../operators/geo_idw.md) | operator | a value at any place from the points around it | `gstat::idw` |
+| [geo_variogram, geo_variogram_fit](../operators/geo_variogram.md) | operators | the semivariogram and its model | `gstat::variogram`, `fit.variogram` |
 | [geo_gi, geo_gi_star](../operators/geo_gi.md) | operators | hot spots and cold spots | `spdep::localG` |
 | [geo_eb_rate](../operators/geo_eb_rate.md) | operator | rates of small populations, smoothed | `spdep::EBest`, `EBlocal` |
 | [geo_mean_center, geo_std_distance, geo_std_ellipse](../operators/geo_centrography.md) | operators | centre, spread and direction of points | `aspace::calc_mnc`, `calc_sdd`, `calc_sde` |

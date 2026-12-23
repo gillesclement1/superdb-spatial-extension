@@ -1,0 +1,192 @@
+-- Interpolation and variograms (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq,
+-- geo-points.spq and geo-pattern.spq): inverse distance weighting (gstat::idw), the empirical variogram
+-- (gstat::variogram) and its fit by a model (gstat::fit.variogram).
+--   op geo_idw P, NMAX, MAXDIST      rows {cid, tid, d, v} (a target, a point with its value v, at distance d) ->
+--                                    {cid, n, pred}: Σ w v / Σ w, w = d^-P, over the NMAX nearest points (null:
+--                                    all) within MAXDIST (null: no limit; d <= MAXDIST); a point at distance 0 gives
+--                                    its value (the smallest tid of those at 0: gstat takes the first in its data);
+--                                    ties at the NMAX-th distance go to the smaller tid; pred null when no point
+--   op geo_variogram EPSG, CUTOFF, WIDTH  rows {lon, lat, v} -> {bin, np, dist, gamma}: the pairs of points within
+--                                    CUTOFF metres (planar, projected to EPSG as geo_kest), in bins of WIDTH: bin 0
+--                                    holds 0 <= d <= WIDTH, bin k holds k WIDTH < d <= (k + 1) WIDTH (as gstat);
+--                                    gamma = Σ (v_i - v_j)² / (2 np), dist the mean distance; empty bins left out
+--   op geo_variogram_fit MODEL       rows {np, dist, gamma} -> one row {model, nugget, psill, range, sse, at_limit}:
+--                                    nugget + psill × f(h / range), f the spherical ("Sph": 1.5 t - 0.5 t³ up to
+--                                    1), exponential ("Exp": 1 - exp(-t)) or Gaussian ("Gau": 1 - exp(-t²)) model
+--                                    of gstat's vgm; weighted least squares with gstat's weights np / dist²
+--                                    (fit.method 7), nugget and psill >= 0
+-- The fit: for a given range, nugget and psill are a weighted linear least squares (with the constraints); the
+-- range minimises what is left, on a grid of 241 values from 1/1000 to 100 times the largest distance (48 a decade),
+-- then by golden section between the neighbours of the best (80 steps).  gstat iterates from the starting values
+-- given to vgm() and can stop away from the minimum (it warns "No convergence"): the extension reaches it, its sse
+-- is at most gstat's.  at_limit: the best range is at an end of the grid (the model does not fit these bins).
+
+-- ---------------------------------------------------------------- inverse distance weighting
+
+op geo_idw P, NMAX, MAXDIST: (
+  values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a number >= 0", on:P})
+    : NMAX is not null and (not _gp_int(NMAX) or NMAX < 1) ? error({message:"geo_idw: NMAX must be an integer >= 1, or null", on:NMAX})
+    : MAXDIST is not null and (not _gp_num(MAXDIST) or not (MAXDIST > 0.0)) ? error({message:"geo_idw: MAXDIST must be a number > 0, or null", on:MAXDIST})
+    : d is null or v is null ? error({message:"geo_idw: null distance or value", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"geo_idw: the distance d must be a number >= 0", on:this})
+    : not _gp_num(v) ? error({message:"geo_idw: the value v must be a number", on:this})
+    : {cid, tid, d:d * 1.0, v:v * 1.0}
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this)
+      | values {cid, tid, d, v, in:MAXDIST is null or d <= MAXDIST}
+      | aggregate c:=collect(in ? {d, tid, v} : null) by cid
+      | values {cid, c:[unnest c | where this is not null | sort d, tid | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
+      | values {cid, n:len(c), pred:_gi_idw(c, P * 1.0)} )
+  | sort cid
+)
+fn _gi_idw(gic, gip): (
+  len(gic) == 0 ? null
+    : gic[0].d == 0.0 ? gic[0].v
+    : [unnest [{c:gic, p:gip}] | unnest e:=c with p | values {w:1.0 / pow(e.d, p), v:e.v}
+       | aggregate s:=sum(w * v), t:=sum(w) | values s / t][0]
+)
+
+-- ---------------------------------------------------------------- the empirical variogram
+
+op geo_variogram EPSG, CUTOFF, WIDTH: (
+  values lon is null or lat is null or v is null ? error({message:"geo_variogram: null coordinate or value", on:this})
+    : not _gp_num(lon) or not _gp_num(lat) or not _gp_num(v)
+      ? error({message:"geo_variogram: lon, lat and v must be numbers (not NaN)", on:this})
+    : this
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this) | _gi_vario EPSG, CUTOFF, WIDTH )
+  | sort bin
+)
+-- rows {lon, lat, v} -> the bins; EPSG, CUTOFF and WIDTH checked once
+op _gi_vario EPSG, CUTOFF, WIDTH: (
+  count {r:this, k}
+  | fork
+    ( values {c:0, p:this} )
+    ( aggregate n:=count() by c:=0
+      | values {c, chk:_gi_vchk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "geo_variogram"), CUTOFF, WIDTH)} )
+  | join as {P, G} on P.c = G.c
+  | where not (is_error(G.chk) and P.p.k > 1)
+  | values is_error(G.chk) ? G.chk
+      : {xy:_gp_fwd(EPSG, P.p.r.lon, P.p.r.lat), v:P.p.r.v * 1.0, k:P.p.k}
+  | values is_error(this) ? this
+      : {x:xy[0], y:xy[1], v, k, cx:floor(xy[0] / CUTOFF)::int64, cy:floor(xy[1] / CUTOFF)::int64}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | fork
+        ( values {c:0, p:this} )
+        -- the number of pairs to examine: refused above 20,000,000
+        ( aggregate m:=count() by cx, cy
+          | fork
+            ( pass )
+            ( unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, m
+              | values {cx:cx + o[0], cy:cy + o[1], m} )
+          | join as {A, B} on A.cx = B.cx and A.cy = B.cy
+          | aggregate np:=sum(A.m * B.m) by c:=0 )
+      | join as {P, G} on P.c = G.c
+      | where not (G.np > 40000000 and P.p.k > 1)
+      | values G.np > 40000000
+          ? error({message:"geo_variogram: more than 20,000,000 pairs to examine within CUTOFF of each other: lower CUTOFF", on:G.np / 2})
+          : P.p
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | fork
+            ( values {cx, cy, j:this} )
+            ( unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with this
+              | values {cx:that.cx + o[0], cy:that.cy + o[1], i:that} )
+          | join as {B, A} on B.cx = A.cx and B.cy = A.cy
+          | where A.i.k < B.j.k
+          | values {dx:B.j.x - A.i.x, dy:B.j.y - A.i.y, dv:B.j.v - A.i.v}
+          | values {d:sqrt(dx * dx + dy * dy), dv}
+          | where d <= CUTOFF
+          | values {bin:d == 0.0 ? 0 : ceil(d / WIDTH)::int64 - 1, d, dv}
+          | values {bin:bin < 0 ? 0 : bin, d, dv}
+          | aggregate np:=count(), sd:=sum(d), sg:=sum(dv * dv) by bin
+          | values {bin, np, dist:sd / np, gamma:sg / (2.0 * np)} ) )
+)
+fn _gi_vchk(vcwin, vccut, vcw): (
+  is_error(vcwin) ? vcwin
+    : not _gp_num(vccut) or not (vccut > 0.0) ? error({message:"geo_variogram: CUTOFF must be a number > 0 (metres)", on:vccut})
+    : not _gp_num(vcw) or not (vcw > 0.0) ? error({message:"geo_variogram: WIDTH must be a number > 0 (metres)", on:vcw})
+    : vccut / vcw > 10000.0 ? error({message:"geo_variogram: more than 10,000 bins (CUTOFF / WIDTH)", on:vccut / vcw})
+    : true
+)
+
+-- ---------------------------------------------------------------- the fit of a model
+
+op geo_variogram_fit MODEL: (
+  values MODEL != "Sph" and MODEL != "Exp" and MODEL != "Gau"
+      ? error({message:"geo_variogram_fit: MODEL is \"Sph\", \"Exp\" or \"Gau\"", on:MODEL})
+    : np is null or dist is null or gamma is null or not _gp_num(np) or not _gp_num(dist) or not _gp_num(gamma)
+      ? error({message:"geo_variogram_fit: np, dist and gamma must be numbers", on:this})
+    : np <= 0 or not (dist > 0.0) or gamma < 0.0
+      ? error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)", on:this})
+    : {w:np * 1.0 / (dist * dist), h:dist * 1.0, g:gamma * 1.0}
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this)
+      | aggregate b:=collect(this), hmax:=max(h) by c:=0
+      | values len(b) < 3 ? error({message:"geo_variogram_fit: fewer than 3 bins", on:len(b)})
+          : _gi_fit(MODEL, b, hmax) )
+  | sort this
+)
+-- the shape of the model at t = h / range
+fn _gi_f(fm, ft): (
+  fm == "Sph" ? (ft >= 1.0 ? 1.0 : 1.5 * ft - 0.5 * ft * ft * ft)
+    : fm == "Exp" ? 1.0 - exp(0.0 - ft)
+    : 1.0 - exp(0.0 - ft * ft)
+)
+-- {nugget, psill, sse} for a range: the weighted least squares of g on 1 and f, nugget and psill >= 0
+fn _gi_ls(lsm, lsb, lsa): (
+  _gi_ls2(lsb, [unnest [{b:lsb, m:lsm, a:lsa}] | unnest e:=b with m, a | values {w:e.w, g:e.g, f:_gi_f(m, e.h / a)}])
+)
+fn _gi_ls2(ls2b, ls2r): (
+  _gi_ls3(ls2r, [unnest ls2r | aggregate s:=sum(w), sf:=sum(w * f), sff:=sum(w * f * f), sg:=sum(w * g), sfg:=sum(w * f * g)
+                 | values {s, sf, sff, sg, sfg}][0])
+)
+fn _gi_ls3(ls3r, ls3s): (
+  _gi_ls4(ls3r, ls3s, ls3s.s * ls3s.sff - ls3s.sf * ls3s.sf > 0.0
+                       ? (ls3s.s * ls3s.sfg - ls3s.sf * ls3s.sg) / (ls3s.s * ls3s.sff - ls3s.sf * ls3s.sf) : -1.0)
+)
+-- the constraints: psill < 0 or nugget < 0 move to the edge (nugget 0, or psill 0), each solved alone
+fn _gi_ls4(ls4r, ls4s, ls4c1): (
+  ls4c1 >= 0.0 and (ls4s.sg - ls4c1 * ls4s.sf) / ls4s.s >= 0.0 ? _gi_sse(ls4r, (ls4s.sg - ls4c1 * ls4s.sf) / ls4s.s, ls4c1)
+    : _gi_best2(_gi_sse(ls4r, 0.0, ls4s.sff > 0.0 ? greatest(0.0, ls4s.sfg / ls4s.sff) : 0.0),
+                _gi_sse(ls4r, greatest(0.0, ls4s.sg / ls4s.s), 0.0))
+)
+fn _gi_best2(bb1, bb2): ( bb1.sse <= bb2.sse ? bb1 : bb2 )
+fn _gi_sse(ssr, ssc0, ssc1): (
+  {nugget:ssc0, psill:ssc1, sse:[unnest [{r:ssr, c0:ssc0, c1:ssc1}] | unnest e:=r with c0, c1
+                                 | values e.w * (e.g - c0 - c1 * e.f) * (e.g - c0 - c1 * e.f)
+                                 | aggregate s:=sum(this) | values s][0]}
+)
+-- the range: the grid, then the golden section about its best
+fn _gi_fit(fim, fib, fihmax): (
+  _gi_fit2(fim, fib, fihmax, [unnest [{m:fim, b:fib, hm:fihmax}] | unnest k:=_st_range(241) with m, b, hm
+                              | values {k, a:hm * pow(10.0, -3.0 + k / 48.0), r:_gi_ls(m, b, hm * pow(10.0, -3.0 + k / 48.0))}
+                              | sort r.sse, k | head 1 | values {k, a}][0])
+)
+fn _gi_fit2(fi2m, fi2b, fi2hm, fi2g): (
+  _gi_fit3(fi2m, fi2b, fi2g.k == 0 or fi2g.k == 240,
+           _gi_gold(fi2m, fi2b, fi2hm * pow(10.0, -3.0 + greatest(0, fi2g.k - 1) / 48.0),
+                    fi2hm * pow(10.0, -3.0 + least(240, fi2g.k + 1) / 48.0), 80))
+)
+fn _gi_fit3(fi3m, fi3b, fi3lim, fi3a): (
+  _gi_fit4(fi3m, fi3lim, fi3a, _gi_ls(fi3m, fi3b, fi3a))
+)
+fn _gi_fit4(fi4m, fi4lim, fi4a, fi4r): (
+  {model:fi4m, nugget:fi4r.nugget, psill:fi4r.psill, range:fi4a, sse:fi4r.sse, at_limit:fi4lim}
+)
+-- golden section on [lo, hi], s steps: the range of the smaller sse
+fn _gi_gold(gom, gob, golo, gohi, gos): (
+  gos == 0 ? (golo + gohi) / 2.0
+    : _gi_gold2(gom, gob, golo, gohi, gos, gohi - 0.6180339887498949 * (gohi - golo), golo + 0.6180339887498949 * (gohi - golo))
+)
+fn _gi_gold2(go2m, go2b, go2lo, go2hi, go2s, go2x1, go2x2): (
+  _gi_ls(go2m, go2b, go2x1).sse <= _gi_ls(go2m, go2b, go2x2).sse
+    ? _gi_gold(go2m, go2b, go2lo, go2x2, go2s - 1)
+    : _gi_gold(go2m, go2b, go2x1, go2hi, go2s - 1)
+)

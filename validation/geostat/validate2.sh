@@ -11,6 +11,7 @@
 #   - Ripley's K and L (Kest, Lest: none, border, translate, isotropic) on a rectangle, a polygon with a hole (none and
 #     border) and a small rectangle (the limits of r): every number within a relative 1e-9;
 #   - geary.test, joincount.test and lee.test on the queen weights (binary and by row): within a relative 1e-9;
+#   - gstat's idw and variogram on a field over the points: within a relative 1e-9; fit.variogram: sse at most gstat's;
 #   - quadrat.test on the rectangle and the polygon (the polygon against the exact areas of GEOS; spatstat's own,
 #     rounded by polyclip, within 1e-6) and pchisq over a grid of df: within a relative 1e-9;
 #   - edge cases, against expected-edge2.sup.
@@ -18,7 +19,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 V=validation/geostat
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq"
 T=${GEOSTAT_WORK:-$(mktemp -d)}; [ -n "${GEOSTAT_WORK:-}" ] || trap 'rm -rf "$T"' EXIT; mkdir -p "$T"; rm -rf "$T/lake2"
 A="-attach $T/lake2"
 $S db init -q "$T/lake2" > /dev/null
@@ -70,6 +71,24 @@ for wn in queen_w queen; do
     q -j -c "from polys | values {id, x:v, y:$f} | geo_lee '$wn' | values {t:'lee', key:'$wn $f', f:{L, EL, VL, z, p, p_greater}}"
   done
 done
+# IDW, the variogram and its fit: the field of reference2.R over the 400 points, planar in EPSG:32198
+FV="values {tid, lon, lat, v:10.0 + 2.0 * sin(lon * 15.0) + 2.0 * cos(lat * 20.0) + w * 0.3}"
+$S $L -j -c "where t == 'idw_target' | values {cid:key::int64, lon, lat}" $V/expected-r2.jsonl > "$T/targets.jsonl"
+$S db create $A -q -orderby cid targets && $S db $A load -q -use targets "$T/targets.jsonl"
+for a in "p2|2.0, null, null" "p2 n8|2.0, 8, null" "p1 d5000|1.0, null, 5000.0" "p3 n4 d8000|3.0, 4, 8000.0" "p0|0.0, null, null"; do
+  k=${a%%|*}; o=${a#*|}
+  q -j -c "from pts | $FV | values {k:0, tid, xy:_gp_fwd(32198, lon, lat), v}
+    | join (from targets | values {k:0, cid, xy:_gp_fwd(32198, lon, lat)}) as {P, C} on P.k = C.k
+    | values {cid:C.cid, tid:P.tid, v:P.v, d:sqrt(pow(P.xy[0] - C.xy[0], 2.0) + pow(P.xy[1] - C.xy[1], 2.0))}
+    | geo_idw $o | values {t:'idw', key:f'$k {cid}', f:{pred}}"
+done
+for a in "30000/2000|30000.0, 2000.0|2000.0" "8000/500|8000.0, 500.0|500.0"; do
+  k=${a%%|*}; o=${a#*|}; o=${o%|*}
+  q -j -c "from pts | $FV | geo_variogram 32198, $o | values {t:'variogram', key:f'$k {bin}', f:{np, dist, gamma}}"
+done
+for m in Sph Exp Gau; do
+  q -j -c "from pts | $FV | geo_variogram 32198, 30000.0, 2000.0 | where bin < 10 | geo_variogram_fit '$m' | values {t:'variogram_fit_x', key:'$m', f:this}"
+done
 # the chi-squared distribution
 $S $L -j -c "where t == 'chisq' | values {t, key, f:{sf:geo_chisq_sf(x, df), cdf:geo_chisq_cdf(x, df)}}" $V/expected-r2.jsonl
 } > "$T/ours2.jsonl"
@@ -79,7 +98,7 @@ pr=$($S -f line -c "where t == 'kest_win' and key == 'poly' | values 400 - n_in"
 if [ "$po" = "$pr" ]; then echo "ok      geo_kest: $po points outside the polygon, as spatstat" > "$T/cmp2a.txt"; else echo "FAILED  geo_kest: $po points outside the polygon, spatstat $pr" > "$T/cmp2a.txt"; fi
 $S $L -j -c "unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours2.jsonl" > "$T/ours2-flat.jsonl"
-$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq', 'geary', 'joincount', 'lee'] or (t == 'quadrat' and not grep('spatstat', key))
+$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq', 'geary', 'joincount', 'lee', 'idw', 'variogram'] or (t == 'quadrat' and not grep('spatstat', key))
   | values {t, key, f:this}
   | unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], r:e.value}
@@ -93,6 +112,17 @@ $S -f line -c "
   | aggregate n:=count(), bad:=count() filter (not ok), rel:=max(rel) by t
   | sort t
   | values f'{bad == 0 ? \"ok     \" : \"FAILED \"} {t} (exact): {n} numbers, {bad} different, largest relative gap {rel}'" > "$T/cmp2.txt"
+# the fit of the variogram: the extension's weighted sse at most gstat's best of 8 starts; the spherical model,
+# where gstat reaches the minimum, the same parameters within a relative 1e-6 (the exponential needs a range beyond
+# 100 times the largest distance, at_limit: gstat stops at 4,450 km, the extension at 1,904 km with a smaller sse)
+$S -f line -c "where t == 'variogram_fit'
+  | join (from '$T/ours2.jsonl' | where t == 'variogram_fit_x') as {R, O} on R.key = O.key
+  | values {m:R.key, ok:O.f.sse <= R.sse * (1.0 + 1e-9)
+              and (R.key != 'Sph' or (abs(O.f.range - R.range) <= 1e-6 * R.range and abs(O.f.psill - R.psill) <= 1e-6 * R.psill
+                                      and abs(O.f.nugget - R.nugget) <= 1e-6 * R.nugget)),
+            q:O.f.sse / R.sse}
+  | aggregate n:=count(), bad:=count() filter (not ok), q:=max(q)
+  | values f'{n == 3 and bad == 0 ? \"ok     \" : \"FAILED \"} variogram_fit (gstat): {n} models, {bad} worse than gstat, largest sse ratio {round(q * 1e6) / 1e6}'" $V/expected-r2.jsonl >> "$T/cmp2a.txt"
 # spatstat's own quadrat tests on a polygon (its areas rounded by polyclip): within a relative 1e-6
 $S -f line -c "where t == 'quadrat' and grep('spatstat', key) | values {key, f:this} | unnest e:=flatten(f) with key
   | where e.path[0] not in ['t', 'key'] | values {key, field:e.path[0], r:e.value}

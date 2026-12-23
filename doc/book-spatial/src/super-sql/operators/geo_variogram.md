@@ -1,0 +1,137 @@
+# geo_variogram, geo_variogram_fit
+
+*Operators*
+
+The empirical semivariogram of a value measured at points, and its fit by a spherical, exponential or Gaussian
+model
+
+## Synopsis
+
+```
+geo_variogram <epsg>, <cutoff>, <width>
+geo_variogram_fit <model>
+```
+```
+geo_variogram      input: {lon: number, lat: number, v: number}   output: {bin, np, dist, gamma}   (one row per bin)
+geo_variogram_fit  input: {np, dist, gamma}                        output: {model, nugget, psill, range, sse, at_limit}
+```
+
+Library: `geo-interp.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
+`geo-points.spq` and `geo-pattern.spq`).  Equivalents in R: `gstat::variogram(v ~ 1, points, cutoff, width)` and
+`gstat::fit.variogram(v, vgm(psill, model, range, nugget))`.  No equivalent in PostGIS.
+
+## Description
+
+The semivariogram says how different two measures are, on average, as a function of the distance between them:
+`gamma(h) = Σ (v_i - v_j)² / (2 np)` over the `np` pairs at about distance h.  It rises from the nugget (the
+difference between very close points, measure error included) to a sill, reached at the range: beyond it, the
+measures are no longer related.  It is the input of kriging, and a reading in itself: the distance up to which a
+measure says something about its surroundings.
+
+**geo_variogram** projects the points to `<epsg>` (a projection in metres, such as Quebec Lambert 32198: degrees are
+refused), takes every pair within `<cutoff>` metres, and puts them in bins of `<width>`, as gstat: bin 0 holds the
+distances from 0 to `<width>` (both included), bin k those above k × width up to (k + 1) × width.  `dist` is the
+mean distance of the pairs of the bin; empty bins are left out.  The pairs are found by a grid of cells of
+`<cutoff>`; more than 20,000,000 pairs to examine, or more than 10,000 bins, is an error.  A null, NaN or
+non-numeric coordinate or value is left out and given back as an error.
+
+**geo_variogram_fit** fits `gamma(h) = nugget + psill × f(h / range)` to the bins, with gstat's models (`vgm`):
+`"Sph"`, f(t) = 1.5 t - 0.5 t³ up to t = 1, then 1; `"Exp"`, f(t) = 1 - exp(-t); `"Gau"`, f(t) = 1 - exp(-t²).  The
+fit is gstat's default, weighted least squares with weights `np / dist²` (`fit.method = 7`), nugget and psill
+at least 0; `sse` is the weighted sum of squares left (gstat's `attr(fit, "SSErr")`).  For a given range, nugget
+and psill are a linear least squares; the range is searched on a grid of 241 values from 1/1000 to 100 times the
+largest distance, then refined by golden section.  gstat iterates from the starting values given to vgm() and can
+stop short (it warns "No convergence"); the search here reaches the minimum, so its `sse` is at most gstat's.
+`at_limit` is true when the best range is at an end of the grid: the model does not suit these bins (no sill
+within the distances, or no structure at all).  Fewer than 3 bins, or a bin with `np` 0, `dist` 0 or a negative
+`gamma`, is an error.  The input can be the output of geo_variogram, or bins chosen otherwise (the first ones only,
+for instance).
+
+Measured on the 1,281 municipalities (log of the density, at a point inside each), cutoff 300 km, width 20 km:
+0.14 s and 130 MB for the variogram (gstat: 0.015 s), the same 15 bins within 1e-14; the spherical fit, 0.07 s,
+with an sse at most gstat's best of six starts.  On the 400 test points, the spherical fit has gstat's parameters
+within 1e-6, and the Gaussian a smaller sse than gstat's (which had stopped short).
+
+## Examples
+
+---
+
+```mdtest-input stations.json
+{"sid": 1, "lon": -71.18855, "lat": 46.88545, "z": 51.3}
+{"sid": 2, "lon": -71.13005, "lat": 46.93058, "z": 17.6}
+{"sid": 3, "lon": -71.4855, "lat": 46.81641, "z": 54.5}
+{"sid": 4, "lon": -71.04955, "lat": 46.7283, "z": 38.6}
+{"sid": 5, "lon": -71.26547, "lat": 46.76164, "z": 44.0}
+{"sid": 6, "lon": -71.49344, "lat": 46.75418, "z": 44.2}
+{"sid": 7, "lon": -71.36026, "lat": 46.92909, "z": 68.8}
+{"sid": 8, "lon": -71.10143, "lat": 46.73469, "z": 46.4}
+{"sid": 9, "lon": -71.19127, "lat": 46.73167, "z": 56.2}
+{"sid": 10, "lon": -71.39527, "lat": 46.75387, "z": 64.4}
+{"sid": 11, "lon": -71.00879, "lat": 46.9181, "z": 31.1}
+{"sid": 12, "lon": -71.23039, "lat": 46.86946, "z": 34.1}
+{"sid": 13, "lon": -71.39761, "lat": 46.93524, "z": 70.7}
+{"sid": 14, "lon": -71.05313, "lat": 46.7747, "z": 64.8}
+{"sid": 15, "lon": -71.31941, "lat": 46.74149, "z": 48.7}
+{"sid": 16, "lon": -71.34932, "lat": 46.85078, "z": 43.8}
+{"sid": 17, "lon": -71.49831, "lat": 46.86948, "z": 50.0}
+{"sid": 18, "lon": -71.09074, "lat": 46.82019, "z": 51.2}
+{"sid": 19, "lon": -71.3421, "lat": 46.8203, "z": 49.7}
+{"sid": 20, "lon": -71.01245, "lat": 46.70572, "z": 66.4}
+{"sid": 21, "lon": -71.1251, "lat": 46.91122, "z": 46.0}
+{"sid": 22, "lon": -71.31691, "lat": 46.84463, "z": 73.5}
+{"sid": 23, "lon": -71.49546, "lat": 46.71168, "z": 59.0}
+{"sid": 24, "lon": -71.40174, "lat": 46.88893, "z": 52.8}
+{"sid": 25, "lon": -71.03517, "lat": 46.93551, "z": 55.5}
+{"sid": 26, "lon": -71.23765, "lat": 46.8939, "z": 50.5}
+{"sid": 27, "lon": -71.44597, "lat": 46.8871, "z": 61.3}
+{"sid": 28, "lon": -71.48168, "lat": 46.93645, "z": 22.4}
+{"sid": 29, "lon": -71.45441, "lat": 46.78519, "z": 15.1}
+{"sid": 30, "lon": -71.33002, "lat": 46.93105, "z": 29.7}
+{"sid": 31, "lon": -71.22743, "lat": 46.77811, "z": 78.8}
+{"sid": 32, "lon": -71.4609, "lat": 46.73722, "z": 54.7}
+{"sid": 33, "lon": -71.15541, "lat": 46.94918, "z": 26.6}
+{"sid": 34, "lon": -71.00665, "lat": 46.83338, "z": 64.6}
+{"sid": 35, "lon": -71.29706, "lat": 46.75933, "z": 23.0}
+{"sid": 36, "lon": -71.27217, "lat": 46.80544, "z": 41.5}
+{"sid": 37, "lon": -71.47215, "lat": 46.92902, "z": 28.6}
+{"sid": 38, "lon": -71.08079, "lat": 46.73264, "z": 44.1}
+{"sid": 39, "lon": -71.13417, "lat": 46.93745, "z": 18.9}
+{"sid": 40, "lon": -71.44668, "lat": 46.80864, "z": 35.7}
+```
+
+The variogram of the forty stations, up to 20 km in bins of 2 km:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1e4) / 1e4}" ~/stations.json
+```
+```mdtest-output
+{bin:0,np:3,dist:1171.,gamma:7.57}
+{bin:1,np:23,dist:2976.,gamma:216.3528}
+{bin:2,np:30,dist:5237.,gamma:347.7792}
+{bin:3,np:31,dist:7155.,gamma:305.9752}
+{bin:4,np:50,dist:8981.,gamma:271.1925}
+{bin:5,np:51,dist:10921.,gamma:198.5979}
+{bin:6,np:54,dist:12953.,gamma:197.7287}
+{bin:7,np:51,dist:15015.,gamma:244.5063}
+{bin:8,np:67,dist:16971.,gamma:373.4798}
+{bin:9,np:61,dist:18990.,gamma:288.4022}
+```
+
+The same as gstat's `variogram(z ~ 1, s, cutoff = 20000, width = 2000)`: `np` 3, 23, 30 …, `gamma` 7.57, 216.3528,
+347.7792 …
+
+---
+
+A spherical model on the first five bins (up to 10 km), and a Gaussian one:
+
+```mdtest-command dir=lib
+super -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
+```
+```mdtest-output
+{model:"Gau",nugget:0.,psill:321.423,range:2904.,sse:0.0071014,at_limit:false}
+{model:"Sph",nugget:0.,psill:314.159,range:6475.,sse:0.0173586,at_limit:false}
+```
+
+gstat, from the best of six starting values: spherical, psill 314.0254, range 6,468 m, sse 0.0173587 (the same
+minimum, to its tolerance); Gaussian, psill 335.6951, range 3,180 m, sse 0.0080980, which the extension improves
+to 0.0071014.  Both put the nugget at 0: the stations close to each other measure nearly the same value.

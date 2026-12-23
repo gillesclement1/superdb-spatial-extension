@@ -69,3 +69,30 @@ lee: a null, a string and a NaN (errors), the rest tested	{n:6,L:0.285714286} er
 lee: 3 units	error({message:"geo_lee: fewer than 4 units",on:3})
 lee: no unit with a neighbour	error({message:"geo_lee: no unit has a neighbour",on:4})
 lee: x = y (L is Moran-like, positive here)	{n:6,L:0.504761905}
+idw: two points at distance 0 (the smaller tid); a tie at NMAX 1 (the smaller tid)	{cid:1,n:1,pred:1.} {cid:2,n:1,pred:1.}
+idw: MAXDIST below every distance of cid 2 (pred null)	{cid:1,n:2,pred:1.} {cid:2,n:0,pred:null}
+idw: MAXDIST equal to the distances of cid 2 (kept)	{cid:1,n:2,pred:1.} {cid:2,n:2,pred:3.0000000000000004}
+idw: P 0 (the mean, except at distance 0)	{cid:1,n:3,pred:1.} {cid:2,n:3,pred:4.666666666666667}
+idw: P negative	error({message:"geo_idw: P must be a number >= 0",on:-1.})
+idw: NMAX 0	error({message:"geo_idw: NMAX must be an integer >= 1, or null",on:0})
+idw: NMAX 1.5	error({message:"geo_idw: NMAX must be an integer >= 1, or null",on:1.5})
+idw: MAXDIST 0	error({message:"geo_idw: MAXDIST must be a number > 0, or null",on:0.})
+idw: a null, a negative, a NaN distance, a string value (errors)	{cid:1,n:1,pred:2.} error({message:"geo_idw: the distance d must be a number >= 0",on:{cid:1,tid:3,d:-1.,v:1.}}) error({message:"geo_idw: the distance d must be a number >= 0",on:{cid:1,tid:4,d:NaN,v:1.}}) error({message:"geo_idw: the value v must be a number",on:{cid:1,tid:5,d:1.,v:"a"}}) error({message:"geo_idw: null distance or value",on:{cid:1,tid:2,d:null,v:1.}})
+idw: 1e9 + small values (to the precision of a float64 at 1e9)	1.333333
+variogram: two points at the same place (bin 0, d 0)	{bin:0,np:1,dist:0.,gamma:0.5} {bin:1,np:3,dist:762.,gamma:2.3333333333333335}
+variogram: CUTOFF 0 (one error)	error({message:"geo_variogram: CUTOFF must be a number > 0 (metres)",on:0.})
+variogram: WIDTH -1	error({message:"geo_variogram: WIDTH must be a number > 0 (metres)",on:-1.})
+variogram: more than 10,000 bins	error({message:"geo_variogram: more than 10,000 bins (CUTOFF / WIDTH)",on:20000.})
+variogram: EPSG 4326 (degrees, refused)	error({message:"geo_variogram: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+variogram: EPSG 1234 (unknown)	error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:1234})
+kest: EPSG 4269 (degrees, refused, once)	error({message:"geo_kest: EPSG must be a projected system in metres (such as 32198), not degrees",on:4269})
+quadrat: EPSG 4326 (degrees, refused, once)	error({message:"geo_quadrat_test: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+variogram: a null, a NaN and a string value (errors), the rest binned	{bin:0,np:1} {bin:1,np:3} error({message:"geo_variogram: lon, lat and v must be numbers (not NaN)",on:{lon:-71.2,lat:46.8,v:NaN}}) error({message:"geo_variogram: null coordinate or value",on:{lon:-71.2,lat:46.8,v:null}}) error({message:"geo_variogram: lon, lat and v must be numbers (not NaN)",on:{lon:-71.2,lat:"x",v:1.}})
+variogram: one point, no pair (nothing)	0
+variogram: a constant (gamma 0)	{bin:1,np:1,gamma:0.}
+fit: an unknown model	error({message:"geo_variogram_fit: MODEL is \"Sph\", \"Exp\" or \"Gau\"",on:"Mat"})
+fit: 2 bins	error({message:"geo_variogram_fit: fewer than 3 bins",on:2})
+fit: a bin at distance 0, np 0, a negative gamma, a null (errors)	{model:"Sph",nugget:0.,psill:2.6443858282975796,range:374.8782413792866,sse:3.0019113275636468e-06,at_limit:false} error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:0,dist:50.,gamma:0.5}}) error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:3,dist:50.,gamma:-1.}}) error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:10,dist:0.,gamma:0.5}}) error({message:"geo_variogram_fit: np, dist and gamma must be numbers",on:{np:3,dist:null,gamma:1.}})
+fit: a flat variogram (the range at the lower end: the sill acts as a nugget)	{nugget:0.,psill:2.,at_limit:true}
+fit: an exact spherical model (nugget 0.5, psill 2, range 250) is found	{nugget:0.5,psill:2.,range:250.,sse:true}
+fit: a straight line (no sill: at_limit)	{at_limit:true}

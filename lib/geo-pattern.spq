@@ -36,6 +36,7 @@
 -- {rect, xmin, ymin, xmax, ymax, area, rings: [[[x, y], ...], ...] (projected, closed)} or an error
 fn _pp_win(pwsrid, pww, pwname): (
   is_error(_st_crs(pwsrid)) ? _st_crs(pwsrid)
+    : _st_crs(pwsrid).k == "geo" ? error({message:f"{pwname}: EPSG must be a projected system in metres (such as 32198), not degrees", on:pwsrid})
     : pww is null ? error({message:f"{pwname}: the window is null", on:null})
     : kind(pww) == "record" and has(pww, "xmin") and has(pww, "ymin") and has(pww, "xmax") and has(pww, "ymax")
       ? (not _gp_num(pww.xmin) or not _gp_num(pww.ymin) or not _gp_num(pww.xmax) or not _gp_num(pww.ymax)
