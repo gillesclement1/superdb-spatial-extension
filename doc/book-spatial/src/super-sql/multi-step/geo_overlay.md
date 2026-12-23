@@ -15,7 +15,11 @@ output:      intersection    {a: int64, b: int64, geometry: MultiPolygon}   a �
              difference      {a: int64, geometry: MultiPolygon}             a − (union of B), every a
              union           {geometry: MultiPolygon}                       union of A and B, dissolved
              symdifference   {geometry: MultiPolygon}                       (union of A) xor (union of B)
+             invalid rows    {a: int64, geometry: error} ({b: …} for B)    after the results
 ```
+
+A geometry that is not a valid Polygon or MultiPolygon (null, another kind, not a geometry, an error stored in a
+typed layer) is left out of the overlay and gives its row, the error as its geometry, after the results.
 
 Library: `geo-overlay.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq` and `geo-build.spq`), and the driver
 `scripts/geo-overlay.sh`, which runs its steps on a throwaway database, then [geo_build](geo_build.md) for the

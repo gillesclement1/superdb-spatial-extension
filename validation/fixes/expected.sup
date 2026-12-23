@@ -83,3 +83,7 @@
 {fix:"T10 inscribed circle in the form of its argument",r:[{fid:1,c:"Point",n:"Point"},{fid:2,c:"typed",n:"typed"}]}
 {fix:"T11 form of a typed layer",r:[{fid:1,r:"typed"},{fid:5,r:"error"}]}
 {fix:"T13 geo_area in the order of pid",r:[0,1,2]}
+{fix:"T14 overlay intersection",r:[{a:101,geometry:"geo_typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"geo_typed: not a valid Polygon"},{a:105,geometry:"geo_typed: not a valid Polygon"},{b:11,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"}]}
+{fix:"T14 overlay difference",r:[{a:101,geometry:"geo_typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"geo_typed: not a valid Polygon"},{a:105,geometry:"geo_typed: not a valid Polygon"}]}
+{fix:"T14 overlay union",r:[{a:101,geometry:"geo_typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"geo_typed: not a valid Polygon"},{a:105,geometry:"geo_typed: not a valid Polygon"}]}
+{fix:"T15 concave hull of stored errors",r:[{fid:101,m:"geo_typed: not a GeoJSON geometry"},{fid:102,m:"st: null geometry"},{fid:104,m:"geo_typed: not a valid Polygon"},{fid:105,m:"geo_typed: not a valid Polygon"}]}

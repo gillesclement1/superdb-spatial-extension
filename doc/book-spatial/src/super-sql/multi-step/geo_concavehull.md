@@ -10,8 +10,9 @@ concave hulls, as PostGIS `ST_ConcaveHull(geom, R)` (GEOS's algorithm, without h
 sh scripts/geo-concavehull.sh R INPUT OUTPUT
 ```
 ```
-INPUT   {fid, geometry (Point to MultiPolygon, degrees)}, any format super reads; a GeometryCollection gives
-        an error value as its geometry
+INPUT   {fid, geometry (Point to MultiPolygon, degrees)}, any format super reads; a GeometryCollection, or a
+        geometry that is not valid (not a geometry, an error stored in a typed layer), gives an error value as its
+        geometry
 OUTPUT  BSUP {fid, geometry}: a MultiPolygon on the 1e-7 degree grid; a LineString or a Point when the positions of
         the feature are aligned or fewer than 3
 ```

@@ -227,5 +227,31 @@ $S $L -s -c "values {fid, r:is_error(geometry) ? 'error' : is(geometry, <Geometr
 # T13 (2.0): geo_area gives its rows in the order of pid, error rows included (before: the errors after the areas)
 $S $L -s -c "values {pid:1, geometry:{type:'LineString',coordinates:[[0,0],[1,1]]}}, {pid:2, geometry:{type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]]}}, {pid:0, geometry:{type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]]}}
   | geo_area | aggregate r:=collect(pid) | values {fix:'T13 geo_area in the order of pid', r}"
+# T14 (2.0): geo-overlay.sh gives a row {a or b, geometry: the error} for a geometry that is not a valid polygon (a
+# string, null, a Point, a position [x], a wrong depth), in A and in B, in both forms (before: no row, no signal)
+cat > "$T/ovA.json" <<'EOF2'
+{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{"fid":101,"geometry":"POLYGON((0 0,1 0,1 1,0 0))"}
+{"fid":102,"geometry":null}
+{"fid":103,"geometry":{"type":"Point","coordinates":[1,2]}}
+{"fid":104,"geometry":{"type":"Polygon","coordinates":[[[0,0],[1],[1,1],[0,0]]]}}
+{"fid":105,"geometry":{"type":"Polygon","coordinates":[[0,0],[1,0],[1,1],[0,0]]}}
+EOF2
+cat > "$T/ovB.json" <<'EOF2'
+{"fid":10,"geometry":{"type":"Polygon","coordinates":[[[-71.27,46.83],[-71.17,46.83],[-71.17,46.88],[-71.27,46.88],[-71.27,46.83]]]}}
+{"fid":11,"geometry":{"type":"LineString","coordinates":[[0,0],[1,1]]}}
+EOF2
+$S $L -o "$T/ovAt.bsup" -c "values {fid, geometry:geometry is null ? null : geo_typed(geometry)}" "$T/ovA.json"
+for ov in "intersection $T/ovA.json $T/ovB.json" "difference $T/ovAt.bsup -" "union $T/ovA.json -"; do
+  # shellcheck disable=SC2086
+  SUPER=$S sh "$B/../scripts/geo-overlay.sh" $ov "$T/ov.bsup" > /dev/null 2>&1 || echo "{fix:\"T14 overlay ${ov%% *}\",r:\"script failed\"}"
+  $S $L -s -c "where is_error(geometry) | values {...this, geometry:under(geometry).message}
+    | sort this | aggregate r:=collect(this) | values {fix:'T14 overlay ${ov%% *}', r}" "$T/ov.bsup"
+done
+# T15 (2.0): geo-concavehull.sh on a typed layer with stored errors gives each error as it is (before: "st: null
+# geometry", on:null, the message lost)
+SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 0.3 "$T/ovAt.bsup" "$T/cc.bsup" > /dev/null 2>&1 || echo '{fix:"T15 concave hull of stored errors",r:"script failed"}'
+$S $L -s -c "where is_error(geometry) | values {fid, m:under(geometry).message} | aggregate r:=collect(this)
+  | values {fix:'T15 concave hull of stored errors', r}" "$T/cc.bsup"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

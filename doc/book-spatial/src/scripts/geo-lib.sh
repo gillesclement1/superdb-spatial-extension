@@ -20,8 +20,11 @@
 #                          QUERY on the files, every geometry then in the form GF (geo_untyped or geo_typed), to
 #                          OUTPUT: a driver gives the form of its input, GeoJSON or typed, never a mix (needs
 #                          geo-types.spq in I)
-#   geo_bad INPUT OUTPUT   the rows {fid, geometry} of INPUT whose geometry is not valid (the error of geo_typed, or an
-#                          error stored in a typed layer), the error in geometry: a driver gives them, never drops them
+#   geo_bad INPUT OUTPUT [KEY [area]]
+#                          the rows {fid, geometry} of INPUT whose geometry is not valid (the error of geo_typed, or an
+#                          error stored in a typed layer), the error in geometry: a driver gives them, never drops them;
+#                          KEY: the name of fid in OUTPUT (default fid); area: a null geometry, or one that is not a
+#                          Polygon or a MultiPolygon, is an error too (the overlay reads polygons only)
 H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
@@ -79,7 +82,12 @@ geo_emit() {
     | values {...this, geometry:geometry is null or is_error(geometry) ? geometry : $_ge_f(geometry)}" "$@"
 }
 geo_bad() {
-  run -o "$2" -c "values {fid, g0:geometry, gt:_gt_in(geometry)}
-    | where is_error(g0) or (g0 is not null and is_error(gt))
-    | values {fid, geometry:is_error(g0) ? g0 : gt}" "$1"
+  _gb_k=${3:-fid} _gb_m="$(basename "$0" .sh): a Polygon or a MultiPolygon expected"
+  case ${4:-} in
+    area) _gb_w="is_error(g0) or g0 is null or is_error(gt) or not _gt_is_area(gt)"
+          _gb_e="is_error(g0) ? g0 : g0 is null ? error({message:'st: null geometry', on:g0})
+                   : is_error(gt) ? gt : error({message:'$_gb_m', on:g0})" ;;
+    *) _gb_w="is_error(g0) or (g0 is not null and is_error(gt))"; _gb_e="is_error(g0) ? g0 : gt" ;;
+  esac
+  run -o "$2" -c "values {fid, g0:geometry, gt:_gt_in(geometry)} | where $_gb_w | values {$_gb_k:fid, geometry:$_gb_e}" "$1"
 }

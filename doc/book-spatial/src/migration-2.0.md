@@ -106,7 +106,10 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   one output (a layer with any GeoJSON geometry gives GeoJSON).
   `geo-makevalid.sh`, `geo-buffer.sh` and `geo-subdivide.sh` give a
   geometry that is not valid as its row, `{fid, geometry: the error}`,
-  where 1.x left it out.
+  where 1.x left it out; `geo-overlay.sh` gives `{a, geometry: the
+  error}` (`{b, …}` for B), for a null geometry and another kind too,
+  after the results; `geo-concavehull.sh` gives the error stored in a
+  typed layer as it is.
 * **Queries on typed layers**: `geometry.type` does not exist in the typed
   form.  Use `geo_kind(geometry)`, which works on both forms, or
   `nameof(geometry)` on the typed form.  The type checker refuses a field
