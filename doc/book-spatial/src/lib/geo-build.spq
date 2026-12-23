@@ -123,15 +123,23 @@ op geo_build_rank_round: (
             p:N.p == -1 ? -1 : coalesce(M?.p, -1), d:N.p == -1 ? N.d : N.d + coalesce(M?.d, 0), ch:N.p != -1}
 )
 
+-- the sum of an array whatever its order: sorted, then summed pairwise, as _gs_fsum (geo.spq), here again because the
+-- rounds of scripts/geo-build.sh compile geo-build.spq alone
+fn _gb_fsum(gbfa): ( _gb_sumr([unnest gbfa | sort this], 0, len(gbfa)) )
+fn _gb_sumr(gbra, gbrl, gbrh): (
+  gbrh - gbrl == 0 ? 0.0 : gbrh - gbrl == 1 ? gbra[gbrl] : _gb_sumr(gbra, gbrl, gbrl + (gbrh - gbrl) / 2) + _gb_sumr(gbra, gbrl + (gbrh - gbrl) / 2, gbrh)
+)
+
 -- 4. rings {g, lab, ring (int64 points, closed), a2}: the starts by decreasing distance to the cut
 op geo_build_rings: (
   from geo_bnode
   | join (from geo_bseg | values {sid, x2, y2}) as {N, S} on N.sid = S.sid
   | values {lab:N.lab, g:N.g, d:N.d, x1:N.x, y1:N.y, x2:S.x2, y2:S.y2}
   | join (from geo_bnode | where sid == lab | values {lab, ax:x, ay:y}) as {E, A} on E.lab = A.lab
-  | aggregate a2:=sum(((E.x1 - A.ax) * (E.y2 - A.ay) - (E.x2 - A.ax) * (E.y1 - A.ay))::float64),
-              pts:=collect({d:E.d, x:E.x1, y:E.y1}) by g:=E.g, lab:=E.lab
-  | values {g, lab, a2, pts:[unnest pts | sort -r d | values [x, y]]}
+  -- a2 collected, sorted, then summed pairwise (_gb_fsum): it orders the holes, the same on every run
+  | values {g:E.g, lab:E.lab, v:((E.x1 - A.ax) * (E.y2 - A.ay) - (E.x2 - A.ax) * (E.y1 - A.ay))::float64, d:E.d, x:E.x1, y:E.y1}
+  | aggregate _a:=collect(v), pts:=collect({d, x, y}) by g, lab
+  | values {g, lab, a2:_gb_fsum(_a), pts:[unnest pts | sort -r d | values [x, y]]}
   | values {g, lab, a2, ring:[...pts, pts[0]]}
 )
 

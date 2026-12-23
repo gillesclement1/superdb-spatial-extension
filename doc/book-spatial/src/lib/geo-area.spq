@@ -183,9 +183,11 @@ op geo_intersection_area LA, LB: (
   | fork
     ( pass )
     ( from geo_across | where la == LA and lb == LB and side == 2 | values {a, b, m2:0.0, c:1} )
-  | aggregate m2:=sum(m2), c:=max(c) by a, b
+  | aggregate _m:=collect(m2), c:=max(c) by a, b
+  | values {a, b, m2:_gs_fsum(_m), c}
   | where m2 > 0.0 or c == 1
   | values {a, b, m2}
+  | sort a, b
 )
 
 -- -> {a, b, m} for every line a of layer LA (geo_prepare_lines) and polygon b of layer LB: the geodesic length in
@@ -197,6 +199,7 @@ op geo_length_in LA, LB: (
   | _geo_measure LA, LB, true
   | where s > 0.0
   | values {a, b, m:s}
+  | sort a, b
 )
 
 -- edges {side, a, b, rid, k, x1, y1, x2, y2, s12} whose end lies in the other polygon's box (side 0: of a in b, side 1:
@@ -210,8 +213,8 @@ op _geo_measure LA, LB, LINE: (
       | fork
         -- blocks of GEO_AREA_BLOCK edges that no crossing touches: one row, the sum of their measures, at their last edge
         ( fork
-            ( aggregate s12:=sum(s12), k:=max(k), x2:=any(x2), y2:=any(y2) by side, a, b, rid, kb
-              | values {side, a, b, rid, kb, k, x2, y2, s12, c:0} )
+            ( aggregate _s:=collect(s12), k:=max(k), x2:=any(x2), y2:=any(y2) by side, a, b, rid, kb
+              | values {side, a, b, rid, kb, k, x2, y2, s12:_gs_fsum(_s), c:0} )
             ( from geo_across | where la == LA and lb == LB and side < 2 | values {side, a, b, rid, kb:k / GEO_AREA_BLOCK} | distinct this
               | values {side, a, b, rid, kb, k:0, x2:0, y2:0, s12:0.0, c:1} )
           | aggregate s12:=sum(s12), k:=max(k), x2:=max(x2), y2:=max(y2), c:=max(c) by side, a, b, rid, kb
@@ -223,7 +226,8 @@ op _geo_measure LA, LB, LINE: (
             on E.side = C.side and E.a = C.a and E.b = C.b and E.rid = C.rid and E.kb = C.kb
           | values {side:E.side, a:E.a, b:E.b, rid:E.rid, k:E.k, t:2.0, u1:0.0, u2:0.0, delta:0, x1:E.x1, y1:E.y1,
                     X:0.0, Y:0.0, e:false, s12:E.s12, x2:E.x2, y2:E.y2} ) )
-  | sort side, a, b, rid, k, t, u1, u2
+  -- (ties broken by the whole row: the ranks r, and so the pieces, the same on every run)
+  | sort side, a, b, rid, k, t, u1, u2, this
   | count {...this, r}
   -- m the rank of a crossing, p the number of crossings before an edge end
   | fork
@@ -262,12 +266,15 @@ op _geo_measure LA, LB, LINE: (
           | values {a, b, v:(p >= f ? ((p - f) % 2 == 0 ? df : 0 - df) : 0 - df) > 0 ? piece : 0.0} )
         -- chains that do not: all inside or all outside, as one of their vertices (moved like its layer)
         ( where df == 0
-          | aggregate S:=sum(piece), x:=any(x2), y:=any(y2) by side, a, b, rid
+          | aggregate _S:=collect(piece), x:=any(x2), y:=any(y2) by side, a, b, rid
+          | values {side, a, b, rid, S:_gs_fsum(_S), x, y}
           | fork
             ( where side == 0 | values {pid:rid, fid:b, g:{a, b, S}, X:2 * x, Y:2 * y, s:1} | _geo_plocate LB )
             ( where side == 1 | values {pid:rid, fid:a, g:{a, b, S}, X:2 * x, Y:2 * y, s:-1} | _geo_plocate LA )
           | values {a:g.a, b:g.b, v:d == 1 ? g.S : 0.0} ) )
-  | aggregate s:=sum(v) by a, b
+  -- collected, sorted, then summed pairwise (_gs_fsum, geo.spq): the same bytes on every run
+  | aggregate _v:=collect(v) by a, b
+  | values {a, b, s:_gs_fsum(_v)}
 )
 
 -- -> {a, b, m2, pa, pb}: geo_intersection_area LA, LB with the shares of a and of b that a ∩ b covers (m2 / area),
@@ -275,12 +282,13 @@ op _geo_measure LA, LB, LINE: (
 op geo_area_shares LA, LB: (
   fork
     ( geo_intersection_area LA, LB )
-    ( from geo_aedges | where layer == LA | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+    ( from geo_aedges | where layer == LA | aggregate _s:=collect(s12) by fid | values {fid, area:abs(_gs_fsum(_s))} )
   | join as {I, A} on I.a = A.fid
   | values {a:I.a, b:I.b, m2:I.m2, pa:A.area > 0.0 ? I.m2 / A.area : 0.0}
   | fork
     ( pass )
-    ( from geo_aedges | where layer == LB | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+    ( from geo_aedges | where layer == LB | aggregate _s:=collect(s12) by fid | values {fid, area:abs(_gs_fsum(_s))} )
   | join as {I, B} on I.b = B.fid
   | values {a:I.a, b:I.b, m2:I.m2, pa:I.pa, pb:B.area > 0.0 ? I.m2 / B.area : 0.0}
+  | sort a, b
 )

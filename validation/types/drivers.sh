@@ -66,7 +66,16 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
   $S -I lib/geo-types.spq -o "$X/p.bsup" -c "$v" "$X/p.json"
   $S $L -j -c "$Q" "$X/p.bsup" | $S -I lib/geo-types.spq -j -c 'values op == "hex" ? {...this, geometry:geo_untyped(geo_typed(geometry))} : this | sort this' - > "$X/n.json"
   $S -j -c 'sort this' "$X/o.json" > "$X/o2.json"
-  cmp -s "$X/o2.json" "$X/n.json" || { echo "operators differ ($v)"; diff "$X/o2.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
+  # geo_area sums its edges pairwise in a fixed order (the same bytes on every run): to 1e-9 relative of the base's sum
+  python3 -I -c '
+import json, sys
+o = [json.loads(x) for x in open(sys.argv[1])]; n = [json.loads(x) for x in open(sys.argv[2])]
+def same(a, b):
+    if a.get("op") == "area" and b.get("op") == "area" and a["pid"] == b["pid"]:
+        return abs(a["a"] - b["a"]) <= 1e-9 * abs(a["a"])
+    return a == b
+sys.exit(0 if len(o) == len(n) and all(same(a, b) for a, b in zip(o, n)) else 1)' "$X/o2.json" "$X/n.json" ||
+    { echo "operators differ ($v)"; diff "$X/o2.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
 done
 # the contiguity weights, on the overlay's polygons (they touch)
 Qc='values {id:fid, geometry} | geo_weights_contig "reine", true | sort this'

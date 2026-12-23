@@ -28,6 +28,9 @@ echo ok
 step "st_* on unsupported input"
 sh validation/errors/validate.sh > "$X/err.log" 2>&1 || { echo; tail -20 "$X/err.log"; exit 1; }
 echo ok
+step "areas, run after run"
+sh validation/determinism/area.sh > "$X/deta.log" 2>&1 || { echo; tail -20 "$X/deta.log"; exit 1; }
+echo ok
 step "named types (pilot)"
 sh validation/types/validate.sh > "$X/ty.log" 2>&1 || { echo; tail -20 "$X/ty.log"; exit 1; }
 echo ok
