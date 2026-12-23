@@ -34,7 +34,8 @@ near `E(I) = -1 / (n - 1)` when the values are placed at random, above when simi
 when neighbours differ.  The row gives the variance of I under two hypotheses, normality (`VI_norm`) and
 randomisation (`VI_rand`, which uses the kurtosis of the values), each with its z and its two-sided p-value.
 `S0` is the sum of the weights, `S1` the sum of `w_ij² + w_ij w_ji`, `S2` the sum over the units of (row sum +
-column sum)²: the constants of moran.test.  As spdep with `adjust.n = TRUE`, `n` counts the units that have a
+column sum)²: the constants of moran.test. **Negative weights** are accepted, as spdep accepts them (a weight is any
+number); a result that is not a finite number, as with weights that sum to 0, is an error.  As spdep with `adjust.n = TRUE`, `n` counts the units that have a
 neighbour among the rows (`n_islands` the others), while the mean, `z` and the kurtosis use all the values.  An
 error is returned when all the values are equal (Σz² at most 1e-20 Σv²: ten times 0.1 is constant, even though its
 sum of squared deviations is not exactly 0 in binary), or when fewer than 4 units have a neighbour.  When a

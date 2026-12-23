@@ -26,7 +26,9 @@ Where [Moran's I](geo_moran.md) multiplies the deviations of neighbours, Geary's
 C = (n - 1) / (2 S0) × Σ w_ij (v_i - v_j)² / Σ z_i²
 ```
 
-with `z` the values less their mean and `S0` the sum of the weights.  `E(C) = 1` when the values are placed at
+with `z` the values less their mean and `S0` the sum of the weights. **Negative weights** are accepted, as spdep accepts them (a weight is any number: an inverse distance, a
+contrast); only weights that sum to 0 or less (S0 ≤ 0) are refused, and a result that is not a finite number is an
+error.  `E(C) = 1` when the values are placed at
 random; below 1, neighbours resemble each other (positive autocorrelation); above, they differ.  C is more
 sensitive than I to differences between close neighbours, I to the overall pattern.  The variance of C is given
 under randomisation (`VC_rand`, with the kurtosis of the values) and under normality (`VC_norm`), with spdep's

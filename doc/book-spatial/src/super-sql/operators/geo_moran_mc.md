@@ -53,7 +53,9 @@ nsim)`, not more.  A simulated value equal to the observed one up to rounding (a
 values summed in another order can differ in their last bits, and R, which compares exactly, can rank such a tie on
 one side.
 
-**Limits.**  `nsim` is an integer from 1 to 9,999, `seed` an integer from 1.  `geo_lisa_perm` refuses weights where
+**Limits.**  `nsim` is an integer from 1 to 9,999, `seed` an integer from 1.  Negative weights are accepted, as
+spdep accepts them; `geo_moran_mc` refuses weights that sum to 0 or less (S0 ≤ 0), and in `geo_lisa_perm` a unit
+whose weights are all 0 is an island.  `geo_lisa_perm` refuses weights where
 a unit is its own neighbour (as spdep: the draws are among the other units).  All equal values (variance 0) are an
 error, as for `geo_moran`.  The work grows as units × `nsim` for `geo_moran_mc` (0.3 s for 999 permutations of
 1,277 municipalities, 2 s for 9,999) and as units × `nsim` × the largest number of neighbours for `geo_lisa_perm`
