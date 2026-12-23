@@ -65,7 +65,7 @@ type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 ```
 sh scripts/geo-frechet.sh INPUT OUTPUT
 input:   pairs {..., a: geometry, b: geometry}
-output:  BSUP {..., a, b, d: float64}            (d null when a geometry is empty)
+output:  BSUP {..., a, b, d: float64}            (d null when a geometry is empty; an error when one is null, absent or not valid)
 ```
 
 PostGIS: `ST_FrechetDistance(a, b)` (GEOS's discrete Fréchet distance, without densifying).

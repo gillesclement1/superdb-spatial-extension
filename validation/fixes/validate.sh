@@ -253,5 +253,33 @@ done
 SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 0.3 "$T/ovAt.bsup" "$T/cc.bsup" > /dev/null 2>&1 || echo '{fix:"T15 concave hull of stored errors",r:"script failed"}'
 $S $L -s -c "where is_error(geometry) | values {fid, m:under(geometry).message} | aggregate r:=collect(this)
   | values {fix:'T15 concave hull of stored errors', r}" "$T/cc.bsup"
+# T18 (2.0): one rule for the drivers: a null or absent geometry, and a kind the driver does not handle, give a row
+# with an error, never a lost row (before: no row for null, for a Point in geo-makevalid.sh, for a GeometryCollection
+# in geo-buffer.sh; geo-overlay.sh failed on an absent field)
+cat > "$T/nul.json" <<'EOF2'
+{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{"fid":2,"geometry":null}
+{"fid":3}
+{"fid":4,"geometry":{"type":"Point","coordinates":[-71.25,46.85]}}
+{"fid":5,"geometry":{"type":"LineString","coordinates":[[-71.3,46.8],[-71.2,46.9]]}}
+{"fid":6,"geometry":{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[-71.25,46.85]}]}}
+{"fid":7,"geometry":{"type":"MultiPoint","coordinates":[[-71.25,46.85],[-71.2,46.8],[-71.3,46.9]]}}
+EOF2
+for dv in "makevalid|fid|geo-makevalid.sh|" "buffer|fid|geo-buffer.sh 100 4|" "subdivide|fid|geo-subdivide.sh 12|" \
+          "concavehull|fid|geo-concavehull.sh 0.3|" "overlay|a|geo-overlay.sh difference|-"; do
+  dn=${dv%%|*}; dv=${dv#*|}; dk=${dv%%|*}; dv=${dv#*|}; dc=${dv%%|*}; da=${dv#*|}
+  rm -f "$T/nul.bsup"
+  # shellcheck disable=SC2086
+  SUPER=$S sh "$B/../scripts/"$dc "$T/nul.json" $da "$T/nul.bsup" > /dev/null 2>&1 || echo "{fix:\"T18 $dn\",r:\"script failed\"}"
+  [ -f "$T/nul.bsup" ] && $S $L -s -c "values {k:$dk, r:is_error(geometry) ? 'error' : 'ok'} | sort k | aggregate r:=collect(f'{k}:{r}')
+    | values {fix:'T18 $dn', r}" "$T/nul.bsup"
+done
+# T19 (2.0): geo-frechet.sh with a null or absent geometry: d is an error (before: null, as for an empty geometry, or
+# the error of a missing field)
+printf '%s\n' '{"id":1,"a":{"type":"LineString","coordinates":[[0,0],[1,0]]},"b":{"type":"LineString","coordinates":[[0,0.5],[1,0.5]]}}' \
+  '{"id":2,"a":null,"b":{"type":"LineString","coordinates":[[0,0],[1,0]]}}' '{"id":3,"b":{"type":"LineString","coordinates":[[0,0],[1,0]]}}' \
+  '{"id":4,"a":{"type":"Point","coordinates":[]},"b":{"type":"LineString","coordinates":[[0,0],[1,0]]}}' > "$T/frn.json"
+SUPER=$S sh "$B/../scripts/geo-frechet.sh" "$T/frn.json" "$T/frn.bsup" > /dev/null 2>&1 || echo '{fix:"T19 frechet of null",r:"script failed"}'
+$S $L -s -c "values {id, d:is_error(d) ? under(d).message : d} | sort id | aggregate r:=collect(this) | values {fix:'T19 frechet of null', r}" "$T/frn.bsup"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

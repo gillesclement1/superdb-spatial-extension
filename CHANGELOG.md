@@ -15,6 +15,13 @@ their Feature and FeatureCollection forms) go from one form to the other and bac
 `geo_foreign` read a geometry in either form (see [Queries on Typed Geometries](https://gillesclement1.github.io/superdb-spatial-extension/super-sql/typed-geometries.html)).
 A layer stored typed takes half the memory for polygons.  Performance: see [BENCHMARKS.md](BENCHMARKS.md).
 
+**One rule for the drivers: never a row lost without a signal.**  A geometry that is null or absent, not valid, or of
+a kind the driver does not handle gives its row with the error (`{fid, geometry: the error}`, `{a, …}` or `{b, …}`
+for the overlay), where 1.x left it out: `geo-makevalid.sh` and `geo-overlay.sh` take Polygon and MultiPolygon,
+`geo-buffer.sh` any kind but GeometryCollection, `geo-subdivide.sh` and `geo-concavehull.sh` any kind;
+`geo-frechet.sh` gives `d` as an error for a null geometry (an empty one stays null).  `geo_check`, in
+`scripts/geo-lib.sh`, holds the rule.
+
 **Stricter on input.**  A value that is not a valid geometry gives the error of `geo_typed`, `{message, on}`, in
 every function, where 1.x computed something or failed further on: coordinates of the wrong depth, strings, booleans,
 nulls, or a position of fewer than 2 numbers (`[]` or `[x]` in a line or a ring, where 1.x gave a length of 0 or a

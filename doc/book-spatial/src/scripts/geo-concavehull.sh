@@ -5,8 +5,8 @@
 # the border while the border edges are longer than R (max - min) + min.  R = 1: the convex hull.
 #   INPUT   {fid, geometry (any type, degrees)}, any format super reads
 #   OUTPUT  BSUP {fid, geometry}: a MultiPolygon on the 1e-7 degree grid; a LineString or Point when the positions
-#           are aligned or fewer than 3; in the form of the input (GeoJSON or typed); a geometry that is not valid (not
-#           a geometry, an error stored in a typed layer): the row {fid, geometry: the error}
+#           are aligned or fewer than 3; in the form of the input (GeoJSON or typed); a geometry null or absent, or not
+#           valid (not a geometry, an error stored in a typed layer): the row {fid, geometry: the error} (geo_check)
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there; GEO_CONCAVE_K neighbours per position (default 24).
 set -eu
@@ -18,8 +18,8 @@ geo_work
 geo_libs geo-concave
 geo_form "$A"
 # the invalid geometries (not geometries, errors stored in a typed layer): their row with the error, at the end
-geo_bad "$A" "$T/inv.bsup"
-run -o "$T/in.bsup" -c "values {fid, geometry} | where not is_error(geometry) and not is_error(_gt_in(geometry))" "$A"
+geo_check "$A" "$T/ok.bsup" "$T/inv.bsup"
+run -o "$T/in.bsup" -c "values {fid, geometry}" "$T/ok.bsup"
 # the triangulations; the gaps of those not proven filled
 # (either form: the geometry typed, _gt_in; null, invalid or a GeometryCollection: no triangulation, the error below)
 run -o "$T/t0.bsup" -c "values {fid, geometry:_gt_in(geometry)}

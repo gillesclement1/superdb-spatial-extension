@@ -58,15 +58,16 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
   done
 done
 echo "drivers: overlay, buffer, makevalid, subdivide, build, concavehull give the rows of the base (c2586ef) in 4 forms, in the form of their input"
-# geo-makevalid.sh with an invalid geometry (a bbox "x"): its row, the error in geometry, in the 4 forms (a typed layer
-# stores the error of geo_typed itself); the other rows are those of the layer without it
-$S -j -c 'head 1 | values {fid:99, geometry:{...geometry, bbox:"x"}}' "$X/p.json" | cat "$X/p.json" - > "$X/pb.json"
+# geo-makevalid.sh with an invalid geometry (a bbox "x", fid 99) and a null one (fid 98): their rows, the error in
+# geometry, in the 4 forms (a typed layer stores the error of geo_typed itself); the other rows are those of the layer
+# without them
+$S -j -c 'head 1 | values {fid:99, geometry:{...geometry, bbox:"x"}}, {fid:98, geometry:null}' "$X/p.json" | cat "$X/p.json" - > "$X/pb.json"
 for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' 'values {...this, geometry:geo_typed(geometry)} | fuse'; do
   $S -I lib/geo-types.spq -o "$X/pb.bsup" -c "$v" "$X/pb.json"
   sh "$NEW/scripts/geo-makevalid.sh" "$X/pb.bsup" "$X/mvb.bsup" 2> /dev/null || { echo "drivers: makevalid failed on an invalid geometry ($v)"; exit 1; }
-  e=$($S -f line -c 'where fid == 99 and is_error(geometry) | count()' "$X/mvb.bsup")
-  [ "$e" = 1 ] || { echo "drivers: makevalid gives no error row for an invalid geometry ($v)"; exit 1; }
-  $S -I lib/geo-types.spq -j -c 'where fid != 99 | values {...this, geometry:geo_untyped(geometry)} | sort this' "$X/mvb.bsup" > "$X/n.json"
+  e=$($S -f line -c 'where fid >= 98 and is_error(geometry) | count()' "$X/mvb.bsup")
+  [ "$e" = 2 ] || { echo "drivers: makevalid gives no error row for an invalid or a null geometry ($v)"; exit 1; }
+  $S -I lib/geo-types.spq -j -c 'where fid < 98 | values {...this, geometry:geo_untyped(geometry)} | sort this' "$X/mvb.bsup" > "$X/n.json"
   geojson "$X/old.valid.bsup" | cmp -s - "$X/n.json" || { echo "drivers: makevalid, the other rows differ ($v)"; exit 1; }
   # NAME|KEY|DRIVER AND ITS ARGUMENTS|ARGUMENT AFTER THE INPUT (the key of a row: fid, a for the overlay)
   for d in "shrink|fid|geo-buffer.sh -50 4|" "subdivide|fid|geo-subdivide.sh 12|" "concave|fid|geo-concavehull.sh 0.3|" \
@@ -76,13 +77,13 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
     sh "$NEW/scripts/"$dc "$X/pb.bsup" $da "$X/db.bsup" 2> /dev/null || { echo "drivers: $dn failed on an invalid geometry ($v)"; exit 1; }
     # shellcheck disable=SC2086
     sh "$NEW/scripts/"$dc "$X/p.json" $da "$X/dp.bsup" 2> /dev/null
-    e=$($S -f line -c "where $dk == 99 and is_error(geometry) | count()" "$X/db.bsup")
-    [ "$e" = 1 ] || { echo "drivers: $dn gives no error row for an invalid geometry ($v)"; exit 1; }
-    $S -I lib/geo-types.spq -j -c "where $dk != 99 | values {...this, geometry:geo_untyped(geo_typed(geometry))} | sort this" "$X/db.bsup" > "$X/n.json"
+    e=$($S -f line -c "where $dk >= 98 and is_error(geometry) | count()" "$X/db.bsup")
+    [ "$e" = 2 ] || { echo "drivers: $dn gives no error row for an invalid or a null geometry ($v)"; exit 1; }
+    $S -I lib/geo-types.spq -j -c "where $dk < 98 | values {...this, geometry:geo_untyped(geo_typed(geometry))} | sort this" "$X/db.bsup" > "$X/n.json"
     geojson "$X/dp.bsup" | cmp -s - "$X/n.json" || { echo "drivers: $dn, the other rows differ ($v)"; exit 1; }
   done
 done
-echo "drivers: makevalid, buffer, subdivide, concavehull and overlay give an error row for an invalid geometry, in 4 forms"
+echo "drivers: makevalid, buffer, subdivide, concavehull and overlay give an error row for an invalid or a null geometry, in 4 forms"
 # the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex, square grid,
 # contiguity weights, standard deviational ellipse (voronoi: the book)
 L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq -I lib/geo-knn.spq -I lib/geo-stats.spq -I lib/geo-points.spq"

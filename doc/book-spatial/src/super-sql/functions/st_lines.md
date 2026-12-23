@@ -138,7 +138,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 ```
 sh scripts/geo-subdivide.sh M INPUT OUTPUT
 input:   {fid, geometry}           (any type, degrees)
-output:  BSUP {fid, geometry}      (one row per piece; a geometry that is not valid: {fid, geometry: the error})
+output:  BSUP {fid, geometry}      (one row per piece; a geometry null or absent, or not valid: {fid, geometry: the error})
 ```
 
 PostGIS: `ST_Subdivide(geom, max_vertices)`.

@@ -20,11 +20,13 @@
 #                          QUERY on the files, every geometry then in the form GF (geo_untyped or geo_typed), to
 #                          OUTPUT: a driver gives the form of its input, GeoJSON or typed, never a mix (needs
 #                          geo-types.spq in I)
-#   geo_bad INPUT OUTPUT [KEY [area]]
-#                          the rows {fid, geometry} of INPUT whose geometry is not valid (the error of geo_typed, or an
-#                          error stored in a typed layer), the error in geometry: a driver gives them, never drops them;
-#                          KEY: the name of fid in OUTPUT (default fid); area: a null geometry, or one that is not a
-#                          Polygon or a MultiPolygon, is an error too (the overlay reads polygons only)
+#   geo_check INPUT GOOD BAD [KEY [KINDS]]
+#                          one rule for every driver, never a row lost without a signal: GOOD the rows of INPUT (all
+#                          their fields) whose geometry the driver handles; BAD, for each other row, {KEY: its fid,
+#                          geometry: the error}: a null or absent geometry ("st: null geometry"), a value that is not
+#                          a valid geometry (the error of geo_typed, or an error stored in a typed layer), a kind the
+#                          driver does not handle.  KEY: default fid.  KINDS: all (default), area (Polygon or
+#                          MultiPolygon), nogc (any kind but GeometryCollection)
 H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
@@ -81,13 +83,25 @@ geo_emit() {
   run -o "$_ge_o" -c "$_ge_q
     | values {...this, geometry:geometry is null or is_error(geometry) ? geometry : $_ge_f(geometry)}" "$@"
 }
-geo_bad() {
-  _gb_k=${3:-fid} _gb_m="$(basename "$0" .sh): a Polygon or a MultiPolygon expected"
-  case ${4:-} in
-    area) _gb_w="is_error(g0) or g0 is null or is_error(gt) or not _gt_is_area(gt)"
-          _gb_e="is_error(g0) ? g0 : g0 is null ? error({message:'st: null geometry', on:g0})
-                   : is_error(gt) ? gt : error({message:'$_gb_m', on:g0})" ;;
-    *) _gb_w="is_error(g0) or (g0 is not null and is_error(gt))"; _gb_e="is_error(g0) ? g0 : gt" ;;
+geo_check() {
+  _gc_n=$(basename "$0" .sh)
+  case ${5:-all} in
+    area) _gc_ok="_gt_is_area(gt)"; _gc_m="$_gc_n: a Polygon or a MultiPolygon expected" ;;
+    nogc) _gc_ok="not is(gt, <GeometryCollection>)"; _gc_m="$_gc_n: a GeometryCollection is not handled" ;;
+    *) _gc_ok="true"; _gc_m="" ;;
   esac
-  run -o "$2" -c "values {fid, g0:geometry, gt:_gt_in(geometry)} | where $_gb_w | values {$_gb_k:fid, geometry:$_gb_e}" "$1"
+  _gc_p="values {r:this, g0:has(this, 'geometry') ? geometry : null}
+    | values {r, g0, gt:is_error(g0) or g0 is null ? g0 : _gt_in(g0)}
+    | values {r, g0, gt, ok:not is_error(g0) and g0 is not null and not is_error(gt) and $_gc_ok}"
+  # (a row without the field geometry: the reader of JSON gives the whole input a type whose geometry may be missing,
+  # which BSUP keeps and the type checker of the next queries refuses; through SUP, as text, it comes back without)
+  if [ "$(run -f line -c "where not has(this, 'geometry') | head 1 | count()" "$1")" = 1 ]; then
+    run -f sup -o "$2.sup" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"
+    run -o "$2" -c "pass" "$2.sup"
+  else
+    run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"
+  fi
+  run -o "$3" -c "$_gc_p | where not ok
+    | values {${4:-fid}:r.fid, geometry:is_error(g0) ? g0 : g0 is null ? error({message:'st: null geometry', on:null})
+                                   : is_error(gt) ? gt : error({message:'$_gc_m', on:g0})}" "$1"
 }

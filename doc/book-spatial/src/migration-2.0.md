@@ -105,12 +105,18 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   GeoJSON out, byte for byte as 1.x in JSON (in BSUP, `geo-subdivide.sh`
   keeps float64 coordinates); typed in, typed out; never a mix in
   one output (a layer with any GeoJSON geometry gives GeoJSON).
-  `geo-makevalid.sh`, `geo-buffer.sh` and `geo-subdivide.sh` give a
-  geometry that is not valid as its row, `{fid, geometry: the error}`,
-  where 1.x left it out; `geo-overlay.sh` gives `{a, geometry: the
-  error}` (`{b, …}` for B), for a null geometry and another kind too,
-  after the results; `geo-concavehull.sh` gives the error stored in a
-  typed layer as it is.
+  One rule for every driver: never a row lost without a signal.  A
+  geometry that is null or absent, not valid, or of a kind the driver
+  does not handle gives its row with the error, where 1.x left it out:
+  `{fid, geometry: the error}` from `geo-makevalid.sh` (Polygon and
+  MultiPolygon only), `geo-buffer.sh` (not a GeometryCollection),
+  `geo-subdivide.sh` and `geo-concavehull.sh`; `{a, geometry: the
+  error}` (`{b, …}` for B) from `geo-overlay.sh` (Polygon and
+  MultiPolygon only), after the results.  `geo-frechet.sh` gives `d`
+  as an error when a geometry of the pair is null or absent (1.x: null,
+  as for an empty one, which stays null).  `geo-build.sh` (segments),
+  `geo-kmeans.sh` (numbers) and the geocoder (addresses) read no
+  geometry.
 * **Queries on typed layers**: `geometry.type` does not exist in the typed
   form.  Use `geo_kind(geometry)`, which works on both forms, or
   `nameof(geometry)` on the typed form.  The type checker refuses a field

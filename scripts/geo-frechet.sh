@@ -3,7 +3,7 @@
 # Discrete Fréchet distances in SuperSQL only (lib/geo-compare.spq), PostGIS ST_FrechetDistance(a, b) without
 # densifying (GEOS's discrete Fréchet distance): planar, in the units of the coordinates (degrees).
 #   INPUT   pairs {..., a, b} (two geometries of any type), any format super reads
-#   OUTPUT  BSUP {..., a, b, d}: d null when a geometry is empty
+#   OUTPUT  BSUP {..., a, b, d}: d null when a geometry is empty, an error when one is null or absent, or not valid
 # The dynamic program advances 16 rows of every pair a pass (rows: the positions of the geometry with fewer).
 # SuperDB binary: $SUPER, else super on the PATH.  Library: $GEO_LIB, else ../lib next to this script.
 set -eu

@@ -10,9 +10,10 @@ the repair of invalid polygons, as PostGIS `ST_MakeValid` (its default method, "
 sh scripts/geo-makevalid.sh INPUT OUTPUT
 ```
 ```
-INPUT   {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super reads; other types are left out
+INPUT   {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super reads
 OUTPUT  BSUP {fid, geometry: MultiPolygon, degrees, on the 1e-7 degree grid}; a feature with no area gets no row;
-        a geometry that is not valid, {fid, geometry: the error {message, on}} (2.0; 1.x left it out)
+        a geometry null or absent, not valid, or of another kind: {fid, geometry: the error {message, on}}
+        (2.0; 1.x left it out)
 ```
 
 Library: `geo-repair.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`) with the overlay (`geo-overlay.spq`, run by `geo-overlay.sh`).  `$SUPER` names the
@@ -22,8 +23,8 @@ SuperDB binary, `$GEO_LIB` the library, `GEO_WORK=DIR` keeps the work files.
 
 The first step, the operator `geo_makevalid_segments` (rows `{fid, geometry}` -> the segments of every ring), gives
 for a geometry that is not valid, or not a Polygon or MultiPolygon, the error `{message, on}` as the row itself; a
-null or empty geometry gives no row.  The driver filters the other kinds out before it, and gives an invalid
-geometry as `{fid, geometry: the error}` (above).
+null or empty geometry gives no row.  The driver takes out before it the geometries that are null, not valid or
+of another kind, and gives each as `{fid, geometry: the error}` (above).
 
 The rings of each feature are taken as they are (no orientation forced, no ring dropped), cut where they cross,
 touch or overlap (the overlay's snap rounding), and the faces that the rings go around an odd number of times are

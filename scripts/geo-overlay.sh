@@ -15,7 +15,7 @@
 #           alone, a dissolve; A − nothing)
 #   OUTPUT  BSUP; geometry a MultiPolygon in degrees, on the 1e-7 degree grid, in the form of the input (GeoJSON when
 #           a geometry of A or B is GeoJSON, else typed); results that come out empty get no row.  A geometry of A or B
-#           that is not a valid Polygon or MultiPolygon (null, another kind, not a geometry, an error stored in a typed
+#           that is not a valid Polygon or MultiPolygon (null or absent, another kind, not a geometry, an error stored in a typed
 #           layer) is left out of the overlay and gives, after the results, the row {a: its fid, geometry: the error}
 #           ({b: its fid, …} for B)
 # Snap rounding then classification by sides: see geo-overlay.spq.  The steps are queries on a throwaway database.
@@ -31,23 +31,17 @@ case $OP in intersection|difference|difference-by-fid|even-odd|union|symdifferen
 geo_work
 # the output in the form of the input (GEO_SEGMENTS: none, typed)
 if [ -n "${GEO_SEGMENTS:-}" ]; then GF=typed; elif [ "$B" = - ]; then geo_form "$A"; else geo_form "$A" "$B"; fi
-# the rows that are not valid polygons: left out, given at the end (geo_bad)
+# the rows that are not valid polygons: left out, given at the end (geo_check)
 : > "$T/obad.bsup"
 if [ -z "${GEO_SEGMENTS:-}" ]; then
-  geo_bad "$A" "$T/obad.bsup" a area
-  if [ "$B" != - ]; then
-    # those of A, then those of B
-    mv "$T/obad.bsup" "$T/obad.a.bsup"; geo_bad "$B" "$T/obad.b.bsup" b area
-    run -o "$T/obad.bsup" -c "fork ( from '$T/obad.a.bsup' | values {g:0, r:this} ) ( from '$T/obad.b.bsup' | values {g:1, r:this} )
-                                | sort g, r | values r"
-  fi
-  run -o "$T/A.bsup" -c "values {fid, geometry} | where not is_error(geometry) and geometry is not null
-                           and not is_error(_gt_in(geometry)) and _gt_is_area(_gt_in(geometry))" "$A"
+  geo_check "$A" "$T/A.bsup" "$T/obad.bsup" a area
   A=$T/A.bsup
   if [ "$B" != - ]; then
-    run -o "$T/B.bsup" -c "values {fid, geometry} | where not is_error(geometry) and geometry is not null
-                             and not is_error(_gt_in(geometry)) and _gt_is_area(_gt_in(geometry))" "$B"
+    # those of A, then those of B
+    mv "$T/obad.bsup" "$T/obad.a.bsup"; geo_check "$B" "$T/B.bsup" "$T/obad.b.bsup" b area
     B=$T/B.bsup
+    run -o "$T/obad.bsup" -c "fork ( from '$T/obad.a.bsup' | values {g:0, r:this} ) ( from '$T/obad.b.bsup' | values {g:1, r:this} )
+                                | sort g, r | values r"
   fi
 fi
 nb=$(run -f line -c "count()" "$T/obad.bsup")

@@ -107,11 +107,13 @@ fn _cm_last(clc): ( clc[len(clc) - 1] )
 -- pairs {..., a, b} (two geometries) -> {..., a, b, fr}: the start of the program (the geometry with fewer positions
 -- gives the rows; rows of up to 4096 positions)
 -- (a, b in either form; a null gives d null, an invalid geometry the error of geo_typed as d)
+-- (a null or absent geometry: the error "st: null geometry", never a lost or silent pair; an empty one: d null)
 op geo_frechet_start: (
-  values {...this, fr:_cm_start_t(_gt_in(a), _gt_in(b))}
+  values {...this, fr:_cm_start_t(_cm_in(has(this, 'a') ? a : null), _cm_in(has(this, 'b') ? b : null))}
 )
+fn _cm_in(cmi): ( cmi is null ? error({message:"st: null geometry", on:null}) : _gt_in(cmi) )
 fn _cm_start_t(cs0a, cs0b): (
-  cs0a is null or cs0b is null ? null : is_error(cs0a) ? cs0a : is_error(cs0b) ? cs0b
+  is_error(cs0a) ? cs0a : is_error(cs0b) ? cs0b
     : _cm_start(_cm_seq(cs0a), _cm_seq(cs0b))
 )
 fn _cm_start(cst, csu): (
@@ -132,7 +134,7 @@ fn _cm_rowq(crq): ( crq is null or is_error(crq) ? crq : _cm_row(crq) )
 -- whether a pair is finished
 -- (in a conditional: fr may be an error, whose fields the type checker refuses outside a branch)
 fn geo_frechet_done(cdn): ( cdn.fr is null or is_error(cdn.fr) ? true : cdn.fr.i >= len(cdn.fr.p) )
--- the finished pairs -> {..., d} (null for an empty geometry), without the program
+-- the finished pairs -> {..., d} (null for an empty geometry, an error for a null one), without the program
 op geo_frechet_end: (
   values {...this, d:fr is null or is_error(fr) ? fr : sqrt(_cm_last(fr.c))} | drop fr
 )
