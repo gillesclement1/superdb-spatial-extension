@@ -6,9 +6,11 @@
 #   geo_work               T, the work directory: $GEO_WORK, else a temporary one removed at the end
 #   geo_libs FILE...       I, the -I options of these files of the library and of the files they need (lib/DEPENDS)
 #   run ARGS...            super with the files of I
-#   geo_count FILTER FILE  the number of rows of FILE that pass FILTER
+#   geo_count FILTER FILE  the number of rows of FILE that pass FILTER (a query that fails: exit 1, never 0)
 #   geo_repeat NAME MAX FILTER FILE QUERY
 #                          QUERY on FILE, in place, while a row passes FILTER, at most MAX times (else an error)
+# A query that fails stops the driver (exit 1, its message on stderr): a loop never reads a failure as "nothing left
+# to do" (the condition of a while ignores set -e, so the loops test each count themselves).
 #   geo_sub [VAR=VALUE...] SCRIPT ARGS...
 #                          another script of scripts/, with the same binary and library, in a work directory of its own
 #   geo_form FILE...       GF, the form of the geometries of the files (their field geometry): geojson when one of
@@ -42,10 +44,12 @@ geo_libs() {
 }
 # shellcheck disable=SC2086
 run() { "$S" $I "$@"; }
-geo_count() { run -f line -c "where $1 | count()" "$2"; }
+geo_count() { run -f line -c "where $1 | count()" "$2" || { echo "geo_count: the query failed: where $1" >&2; exit 1; }; }
 geo_repeat() {
   _gr_i=0
-  while _gr_n=$(geo_count "$3" "$4") && [ -n "$_gr_n" ] && [ "$_gr_n" != 0 ]; do
+  while :; do
+    _gr_n=$(geo_count "$3" "$4") || { echo "$1: a query of the loop failed (where $3)" >&2; exit 1; }
+    [ -n "$_gr_n" ] && [ "$_gr_n" != 0 ] || break
     [ "$_gr_i" -lt "$2" ] || { echo "$1: no end after $2 passes" >&2; exit 1; }
     run -o "$4.next" -c "$5" "$4"
     mv "$4.next" "$4"

@@ -130,7 +130,8 @@ op geo_frechet_rounds: (
 )
 fn _cm_rowq(crq): ( crq is null or is_error(crq) ? crq : _cm_row(crq) )
 -- whether a pair is finished
-fn geo_frechet_done(cdn): ( cdn.fr is null or is_error(cdn.fr) or cdn.fr.i >= len(cdn.fr.p) )
+-- (in a conditional: fr may be an error, whose fields the type checker refuses outside a branch)
+fn geo_frechet_done(cdn): ( cdn.fr is null or is_error(cdn.fr) ? true : cdn.fr.i >= len(cdn.fr.p) )
 -- the finished pairs -> {..., d} (null for an empty geometry), without the program
 op geo_frechet_end: (
   values {...this, d:fr is null or is_error(fr) ? fr : sqrt(_cm_last(fr.c))} | drop fr

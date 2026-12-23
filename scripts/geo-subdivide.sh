@@ -22,7 +22,9 @@ run -o "$T/cur.bsup" -c "values {fid, geometry} | unnest g:=_sd_parts(geometry) 
   | count {fid, geometry, pid} | geo_subdivide_mark $M" "$2"
 run -o "$T/out.bsup" -c "where done | values {fid, geometry}" "$T/cur.bsup"
 i=0
-while n=$(geo_count "not done" "$T/cur.bsup") && [ -n "$n" ] && [ "$n" != 0 ]; do
+while :; do
+  n=$(geo_count "not done" "$T/cur.bsup") || { echo "geo-subdivide: a query of the loop failed" >&2; exit 1; }
+  [ -n "$n" ] && [ "$n" != 0 ] || break
   i=$((i + 1)); [ "$i" -le 30 ] || { echo "geo-subdivide: still too many positions after 30 cuts" >&2; exit 1; }
   run -o "$T/todo.bsup" -c "where not done" "$T/cur.bsup"
   # lines: clipped by the half boxes

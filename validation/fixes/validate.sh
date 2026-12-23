@@ -177,5 +177,21 @@ printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[0,0],[0.00
 SUPER=$S sh "$B/../scripts/geo-makevalid.sh" "$T/mv.json" "$T/mv.bsup" > /dev/null 2>&1 || echo '{fix:"T5 makevalid",r:"script failed"}'
 $S $L -s -c "values {fid, r:is_error(geometry) ? under(geometry).message : geo_kind(geometry)}
   | aggregate r:=collect(this) | values {fix:'T5 makevalid', r}" "$T/mv.bsup"
+# T6 (2.0): geo-frechet.sh on a valid pair and invalid ones (a position [x], a string): the valid pair has its distance,
+# each invalid one the error of geo_typed (before: the check of the end did not compile, the loop stopped without a
+# word, and the valid pair got d null)
+printf '%s\n' '{"id":1,"a":{"type":"LineString","coordinates":[[0,0],[1,1],[2,0]]},"b":{"type":"LineString","coordinates":[[0,0.5],[1,1.5],[2,0.2]]}}' \
+  '{"id":2,"a":{"type":"LineString","coordinates":[[0,0],[1]]},"b":{"type":"LineString","coordinates":[[0,0.5],[1,1.5]]}}' \
+  '{"id":3,"a":"x","b":{"type":"Point","coordinates":[0,0]}}' > "$T/fr.json"
+SUPER=$S sh "$B/../scripts/geo-frechet.sh" "$T/fr.json" "$T/fr.bsup" > /dev/null 2>&1 || echo '{fix:"T6 frechet",r:"script failed"}'
+[ -s "$T/fr.bsup" ] && $S -s -c "sort id | values {id, d:is_error(d) ? under(d).message : d} | aggregate r:=collect(this) | values {fix:'T6 frechet', r}" "$T/fr.bsup"
+# T7: a query of a driver's loop that fails stops the driver (exit 1, a message on stderr), never a wrong result
+# (before: geo_repeat and the loops on geo_count read the failure as "nothing left to do")
+mkdir -p "$T/t7"
+printf '%s\n' '. "$GEO_SCRIPTS/geo-lib.sh"' 'geo_libs geo-types' 'echo "{x:1}" > "$T7/in.sup"' \
+  'geo_repeat t7 10 "no_such_function(x)" "$T7/in.sup" "values this"' 'echo reached' > "$T/t7/t7.sh"
+BA=$(cd "$B" && pwd)
+r7=$( (T7="$T/t7" GEO_SCRIPTS="$BA/../scripts" GEO_LIB="$BA" SUPER=$S sh "$T/t7/t7.sh" 2> /dev/null) && echo "exit 0" || echo "exit $?")
+echo "{fix:\"T7 failed query in a loop\",r:\"$(echo $r7)\"}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

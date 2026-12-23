@@ -83,7 +83,9 @@ rounds() {  # steps 2-4 by pointer doubling, on the rings of geo_bnode -> geo_br
   r1=$(tour geo_build_lab_round)
   # rings that pass a vertex more than once are cut there, then labelled again (once is enough; at most 4 times)
   j=0
-  while c=$(split) && [ "$c" != 0 ]; do
+  while :; do
+    c=$(split) || { echo "geo-build: geo_build_split failed" >&2; exit 1; }
+    [ "$c" != 0 ] || break
     j=$((j + 1)); [ $j -le 4 ] || { echo "geo-build: geo_build_split does not converge" >&2; exit 1; }
     ns=$((ns + c))
     # only the rings cut are labelled again: the others keep their label (p := nxt, in the same ring)

@@ -74,3 +74,5 @@
 {fix:"T3 geo_dp_vertices",r:[5,"geo_dp_vertices: a Polygon or a MultiPolygon is expected","geo_typed: not a valid Polygon"]}
 {fix:"T3 geo_makevalid_segments",r:[5,"geo_makevalid_segments: a Polygon or a MultiPolygon is expected","geo_typed: not a valid Polygon"]}
 {fix:"T5 makevalid",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"geo_typed: not a valid Polygon"}]}
+{fix:"T6 frechet",r:[{id:1,d:0.5},{id:2,d:"geo_typed: not a valid LineString"},{id:3,d:"geo_typed: not a GeoJSON geometry"}]}
+{fix:"T7 failed query in a loop",r:"exit 1"}
