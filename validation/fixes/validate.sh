@@ -81,5 +81,24 @@ $S -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "va
   | aggregate n:=count(), bad:=count() filter (is_error(ok) or not ok)
   | values {fix:'L14 WKB of -0.0 and subnormals', r:{n, bad,
      neg0:st_asbinary({type:'Point',coordinates:[-0.0, 5e-324]})}}" validation/fixes/f64.jsonl 2>&1
+# L15: geo_intersection_area when the parts of one MultiPolygon share an edge (an invalid input that simplified or
+# dissolved layers often have): a 1 x 0.5 degree rectangle across the shared edge of two adjacent squares.  The
+# coincident edges, one in each direction, broke the alternation of the crossings: 253,189 km2 for a rectangle of
+# 4,266 km2.  Now the two copies cancel (the boundary of the union), and a ∩ b is the rectangle, as GEOS.
+# L16: the invariant.  The same squares, the shared edge cut at a vertex on one side only (no exact copy to cancel):
+# a ∩ b larger than the smaller polygon is an error, not a number.
+I="-attach $T/ialake"
+$S db init -q "$T/ialake" > /dev/null
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo_across" "fid ia"; do $S db create $I -q -orderby $t; done
+printf '%s\n' \
+  '{"layer":"r","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.0,46.25],[-70.0,46.25],[-70.0,46.75],[-71.0,46.75],[-71.0,46.25]]]]}}' \
+  '{"layer":"s","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.5,46.0],[-70.5,46.0],[-70.5,47.0],[-71.5,47.0],[-71.5,46.0]]],[[[-70.5,46.0],[-69.5,46.0],[-69.5,47.0],[-70.5,47.0],[-70.5,46.0]]]]}}' \
+  '{"layer":"t","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.5,46.0],[-70.5,46.0],[-70.5,47.0],[-71.5,47.0],[-71.5,46.0]]],[[[-70.5,46.0],[-69.5,46.0],[-69.5,47.0],[-70.5,47.0],[-70.5,46.5],[-70.5,46.0]]]]}}' \
+  | $S db $I load -q -use ia -
+GA="-I $B/geo.spq -I $B/geo-rel.spq -I $B/geo-area.spq"
+for l in r s t; do $S db $I $GA -o /dev/null -c "from ia | where layer == '$l' | geo_prepare_area"; done
+for l in s t; do $S db $I $GA -o /dev/null -c "geo_crossings 'r', '$l' | load geo_across" 2> /dev/null || true; done
+$S db $I $GA -s -c "geo_intersection_area 'r', 's' | values {fix:'L15 parts sharing an edge', r:{a, b, km2:round(m2 / 1e6)}}" 2>&1
+$S db $I $GA -s -c "geo_intersection_area 'r', 't' | values {fix:'L16 a ∩ b above the smaller area', r:is_error(this) ? under(this).message : 'no error'}" 2>&1
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi
