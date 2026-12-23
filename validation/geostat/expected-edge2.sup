@@ -112,3 +112,17 @@ gwss: one point of weight > 0 (var 0: skew, cv of 0, corr null; cov null: 1 - Σ
 gwss: x constant, y absent	{cid:1,n:2,sum_w:1.6065306597126334,mean_x:2.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null}
 gwss: ties in the ranks (averaged)	{corr:1.,spearman:1.}
 gwss: a string x, a NaN y, a null d (errors)	{cid:1,n:1,sum_w:1.,mean_x:3.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null} error({message:"geo_gwss: x must be a number (not NaN)",on:{cid:1,tid:1,d:0.,x:"a"}}) error({message:"geo_gwss: the distance d must be a number >= 0",on:{cid:1,tid:3,d:null,x:1.}}) error({message:"geo_gwss: y must be a number (not NaN), or null",on:{cid:1,tid:2,d:1.,x:1.,y:NaN}})
+ehs: 6 places on a chain over 4 times, K 1 (inside the chain n / card = 2 <= L: Gi* null, as sfdep NaN)	{id:1,tau:0.,p_value:1.,classification:"persistent coldspot",g:[-2.09,-4.037,-3.647,-3.297]} {id:2,tau:null,p_value:null,classification:"no pattern detected",g:[-1.403,null,null,null]} {id:3,tau:null,p_value:null,classification:"no pattern detected",g:[-0.34,null,null,null]} {id:4,tau:null,p_value:null,classification:"no pattern detected",g:[1.148,null,null,null]} {id:5,tau:null,p_value:null,classification:"no pattern detected",g:[1.403,null,null,null]} {id:6,tau:-0.666667,p_value:0.30818,classification:"no pattern detected",g:[1.518,1.981,1.216,0.679]}
+ehs: K 0 (no time lag) and K 3 (all the earlier times)	[-2.09,-1.981,-1.793,-1.624] [-2.09,-4.037,null,null]
+ehs: a place missing at a time (incomplete cube)	error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)",on:{ids:6,times:4,rows:23}})
+ehs: an id twice at a time	error({message:"geo_emerging_hotspots: an id twice at the same t",on:1})
+ehs: 2 times	error({message:"geo_emerging_hotspots: fewer than 3 times (Mann-Kendall)",on:2})
+ehs: K 4 (as many as the times), NSIM 0, seed 0, THRESHOLD 1	error({message:"geo_emerging_hotspots: K must be an integer from 0 to the number of times - 1",on:4})
+ehs: NSIM 0	error({message:"geo_emerging_hotspots: NSIM must be an integer between 1 and 9999",on:0})
+ehs: seed 0	error({message:"geo_emerging_hotspots: the seed must be an integer >= 1",on:0})
+ehs: THRESHOLD 1	error({message:"geo_emerging_hotspots: THRESHOLD must be a number between 0 and 1",on:1.})
+ehs: all the values equal at time 2	error({message:"geo_emerging_hotspots: all the values are equal at a time (variance 0)",on:2})
+ehs: a null id, a NaN value (errors), then the cube is incomplete	error({message:"geo_emerging_hotspots: v must be a number (not NaN)",on:{id:2,t:2,v:NaN}}) error({message:"geo_emerging_hotspots: null id or t",on:{id:null,t:1,v:1.6}}) error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)",on:{ids:6,times:4,rows:22}})
+ehs: place 7, an island (itself only), with the chain	{id:7,g:[1.458,1.82,1.4,1.049]}
+ehs: unknown weights (every place alone)	{id:1,classification:"no pattern detected"}
+ehs: the same seed, the same p_sim; another seed, others	{same:false,other:false}

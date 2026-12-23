@@ -90,7 +90,8 @@ permutations: `geo_moran_mc` 0.3 s (9 999: 2 s; R's `moran.mc`: 1.3 s), `geo_lis
 `lee.test`, which builds the full matrix: 0.18 s).  `geo_variogram` on the 1,281 municipalities, cutoff 300 km:
 0.14 s (gstat 0.015 s); `geo_idw` from them to 3,617 schools over the 4.6 million pairs of a cross join, 12
 nearest: 2.0 s and 1.2 GB (gstat 0.09 s).  `geo_gwr` on 1,051 municipalities, bisquare of 100 km: 0.3 s and
-220 MB (GWmodel 0.04 s); `geo_gwss` 0.15 s (GWmodel 0.34 s).
+220 MB (GWmodel 0.04 s); `geo_gwss` 0.15 s (GWmodel 0.34 s).  `geo_emerging_hotspots` on 1,281 municipalities over 10 years, 199
+permutations: 23 s and 75 MB (sfdep 1.6 min).
 
 On the 3 617 public schools: 8 nearest neighbours (`geo_weights_knn`) 0.5 s, 220 MB; neighbours within 5 km
 (`geo_weights_dist`, 111 000 pairs) 0.8 s; within 50 km (2.2 million pairs) 5 s and 0.8 GB, then `geo_moran` 3.5 s

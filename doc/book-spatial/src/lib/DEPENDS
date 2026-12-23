@@ -13,6 +13,7 @@ geo-cluster.spq: geo-knn.spq geo-rel.spq
 geo-compare.spq: st-extra.spq st.spq
 geo-concave.spq: geo-hull.spq st-extra.spq
 geo-de9im.spq: geo-rel.spq
+geo-emerging.spq: geo-perm.spq geo-points.spq geo-stats.spq st-extra.spq
 geo-formats.spq: st-extra.spq
 geo-geocode.spq:
 geo-gw.spq: geo-points.spq

@@ -1,0 +1,205 @@
+-- Emerging hot spots (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq, geo-points.spq
+-- and geo-perm.spq): sfdep::emerging_hotspot_analysis, the space-time Getis-Ord Gi* of each place and time, its
+-- Mann-Kendall trend, and the class of the place (new, consecutive, intensifying, persistent, diminishing,
+-- sporadic, oscillating or historical hot or cold spot, or no pattern).
+--
+-- geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: rows {id, t, v}, a value at each place and time (a complete
+-- cube: every id at every t) -> one row per place {id, tau, p_value, classification, series:[{t, gi_star, p_sim}]}.
+-- As sfdep, with the neighbours of the weights W (the pairs i != j of geo_weights; their weights are not used):
+--   - the neighbours of a place are itself and its neighbours (spdep::include.self), each weighing 1 / card, card
+--     their number (st_weights, style "W"); at time t, the same places at t, t - 1, ..., t - K count too (fewer
+--     at the first times), each lag with these weights;
+--   - Gi* at (i, t): (Σ w x - L mean_t) / sqrt(s²_t (n L / card - L²) / (n - 1)), L the number of lags present
+--     (1 to K + 1), mean_t and s²_t (divided by n) the mean and variance of the n places at time t;
+--   - p_sim, by NSIM conditional permutations: the L card neighbours drawn among all the other observations of the
+--     cube (every place, every time), (min(#{G >= G_sim}, #{G <= G_sim}) + 1) / (NSIM + 1);
+--   - the trend: Mann-Kendall on the series of Gi* (Kendall::MannKendall: tau-b, and a two-sided p-value, normal
+--     with continuity correction and the variance corrected for ties);
+--   - the class: the first rule of sfdep's list that holds, with a time significant when p_sim <= THRESHOLD.
+-- Draws: the generator of geo-points.spq (stream SEED), with replacement among the N - 1 other observations (sfdep
+-- draws without replacement; at L card draws among thousands, the difference is far below the Monte Carlo error).
+-- Draw (o NSIM + p) M + s is slot s of simulation p of observation o = (t's rank - 1) n + the place's rank, M the
+-- largest number of slots.
+
+op geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: (
+  values id is null or t is null ? error({message:"geo_emerging_hotspots: null id or t", on:this})
+    : not _gp_num(v) ? error({message:"geo_emerging_hotspots: v must be a number (not NaN)", on:this})
+    : {id, t, x:v * 1.0}
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      -- the rank of each time (r from 1) and of each place (k from 0)
+      | fork
+        ( pass )
+        ( aggregate c:=count() by t | sort t | count {q:this, r} | values {t:q.t, r} )
+      | join as {X, R} on X.t = R.t
+      | values {id:X.id, t:X.t, x:X.x, r:R.r}
+      | fork
+        ( pass )
+        ( aggregate c:=count() by id | sort id | count {q:this, k} | values {id:q.id, k:k - 1} )
+      | join as {X, P} on X.id = P.id
+      | values {id:X.id, t:X.t, x:X.x, r:X.r, k:P.k}
+      -- the cube and the parameters, checked once
+      | count {q:this, c}
+      | fork
+        ( values {z:0, q, c} )
+        ( aggregate n:=count(distinct q.id), nt:=max(q.r), m:=count(), d:=count(distinct q.r * 1000000000 + q.k) by z:=0
+          | values {z, h:_ge_chk(n, nt, m, d, K, NSIM, SEED, THRESHOLD)} )
+      | join as {X, H} on X.z = H.z
+      | where not (is_error(H.h) and X.c > 1)
+      | values is_error(H.h) ? H.h : {...X.q, o:(X.q.r - 1) * H.h.n + X.q.k, n:H.h.n, nt:H.h.nt}
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this) | _ge_gi W, K, NSIM, SEED | _ge_class THRESHOLD ) )
+  | sort id
+)
+fn _ge_chk(gcn, gcnt, gcm, gcd, gck, gcnsim, gcseed, gcthr): (
+  gcd != gcm ? error({message:"geo_emerging_hotspots: an id twice at the same t", on:gcm - gcd})
+    : gcm != gcn * gcnt ? error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)", on:{ids:gcn, times:gcnt, rows:gcm}})
+    : gcnt < 3 ? error({message:"geo_emerging_hotspots: fewer than 3 times (Mann-Kendall)", on:gcnt})
+    : gcn < 3 ? error({message:"geo_emerging_hotspots: fewer than 3 places", on:gcn})
+    : not _gp_int(gck) or gck < 0 or gck >= gcnt ? error({message:"geo_emerging_hotspots: K must be an integer from 0 to the number of times - 1", on:gck})
+    : not _gp_int(gcnsim) or gcnsim < 1 or gcnsim > 9999 ? error({message:"geo_emerging_hotspots: NSIM must be an integer between 1 and 9999", on:gcnsim})
+    : not _gp_int(gcseed) or gcseed < 1 ? error({message:"geo_emerging_hotspots: the seed must be an integer >= 1", on:gcseed})
+    : not _gp_num(gcthr) or not (gcthr > 0.0) or not (gcthr < 1.0) ? error({message:"geo_emerging_hotspots: THRESHOLD must be a number between 0 and 1", on:gcthr})
+    : {n:gcn, nt:gcnt}
+)
+-- rows {id, t, x, r, k, o, n, nt} -> {id, t, r, gi_star, p_sim}, or an error (a time whose values are all equal)
+op _ge_gi W, K, NSIM, SEED: (
+  -- the mean and variance of each time
+  fork
+    ( pass )
+    ( aggregate mean:=avg(x) by r | sort r )
+  | join as {X, M} on X.r = M.r
+  | values {...X, mean:M.mean}
+  | fork
+    ( pass )
+    ( aggregate s2:=sum((x - mean) * (x - mean)) / count(), v2:=sum(x * x) / count(), n:=count() by r | sort r )
+  | join as {X, S} on X.r = S.r
+  | values {...X, s2:S.s2, v2:S.v2, z:0}
+  -- a time whose values are all equal: one error, and nothing else
+  | fork
+    ( pass )
+    ( aggregate t0:=min(t) filter (s2 <= 1e-20 * v2), n0:=count() filter (s2 <= 1e-20 * v2) by z )
+  | join as {X, Z} on X.z = Z.z
+  | fork
+    ( where Z.n0 > 0 and X.k == 0 and X.t == Z.t0
+      | values error({message:"geo_emerging_hotspots: all the values are equal at a time (variance 0)", on:Z.t0}) )
+    ( where Z.n0 == 0 | values X
+      -- each place's neighbours, by their rank k, the place first
+      | fork
+        ( pass )
+        ( where r == 1 | values {id, k} | _ge_nbk W | sort id )
+      | join as {X, N} on X.id = N.id
+      | values {...X, nk:N.nk, l:least(K, X.r - 1) + 1}
+      -- the values of the cube, in the order of o, and the generator
+      | fork
+        ( values {z:0, q:this} )
+        ( aggregate xs:=collect({o, x}), mm:=max(l * len(nk)), n:=any(n) by z:=0
+          | values {z, g:{xs:[unnest xs | sort o | values x], m:mm, nsim:NSIM, st:_gn_stream(SEED), pw:_gp_pows(mm), bp:_gp_bpows(mm, NSIM)}} )
+      | join as {X, G} on X.z = G.z
+      | values {q:X.q, g:G.g, card:len(X.q.nk) * 1.0}
+      -- the variance of Gi*, s² (n L / card - L²) / (n - 1), is not positive when n / card <= L (few places, many
+      -- lags): Gi* is then null (sfdep: NaN)
+      | values {q, g, card, lx:_ge_lx(g.xs, q.nk, q.r, q.l, q.n) / card,
+                sd:q.n * q.l / card - q.l * q.l > 0.0 ? sqrt(q.s2 * (q.n * q.l / card - q.l * q.l) / (q.n - 1.0)) : 0.0,
+                ws:[unnest [{m:q.l * len(q.nk), c:card}] | unnest i:=_st_range(m) with c | values 1.0 / c],
+                bk:_gp_block(g.st, q.o * g.nsim * g.m)}
+      | values {...this, gi:sd > 0.0 ? (lx - q.l * q.mean) / sd : null}
+      | fork
+        ( where gi is null | values {id:q.id, t:q.t, r:q.r, gi_star:null, p_sim:null} )
+        ( where gi is not null
+          | values {id:q.id, t:q.t, r:q.r, gi_star:gi,
+                    p_sim:_ge_psim(gi, q.l * q.mean, sd, bk, g, ws, q.o)} ) )
+)
+-- p_sim of an observation: its NSIM simulated Gi*, (min(#{G >= G_sim}, #{G <= G_sim}) + 1) / (NSIM + 1)
+-- (one row per observation, the simulations inside: rows carrying the cube's values each would take gigabytes)
+fn _ge_psim(gpgi, gpe, gpsd, gpbk, gpg, gpws, gpo): (
+  [unnest [{gi:gpgi, e:gpe, sd:gpsd, bk:gpbk, g:gpg, ws:gpws, o:gpo}]
+   | unnest p:=_st_range(g.nsim) with gi, e, sd, bk, g, ws, o
+   | values {gi, gs:(_gp_lp_sum(_gp_mulst(bk, g.bp[p]), g.pw, ws, g.xs, o) - e) / sd, nsim:g.nsim}
+   | aggregate ge:=count() filter (gi >= gs or _gp_tie(gi, gs)), le:=count() filter (gi <= gs or _gp_tie(gi, gs)), nsim:=any(nsim)
+   | values (least(ge, le) + 1.0) / (nsim + 1.0)][0]
+)
+-- Σ over the lags l < L and the neighbours of x at (r - 1 - l) n + k
+fn _ge_lx(glxs, glnk, glr, gll, gln): (
+  [unnest [{xs:glxs, nk:glnk, r:glr, l:gll, n:gln}] | unnest a:=_st_range(l) with xs, nk, r, n
+   | unnest k:=nk with xs, r, n, a
+   | values xs[(r - 1 - a) * n + k]
+   | aggregate s:=sum(this) | values s][0]
+)
+-- places {id, k} -> {id, nk}: the ranks of the place and of its neighbours in W (pairs i != j between places)
+op _ge_nbk W: (
+  fork
+    ( pass )
+    ( fork
+        ( pass )
+        ( from geo_weights | where wid == W and i != j | values {i, j} | sort j )
+      | join as {P, E} on P.id = E.j
+      | values {i:E.i, kj:P.k}
+      | sort i, kj
+      | uniq
+      | aggregate kjs:=collect(kj) by i
+      | sort i )
+  | left join as {P, N} on P.id = N.i
+  | values {id:P.id, nk:[P.k, ...coalesce(ok(N.kjs), [])]}
+)
+
+-- ---------------------------------------------------------------- the trend and the class
+-- rows {id, t, r, gi_star, p_sim} -> {id, tau, p_value, classification, series}
+op _ge_class THRESHOLD: (
+  fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | aggregate s:=collect({r, t, gi_star, p_sim}) by id
+      | values {id, series:[unnest s | sort r | values {t, gi_star, p_sim}]}
+      | values {id, series, mk:_ge_mk([unnest series | values gi_star])}
+      | values {id, tau:mk.tau, p_value:mk.sl, classification:_ge_cls([unnest series | values gi_star],
+                [unnest [{s:series, th:THRESHOLD}] | unnest e:=s with th | values e.p_sim is not null and e.p_sim <= th],
+                mk.tau, mk.sl, THRESHOLD), series} )
+)
+-- Kendall::MannKendall on a series g (no null): S, tau-b, varS corrected for ties, sl two-sided with continuity
+-- correction (1 when S is 0)
+fn _ge_mk(gmg): (
+  len([unnest gmg | where this is null]) > 0 ? {tau:null, sl:null}
+    : _ge_mk2(len(gmg) * 1.0,
+              [unnest [{g:gmg}] | unnest i:=_st_range(len(g)) with g | unnest j:=_st_range(len(g)) with g, i | where i < j
+               | values g[j] > g[i] ? 1 : g[j] < g[i] ? -1 : 0 | aggregate s:=sum(this) | values s][0],
+              [unnest gmg | aggregate c:=count() by v:=this | where c > 1
+               | aggregate a:=sum(c * (c - 1) * (2 * c + 5)), b:=sum(c * (c - 1) / 2) by z:=0 | values {a, b}])
+)
+fn _ge_mk2(gm2n, gm2s, gm2t): (
+  _ge_mk3(gm2s * 1.0, gm2n * (gm2n - 1.0) / 2.0, len(gm2t) > 0 ? gm2t[0].a * 1.0 : 0.0, len(gm2t) > 0 ? gm2t[0].b * 1.0 : 0.0,
+          (gm2n * (gm2n - 1.0) * (2.0 * gm2n + 5.0) - (len(gm2t) > 0 ? gm2t[0].a * 1.0 : 0.0)) / 18.0)
+)
+fn _ge_mk3(gm3s, gm3n0, gm3a, gm3b, gm3v): (
+  {tau:gm3n0 - gm3b > 0.0 ? gm3s / sqrt(gm3n0 * (gm3n0 - gm3b)) : null,
+   sl:gm3s == 0.0 or not (gm3v > 0.0) ? 1.0 : 2.0 * geo_norm_sf((abs(gm3s) - 1.0) / sqrt(gm3v))}
+)
+-- sfdep's rules, in its order (its names, "oscilating" included); the first that holds
+fn _ge_cls(gcg, gcs, gct, gcp, gcthr): (
+  _ge_cls2(gcg, gcs, gct, gcp, gcthr, len(gcg) * 1.0, gcg[len(gcg) - 1], gcs[len(gcs) - 1],
+           len([unnest gcs | where this]) * 1.0,
+           len([unnest [{g:gcg, s:gcs}] | unnest i:=_st_range(len(g)) with g, s | where s[i] and g[i] > 0.0]) * 1.0,
+           len([unnest [{g:gcg, s:gcs}] | unnest i:=_st_range(len(g)) with g, s | where s[i] and g[i] < 0.0]) * 1.0,
+           len(gcs) - 1 - coalesce([unnest [{s:gcs}] | unnest i:=_st_range(len(s)) with s | where not s[i] | aggregate m:=max(i) | values m][0], -1))
+)
+fn _ge_cls2(c2g, c2s, c2tau, c2p, c2thr, c2n, c2lg, c2ls, c2nsig, c2nhot, c2ncold, c2run): (
+  c2nsig == 1.0 and c2ls and c2lg > 0.0 ? "new hotspot"
+    : c2nsig == 1.0 and c2ls and c2lg < 0.0 ? "new coldspot"
+    : c2ls and c2lg > 0.0 and c2nsig == c2run and c2nhot / c2n < 0.9 ? "consecutive hotspot"
+    : c2ls and c2lg < 0.0 and c2nsig == c2run and c2ncold / c2n < 0.9 ? "consecutive coldspot"
+    : c2nsig / c2n >= 0.9 and c2ls and c2tau > 0.0 and c2p < c2thr ? "intensifying hotspot"
+    : c2ncold / c2n >= 0.9 and c2ls and c2tau < 0.0 and c2p <= c2thr ? "intensifying coldspot"
+    : c2nhot / c2n >= 0.9 and c2p > c2thr ? "persistent hotspot"
+    : c2ncold / c2n >= 0.9 and c2p > c2thr ? "persistent coldspot"
+    : c2nhot / c2n >= 0.9 and c2ls and c2tau < 0.0 and c2p <= c2thr ? "diminishing hotspot"
+    : c2ncold / c2n >= 0.9 and c2ls and c2tau > 0.0 and c2p <= c2thr ? "diminishing coldspot"
+    : c2nhot / c2n <= 0.9 and c2lg > 0.0 and c2ls and c2ncold > 0.0 ? "oscilating hotspot"
+    : c2ncold / c2n < 0.9 and c2lg < 0.0 and c2ls and c2nhot > 0.0 ? "oscilating coldspot"
+    : c2nhot / c2n >= 0.9 and c2lg < 0.0 ? "historical hotspot"
+    : c2lg > 0.0 and c2ncold / c2n >= 0.9 ? "historical coldspot"
+    : c2nhot / c2n < 0.9 and c2ncold == 0.0 and c2nhot > 0.0 ? "sporadic hotspot"
+    : c2ncold / c2n < 0.9 and c2nhot == 0.0 and c2ncold > 0.0 ? "sporadic coldspot"
+    : "no pattern detected"
+)

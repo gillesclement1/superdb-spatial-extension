@@ -13,6 +13,8 @@
 #   - geary.test, joincount.test and lee.test on the queen weights (binary and by row): within a relative 1e-9;
 #   - gstat's idw and variogram on a field over the points: within a relative 1e-9; fit.variogram: sse at most gstat's;
 #   - GWmodel's gwr.basic (3 kernels, 1 or 2 covariates), gwr.cv and gwr.aic, gwss: within a relative 1e-9;
+#   - sfdep's emerging_hotspot_analysis: Gi* and the extension's p_sim within 1e-9, the class of every place as
+#     sfdep's classify_hotspot, and sfdep's own p_sim within the Monte Carlo error;
 #   - quadrat.test on the rectangle and the polygon (the polygon against the exact areas of GEOS; spatstat's own,
 #     rounded by polyclip, within 1e-6) and pchisq over a grid of df: within a relative 1e-9;
 #   - edge cases, against expected-edge2.sup.
@@ -20,7 +22,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 V=validation/geostat
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq"
 T=${GEOSTAT_WORK:-$(mktemp -d)}; [ -n "${GEOSTAT_WORK:-}" ] || trap 'rm -rf "$T"' EXIT; mkdir -p "$T"; rm -rf "$T/lake2"
 A="-attach $T/lake2"
 $S db init -q "$T/lake2" > /dev/null
@@ -106,6 +108,14 @@ for b in 3000 3906.399 4000 8000; do
 done
 $S $L -j -c "$GP | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 | values {t:'gwss', key:f'bisquare 4000 x1 y {cid}', f:{mean_x, sd_x, var_x, skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}}" $V/gw.jsonl
 $S $L -j -c "$GP | values {cid, tid, d, x:x2} | geo_gwss 'gaussian', 2000.0 | values {t:'gwss', key:f'gaussian 2000 x2 {cid}', f:{mean_x, sd_x, var_x, skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}}" $V/gw.jsonl
+# emerging hot spots: the cube of reference2.R; the extension's draws (exact), then 999 draws (Monte Carlo)
+EH="from polys | unnest t:=[1,2,3,4,5,6,7,8] with id, v | values {id, t, v:v + (id <= 12 ? 0.4 * t : 0.0) + 0.2 * sin(id * 7.0 + t * 3.0)}"
+q -j -c "$EH | geo_emerging_hotspots 'queen', 1, 99, 5, 0.05
+  | fork
+    ( values {t:'ehs_x', key:f'{id}', tau, p_value, classification} )
+    ( unnest e:=series with id | values {t:'ehs_gi', key:f'{id} {e.t}', f:{gi_star:e.gi_star}} )
+    ( unnest e:=series with id | values {t:'ehs_psim', key:f'{id} {e.t}', f:{p_sim:e.p_sim}} )"
+q -j -c "$EH | geo_emerging_hotspots 'queen', 1, 999, 11, 0.01 | unnest e:=series with id | values {t:'ehs_mc', key:f'{id} {e.t}', p:e.p_sim}" > "$T/ehs-mc.jsonl"
 # the chi-squared distribution
 $S $L -j -c "where t == 'chisq' | values {t, key, f:{sf:geo_chisq_sf(x, df), cdf:geo_chisq_cdf(x, df)}}" $V/expected-r2.jsonl
 } > "$T/ours2.jsonl"
@@ -115,7 +125,7 @@ pr=$($S -f line -c "where t == 'kest_win' and key == 'poly' | values 400 - n_in"
 if [ "$po" = "$pr" ]; then echo "ok      geo_kest: $po points outside the polygon, as spatstat" > "$T/cmp2a.txt"; else echo "FAILED  geo_kest: $po points outside the polygon, spatstat $pr" > "$T/cmp2a.txt"; fi
 $S $L -j -c "unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? null : e.value) : e.value}" "$T/ours2.jsonl" > "$T/ours2-flat.jsonl"
-$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq', 'geary', 'joincount', 'lee', 'idw', 'variogram', 'gwr', 'gwr_diag', 'gwss'] or (t == 'gwr_bw' and key != 'bisquare 3000') or (t == 'quadrat' and not grep('spatstat', key))
+$S -j -c "where t in ['moran_mc', 'lisa_perm', 'kest', 'chisq', 'geary', 'joincount', 'lee', 'idw', 'variogram', 'gwr', 'gwr_diag', 'gwss', 'ehs_gi', 'ehs_psim'] or (t == 'gwr_bw' and key != 'bisquare 3000') or (t == 'quadrat' and not grep('spatstat', key))
   | values {t, key, f:this}
   | unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], r:e.value}
@@ -145,6 +155,19 @@ $S -f line -c "where t == 'variogram_fit'
 $S -f line -c "where t == 'gwr_bw' and key == 'bisquare 3000' | values singular > 0 and f.cv is null
   ? 'ok      gwr_bw: at 3000 a local fit without its point is singular: reported, cv null (GWmodel: a score from rounding)'
   : 'FAILED  gwr_bw: at 3000, the singular local fits'" "$T/ours2.jsonl" >> "$T/cmp2a.txt"
+# the classes of the emerging hot spots: sfdep's classify_hotspot on the same Gi* and p_sim gives the same class;
+# tau and the p-value within 1e-6 (Kendall computes in single precision, its normal tail too)
+$S -f line -c "where t == 'ehs'
+  | join (from '$T/ours2.jsonl' | where t == 'ehs_x') as {R, O} on R.key = O.key
+  | aggregate n:=count(), bad:=count() filter (R.classification != O.classification or abs(R.tau - O.tau) > 1e-6 or abs(R.p_value - O.p_value) > 1e-6),
+              dt:=max(abs(R.tau - O.tau))
+  | values f'{n == 51 and bad == 0 ? \"ok     \" : \"FAILED \"} ehs (sfdep classify_hotspot): {n} places, {bad} different, largest tau gap {dt}'" $V/expected-r2.jsonl >> "$T/cmp2a.txt"
+# sfdep's own p_sim (R's generator, 999 permutations) against the extension's (seed 11): within the Monte Carlo error
+$S -f line -c "where t == 'ehs_mc'
+  | join (from '$T/ehs-mc.jsonl') as {R, O} on R.key = O.key
+  | values {d:abs(O.p - R.p_sim) / (sqrt((O.p + R.p_sim) / 2.0 * (1.0 - (O.p + R.p_sim) / 2.0) * 2.0 / 1000.0) + 2.0 / 1000.0)}
+  | aggregate n:=count(), bad:=count() filter (d > 4.0), m:=max(d)
+  | values f'{n == 408 and bad == 0 ? \"ok     \" : \"FAILED \"} ehs_mc (Monte Carlo): {n} p_sim, {bad} beyond the error, largest gap {round(m * 100) / 100} sd'" $V/expected-r2.jsonl >> "$T/cmp2a.txt"
 # spatstat's own quadrat tests on a polygon (its areas rounded by polyclip): within a relative 1e-6
 $S -f line -c "where t == 'quadrat' and grep('spatstat', key) | values {key, f:this} | unnest e:=flatten(f) with key
   | where e.path[0] not in ['t', 'key'] | values {key, field:e.path[0], r:e.value}

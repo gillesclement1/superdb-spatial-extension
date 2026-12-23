@@ -330,3 +330,43 @@ for (cfg in list(list(k = "bisquare 4000 x1 y", vars = c("x1", "y"), kernel = "b
         corr = if (two) s[i, paste0("Corr_", v1, ".", v2)] else NULL, spearman = if (two) s[i, paste0("Spearman_rho_", v1, ".", v2)] else NULL)
   }
 }
+
+# ---------------------------------------------------------------- emerging hot spots (sfdep)
+# The 51 polygons over 8 times: x = v + 0.4 t for ids up to 12, + 0.2 sin(7 id + 3 t); queen neighbours, k = 1.
+# "ehs_gi": sfdep's own Gi* (exact); "ehs_mc": its p_sim with R's generator (Monte Carlo); "ehs_psim" and "ehs": the
+# extension's draws written again here (as for lisa_perm), then sfdep's own classify_hotspot on them (exact).
+suppressMessages({ library(sfdep); library(Kendall) })
+Tn <- 8; K <- 1; nsim_e <- 99; seed_e <- 5
+ed <- expand.grid(id = ids, t = 1:Tn)
+ed$x <- v[match(ed$id, ids)] + ifelse(ed$id <= 12, 0.4 * ed$t, 0) + 0.2 * sin(ed$id * 7 + ed$t * 3)
+stc <- spacetime(ed, sfp, .loc_col = "id", .time_col = "t")
+set.seed(20261222)
+eh <- suppressWarnings(emerging_hotspot_analysis(stc, "x", k = K, nsim = 999, include_gi = TRUE))
+eg <- attr(eh, "gi_star")   # in the order of time, then place
+for (o in seq_len(nrow(eg))) {
+  out(t = "ehs_gi", key = paste(ids[(o - 1) %% n + 1], (o - 1) %/% n + 1), gi_star = eg$gi_star[o])
+  out(t = "ehs_mc", key = paste(ids[(o - 1) %% n + 1], (o - 1) %/% n + 1), p_sim = eg$p_sim[o])
+}
+# the extension's permutations: observation o (0-based) = (t - 1) n + k, its L card slots drawn among the N - 1 others
+nbs <- include.self(nbq); card <- lengths(nbs)
+N <- n * Tn; xs <- ed$x; M <- (K + 1) * max(card); st_e <- stream(seed_e)
+mt <- tapply(xs, rep(1:Tn, each = n), mean); s2t <- tapply(xs, rep(1:Tn, each = n), function(z) sum((z - mean(z))^2) / length(z))
+psim <- numeric(N)
+for (o in 0:(N - 1)) {
+  k <- o %% n + 1; tt <- o %/% n + 1; L <- min(K, tt - 1) + 1; m <- L * card[k]
+  sd_o <- sqrt(s2t[tt] * (n * L / card[k] - L^2) / (n - 1))
+  gs <- numeric(nsim_e)
+  for (p in 0:(nsim_e - 1)) {
+    u <- draws(st_e, (o * nsim_e + p) * M, m)
+    j <- floor(u * (N - 1)); j <- ifelse(j >= o, j + 1, j)
+    gs[p + 1] <- (sum(xs[j + 1]) / card[k] - L * mt[tt]) / sd_o
+  }
+  g0 <- eg$gi_star[o + 1]; gs <- snap(gs, g0)
+  psim[o + 1] <- min(sum(g0 >= gs) + 1, sum(g0 <= gs) + 1) / (nsim_e + 1)
+  out(t = "ehs_psim", key = paste(ids[k], tt), p_sim = psim[o + 1])
+}
+for (k in seq_len(n)) {
+  rows <- seq(k, N, by = n)
+  ch <- sfdep:::classify_hotspot(data.frame(gi_star = eg$gi_star[rows], p_sim = psim[rows]), 0.05)
+  out(t = "ehs", key = as.character(ids[k]), tau = as.numeric(ch$tau), p_value = as.numeric(ch$sl), classification = ch$classification)
+}

@@ -84,6 +84,7 @@
     - [geo_variogram, geo_variogram_fit](super-sql/operators/geo_variogram.md)
     - [geo_gwss](super-sql/operators/geo_gwss.md)
     - [geo_gwr, geo_gwr_bw](super-sql/operators/geo_gwr.md)
+    - [geo_emerging_hotspots](super-sql/operators/geo_emerging_hotspots.md)
     - [geo_gi, geo_gi_star](super-sql/operators/geo_gi.md)
     - [geo_eb_rate](super-sql/operators/geo_eb_rate.md)
     - [geo_mean_center, geo_std_distance, geo_std_ellipse](super-sql/operators/geo_centrography.md)

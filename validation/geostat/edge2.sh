@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq"
 T=$1/edge2
 rm -rf "$T"; mkdir -p "$T"
 A="-attach $T/lake"
@@ -151,3 +151,19 @@ c "gwss: one point of weight > 0 (var 0: skew, cv of 0, corr null; cov null: 1 -
 c "gwss: x constant, y absent" "values {cid:1,tid:1,d:0.,x:2.},{cid:1,tid:2,d:1.,x:2.} | geo_gwss 'gaussian', 1.0"
 c "gwss: ties in the ranks (averaged)" "values {cid:1,tid:1,d:0.,x:1.,y:5.},{cid:1,tid:2,d:1.,x:1.,y:5.},{cid:1,tid:3,d:1.,x:2.,y:6.} | geo_gwss 'boxcar', 5.0 | values {corr:round(corr * 1e12) / 1e12, spearman:round(spearman * 1e12) / 1e12}"
 c "gwss: a string x, a NaN y, a null d (errors)" "values {cid:1,tid:1,d:0.,x:'a'},{cid:1,tid:2,d:1.,x:1.,y:0.0 / 0.0},{cid:1,tid:3,d:null,x:1.},{cid:1,tid:4,d:0.5,x:3.} | geo_gwss 'boxcar', 5.0"
+# ---------------------------------------------------------------- emerging hot spots (the chain of weights c)
+E='unnest t:=[1,2,3,4] with id | values {id, t, v:id * 1.0 + t * (id == 3 ? 2.0 : 0.1) + (id % 2) * 0.5}'
+c "ehs: 6 places on a chain over 4 times, K 1 (inside the chain n / card = 2 <= L: Gi* null, as sfdep NaN)" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values {id, tau:round(tau * 1e6) / 1e6, p_value:round(p_value * 1e6) / 1e6, classification, g:[unnest series | values round(gi_star * 1000) / 1000]}"
+c "ehs: K 0 (no time lag) and K 3 (all the earlier times)" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 0, 9, 3, 0.05 | head 1 | values [unnest series | values round(gi_star * 1000) / 1000] | fork (pass) (values 0 | join (values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 3, 9, 3, 0.05 | head 1 | values [unnest series | values round(gi_star * 1000) / 1000]) on true | values right)"
+c "ehs: a place missing at a time (incomplete cube)" "values 1,2,3,4,5,6 | values {id:this} | $E | where not (id == 2 and t == 3) | geo_emerging_hotspots 'c', 1, 9, 3, 0.05"
+c "ehs: an id twice at a time" "values 1,2,3,4,5,6 | values {id:this} | $E | fork (pass) (where id == 1 and t == 1) | geo_emerging_hotspots 'c', 1, 9, 3, 0.05"
+c "ehs: 2 times" "values 1,2,3,4,5,6 | values {id:this} | $E | where t <= 2 | geo_emerging_hotspots 'c', 1, 9, 3, 0.05"
+c "ehs: K 4 (as many as the times), NSIM 0, seed 0, THRESHOLD 1" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 4, 9, 3, 0.05"
+c "ehs: NSIM 0" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 0, 3, 0.05"
+c "ehs: seed 0" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 9, 0, 0.05"
+c "ehs: THRESHOLD 1" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 9, 3, 1.0"
+c "ehs: all the values equal at time 2" "values 1,2,3,4,5,6 | values {id:this} | $E | values {id, t, v:t == 2 ? 7.0 : v} | geo_emerging_hotspots 'c', 1, 9, 3, 0.05"
+c "ehs: a null id, a NaN value (errors), then the cube is incomplete" "values 1,2,3,4,5,6 | values {id:this} | $E | values {id:id == 1 and t == 1 ? null : id, t, v:id == 2 and t == 2 ? 0.0 / 0.0 : v} | geo_emerging_hotspots 'c', 1, 9, 3, 0.05"
+c "ehs: place 7, an island (itself only), with the chain" "values 1,2,3,4,5,6,7 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 9, 3, 0.05 | where id == 7 | values {id, g:[unnest series | values round(gi_star * 1000) / 1000]}"
+c "ehs: unknown weights (every place alone)" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'nothing', 1, 9, 3, 0.05 | head 1 | values {id, classification}"
+c "ehs: the same seed, the same p_sim; another seed, others" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values [unnest series | values p_sim] | aggregate a:=collect(this) | fork (pass) (values 0 | join (values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values [unnest series | values p_sim] | aggregate a:=collect(this)) on true | values right) (values 0 | join (values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 99, 4, 0.05 | values [unnest series | values p_sim] | aggregate a:=collect(this)) on true | values right) | aggregate s:=collect(a) | values {same:s[0] == s[1], other:s[0] != s[2]}"
