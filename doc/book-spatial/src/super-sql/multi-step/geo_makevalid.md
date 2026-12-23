@@ -11,7 +11,8 @@ sh scripts/geo-makevalid.sh INPUT OUTPUT
 ```
 ```
 INPUT   {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super reads; other types are left out
-OUTPUT  BSUP {fid, geometry: MultiPolygon, degrees, on the 1e-7 degree grid}; a feature with no area gets no row
+OUTPUT  BSUP {fid, geometry: MultiPolygon, degrees, on the 1e-7 degree grid}; a feature with no area gets no row;
+        a geometry that is not valid, {fid, geometry: the error {message, on}} (2.0; 1.x left it out)
 ```
 
 Library: `geo-repair.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`) with the overlay (`geo-overlay.spq`, run by `geo-overlay.sh`).  `$SUPER` names the

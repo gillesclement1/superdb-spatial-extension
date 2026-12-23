@@ -168,5 +168,14 @@ for op in "geo_area|values this|is_error(a) ? {pid, e:under(a).message} : pid" \
   $S $LT -s -c "$TI | $pre | $o | values is_error(this) ? under(this).message : $k
     | aggregate r:=union(this) | values {fix:'T3 $o', r:[unnest r | sort this]}" 2>&1
 done
+# T5 (2.0): geo-makevalid.sh on a bow tie, a Polygon whose bbox is not an array, a LineString and a null geometry: the
+# repaired bow tie, the error {message, on} in the geometry of fid 2, nothing for the other kinds and null, as
+# documented (before: fid 2 left out without a signal)
+printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[0,0],[0.002,0.002],[0.002,0],[0,0.002],[0,0]]]}}' \
+  '{"fid":2,"geometry":{"type":"Polygon","bbox":"x","coordinates":[[[0,0],[0.001,0],[0.001,0.001],[0,0]]]}}' \
+  '{"fid":3,"geometry":{"type":"LineString","coordinates":[[0,0],[1,1]]}}' '{"fid":4,"geometry":null}' > "$T/mv.json"
+SUPER=$S sh "$B/../scripts/geo-makevalid.sh" "$T/mv.json" "$T/mv.bsup" > /dev/null 2>&1 || echo '{fix:"T5 makevalid",r:"script failed"}'
+$S $L -s -c "values {fid, r:is_error(geometry) ? under(geometry).message : geo_kind(geometry)}
+  | aggregate r:=collect(this) | values {fix:'T5 makevalid', r}" "$T/mv.bsup"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

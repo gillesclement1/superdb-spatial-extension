@@ -73,3 +73,4 @@
 {fix:"T3 geo_maximum_inscribed_circle",r:[5,{fid:1,e:"geo_maximum_inscribed_circle: a Polygon or a MultiPolygon is expected"},{fid:2,e:"geo_typed: not a valid Polygon"}]}
 {fix:"T3 geo_dp_vertices",r:[5,"geo_dp_vertices: a Polygon or a MultiPolygon is expected","geo_typed: not a valid Polygon"]}
 {fix:"T3 geo_makevalid_segments",r:[5,"geo_makevalid_segments: a Polygon or a MultiPolygon is expected","geo_typed: not a valid Polygon"]}
+{fix:"T5 makevalid",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"geo_typed: not a valid Polygon"}]}

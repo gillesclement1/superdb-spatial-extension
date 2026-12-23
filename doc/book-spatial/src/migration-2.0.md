@@ -104,6 +104,8 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
 * **The drivers of `scripts/`** give the form of their input: GeoJSON in,
   GeoJSON out, byte for byte as 1.x; typed in, typed out; never a mix in
   one output (a layer with any GeoJSON geometry gives GeoJSON).
+  `geo-makevalid.sh` gives a geometry that is not valid as its row,
+  `{fid, geometry: the error}`, where 1.x left it out.
 * **Queries on typed layers**: `geometry.type` does not exist in the typed
   form.  Use `geo_kind(geometry)`, which works on both forms, or
   `nameof(geometry)` on the typed form.  The type checker refuses a field
