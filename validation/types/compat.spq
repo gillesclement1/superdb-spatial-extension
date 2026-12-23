@@ -1,4 +1,4 @@
--- The functions that existed before the named types (bacd0c3), on one geometry g, as one record: results to compare
+-- The functions that existed before the named types (bacd0c3: st.spq, st-extra.spq), on one geometry g, as one record: results to compare
 -- with validation/types/bacd0c3.json (validation/types/compare.py).  Geometries in the GeoJSON form.
 fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
 fn _cu(cux): ( is(cux, <Geometry>) ? geo_untyped(cux) : cux )
@@ -17,6 +17,26 @@ op compat: (
     xmin:_pm(st_xmin(g)), ymax:_pm(st_ymax(g)), envelope:_pm(_cu(st_envelope(g))), expand:_pm(_cu(st_expand(g, 0.5))),
     azimuth:_pm(st_azimuth(g, st_point(-71.0, 47.0))), project:_pm(_cu(st_project(g, 1000.0, 1.0))),
     astext:_pm(st_astext(g)), x:_pm(st_x(g)), y:_pm(st_y(g)), mmulti:_pm(_cu(st_multi(g))),
-    makeline:_pm(_cu(st_makeline(g, st_point(-71.0, 47.0)))), makepolygon:_pm(_cu(st_makepolygon(st_exteriorring(g))))}}
+    makeline:_pm(_cu(st_makeline(g, st_point(-71.0, 47.0)))), makepolygon:_pm(_cu(st_makepolygon(st_exteriorring(g)))),
+    transform:_pm(_cu(st_transform(g, 4326, 32198))), polygon:_pm(_cu(st_polygon(st_exteriorring(g), 4326))),
+    collect:_pm(_cu(st_collect(g, st_point(1.0, 2.0)))), collect2:_pm(_cu(st_collect(g, g))),
+    collect_array:_pm(_cu(st_collect_array([g, null, g]))), extent:_pm(st_extent([g, st_point(-71.0, 47.0)])),
+    numpoints:_pm(st_numpoints(g)), dsphere:_pm(st_distancesphere(g, st_point(-71.2, 46.8))),
+    dsphere2:_pm(st_distancesphere(st_point(-71.2, 46.8), g)),
+    closest:_pm(_cu(st_closestpoint(g, st_point(-71.2, 46.8)))), closest2:_pm(_cu(st_closestpoint(st_point(-71.2, 46.8), g))),
+    shortest:_pm(_cu(st_shortestline(g, st_point(-71.2, 46.8)))),
+    lip:_pm(_cu(st_lineinterpolatepoint(g, 0.5))), lss:_pm(_cu(st_linesubstring(g, 0.2, 0.7))),
+    lss0:_pm(_cu(st_linesubstring(g, 0.3, 0.3))),
+    affine:_pm(_cu(st_affine(g, 1.0, 0.5, 0.0, 1.0, 0.1, 0.2))), translate:_pm(_cu(st_translate(g, 0.5, -0.5))),
+    scale:_pm(_cu(st_scale(g, 2.0, 0.5))), rotate:_pm(_cu(st_rotate(g, 0.3))),
+    rotate_origin:_pm(_cu(st_rotate_origin(g, 0.3, -71.0, 46.0))), snap:_pm(_cu(st_snaptogrid(g, 0.001))),
+    snapxy:_pm(_cu(st_snaptogrid_xy(g, 0.01, 0.002))), snaporig:_pm(_cu(st_snaptogrid_origin(g, 0.0005, 0.0, 0.01, 0.01))),
+    clip:_pm(_cu(st_clipbybox2d(g, {xmin:-71.45, ymin:46.45, xmax:-71.0, ymax:46.95}))),
+    clip2:_pm(_cu(st_clipbybox2d(g, {xmin:0.002, ymin:0.002, xmax:0.008, ymax:0.03}))),
+    ewkt:_pm(st_asewkt(g)), svg:_pm(st_assvg(g)), svgrel:_pm(st_assvg_opts(g, 1, 4)), kml:_pm(st_askml(g)),
+    kml3:_pm(st_askml_digits(g, 3)), gml:_pm(st_asgml(g)), gml3:_pm(st_asgml_digits(g, 3)),
+    geohash:_pm(st_geohash(g)), geohash6:_pm(st_geohash_n(g, 6)),
+    wkt_back:_pm(_cu(st_geomfromtext(st_astext(g)))), ewkt_back:_pm(_cu(st_geomfromewkt(st_asewkt(g)))),
+    gh_back:_pm(_cu(st_pointfromgeohash(st_geohash(g)))), gh_back5:_pm(_cu(st_pointfromgeohash_n(st_geohash(g), 5)))}}
   | sort i
 )

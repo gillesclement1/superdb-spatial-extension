@@ -2,8 +2,8 @@
 
 Status: pilot done on branch `types-geo` (local), 2026-12-22; plan approved the same day: GeoJSON accepted on input
 for good, the constructors' outputs typed in version 2.0 of the extension, with the next release of the atlas, the
-whole migration before it.  Step 1 (`st.spq`) done; the copilot's review of the pilot applied (below, "Review of the
-pilot").  This page is the plan for the rest of the work, written from what the pilot measured.
+whole migration before it.  Step 1 (`st.spq`) and step 2 (`st-extra.spq`) done; the copilot's review of the pilot
+applied (below, "Review of the pilot"); the foreign members are a record (`foreign?:any`).  This page is the plan for the rest of the work, written from what the pilot measured.
 
 ## The idea
 
@@ -265,6 +265,43 @@ tests, the suite green at the end of each):
 6. `geo-stats.spq`, once lot 2 is merged: part of a session;
 7. the book (below): 1 to 2 sessions;
 8. the atlas (below): 1 session, in a release.
+
+**Real times** (2026-12-22): step 1, `st.spq`, 13 minutes (20:21 to 20:34, 45 places); the copilot's review, 26
+minutes (to 21:01), then the four older defects it uncovered, about 10 minutes; the foreign members as a record, 15
+minutes (to 21:16); step 2, `st-extra.spq`, 9 minutes (21:16 to 21:25, 33 functions, 56 places: 30
+public functions and their typed helpers), the suite green.  The sessions estimated above are far too long for the
+mechanical files: a step takes 15 to 30 minutes once the typed vocabulary exists; the time goes to the differences
+with bacd0c3, each to be classed as a correction or a defect.
+
+**Step 2 decisions.**  The output formats (`st_asewkt`, `st_assvg`, `st_askml`, `st_asgml`) take any geometry,
+nested collections included, as before (`st_asewkt` of a nested collection is now written; `join` refused it); the
+other functions refuse a nested collection as `st.spq` does.  A null geometry gives `st: null geometry`, as
+`st_astext`, where `st_asewkt` wrote `SRID=4326; EMPTY`; `st_transform(null)`, `st_geomfromtext(null)` and
+`st_pointfromgeohash(null)` give null, as PostGIS.  An empty geometry comes back empty from `st_transform`, the affine
+functions, the snap and the clip (`st_transform` built errors inside the coordinates).  The pilot of the 7 forms now
+also runs on the layer stored typed (BSUP), which is how a user reads a typed layer: the type checker then knows the
+union of the kinds at compile time.
+
+**A panic of super Rust found on the way** (for the SuperDB team): the released extension (bacd0c3), `st_transform`
+on a fused layer of two points, one 3D and one empty, stops super with `bad union types` (`context.rs:767`), errors of
+two depths in one union:
+
+    {"g":{"type":"Point","coordinates":[-71.2,46.8,12]},"i":96}
+    {"g":{"type":"Point","coordinates":[]},"i":97}
+    super -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -c 'fuse | values st_transform(g, 4326, 32198)' min.json
+
+The migrated `st_transform` returns the empty point before any arithmetic, so the branch no longer meets it; the
+defect of super remains, to report with a smaller query.
+
+| 100 000 points, best of 3 | before | GeoJSON | typed (BSUP) |
+|---|---|---|---|
+| `st_transform` to 32198 | 0.06 s, 41 MB | 0.09 s, 45 MB | 0.06 s, 35 MB |
+| `st_asewkt` | 0.08 s, 45 MB | 0.11 s, 48 MB | 0.08 s, 39 MB |
+| `st_geohash` | 0.63 s, 59 MB | 0.50 s, 63 MB | 0.48 s, 47 MB |
+| `st_translate` | 0.05 s, 42 MB | 0.08 s, 42 MB | 0.05 s, 34 MB |
+
+On GeoJSON points, the reading by `geo_typed` costs 0.03 s per 100 000 (the points regression noted above); the
+typed form is as fast as before and lighter.
 
 About 12 sessions in all.  This is an estimate from one pilot: the delicate files are slower than the pilot's
 functions, the mechanical ones faster.  Each step keeps both forms, so the work can stop after any of them.

@@ -65,7 +65,11 @@ for v in "all:values {i, g}" \
     mv "$X/r.sup" "$X/r0-$set.sup"
   fi
 done
-echo "pilot: $(wc -l < "$X/r0-all.sup" | tr -d ' ') geometries ($(wc -l < "$X/r0-valid.sup" | tr -d ' ') valid), same results in the 7 forms"
+# and the layer stored typed (BSUP): the type checker then knows the union of the kinds at compile time
+$S -I lib/geo-types.spq -o "$X/gv.bsup" -c 'values {i, g:geo_typed(g)}' "$X/gv.json"
+$S $L -I validation/types/pilot.spq -s -c "pilot_results" "$X/gv.bsup" > "$X/r.sup" 2>&1
+cmp -s "$X/r.sup" "$X/r0-valid.sup" || { echo "pilot: the layer stored typed differs"; diff "$X/r.sup" "$X/r0-valid.sup" | head -6; exit 1; }
+echo "pilot: $(wc -l < "$X/r0-all.sup" | tr -d ' ') geometries ($(wc -l < "$X/r0-valid.sup" | tr -d ' ') valid), same results in the 7 forms and stored typed"
 for v in "values {i, g}" "values {i, g} | fuse"; do
   $S $L -I validation/types/compat.spq -j -c "$v | compat" "$X/g.json" > "$X/c.json"
   python3 -I validation/types/compare.py validation/types/bacd0c3.json "$X/c.json" "$v" || exit 1

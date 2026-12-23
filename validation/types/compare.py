@@ -24,6 +24,18 @@ def position(p):
 
 # (reason, test(function, before, now, input is not a valid geometry, input is null))
 CHANGES = [
+    ("st-extra: a null geometry gives the error \"st: null geometry\", as st_astext and the st.spq functions; "
+     "st_asewkt wrote \"SRID=4326; EMPTY\", the others an error of the wrong kind",
+     lambda f, a, b, bad, nul: nul and err(b) and f in ("ewkt", "svg", "svgrel", "kml", "kml3", "gml", "gml3",
+                                                         "geohash", "geohash6")),
+    ("st_asewkt of a nested GeometryCollection is written (EWKT allows it); join refused it",
+     lambda f, a, b, bad, nul: f == "ewkt" and err(a) and isinstance(b, str) and b.count("GEOMETRYCOLLECTION(") >= 2),
+    ("an empty geometry: st_transform gives it back empty, st_pointfromgeohash of its (error) geohash says "
+     "\"st: empty geometry\"; before, an error of an operator inside the coordinates or the result",
+     lambda f, a, b, bad, nul: f in ("transform", "gh_back", "gh_back5") and broken(a) and (not err(b) or "empty" in b["error"])),
+    ("a value made from a refused nested GeometryCollection (st_astext refuses it) carries the refusal, where the "
+     "operator == failed",
+     lambda f, a, b, bad, nul: f in ("wkt_back", "ewkt_back", "gh_back", "gh_back5") and broken(a) and err(b)),
     ("an invalid geometry gives the error of geo_typed, {message, on}, where the old functions gave 0, a value built "
      "from what they could not read, or the error of an operator",
      lambda f, a, b, bad, nul: bad and err(b)),
