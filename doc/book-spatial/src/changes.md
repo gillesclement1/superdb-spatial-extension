@@ -42,3 +42,13 @@ error for the sixth row and, for the five others, their statistics computed with
 
 **Fixed in lot 1.**  [geo_weights_row](super-sql/operators/geo_weights.md) gave w 0 for integer weights (an integer
 division); it now gives w / (sum of the row) as a float.
+
+**Results reproducible to the last bit.**  The statistics of lot 1 ([geo_moran, geo_lisa, geo_gi,
+geo_gi_star](super-sql/operators/geo_moran.md)) and of lot 2 could change in their last digit from one run to the
+next on the same data: a floating-point sum depends on its order, and the order of a join's output and the
+batching of the rows change between runs (the engine's sum also depends on the batching).  geo_geary and geo_lee
+gave two or three different outputs in 30 runs on the 1,281 municipalities of Quebec.  The extension now sorts
+before every sum that follows a join or a fork and adds the values pairwise, in that order, itself: the same query
+on the same data gives the same bytes, on every run.  The values move by a few parts in 1e11 at most from those of the
+previous versions (1.1e-11 for geo_lisa on the municipalities), the effect of the new order of the additions; a test runs the operators many times on
+one layer and compares the outputs.
