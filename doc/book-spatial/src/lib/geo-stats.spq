@@ -286,20 +286,37 @@ op _gs_pairs W: (
 
 -- rows {id, v} -> {id, v, z, n, m, v2, zz, z4, ...}: z = v - mean (from the values less the smallest), zz and z4
 -- the sums of z² and z⁴ over all the rows, v2 the sum of v² (the values are constant when zz <= 1e-20 v2: rounding
--- can leave zz a little above 0 when the constant has no exact binary value, as 0.1)
+-- can leave zz a little above 0 when the constant has no exact binary value, as 0.1).  z, zz, z4 and v2 are those
+-- of the values times sc, a power of 2 that brings the largest |v| near 1: the statistics built from them are
+-- scale-free, and a power of 2 scales every operation exactly, so they are the same to the bit, but near 1e80 z⁴
+-- no longer overflows and near 1e-200 z² no longer underflows.  v and m (the mean) stay unscaled.
+-- a result whose numbers are all finite, or one error: a statistic that is NaN or infinite (degenerate weights such
+-- as subnormal ones, sums that overflow) has no basis, and is never given as a number
+fn _gs_fin(gfr, gfname): (
+  len([unnest flatten(gfr) | where typeof(value) == <float64> and (_gs_nan(value) or not (abs(value) <= 1.7976931348623157e308))]) > 0
+    ? error({message:f"{gfname}: a statistic is not a finite number (degenerate weights, such as subnormal ones, or sums that overflow)", on:gfr})
+    : gfr
+)
+-- 2^-e, e the binary exponent of mx (1 for mx 0)
+fn _gs_scale(scmx): ( scmx > 0.0 ? pow(2.0, 0.0 - floor(log(scmx) / log(2.0))) : 1.0 )
 op _gs_moments: (
   fork
     ( values {k:0, r:this} )
-    ( aggregate n:=count(), v2:=sum(v * v), ref:=min(v) | values {k:0, n, v2, ref} )
+    ( aggregate n:=count(), mx:=max(abs(v)) | values {k:0, n, sc:_gs_scale(mx)} )
   | join as {X, G} on X.k = G.k
-  | values {...X.r, n:G.n, v2:G.v2, ref:G.ref}
+  | values {...X.r, n:G.n, sc:G.sc, vs:X.r.v * G.sc}
+  | fork
+    ( values {k:0, r:this} )
+    ( aggregate v2:=sum(vs * vs), ref:=min(v), refs:=min(vs) | values {k:0, v2, ref, refs} )
+  | join as {X, G} on X.k = G.k
+  | values {...X.r, v2:G.v2, ref:G.ref, refs:G.refs}
   -- z from the values less the smallest one, exact for close values: s / n of large values (1e9 + small numbers)
   -- is off by its rounding, and every z with it
   | fork
     ( values {k:0, r:this} )
-    ( aggregate c:=sum(v - ref) / count() | values {k:0, c} )
+    ( aggregate c:=sum(v - ref) / count(), cs:=sum(vs - refs) / count() | values {k:0, c, cs} )
   | join as {X, G} on X.k = G.k
-  | values {...X.r, z:(X.r.v - X.r.ref) - G.c, m:X.r.ref + G.c}
+  | values {...X.r, z:(X.r.vs - X.r.refs) - G.cs, m:X.r.ref + G.c}
   | fork
     ( values {k:0, r:this} )
     ( aggregate zz:=sum(z * z), z4:=sum(z * z * z * z) | values {k:0, zz, z4} )
@@ -362,6 +379,7 @@ op geo_moran W: (
       | join as {A, B} on A.k = B.k
       | values _gs_moran({...A, s2:B.s2, nnb:B.nnb}) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | values is_error(this) ? this : _gs_fin(this, "geo_moran")
   | sort this
 )
 -- the statistic from {s0, s1, s2, c, nall, zz, z4, v2, nnb}
@@ -394,7 +412,9 @@ fn _gs_moran3(moran3_mo, moran3_n, moran3_EI, I, vn, vr): (
 -- with W_i and W_i2 the sums of w_ij and w_ij²; z = (I_i - E) / sqrt(Var).  quadrant: "HH", "LL", "HL", "LH",
 -- the value against the mean of the values, then the spatial lag of the values against the mean of the lags
 -- (spdep's attribute quadr, column mean); an island gives I_i 0 and a null z and p.
-op geo_lisa W: (
+op geo_lisa W: ( _gs_lisa_raw W | values is_error(this) ? this : _gs_fin(this, "geo_lisa") | sort id )
+-- geo_lisa without the check of finite results (geo_lisa_perm checks its own)
+op _gs_lisa_raw W: (
   _gs_values "geo_lisa"
   | fork
     ( where is_error(this) )
@@ -442,7 +462,8 @@ op _gs_g W, STAR, NAME: (
     ( where is_error(this) )
     ( where not is_error(this)
       | _gs_moments
-      | values {id, v, z, n, s:m * n, m, ss:zz, v2}
+      -- back to the scale of v (exact: sc is a power of 2)
+      | values {id, v, z:z / sc, n, s:m * n, m, ss:zz / (sc * sc), v2:v2 / (sc * sc)}
       | fork
         ( pass )
         ( _gs_pairs W
@@ -452,6 +473,7 @@ op _gs_g W, STAR, NAME: (
       | values _gs_g1({...X, lagz:coalesce(ok(A.lagz), 0.0)}, coalesce(ok(A.lag), 0.0), coalesce(ok(A.wi), 0.0), coalesce(ok(A.s1i), 0.0),
                       coalesce(ok(A.hs), false), STAR) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
+  | values is_error(this) ? this : _gs_fin(this, NAME)
   | sort id
 )
 -- G*i without a pair (i, i) in W: the default weight 1 of i itself

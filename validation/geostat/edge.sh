@@ -29,6 +29,8 @@ done; done >> "$T/w.sup"
 # a row whose weights are all 0
 echo '{wid:"z",i:1,j:2,w:0.}' >> "$T/w.sup"
 echo '{wid:"z",i:2,j:1,w:1.}' >> "$T/w.sup"
+# the chain with subnormal weights (1e-320)
+grep '"c"' "$T/w.sup" | sed 's/"c"/"tn"/; s/w:1\./w:1e-320/' >> "$T/w.sup"
 $S db $A load -q -use geo_weights "$T/w.sup"
 c() { printf '%s\t' "$1"; shift; $S db $A $L -s -c "$@" 2>&1 | tr '\n' ' ' | sed 's/ *$//'; echo; }
 V='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.},{id:7,v:9.},{id:8,v:2.}'
@@ -104,3 +106,13 @@ c "generatepoints: npoints 2.5, seed 1.5, seed as text" "values st_generatepoint
 c "generatepoints: neighbouring seeds unrelated (draws of seed 3 against frac(2 × draws of seed 1), 1,000 draws)" "values [0,1,2,3,4,5,6,7,8,9] | unnest a:=this | unnest b:=[0,1,2,3,4,5,6,7,8,9] with a | unnest c:=[0,1,2,3,4,5,6,7,8,9] with a, b | values a * 100 + b * 10 + c | values {u1:_gn_u(_gn_stream(1), this), u3:_gn_u(_gn_stream(3), this)} | aggregate same:=count() filter (abs(u3 - (2.0 * u1 - floor(2.0 * u1))) < 1e-9), m1:=avg(u1), m3:=avg(u3) | values {same, m1:round(m1 * 1000) / 1000, m3:round(m3 * 1000) / 1000}"
 c "generatepoints: two squares of areas 1 and 4, 1,000 points (in proportion to the area)" "values st_generatepoints({type:'MultiPolygon',coordinates:[[[[0.,0.],[1.,0.],[1.,1.],[0.,1.],[0.,0.]]],[[[10.,0.],[12.,0.],[12.,2.],[10.,2.],[10.,0.]]]]}, 1000, 7) | unnest coordinates | aggregate small:=count() filter (this[0] < 10.0), large:=count() filter (this[0] >= 10.0)"
 c "generatepoints: a sliver along a diagonal (refused, not minutes of work)" "values st_generatepoints({type:'Polygon',coordinates:[[[0.,0.],[10.,10.],[10.,10.0001],[0.,0.]]]}, 100, 1)"
+
+# ---------------------------------------------------------------- extreme magnitudes: no NaN or infinite field
+X8='values {id:1,v:1e80},{id:2,v:2e80},{id:3,v:4e80},{id:4,v:3e80},{id:5,v:6e80},{id:6,v:5e80}'
+c "extreme: moran, values near 1e80 (as values near 1: the statistics are scale-free)" "$X8 | geo_moran 'c' | values {n, I, VI_rand, z_rand}"
+c "extreme: moran, values near 1 (the same numbers)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_moran 'c' | values {n, I, VI_rand, z_rand}"
+c "extreme: moran, values near 1e-200" "values {id:1,v:1e-200},{id:2,v:2e-200},{id:3,v:4e-200},{id:4,v:3e-200},{id:5,v:6e-200},{id:6,v:5e-200} | geo_moran 'c' | values {n, I, VI_rand, z_rand}"
+c "extreme: moran, subnormal weights (an error)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_moran 'tn'"
+c "extreme: lisa, values near 1e80" "$X8 | geo_lisa 'c' | values is_error(this) ? this : {id, ii, z} | head 2"
+c "extreme: gi_star, values near 1e80" "$X8 | geo_gi_star 'c' | values is_error(this) ? this : {id, z} | head 2"
+c "extreme: gi, values near 1e80" "$X8 | geo_gi 'c' | values is_error(this) ? this : {id, z} | head 2"

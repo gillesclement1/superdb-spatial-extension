@@ -29,6 +29,8 @@ for p in "1 2" "2 3" "3 4" "4 5" "5 6"; do
 done >> "$T/w.sup"
 # a star: unit 1 and 10,000 units around it (Cmax 10,000)
 awk 'BEGIN { for (j = 2; j <= 10001; j++) { printf "{wid:\"star\",i:1,j:%d,w:1.}\n{wid:\"star\",i:%d,j:1,w:1.}\n", j, j } }' >> "$T/w.sup"
+# the chain with subnormal weights (1e-320)
+grep '"c"' "$T/w.sup" | sed 's/"c"/"tn"/; s/w:1\./w:1e-320/' >> "$T/w.sup"
 $S db $A load -q -use geo_weights "$T/w.sup"
 c() { printf '%s\t' "$1"; shift; $S db $A $L -s -c "$@" 2>&1 | tr '\n' ' ' | sed 's/ *$//'; echo; }
 V='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.},{id:7,v:9.},{id:8,v:2.}'
@@ -253,3 +255,16 @@ c "chisq: df 1e6 at its mean (R 0.4998119368033945), df 1e7 (R 0.499940529196062
 c "chisq: on each side of Temme's zone at df 1e4 (0.4 df from the mean; R 2.2353486705475e-243, 4.3560379063563e-243, 1.8279323499268e-140, 1.372965045998e-140)" "values [geo_chisq_cdf(5999.0, 1e4), geo_chisq_cdf(6001.0, 1e4), geo_chisq_sf(13999.0, 1e4), geo_chisq_sf(14001.0, 1e4)]"
 # Web Mercator (3857) is not for measuring: its scale is 1 / cos(latitude), its areas 2.1 times too large in Quebec
 c "planar: EPSG 3857 refused (kest, quadrat, variogram, idw_points)" "values 1 | fork (values 0 | $P3 | geo_kest 3857, $R, 100.0, 4) (values 0 | $P3 | geo_quadrat_test 3857, $R, 2, 2) (values 0 | $P3 | values {lon, lat, v:1.0} | geo_variogram 3857, 1000.0, 100.0) (values 0 | $P3 | values {tid:lat, lon, lat, v:1.0} | geo_idw_points 3857, 2.0, null, null) | sort this"
+
+# ---------------------------------------------------------------- extreme magnitudes: no NaN or infinite field
+X8='values {id:1,v:1e80},{id:2,v:2e80},{id:3,v:4e80},{id:4,v:3e80},{id:5,v:6e80},{id:6,v:5e80}'
+c "extreme: geary, values near 1e80 (as near 1)" "$X8 | geo_geary 'c' | values {n, C, VC_rand, z_rand}"
+c "extreme: geary, values near 1" "$V | where id < 7 | geo_geary 'c' | values {n, C, VC_rand, z_rand}"
+c "extreme: geary, subnormal weights (an error)" "$V | geo_geary 'tn'"
+c "extreme: lee, x and y near 1e78 and 1e80" "values {id:1,x:1e78,y:1e80},{id:2,x:2e78,y:3e80},{id:3,x:4e78,y:2e80},{id:4,x:3e78,y:5e80},{id:5,x:6e78,y:4e80},{id:6,x:5e78,y:6e80} | geo_lee 'c'"
+c "extreme: lee, the same near 1" "values {id:1,x:1.,y:1.},{id:2,x:2.,y:3.},{id:3,x:4.,y:2.},{id:4,x:3.,y:5.},{id:5,x:6.,y:4.},{id:6,x:5.,y:6.} | geo_lee 'c'"
+c "extreme: moran_mc, values near 1e80 (as near 1)" "$X8 | geo_moran_mc 'c', 99, 1 | values {I, rank, p_greater}"
+c "extreme: moran_mc, values near 1" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_moran_mc 'c', 99, 1 | values {I, rank, p_greater}"
+c "extreme: moran_mc, subnormal weights (an error)" "$V | geo_moran_mc 'tn', 99, 1"
+c "extreme: lisa_perm, values near 1e80" "$X8 | geo_lisa_perm 'c', 99, 1 | values is_error(this) ? this : {id, ii, p_sim} | head 2"
+c "extreme: joincount, subnormal weights" "values {id:1,v:'a'},{id:2,v:'b'},{id:3,v:'a'},{id:4,v:'b'},{id:5,v:'a'},{id:6,v:'b'} | geo_joincount 'tn'"

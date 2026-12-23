@@ -25,7 +25,12 @@ cold spot is an intensifying hot spot there).
 **Non-finite values refused.**  A value +Inf or -Inf, or beyond ±1e150 where it enters sums of squares (a square
 overflows float64), is given back as an error and left out, as NaN already was; a statistic that is not a finite
 number gives an error, never a rank or a p-value.  Weights that sum to 0 (S0 = 0) are refused by geo_moran_mc and
-geo_geary; in geo_lisa_perm, a unit whose weights are all 0 is an island (p_sim null).
+geo_geary; in geo_lisa_perm, a unit whose weights are all 0 is an island (p_sim null).  No output of geo_moran,
+geo_lisa, geo_gi, geo_gi_star, geo_geary, geo_joincount or geo_lee holds a NaN or an infinite number: such a
+statistic (subnormal weights, for one) is one error.  The values are brought near 1 by a power of 2 before their
+squares and fourth powers are summed: the statistics, which do not depend on the scale, are the same to the bit,
+and values near 1e80 or 1e-200 no longer overflow or underflow (geo_lee gave L = 0 from about 1e78, geo_moran and
+geo_geary a variance NaN at 1e80).
 
 **Fixed in lot 1.**  [geo_weights_row](super-sql/operators/geo_weights.md) gave w 0 for integer weights (an integer
 division); it now gives w / (sum of the row) as a float.

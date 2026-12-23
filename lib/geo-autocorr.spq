@@ -47,6 +47,7 @@ op geo_geary W: (
           | values {...C, d:D.d} )
       | left join as {M, C} on M.k = C.k
       | values _ga_geary({...M, s0:C.s0, s1:C.s1, s2:C.s2, nnb:coalesce(ok(C.nnb), 0), d:C.d}) )
+  | values is_error(this) ? this : _gs_fin(this, "geo_geary")
   | sort this
 )
 fn _ga_geary(gm): (
@@ -96,6 +97,7 @@ op geo_joincount W: (
       | values _ga_jc(T.v, T.nv, C) )
   -- one output, in order of the categories (an error of the weights once)
   | sort v
+  | values is_error(this) ? this : _gs_fin(this, "geo_joincount")
   | uniq
 )
 -- NaN is not a category (any number that is not equal to itself, or the NaN of this build)
@@ -127,6 +129,7 @@ op geo_lee W: (
   | fork
     ( where is_error(this) )
     ( where not is_error(this) | _ga_lee W )
+  | values is_error(this) ? this : _gs_fin(this, "geo_lee")
   | sort this
 )
 fn _ga_num(gnum): (
@@ -137,12 +140,14 @@ fn _ga_num(gnum): (
 )
 -- rows {id, x, v (y)} -> the statistic
 op _ga_lee W: (
-  -- x and y, each from its smallest value (as _gs_moments), centred
+  -- x and y, each times a power of 2 that brings its largest value near 1 (as _gs_moments: L is scale-free and
+  -- the same to the bit, but sums of products of four values no longer overflow near 1e78), each from its smallest
+  -- value, centred
   fork
     ( pass )
-    ( aggregate x0:=min(x), y0:=min(v), n:=count() by k:=0 )
+    ( aggregate x0:=min(x), y0:=min(v), n:=count(), ax:=max(abs(x)), ay:=max(abs(v)) by k:=0 )
   | join as {R, M} on true
-  | values {id:R.id, x:R.x - M.x0, y:R.v - M.y0, n:M.n}
+  | values {id:R.id, x:R.x * _gs_scale(M.ax) - M.x0 * _gs_scale(M.ax), y:R.v * _gs_scale(M.ay) - M.y0 * _gs_scale(M.ay), n:M.n}
   | fork
     ( pass )
     ( aggregate mx:=avg(x), my:=avg(y) by k:=0 )

@@ -142,7 +142,7 @@ op geo_lisa_perm W, NSIM, SEED: (
       -- the observed local Moran and the quadrants, as geo_lisa
       | fork
         ( pass )
-        ( geo_lisa W | values {id, ii, quadrant} )
+        ( _gs_lisa_raw W | values {id, ii, quadrant} )
       | join as {X, L} on X.id = L.id
       | values {...X, ii:L.ii, quadrant:L.quadrant}
       | fork

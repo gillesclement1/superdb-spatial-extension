@@ -66,3 +66,10 @@ generatepoints: npoints 2.5, seed 1.5, seed as text	error({message:"st_generatep
 generatepoints: neighbouring seeds unrelated (draws of seed 3 against frac(2 × draws of seed 1), 1,000 draws)	{same:0,m1:0.504,m3:0.495}
 generatepoints: two squares of areas 1 and 4, 1,000 points (in proportion to the area)	{small:210,large:790}
 generatepoints: a sliver along a diagonal (refused, not minutes of work)	error({message:"st_generatepoints: the polygon fills too little of its bounding box: more than 524,288 candidates would be drawn; ask fewer points, or split the polygon",on:{npoints:100,candidates:25000250}})
+extreme: moran, values near 1e80 (as values near 1: the statistics are scale-free)	{n:6,I:0.3599999999999999,VI_rand:0.15104,z_rand:1.4409271967870814}
+extreme: moran, values near 1 (the same numbers)	{n:6,I:0.36,VI_rand:0.15104,z_rand:1.440927196787082}
+extreme: moran, values near 1e-200	{n:6,I:0.35999999999999993,VI_rand:0.15103999999999995,z_rand:1.440927196787082}
+extreme: moran, subnormal weights (an error)	error({message:"geo_moran: a statistic is not a finite number (degenerate weights, such as subnormal ones, or sums that overflow)",on:{n:6,n_islands:0,I:+Inf,EI:-0.2,VI_norm:NaN,VI_rand:NaN,z_norm:null,z_rand:null,p_norm:null,p_rand:null,s0:1e-319,s1:0.,s2:0.}})
+extreme: lisa, values near 1e80	{id:1,ii:1.2857142857142858,z:1.4142135623730951} {id:2,ii:1.0285714285714285,z:1.2339053944782485}
+extreme: gi_star, values near 1e80	{id:1,z:-1.8516401995451028} {id:2,z:-1.5275252316519465}
+extreme: gi, values near 1e80	{id:1,z:-1.4142135623730951} {id:2,z:-1.2339053944782485}
