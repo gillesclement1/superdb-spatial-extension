@@ -34,14 +34,16 @@ if [ -n "${GEO_SEGMENTS:-}" ]; then GF=typed; elif [ "$B" = - ]; then geo_form "
 # the rows that are not valid polygons: left out, given at the end (geo_check)
 : > "$T/obad.bsup"
 if [ -z "${GEO_SEGMENTS:-}" ]; then
-  geo_check "$A" "$T/A.bsup" "$T/obad.bsup" a area
+  geo_check "$A" "$T/A.bsup" "$T/obad.a.bsup" a area
   A=$T/A.bsup
+  # (sorted by fid: the same order in both forms)
+  run -o "$T/obad.bsup" -c "sort a" "$T/obad.a.bsup"
   if [ "$B" != - ]; then
     # those of A, then those of B
-    mv "$T/obad.bsup" "$T/obad.a.bsup"; geo_check "$B" "$T/B.bsup" "$T/obad.b.bsup" b area
+    geo_check "$B" "$T/B.bsup" "$T/obad.b.bsup" b area
     B=$T/B.bsup
-    run -o "$T/obad.bsup" -c "fork ( from '$T/obad.a.bsup' | values {g:0, r:this} ) ( from '$T/obad.b.bsup' | values {g:1, r:this} )
-                                | sort g, r | values r"
+    run -o "$T/obad.bsup" -c "fork ( from '$T/obad.a.bsup' | values {g:0, k:a, r:this} ) ( from '$T/obad.b.bsup' | values {g:1, k:b, r:this} )
+                                | sort g, k | values r"
   fi
 fi
 nb=$(run -f line -c "count()" "$T/obad.bsup")
@@ -67,12 +69,25 @@ else
   "$S" -o "$T/ab.bsup" -c "fork (from '$A' | values {layer:'a', fid, geometry}) (from '$B' | values {layer:'b', fid, geometry})"
   "$S" $I -o "$T/seg.bsup" -c "geo_overlay_segments" "$T/ab.bsup"
 fi
+# a side without a segment (only invalid or empty geometries, or none): the overlay with the other side alone, so that
+# no step runs on an empty side; intersection, and A minus B without A, give nothing
+if [ -z "${GEO_SEGMENTS:-}" ] && [ "$B" != - ]; then
+  sa=$(run -f line -c "where l == 'a' | count()" "$T/seg.bsup")
+  sb=$(run -f line -c "where l == 'b' | count()" "$T/seg.bsup")
+  if [ "${sb:-0}" = 0 ] || [ "${sa:-0}" = 0 ]; then
+    case $OP in
+      intersection) : > "$T/seg.bsup" ;;
+      difference|difference-by-fid|even-odd) [ "${sa:-0}" = 0 ] && : > "$T/seg.bsup" ;;
+      *) [ "${sa:-0}" = 0 ] && run -o "$T/seg.b.bsup" -c "values {...this, l:'a'}" "$T/seg.bsup" && mv "$T/seg.b.bsup" "$T/seg.bsup" ;;
+    esac
+    B=-
+  fi
+fi
 n=$("$S" -f line -c "count()" "$T/seg.bsup")
 if [ -z "$n" ] || [ "$n" = 0 ]; then
-  # nothing to overlay: the invalid rows alone, else an error
-  [ -n "$nb" ] && [ "$nb" != 0 ] || { echo "geo-overlay: no segment" >&2; exit 1; }
+  # nothing to overlay: an empty result, then the invalid rows
   run -o "$O" -c "pass" "$T/obad.bsup"
-  echo "geo-overlay: $OP, no segment, $nb invalid rows" >&2
+  echo "geo-overlay: $OP, no segment, ${nb:-0} invalid rows" >&2
   exit 0
 fi
 "$S" db -attach "$L" load -q -use geo_oseg "$T/seg.bsup"

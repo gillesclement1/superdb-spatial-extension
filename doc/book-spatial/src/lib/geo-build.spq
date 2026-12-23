@@ -153,6 +153,8 @@ op geo_build_polygons: (
       | values {g:R.g, shell:H.shell, ring:R.ring, a2:R.a2} )
   | aggregate rs:=collect({a2, ring}) by g, shell
   | values {g, shell, rings:[unnest rs | sort -r a2 | values [unnest ring | values [this[0]::float64 / GEO_SCALE, this[1]::float64 / GEO_SCALE]]]}
-  | aggregate polys:=collect(rings) by g
-  | values {g, geometry:_gt_build("MultiPolygon", polys)}
+  -- the polygons of a g in the order of their shell (its lab, the first sid of the ring: sids follow the sorted
+  -- segments), the same on every run (collect gives them in the order the rows come)
+  | aggregate polys:=collect({shell, rings}) by g
+  | values {g, geometry:_gt_build("MultiPolygon", [unnest polys | sort shell | values rings])}
 )

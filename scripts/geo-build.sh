@@ -9,7 +9,8 @@
 #              and its exact reverse in the same g cancel out first (neighbours of the same g merge: a union of a
 #              coverage)
 #   OUTPUT     in BSUP, {g, geometry (MultiPolygon, degrees)}: typed; with -polygons, in the form of POLYGONS
-#              (GeoJSON or typed)
+#              (GeoJSON or typed), and a geometry null or absent, not valid, empty or not a polygon gives, after the
+#              polygons, {g, geometry: the error}, never a lost row (geo_check)
 # Rings come from pointer doubling (about log2 of the longest ring rounds, one query each), holes go to the smallest
 # shell of their g that holds a point of them (geo_locate).
 # SuperDB binary: $SUPER, else super on the PATH (any build).  Library: $GEO_LIB, else ../lib next to this script.
@@ -33,7 +34,10 @@ for t in "sid geo_bseg" "sid geo_bnode" "key geo_bands" "fid geo_boxes" "hole ge
 done
 q() { c=$1; shift; "$S" db -attach "$L" $IB "$@" -o /dev/null -c "$c" < /dev/null; }
 case $M in
-  polygons) "$S" $I -o "$T/s.bsup" -c "geo_build_segments" "$1" ;;
+  # (-polygons: a geometry null or absent, not valid, empty, or not a polygon gives {g, geometry: the error}, at the
+  # end; geo_check)
+  polygons) geo_check "$1" "$T/p.bsup" "$T/pbad.bsup" g=g area,nonempty
+            "$S" $I -o "$T/s.bsup" -c "geo_build_segments" "$T/p.bsup" ;;
   dissolve) "$S" $IB -o "$T/s.bsup" -c "geo_build_cancel" "$1" ;;
   segments) "$S" -o "$T/s.bsup" -c "values {g, x1, y1, x2, y2}" "$1" ;;
 esac
@@ -42,7 +46,7 @@ esac
 # no segment (an empty input, or segments that all cancel out): no polygon, an empty output
 m=$("$S" -f line -c "aggregate count()" "$T/sid.bsup")
 if [ -z "$m" ] || [ "$m" = 0 ]; then
-  "$S" -o "$2" -c "values 1 | where false"
+  if [ -s "$T/pbad.bsup" ]; then "$S" -o "$2" -c "sort g" "$T/pbad.bsup"; else "$S" -o "$2" -c "values 1 | where false"; fi
   echo "geo-build: 0 segments, no polygon" >&2
   exit 0
 fi
@@ -185,5 +189,13 @@ if [ -n "$nh" ] && [ "$nh" != 0 ]; then
   "$S" db -attach "$L" load -q -use geo_bholes "$T/holes.bsup"
 fi
 "$S" db -attach "$L" $I -o "$T/out.bsup" -c "geo_build_polygons" < /dev/null
-geo_emit "values this" "$2" "$T/out.bsup"
+geo_emit "values this" "$T/out2.bsup" "$T/out.bsup"
+# the polygons, then the rows of -polygons that were not polygons (sorted by g)
+if [ -s "$T/pbad.bsup" ]; then
+  "$S" -o "$2" -c "fork ( from '$T/out2.bsup' | count {r:this, k} | values {e:0, k, r} )
+                       ( from '$T/pbad.bsup' | sort g | count {r:this, k} | values {e:1, k, r} )
+                  | sort e, k | values r"
+else
+  mv "$T/out2.bsup" "$2"
+fi
 echo "geo-build: $m segments, $r1 label rounds, $r2 rank rounds, $ns successors changed at pinches" >&2

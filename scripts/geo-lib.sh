@@ -25,8 +25,9 @@
 #                          their fields) whose geometry the driver handles; BAD, for each other row, {KEY: its fid,
 #                          geometry: the error}: a null or absent geometry ("st: null geometry"), a value that is not
 #                          a valid geometry (the error of geo_typed, or an error stored in a typed layer), a kind the
-#                          driver does not handle.  KEY: default fid.  KINDS: all (default), area (Polygon or
-#                          MultiPolygon), nogc (any kind but GeometryCollection)
+#                          driver does not handle.  KEY: the name of fid in BAD (default fid), or OUT=IN for a key
+#                          IN of INPUT that is not fid.  KINDS: all (default), area (Polygon or MultiPolygon), nogc
+#                          (any kind but GeometryCollection); with ",nonempty", an empty geometry is an error too
 H=$(cd "$(dirname "$0")" && pwd)
 S=${SUPER:-super}
 P=${GEO_LIB:-$(cd "$H/../lib" && pwd)}
@@ -84,24 +85,32 @@ geo_emit() {
     | values {...this, geometry:geometry is null or is_error(geometry) ? geometry : $_ge_f(geometry)}" "$@"
 }
 geo_check() {
-  _gc_n=$(basename "$0" .sh)
+  _gc_n=$(basename "$0" .sh) _gc_ko=${4:-fid}
+  case $_gc_ko in *=*) _gc_ki=${_gc_ko#*=} _gc_ko=${_gc_ko%%=*} ;; *) _gc_ki=fid ;; esac
   case ${5:-all} in
-    area) _gc_ok="_gt_is_area(gt)"; _gc_m="$_gc_n: a Polygon or a MultiPolygon expected" ;;
-    nogc) _gc_ok="not is(gt, <GeometryCollection>)"; _gc_m="$_gc_n: a GeometryCollection is not handled" ;;
-    *) _gc_ok="true"; _gc_m="" ;;
+    area*) _gc_ok="_gt_is_area(gt)"; _gc_m="'$_gc_n: a Polygon or a MultiPolygon expected'" ;;
+    nogc*) _gc_ok="not is(gt, <GeometryCollection>)"; _gc_m="'$_gc_n: a GeometryCollection is not handled'" ;;
+    *) _gc_ok="true"; _gc_m="''" ;;
   esac
-  _gc_p="values {r:this, g0:has(this, 'geometry') ? geometry : null}
+  case ${5:-} in
+    *nonempty) _gc_ok="$_gc_ok and len(_gt_pts(gt)) > 0"
+               _gc_m="len(_gt_pts(gt)) == 0 ? '$_gc_n: an empty geometry' : $_gc_m" ;;
+  esac
+  # (an absent geometry: no field, or "missing" in a fused layer, which reads as the error "no such field", of type
+  # error(string): the errors a typed layer stores are records {message, on})
+  _gc_abs="has(this, 'geometry') ? f'{typeof(geometry)}' == '<error(string)>' : true"
+  _gc_p="values {r:this, g0:has(this, 'geometry') ? (f'{typeof(geometry)}' == '<error(string)>' ? null : geometry) : null}
     | values {r, g0, gt:is_error(g0) or g0 is null ? g0 : _gt_in(g0)}
-    | values {r, g0, gt, ok:not is_error(g0) and g0 is not null and not is_error(gt) and $_gc_ok}"
-  # (a row without the field geometry: the reader of JSON gives the whole input a type whose geometry may be missing,
-  # which BSUP keeps and the type checker of the next queries refuses; through SUP, as text, it comes back without)
-  if [ "$(run -f line -c "where not has(this, 'geometry') | head 1 | count()" "$1")" = 1 ]; then
-    run -f sup -o "$2.sup" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"
-    run -o "$2" -c "pass" "$2.sup"
+    | values {r, g0, gt, ok:is_error(g0) or g0 is null or is_error(gt) ? false : ($_gc_ok)}"
+  # (an absent geometry: the reader of JSON, or fuse, gives the whole input a type whose geometry may be missing,
+  # which BSUP keeps and the type checker of the next queries refuses: the geometries are then written again from
+  # their typed form, in the form they had, so that their type is that of a geometry alone)
+  if [ "$(run -f line -c "where $_gc_abs | head 1 | count()" "$1")" = 1 ]; then
+    run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:is(g0, <Geometry>) ? gt : geo_untyped(gt)}" "$1"
   else
     run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"
   fi
   run -o "$3" -c "$_gc_p | where not ok
-    | values {${4:-fid}:r.fid, geometry:is_error(g0) ? g0 : g0 is null ? error({message:'st: null geometry', on:null})
-                                   : is_error(gt) ? gt : error({message:'$_gc_m', on:g0})}" "$1"
+    | values {$_gc_ko:r.$_gc_ki, geometry:is_error(g0) ? g0 : g0 is null ? error({message:'st: null geometry', on:null})
+                                   : is_error(gt) ? gt : error({message:$_gc_m, on:g0})}" "$1"
 }

@@ -14,6 +14,8 @@ sh scripts/geo-build.sh -polygons POLYGONS OUTPUT
 input SEGMENTS:  {g: any, x1: int64, y1: int64, x2: int64, y2: int64}   (1e-7 degree grid, interior on the left)
 input POLYGONS:  {g: any, geometry: Polygon | MultiPolygon}              (degrees)
 output:          {g, geometry: MultiPolygon}                             (degrees, one per g)
+                 with -polygons, {g, geometry: error}, after the polygons, for a geometry null or absent, not
+                 valid, empty or not a polygon
 ```
 
 Library: `geo-build.spq` (with `geo-types.spq`, `geo.spq` and `geo-rel.spq`), and the driver `scripts/geo-build.sh`, which runs its

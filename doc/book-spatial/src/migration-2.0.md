@@ -110,13 +110,19 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   does not handle gives its row with the error, where 1.x left it out:
   `{fid, geometry: the error}` from `geo-makevalid.sh` (Polygon and
   MultiPolygon only), `geo-buffer.sh` (not a GeometryCollection),
-  `geo-subdivide.sh` and `geo-concavehull.sh`; `{a, geometry: the
-  error}` (`{b, …}` for B) from `geo-overlay.sh` (Polygon and
-  MultiPolygon only), after the results.  `geo-frechet.sh` gives `d`
-  as an error when a geometry of the pair is null or absent (1.x: null,
-  as for an empty one, which stays null).  `geo-build.sh` (segments),
-  `geo-kmeans.sh` (numbers) and the geocoder (addresses) read no
-  geometry.
+  `geo-subdivide.sh` and `geo-concavehull.sh` (not a
+  GeometryCollection, not empty); `{g, geometry: the error}` from
+  `geo-build.sh -polygons` (Polygon and MultiPolygon, not empty);
+  `{a, geometry: the error}` (`{b, …}` for B) from `geo-overlay.sh`
+  (Polygon and MultiPolygon only), after the results, by side and fid.
+  `geo-overlay.sh` with a side left without a polygon gives the result
+  of the other side alone (nothing for an intersection, A for a
+  difference) and exit 0, where 1.x stopped with "empty transaction".
+  `geo-frechet.sh` gives `d` as an error when a geometry of the pair is
+  null or absent (1.x: an error in cascade, "sqrt: error value
+  encountered"); an empty one still gives null.  `geo-build.sh` on
+  segments, `geo-kmeans.sh` (numbers) and the geocoder (addresses)
+  read no geometry.
 * **Queries on typed layers**: `geometry.type` does not exist in the typed
   form.  Use `geo_kind(geometry)`, which works on both forms, or
   `nameof(geometry)` on the typed form.  The type checker refuses a field
@@ -187,3 +193,6 @@ return the form of their argument.
   not a geometry gives a result, not an error, as in 1.x.
 * `geo-subdivide.sh` fails after 30 cuts on a square with a hole, as in
   1.x.
+* `geo-overlay.sh difference` leaves out an invalid polygon (a bowtie)
+  whose result comes out empty, as in 1.x: run `geo-makevalid.sh` before
+  the overlay.

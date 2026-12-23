@@ -19,7 +19,9 @@ output:      intersection    {a: int64, b: int64, geometry: MultiPolygon}   a âˆ
 ```
 
 A geometry that is not a valid Polygon or MultiPolygon (null or absent, another kind, not a geometry, an error stored in a
-typed layer) is left out of the overlay and gives its row, the error as its geometry, after the results.
+typed layer) is left out of the overlay and gives its row, the error as its geometry, after the results (those of
+A, then those of B, by fid).  A side left without a polygon gives the result of the other side alone: nothing for an
+intersection, A for a difference, the union of the other side for a union.
 
 Library: `geo-overlay.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq` and `geo-build.spq`), and the driver
 `scripts/geo-overlay.sh`, which runs its steps on a throwaway database, then [geo_build](geo_build.md) for the

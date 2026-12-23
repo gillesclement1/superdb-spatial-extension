@@ -58,32 +58,55 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
   done
 done
 echo "drivers: overlay, buffer, makevalid, subdivide, build, concavehull give the rows of the base (c2586ef) in 4 forms, in the form of their input"
-# geo-makevalid.sh with an invalid geometry (a bbox "x", fid 99) and a null one (fid 98): their rows, the error in
-# geometry, in the 4 forms (a typed layer stores the error of geo_typed itself); the other rows are those of the layer
-# without them
-$S -j -c 'head 1 | values {fid:99, geometry:{...geometry, bbox:"x"}}, {fid:98, geometry:null}' "$X/p.json" | cat "$X/p.json" - > "$X/pb.json"
+asis() {  # FILE [FILTER] -> the rows in their order, geometries in GeoJSON (errors: their message), as JSON lines
+  $S -I lib/geo-types.spq -j -c "${2:-pass} | values {...this, geometry:is_error(geometry) ? (kind(under(geometry)) == 'string' ? under(geometry) : under(geometry).message) : geometry is null ? null : geo_untyped(geo_typed(geometry))}" "$1"
+}
+# the drivers with an invalid geometry (a bbox "x", fid 99), a null one (fid 98) and an absent one (fid 97): their
+# rows, the error in geometry, in the 4 forms (a typed layer stores the error of geo_typed itself), in the order of
+# the driver (errors by fid, those of the overlay after its results); the other rows are those of the layer without
+# them, in the same order (compared as they come, not sorted)
+$S -j -c 'head 1 | values {fid:99, geometry:{...geometry, bbox:"x"}}, {fid:98, geometry:null}, {fid:97}' "$X/p.json" | cat "$X/p.json" - > "$X/pb.json"
+# NAME|KEY|DRIVER AND ITS ARGUMENTS|ARGUMENT AFTER THE INPUT (the key of a row: fid, a for the overlay)
+DRV="valid|fid|geo-makevalid.sh|;shrink|fid|geo-buffer.sh -50 4|;subdivide|fid|geo-subdivide.sh 12|;concave|fid|geo-concavehull.sh 0.3|;overlay|a|geo-overlay.sh difference|-"
 for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' 'values {...this, geometry:geo_typed(geometry)} | fuse'; do
   $S -I lib/geo-types.spq -o "$X/pb.bsup" -c "$v" "$X/pb.json"
-  sh "$NEW/scripts/geo-makevalid.sh" "$X/pb.bsup" "$X/mvb.bsup" 2> /dev/null || { echo "drivers: makevalid failed on an invalid geometry ($v)"; exit 1; }
-  e=$($S -f line -c 'where fid >= 98 and is_error(geometry) | count()' "$X/mvb.bsup")
-  [ "$e" = 2 ] || { echo "drivers: makevalid gives no error row for an invalid or a null geometry ($v)"; exit 1; }
-  $S -I lib/geo-types.spq -j -c 'where fid < 98 | values {...this, geometry:geo_untyped(geometry)} | sort this' "$X/mvb.bsup" > "$X/n.json"
-  geojson "$X/old.valid.bsup" | cmp -s - "$X/n.json" || { echo "drivers: makevalid, the other rows differ ($v)"; exit 1; }
-  # NAME|KEY|DRIVER AND ITS ARGUMENTS|ARGUMENT AFTER THE INPUT (the key of a row: fid, a for the overlay)
-  for d in "shrink|fid|geo-buffer.sh -50 4|" "subdivide|fid|geo-subdivide.sh 12|" "concave|fid|geo-concavehull.sh 0.3|" \
-           "overlay|a|geo-overlay.sh difference|-"; do
-    dn=${d%%|*}; d=${d#*|}; dk=${d%%|*}; d=${d#*|}; dc=${d%%|*}; da=${d#*|}
+  # (the drivers read from /dev/null: the loop's own input is the list)
+  echo "$DRV" | tr ';' '\n' | while IFS='|' read -r dn dk dc da; do
     # shellcheck disable=SC2086
-    sh "$NEW/scripts/"$dc "$X/pb.bsup" $da "$X/db.bsup" 2> /dev/null || { echo "drivers: $dn failed on an invalid geometry ($v)"; exit 1; }
+    sh "$NEW/scripts/"$dc "$X/pb.bsup" $da "$X/db.bsup" 2> /dev/null < /dev/null || { echo "drivers: $dn failed on an invalid geometry ($v)"; exit 1; }
     # shellcheck disable=SC2086
-    sh "$NEW/scripts/"$dc "$X/p.json" $da "$X/dp.bsup" 2> /dev/null
-    e=$($S -f line -c "where $dk >= 98 and is_error(geometry) | count()" "$X/db.bsup")
-    [ "$e" = 2 ] || { echo "drivers: $dn gives no error row for an invalid or a null geometry ($v)"; exit 1; }
-    $S -I lib/geo-types.spq -j -c "where $dk < 98 | values {...this, geometry:geo_untyped(geo_typed(geometry))} | sort this" "$X/db.bsup" > "$X/n.json"
-    geojson "$X/dp.bsup" | cmp -s - "$X/n.json" || { echo "drivers: $dn, the other rows differ ($v)"; exit 1; }
+    sh "$NEW/scripts/"$dc "$X/p.json" $da "$X/dp.bsup" 2> /dev/null < /dev/null
+    e=$($S -f line -c "where $dk >= 97 and is_error(geometry) | values $dk | aggregate r:=collect(this) | values f'{r}'" "$X/db.bsup")
+    [ "$e" = "[97,98,99]" ] || { echo "drivers: $dn gives the error rows $e, not [97,98,99] ($v)"; exit 1; }
+    asis "$X/db.bsup" "where $dk is null or $dk < 97" > "$X/n.json"
+    asis "$X/dp.bsup" | cmp -s - "$X/n.json" || { echo "drivers: $dn, the other rows differ, or their order ($v)"; exit 1; }
   done
 done
-echo "drivers: makevalid, buffer, subdivide, concavehull and overlay give an error row for an invalid or a null geometry, in 4 forms"
+echo "drivers: makevalid, buffer, subdivide, concavehull and overlay give an error row for an invalid, a null or an absent geometry, in 4 forms, in their order"
+# the overlay with a side left without a polygon, on disjoint layers, and on a layer of invalid rows only; frechet with
+# a null geometry; in the 4 forms, each output the same as in GeoJSON, in its order
+$S -j -c 'values {fid:fid + 1000, geometry:null}, {fid:fid + 2000, geometry:{type:"Point", coordinates:[1, 2]}}' "$X/p.json" > "$X/bad.json"
+$S -j -c 'values {fid, geometry:{...geometry, coordinates:[[...[unnest geometry.coordinates[0] | values [this[0] + 10.0, this[1]]]]]}}' "$X/p.json" > "$X/far.json"
+$S -j -c 'head 2 | values {id:fid, a:geometry, b:geometry}, {id:fid + 100, a:null, b:geometry}' "$X/p.json" > "$X/fr.json"
+for v in 'values this' 'fuse' 'values {...this, geometry:geometry is null ? null : geo_typed(geometry)}' 'values {...this, geometry:geometry is null ? null : geo_typed(geometry)} | fuse'; do
+  for f in p bad far; do $S -I lib/geo-types.spq -o "$X/$f.v.bsup" -c "$v" "$X/$f.json"; done
+  vf=$(echo "$v" | sed 's/geometry/a/g'); vf2=$(echo "$v" | sed 's/geometry/b/g')
+  $S -I lib/geo-types.spq -o "$X/fr.v.bsup" -c "$vf | $vf2" "$X/fr.json"
+  for c in "intersection p bad" "difference p bad" "union p bad" "intersection p far" "difference p far" "union bad bad" "difference bad -"; do
+    set -- $c
+    bv=$X/$3.v.bsup; bj=$X/$3.json; [ "$3" = - ] && { bv=-; bj=-; }
+    sh "$NEW/scripts/geo-overlay.sh" "$1" "$X/$2.v.bsup" "$bv" "$X/o.v.bsup" 2> /dev/null || { echo "drivers: overlay $c failed ($v)"; exit 1; }
+    sh "$NEW/scripts/geo-overlay.sh" "$1" "$X/$2.json" "$bj" "$X/o.j.bsup" 2> /dev/null || { echo "drivers: overlay $c failed (GeoJSON)"; exit 1; }
+    asis "$X/o.v.bsup" > "$X/o.v.json"
+    asis "$X/o.j.bsup" > "$X/o.j.json"
+    cmp -s "$X/o.v.json" "$X/o.j.json" || { echo "drivers: overlay $c differs from GeoJSON, or its order ($v)"; exit 1; }
+  done
+  sh "$NEW/scripts/geo-frechet.sh" "$X/fr.v.bsup" "$X/f.v.bsup" 2> /dev/null || { echo "drivers: frechet with a null geometry failed ($v)"; exit 1; }
+  e=$($S -f line -c "values is_error(d) ? under(d).message : f'{d}' | aggregate r:=collect(this) | values f'{r}'" "$X/f.v.bsup")
+  [ "$e" = '["0","0","st: null geometry","st: null geometry"]' ] || [ "$e" = '["0","st: null geometry","0","st: null geometry"]' ] \
+    || { echo "drivers: frechet with a null geometry gives $e ($v)"; exit 1; }
+done
+echo "drivers: overlay with a side of invalid rows, disjoint layers, invalid rows only, frechet with a null geometry: the same rows in 4 forms, in their order"
 # the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex, square grid,
 # contiguity weights, standard deviational ellipse (voronoi: the book)
 L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq -I lib/geo-knn.spq -I lib/geo-stats.spq -I lib/geo-points.spq"

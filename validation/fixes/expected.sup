@@ -95,3 +95,12 @@
 {fix:"T18 concavehull",r:["1:ok","2:error","3:error","4:ok","5:ok","6:error","7:ok"]}
 {fix:"T18 overlay",r:["1:ok","2:error","3:error","4:error","5:error","6:error","7:error"]}
 {fix:"T19 frechet of null",r:[{id:1,d:0.5},{id:2,d:"st: null geometry"},{id:3,d:"st: null geometry"},{id:4,d:null}]}
+{fix:"T20 overlay intersection s20a s20b",r:[{a:2,geometry:"E"},{b:10,geometry:"E"},{b:11,geometry:"E"}]}
+{fix:"T20 overlay difference s20a s20b",r:[{a:1,geometry:"MultiPolygon"},{a:2,geometry:"E"},{b:10,geometry:"E"},{b:11,geometry:"E"}]}
+{fix:"T20 overlay union s20a s20b",r:[{geometry:"MultiPolygon"},{a:2,geometry:"E"},{b:10,geometry:"E"},{b:11,geometry:"E"}]}
+{fix:"T20 overlay symdifference s20n s20a",r:[{geometry:"MultiPolygon"},{a:5,geometry:"E"},{b:2,geometry:"E"}]}
+{fix:"T20 overlay difference s20n s20a",r:[{a:5,geometry:"E"},{b:2,geometry:"E"}]}
+{fix:"T21 build -polygons",r:[{g:1,r:"MultiPolygon"},{g:2,r:"st: null geometry"},{g:3,r:"st: null geometry"},{g:4,r:"geo-build: a Polygon or a MultiPolygon expected"},{g:5,r:"geo_typed: not a GeoJSON geometry"},{g:6,r:"geo-build: an empty geometry"}]}
+{fix:"T22 overlay errors in the same order in both forms",r:true,g:"[\"{a:101}\",\"{a:102}\",\"{a:103}\",\"{a:104}\",\"{a:105}\",\"{b:11}\"]"}
+{fix:"T23 concave hull of empty geometries",r:[{fid:1,r:"geo-concavehull: an empty geometry"},{fid:2,r:"geo-concavehull: an empty geometry"}]}
+{fix:"T24 union: the same bytes on 8 runs",r:true}

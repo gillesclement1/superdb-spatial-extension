@@ -281,5 +281,50 @@ printf '%s\n' '{"id":1,"a":{"type":"LineString","coordinates":[[0,0],[1,0]]},"b"
   '{"id":4,"a":{"type":"Point","coordinates":[]},"b":{"type":"LineString","coordinates":[[0,0],[1,0]]}}' > "$T/frn.json"
 SUPER=$S sh "$B/../scripts/geo-frechet.sh" "$T/frn.json" "$T/frn.bsup" > /dev/null 2>&1 || echo '{fix:"T19 frechet of null",r:"script failed"}'
 $S $L -s -c "values {id, d:is_error(d) ? under(d).message : d} | sort id | aggregate r:=collect(this) | values {fix:'T19 frechet of null', r}" "$T/frn.bsup"
+# T20 (2.0): geo-overlay.sh when a side has only invalid rows, or none left: the result of the other side alone
+# (nothing for an intersection, A for a difference, ...), then the error rows, exit 0 (before, as in 1.x: exit 1,
+# "empty transaction", no output)
+printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}' \
+  '{"fid":2,"geometry":null}' > "$T/s20a.json"
+printf '%s\n' '{"fid":10,"geometry":null}' '{"fid":11,"geometry":{"type":"Point","coordinates":[1,2]}}' > "$T/s20b.json"
+printf '%s\n' '{"fid":5,"geometry":null}' > "$T/s20n.json"
+for ov in "intersection s20a s20b" "difference s20a s20b" "union s20a s20b" "symdifference s20n s20a" "difference s20n s20a"; do
+  set -- $ov
+  rm -f "$T/s20.bsup"
+  if SUPER=$S sh "$B/../scripts/geo-overlay.sh" "$1" "$T/$2.json" "$T/$3.json" "$T/s20.bsup" > /dev/null 2>&1; then
+    $S $L -s -c "values {...this, geometry:is_error(geometry) ? 'E' : geo_kind(geometry)} | aggregate r:=collect(this)
+      | values {fix:'T20 overlay $1 $2 $3', r}" "$T/s20.bsup"
+  else echo "{fix:\"T20 overlay $1 $2 $3\",r:\"exit 1\"}"; fi
+done
+# T21 (2.0): geo-build.sh -polygons gives {g, geometry: the error} for a geometry null, absent, not a polygon, not a
+# geometry or empty, after the polygons (before, as in 1.x: no row)
+printf '%s\n' '{"g":1,"geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}' \
+  '{"g":2,"geometry":null}' '{"g":3}' '{"g":4,"geometry":{"type":"Point","coordinates":[1,2]}}' '{"g":5,"geometry":"POLYGON((0 0,1 0,1 1,0 0))"}' \
+  '{"g":6,"geometry":{"type":"Polygon","coordinates":[]}}' > "$T/b21.json"
+SUPER=$S sh "$B/../scripts/geo-build.sh" -polygons "$T/b21.json" "$T/b21.bsup" > /dev/null 2>&1 || echo '{fix:"T21 build -polygons",r:"script failed"}'
+$S $L -s -c "values {g, r:is_error(geometry) ? under(geometry).message : geo_kind(geometry)} | aggregate r:=collect(this)
+  | values {fix:'T21 build -polygons', r}" "$T/b21.bsup"
+# T22 (2.0): the error rows of geo-overlay.sh in the same order in both forms (by side, then fid; before: sorted by
+# their value, whose type differs from one form to the other)
+SUPER=$S sh "$B/../scripts/geo-overlay.sh" intersection "$T/ovA.json" "$T/ovB.json" "$T/o22g.bsup" > /dev/null 2>&1 || true
+$S $L -o "$T/ovBt.bsup" -c "values {fid, geometry:geometry is null ? null : geo_typed(geometry)}" "$T/ovB.json"
+SUPER=$S sh "$B/../scripts/geo-overlay.sh" intersection "$T/ovAt.bsup" "$T/ovBt.bsup" "$T/o22t.bsup" > /dev/null 2>&1 || true
+g22=$($S -f line -c "where is_error(geometry) | drop geometry | values f'{this}' | aggregate r:=collect(this) | values f'{r}'" "$T/o22g.bsup" 2>/dev/null)
+t22=$($S -f line -c "where is_error(geometry) | drop geometry | values f'{this}' | aggregate r:=collect(this) | values f'{r}'" "$T/o22t.bsup" 2>/dev/null)
+$S -s -c "values {fix:'T22 overlay errors in the same order in both forms', r:'$g22' == '$t22', g:'$g22'}"
+# T23 (2.0): geo-concavehull.sh on empty geometries: the row with the error "an empty geometry" (before: an internal
+# error wrapped, or the driver failed on a layer of empty geometries only)
+printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[]}}' '{"fid":2,"geometry":{"type":"Point","coordinates":[]}}' > "$T/c23.json"
+SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 0.3 "$T/c23.json" "$T/c23.bsup" > /dev/null 2>&1 || echo '{fix:"T23 concave hull of empty geometries",r:"script failed"}'
+$S $L -s -c "values {fid, r:is_error(geometry) ? under(geometry).message : geo_kind(geometry)} | aggregate r:=collect(this)
+  | values {fix:'T23 concave hull of empty geometries', r}" "$T/c23.bsup" 2>/dev/null || true
+# T24 (2.0): the polygons of a MultiPolygon built by geo-build.sh in the order of their shell, the same bytes on every
+# run (before: in the order collect gave them, which changed from run to run, 1 run in 3 on this union)
+$S -j -c 'where geometry.type == "Polygon" | values {fid, geometry} | head 6' validation/buffer/sample.jsonl > "$T/u24.json"
+for i in 1 2 3 4 5 6 7 8; do
+  SUPER=$S sh "$B/../scripts/geo-overlay.sh" union "$T/u24.json" - "$T/u24.$i.bsup" > /dev/null 2>&1 || true
+done
+n24=$(cksum "$T"/u24.*.bsup | awk '{print $1}' | sort -u | wc -l | tr -d ' ')
+$S -s -c "values {fix:'T24 union: the same bytes on 8 runs', r:$n24 == 1}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

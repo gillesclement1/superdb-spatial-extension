@@ -17,10 +17,14 @@ A layer stored typed takes half the memory for polygons.  Performance: see [BENC
 
 **One rule for the drivers: never a row lost without a signal.**  A geometry that is null or absent, not valid, or of
 a kind the driver does not handle gives its row with the error (`{fid, geometry: the error}`, `{a, …}` or `{b, …}`
-for the overlay), where 1.x left it out: `geo-makevalid.sh` and `geo-overlay.sh` take Polygon and MultiPolygon,
-`geo-buffer.sh` any kind but GeometryCollection, `geo-subdivide.sh` and `geo-concavehull.sh` any kind;
-`geo-frechet.sh` gives `d` as an error for a null geometry (an empty one stays null).  `geo_check`, in
-`scripts/geo-lib.sh`, holds the rule.
+for the overlay, `{g, …}` for `geo-build.sh -polygons`), where 1.x left it out: `geo-makevalid.sh` and
+`geo-overlay.sh` take Polygon and MultiPolygon, `geo-build.sh -polygons` non-empty Polygon and MultiPolygon,
+`geo-buffer.sh` and `geo-concavehull.sh` any kind but GeometryCollection (`geo-concavehull.sh` non-empty),
+`geo-subdivide.sh` any kind; `geo-frechet.sh` gives `d` as an error for a null geometry (1.x: an error in cascade,
+"sqrt: error value encountered"; an empty one stays null).  `geo-overlay.sh` with a side left without a polygon gives
+the result of the other side alone (nothing for an intersection, A for a difference), then the error rows, by side
+and fid in both forms, with exit 0 (1.x: exit 1, "empty transaction").  `geo_check`, in `scripts/geo-lib.sh`, holds
+the rule.
 
 **Stricter on input.**  A value that is not a valid geometry gives the error of `geo_typed`, `{message, on}`, in
 every function, where 1.x computed something or failed further on: coordinates of the wrong depth, strings, booleans,

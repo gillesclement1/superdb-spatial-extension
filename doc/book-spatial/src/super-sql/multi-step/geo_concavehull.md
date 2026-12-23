@@ -11,8 +11,8 @@ sh scripts/geo-concavehull.sh R INPUT OUTPUT
 ```
 ```
 INPUT   {fid, geometry (Point to MultiPolygon, degrees)}, any format super reads; a GeometryCollection, or a
-        geometry null or absent, or not valid (not a geometry, an error stored in a typed layer), gives an error
-        value as its geometry
+        geometry null or absent, empty, or not valid (not a geometry, an error stored in a typed layer), gives an
+        error value as its geometry, in the order of fid with the hulls
 OUTPUT  BSUP {fid, geometry}: a MultiPolygon on the 1e-7 degree grid; a LineString or a Point when the positions of
         the feature are aligned or fewer than 3
 ```
