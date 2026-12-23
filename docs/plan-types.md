@@ -472,8 +472,10 @@ loaders (they write to the lake), `tests/lac/elections.sh` (the raw lake).
 
 `geo_intersection_area`, `geo_area_shares`, `geo_length_in`, `geo_area` and the ranking of the pieces in
 `_geo_measure` summed floats after joins and forks with the aggregate's `sum`: the last digits changed from one run to
-the next.  Sorting before `collect` is not enough (`collect` keeps its input order only within a batch, and the order
-of a batch after a join varies): the values are collected, then `_gs_fsum` sorts the array and sums it pairwise
+the next.  Sorting before `collect` is not enough under `super db`: its parallel plan
+(`lift_into_par_paths`, Rust engine) splits a `collect` that follows `fork ... | sort` into partial collects, one per
+branch, put end to end in the order of the branches (`super -c` is not affected; `collect` itself keeps its input
+order across batches; the copilot's correction of the first diagnosis, which blamed the batches): the values are collected, then `_gs_fsum` sorts the array and sums it pairwise
 (`_gs_sum`, moved from `geo-stats.spq` to `geo.spq`).  The ranking of the pieces breaks its ties by the whole row.
 `geo_build_rings` does the same for `a2` (which orders the holes) with a private copy, `_gb_fsum`, because the
 atlas's `geo-build.sh` compiles `geo-build.spq` alone.  Left as they are, on purpose: the fork of `geo_area_shares`

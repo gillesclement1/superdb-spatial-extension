@@ -2,9 +2,10 @@
 # shellcheck disable=SC2086  # $L and $A are split on purpose
 # usage: sh validation/determinism/area.sh [RUNS]   (exit 1 when two runs differ; RUNS 10 by default)
 # The areas of intersections (geo_intersection_area, geo_area_shares), the lengths in polygons (geo_length_in) and
-# geo_area give the same bytes on every run.  Their floating-point sums follow joins and forks, whose output order
-# and batching change from run to run: the library sorts, then sums pairwise (_gs_sum), never with the aggregate's
-# sum.  Synthetic layers (no real data in the repository): A, a 12 x 12 grid of cells of 0.05 degree whose sides
+# geo_area give the same bytes on every run.  Their floating-point sums follow joins and forks, whose order changes
+# from run to run (under super db, the parallel plan also splits a collect that follows fork ... | sort into partial
+# collects, one per branch): the library sorts the collected array, then sums pairwise (_gs_fsum), never with the
+# aggregate's sum.  Synthetic layers (no real data in the repository): A, a 12 x 12 grid of cells of 0.05 degree whose sides
 # carry 24 jittered vertices each; B, a 9 x 9 grid of the same kind, shifted and larger; lines, the rows of B's
 # cells' outer rings (MultiLineString, as geo-prepare_lines takes).  The defect showed in the atlas on regions x municipalities (2 outputs alternating).
 set -eu
