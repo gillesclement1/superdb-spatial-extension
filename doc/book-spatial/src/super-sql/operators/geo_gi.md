@@ -94,3 +94,101 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 ```
 
 District 9 and its neighbours hold the high values: a hot spot; district 1 a cold spot.
+
+## Common uses
+
+Use Gi* to map hot and cold spots: a unit whose neighbourhood, itself included, holds more than its share of the
+total.  Read `z`: above 1.96 a hot spot at the 5 % level, below -1.96 a cold spot.  Gi (without the unit) asks
+instead whether the surroundings of a unit are high, whatever the unit itself.
+
+Sixteen municipalities of the Beauce, drawn as squares of 0.1° in a 4 × 4 grid (numbered from the south-west), with
+a made-up population and number of contaminated sites.  The rate of sites per 1,000 people is high in the north-west
+corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric):
+
+```mdtest-input munis.json
+{"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
+{"id":2,"name":"Saint-Benoît-Labre","pop":1800,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.1],[-70.8,46.1],[-70.8,46.2],[-70.9,46.2],[-70.9,46.1]]]}}
+{"id":3,"name":"Saint-Théophile","pop":700,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.1],[-70.7,46.1],[-70.7,46.2],[-70.8,46.2],[-70.8,46.1]]]}}
+{"id":4,"name":"Saint-Gédéon-de-Beauce","pop":2300,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.1],[-70.6,46.1],[-70.6,46.2],[-70.7,46.2],[-70.7,46.1]]]}}
+{"id":5,"name":"Beauceville","pop":10000,"sites":11,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.2],[-70.9,46.2],[-70.9,46.3],[-71.0,46.3],[-71.0,46.2]]]}}
+{"id":6,"name":"Saint-Odilon-de-Cranbourne","pop":1500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.2],[-70.8,46.2],[-70.8,46.3],[-70.9,46.3],[-70.9,46.2]]]}}
+{"id":7,"name":"Saint-Côme–Linière","pop":3200,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.2],[-70.7,46.2],[-70.7,46.3],[-70.8,46.3],[-70.8,46.2]]]}}
+{"id":8,"name":"Saint-Martin","pop":2500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.2],[-70.6,46.2],[-70.6,46.3],[-70.7,46.3],[-70.7,46.2]]]}}
+{"id":9,"name":"Saint-Joseph-de-Beauce","pop":4800,"sites":15,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.3],[-70.9,46.3],[-70.9,46.4],[-71.0,46.4],[-71.0,46.3]]]}}
+{"id":10,"name":"Saint-Frédéric","pop":1000,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.3],[-70.8,46.3],[-70.8,46.4],[-70.9,46.4],[-70.9,46.3]]]}}
+{"id":11,"name":"Tring-Jonction","pop":1400,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.3],[-70.7,46.3],[-70.7,46.4],[-70.8,46.4],[-70.8,46.3]]]}}
+{"id":12,"name":"Saint-Évariste-de-Forsyth","pop":1900,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.3],[-70.6,46.3],[-70.6,46.4],[-70.7,46.4],[-70.7,46.3]]]}}
+{"id":13,"name":"Sainte-Marie","pop":13000,"sites":49,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.4],[-70.9,46.4],[-70.9,46.5],[-71.0,46.5],[-71.0,46.4]]]}}
+{"id":14,"name":"Vallée-Jonction","pop":1900,"sites":6,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.4],[-70.8,46.4],[-70.8,46.5],[-70.9,46.5],[-70.9,46.4]]]}}
+{"id":15,"name":"Saint-Elzéar","pop":2400,"sites":4,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.4],[-70.7,46.4],[-70.7,46.5],[-70.8,46.5],[-70.8,46.4]]]}}
+{"id":16,"name":"Lac-Poulin","pop":600,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.4],[-70.6,46.4],[-70.6,46.5],[-70.7,46.5],[-70.7,46.4]]]}}
+```
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby id munis
+super db -attach ~/lake load -q -use munis ~/munis.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
+```
+```mdtest-output
+84
+```
+
+`mq` holds the neighbours by queen contiguity (weights 1), `mq_w` the same standardised by row.
+
+---
+
+**Hot spots of contaminated sites.**  Gi* of the rate on the binary weights `mq`, the significant units only:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from munis | values {id, v:1000.0 * sites / pop} | geo_gi_star 'mq'
+  | where abs(z) > 1.96
+  | join (from munis) as {g, m} on g.id == m.id
+  | values {name:m.name, z:round(g.z * 100) / 100, spot:g.z > 0 ? 'hot' : 'cold'} | sort -r z"
+```
+```mdtest-output
+{name:"Sainte-Marie",z:3.65,spot:"hot"}
+{name:"Vallée-Jonction",z:3.12,spot:"hot"}
+{name:"Saint-Joseph-de-Beauce",z:2.78,spot:"hot"}
+{name:"Saint-Frédéric",z:2.21,spot:"hot"}
+{name:"Saint-Théophile",z:-2.14,spot:"cold"}
+```
+
+The four municipalities of the north-west corner form the hot spot.  Saint-Théophile (3), in the south, is a cold
+spot: its neighbourhood holds less than its share.
+
+---
+
+**Classify every municipality for a map**, with the usual three levels of confidence:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from munis | values {id, v:1000.0 * sites / pop} | geo_gi_star 'mq'
+  | values {id, class:z > 2.58 ? 'hot 99 %' : z > 1.96 ? 'hot 95 %' : z > 1.65 ? 'hot 90 %' : z < -1.96 ? 'cold 95 %' : 'none'}
+  | aggregate ids:=collect(id) by class | sort class"
+```
+```mdtest-output
+{class:"cold 95 %",ids:[3]}
+{class:"hot 95 %",ids:[10]}
+{class:"hot 99 %",ids:[9,13,14]}
+{class:"none",ids:[1,2,4,5,6,7,8,11,12,15,16]}
+```
+
+---
+
+**Are the surroundings of a municipality high?**  Gi leaves the unit out, and says whether the neighbours of
+Saint-Frédéric (10) and of Saint-Théophile (3) are high, whatever their own rate:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from munis | values {id, v:1000.0 * sites / pop} | geo_gi 'mq_w'
+  | where id in [10, 3] | values {id, z:round(z * 100) / 100}"
+```
+```mdtest-output
+{id:3,z:-2.11}
+{id:10,z:2.01}
+```
+
+The neighbours of Saint-Frédéric are high (z 2.01), those of Saint-Théophile low (z -2.11).

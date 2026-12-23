@@ -129,3 +129,98 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 The centre district (5) has every other district as a neighbour: its lag is the mean of the others, and its
 variance is 0, so its z is null.
+
+## Common uses
+
+Use `geo_moran` to ask whether a map has a pattern at all; use `geo_lisa` to find where.  A positive I (above
+`EI`) means that neighbours have similar values (clusters); near `EI`, no pattern; negative, neighbours differ (a
+checkerboard).  Read `p_rand` as the chance of an I at least this far from `EI` if the values were placed at random.
+
+Sixteen municipalities of the Beauce, drawn as squares of 0.1° in a 4 × 4 grid (numbered from the south-west), with
+a made-up population and number of contaminated sites.  The rate of sites per 1,000 people is high in the north-west
+corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric):
+
+```mdtest-input munis.json
+{"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
+{"id":2,"name":"Saint-Benoît-Labre","pop":1800,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.1],[-70.8,46.1],[-70.8,46.2],[-70.9,46.2],[-70.9,46.1]]]}}
+{"id":3,"name":"Saint-Théophile","pop":700,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.1],[-70.7,46.1],[-70.7,46.2],[-70.8,46.2],[-70.8,46.1]]]}}
+{"id":4,"name":"Saint-Gédéon-de-Beauce","pop":2300,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.1],[-70.6,46.1],[-70.6,46.2],[-70.7,46.2],[-70.7,46.1]]]}}
+{"id":5,"name":"Beauceville","pop":10000,"sites":11,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.2],[-70.9,46.2],[-70.9,46.3],[-71.0,46.3],[-71.0,46.2]]]}}
+{"id":6,"name":"Saint-Odilon-de-Cranbourne","pop":1500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.2],[-70.8,46.2],[-70.8,46.3],[-70.9,46.3],[-70.9,46.2]]]}}
+{"id":7,"name":"Saint-Côme–Linière","pop":3200,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.2],[-70.7,46.2],[-70.7,46.3],[-70.8,46.3],[-70.8,46.2]]]}}
+{"id":8,"name":"Saint-Martin","pop":2500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.2],[-70.6,46.2],[-70.6,46.3],[-70.7,46.3],[-70.7,46.2]]]}}
+{"id":9,"name":"Saint-Joseph-de-Beauce","pop":4800,"sites":15,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.3],[-70.9,46.3],[-70.9,46.4],[-71.0,46.4],[-71.0,46.3]]]}}
+{"id":10,"name":"Saint-Frédéric","pop":1000,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.3],[-70.8,46.3],[-70.8,46.4],[-70.9,46.4],[-70.9,46.3]]]}}
+{"id":11,"name":"Tring-Jonction","pop":1400,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.3],[-70.7,46.3],[-70.7,46.4],[-70.8,46.4],[-70.8,46.3]]]}}
+{"id":12,"name":"Saint-Évariste-de-Forsyth","pop":1900,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.3],[-70.6,46.3],[-70.6,46.4],[-70.7,46.4],[-70.7,46.3]]]}}
+{"id":13,"name":"Sainte-Marie","pop":13000,"sites":49,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.4],[-70.9,46.4],[-70.9,46.5],[-71.0,46.5],[-71.0,46.4]]]}}
+{"id":14,"name":"Vallée-Jonction","pop":1900,"sites":6,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.4],[-70.8,46.4],[-70.8,46.5],[-70.9,46.5],[-70.9,46.4]]]}}
+{"id":15,"name":"Saint-Elzéar","pop":2400,"sites":4,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.4],[-70.7,46.4],[-70.7,46.5],[-70.8,46.5],[-70.8,46.4]]]}}
+{"id":16,"name":"Lac-Poulin","pop":600,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.4],[-70.6,46.4],[-70.6,46.5],[-70.7,46.5],[-70.7,46.4]]]}}
+```
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby id munis
+super db -attach ~/lake load -q -use munis ~/munis.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
+```
+```mdtest-output
+84
+```
+
+`mq` holds the neighbours by queen contiguity (weights 1), `mq_w` the same standardised by row.
+
+---
+
+**Do contaminated sites cluster?**  Moran's I of the rate of sites per 1,000 people:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from munis | values {id, v:1000.0 * sites / pop} | geo_moran 'mq_w'
+  | values {n, I:round(I * 1000) / 1000, EI:round(EI * 1000) / 1000, z:round(z_rand * 100) / 100, p_below_0_001:p_rand < 0.001}"
+```
+```mdtest-output
+{n:16,I:0.575,EI:-0.067,z:4.95,p_below_0_001:true}
+```
+
+I = 0.58 is far above `EI` = -0.067: municipalities with a high rate are next to each other.
+
+---
+
+**Where are the clusters?**  `geo_lisa` keeps the municipalities whose local I is significant, with their quadrant:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from munis | values {id, v:1000.0 * sites / pop} | geo_lisa 'mq_w'
+  | where p < 0.05
+  | join (from munis) as {l, m} on l.id == m.id
+  | values {name:m.name, quadrant:l.quadrant, p:round(l.p * 1000) / 1000} | sort name"
+```
+```mdtest-output
+{name:"Saint-Frédéric",quadrant:"HH",p:0.044}
+{name:"Saint-Joseph-de-Beauce",quadrant:"HH",p:0.011}
+{name:"Saint-Théophile",quadrant:"LL",p:0.035}
+{name:"Sainte-Marie",quadrant:"HH",p:0.}
+{name:"Vallée-Jonction",quadrant:"HH",p:0.004}
+```
+
+HH: a high rate among high rates, the cluster of the north-west.  LL: a low rate among low rates.  HL and LH mark
+outliers, a unit unlike its neighbours; none is significant here.  With 16 tests, a few p below 0.05 can come by chance: confirm with the permutations of [geo_lisa_perm](geo_moran_mc.md).
+
+---
+
+**Map the quadrants.**  Every municipality with its quadrant, significant or not, ready to join to the polygons for
+a map in four colours:
+
+```mdtest-command dir=lib
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from munis | values {id, v:1000.0 * sites / pop} | geo_lisa 'mq_w'
+  | aggregate ids:=collect(id) by quadrant | sort quadrant"
+```
+```mdtest-output
+{quadrant:"HH",ids:[9,10,13,14]}
+{quadrant:"LH",ids:[5,11,15]}
+{quadrant:"LL",ids:[1,2,3,4,6,7,8,12,16]}
+```

@@ -106,6 +106,62 @@ The join is one to one only if `pid` is unique: `geo_area` gives one row per `pi
 come out as one row holding the sum of their areas.  A row whose geometry is null or empty has no area row and drops
 out of this `JOIN`; a `LEFT JOIN` keeps it with a null.
 
+## Common uses
+
+---
+
+**Which lakes are the largest?**  Three lakes north of Québec City, drawn as rough polygons, ranked by area in
+hectares:
+
+```mdtest-input lacs.json
+{"pid":"Lac Saint-Charles","geometry":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]}}
+{"pid":"Lac Beauport","geometry":{"type":"Polygon","coordinates":[[[-71.30,46.96],[-71.29,46.96],[-71.29,46.97],[-71.30,46.97],[-71.30,46.96]]]}}
+{"pid":"Lac Delage","geometry":{"type":"Polygon","coordinates":[[[-71.40,46.955],[-71.395,46.955],[-71.395,46.96],[-71.40,46.96],[-71.40,46.955]]]}}
+```
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -s -c "from '$HOME/lacs.json' | geo_area | values {lake:pid, ha:round(a / 1e4)} | sort -r ha"
+```
+```mdtest-output
+{lake:"Lac Saint-Charles",ha:635.}
+{lake:"Lac Beauport",ha:85.}
+{lake:"Lac Delage",ha:21.}
+```
+
+---
+
+**Population density of municipalities.**  Join the area back to the population, by `pid`, and divide:
+
+```mdtest-input municipalites.json
+{"pid":"Lac-Beauport","pop":8000,"geometry":{"type":"Polygon","coordinates":[[[-71.35,46.93],[-71.22,46.93],[-71.22,47.03],[-71.35,47.03],[-71.35,46.93]]]}}
+{"pid":"Stoneham-et-Tewkesbury","pop":9000,"geometry":{"type":"Polygon","coordinates":[[[-71.5,46.98],[-71.25,46.98],[-71.25,47.3],[-71.5,47.3],[-71.5,46.98]]]}}
+```
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -static -s -c "
+  SELECT m.pid AS municipality, round(q.a / 1e6) AS km2, round(m.pop / (q.a / 1e6)) AS per_km2
+  FROM '$HOME/municipalites.json' AS m
+  JOIN (FROM '$HOME/municipalites.json' | geo_area) AS q ON m.pid = q.pid
+  ORDER BY per_km2 DESC"
+```
+```mdtest-output
+{municipality:"Lac-Beauport",km2:110.,per_km2:73.}
+{municipality:"Stoneham-et-Tewkesbury",km2:675.,per_km2:13.}
+```
+
+The populations and shapes are made up for the example; with real limits the same query gives the density of each
+municipality.
+
+---
+
+**Total area of a layer.**  Rows that share a `pid` are summed: give every lake the same `pid` to get the area of
+water in one row (the same holds for the many parts of the agricultural zone of a municipality).
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -s -c "from '$HOME/lacs.json' | values {pid:'all lakes', geometry} | geo_area | values {pid, ha:round(a / 1e4)}"
+```
+```mdtest-output
+{pid:"all lakes",ha:741.}
+```
+
 ## See also
 
 - PostGIS [ST_Area](https://postgis.net/docs/ST_Area.html)

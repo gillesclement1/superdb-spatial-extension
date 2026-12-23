@@ -28,6 +28,23 @@ number of edges.  For every point of a layer against every polygon of another, u
 | [`st_distancespheroid`](#st_distancespheroid) | float64 |
 | [`st_dwithin`](#st_dwithin) | bool |
 
+The common uses below read a small file of shapes from the Québec City area, drawn roughly: a stretch of the
+Saint-Charles river, a lake, a park, and points (schools, contaminated sites, weather stations).
+
+```mdtest-input formes.json
+{"name":"Rivière Saint-Charles","g":{"type":"LineString","coordinates":[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}}
+{"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]}}
+{"name":"Parc national de la Jacques-Cartier","g":{"type":"Polygon","coordinates":[[[-71.55,47.05],[-71.25,47.05],[-71.25,47.45],[-71.55,47.45],[-71.55,47.05]]]}}
+```
+```mdtest-input points.json
+{"id":1,"kind":"school","lon":-71.30,"lat":46.835}
+{"id":2,"kind":"school","lon":-71.28,"lat":46.85}
+{"id":3,"kind":"contaminated site","lon":-71.2905,"lat":46.8305}
+{"id":4,"kind":"contaminated site","lon":-71.26,"lat":46.835}
+{"id":5,"kind":"weather station","lon":-71.39,"lat":46.79}
+{"id":6,"kind":"weather station","lon":-71.18,"lat":46.80}
+```
+
 ## st_area
 
 ```
@@ -45,6 +62,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_are
 ```
 ```mdtest-output
 [8.478617970122528e+07,7.122038773715973e+07]
+```
+
+### Common uses
+
+The area of the park in km²:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Parc national de la Jacques-Cartier' | values {name, km2:round(st_area(g) / 1e6)}"
+```
+```mdtest-output
+{name:"Parc national de la Jacques-Cartier",km2:1010.}
 ```
 
 ## st_length
@@ -66,6 +94,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_leng
 13483.505248308018
 ```
 
+### Common uses
+
+The length of the stretch of river, in km:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values {name, km:round(st_length(g) / 10) / 100}"
+```
+```mdtest-output
+{name:"Rivière Saint-Charles",km:12.56}
+```
+
 ## st_perimeter
 
 ```
@@ -83,6 +122,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_peri
 ```
 ```mdtest-output
 37487.29453661264
+```
+
+### Common uses
+
+The shoreline of the lake, in km, and its ratio to the area (a long shore for its size means an irregular lake):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values {name, shore_km:round(st_perimeter(g) / 10) / 100, m_per_ha:round(st_perimeter(g) / (st_area(g) / 1e4))}"
+```
+```mdtest-output
+{name:"Lac Saint-Charles",shore_km:11.34,m_per_ha:18.}
 ```
 
 ## st_distance
@@ -120,6 +170,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 632434.9067355603
 ```
 
+### Common uses
+
+How far is each school from the river?  Nearest first:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT p.id, round(st_distance(st_point(p.lon, p.lat), r.g)) AS metres
+  FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/formes.json' AS r
+  WHERE p.kind = 'school' AND r.name = 'Rivière Saint-Charles' ORDER BY metres"
+```
+```mdtest-output
+{id:1,metres:261.}
+{id:2,metres:2350.}
+```
+
 ## st_distancespheroid
 
 ```
@@ -139,6 +204,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 13481.54151419765
 ```
 
+### Common uses
+
+The distance between the two weather stations, in km:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from '$HOME/points.json' | where kind == 'weather station' | collect(st_point(lon, lat))
+  | values round(st_distancespheroid(this[0], this[1]) / 10) / 100"
+```
+```mdtest-output
+16.07
+```
+
 ## st_dwithin
 
 ```
@@ -156,6 +234,34 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dwit
 ```
 ```mdtest-output
 true
+```
+
+### Common uses
+
+**Which contaminated sites are less than 100 m from a watercourse?**  The test the Atlas asks of every site:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT p.id, r.name FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/formes.json' AS r
+  WHERE p.kind = 'contaminated site' AND r.g.type = 'LineString' AND st_dwithin(st_point(p.lon, p.lat), r.g, 100)"
+```
+```mdtest-output
+{id:3,name:"Rivière Saint-Charles"}
+```
+
+Site 3 is about 40 m from the river, site 4 about 1.3 km.  For every site of a layer against every watercourse, compute the distances with [geo_point_distance](../operators/geo_measures.md#geo_point_distance) or draw the 100 m zones once with [geo_buffer](../multi-step/geo_buffer.md).
+
+---
+
+Schools within 500 m of the river, a common buffer distance:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT p.id FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/formes.json' AS r
+  WHERE p.kind = 'school' AND r.g.type = 'LineString' AND st_dwithin(st_point(p.lon, p.lat), r.g, 500)"
+```
+```mdtest-output
+{id:1}
 ```
 
 ## In SQL

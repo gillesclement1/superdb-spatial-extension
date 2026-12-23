@@ -40,6 +40,24 @@ leaves only the candidate pairs for the exact test.
 | [`st_containsproperly`](#st_containsproperly) | bool |
 | [`st_relatematch`](#st_relatematch) | bool |
 
+The common uses below read three small files: a park drawn as a rough rectangle, a piece of the agricultural zone,
+and points (charging stations, weather stations, schools) given by longitude and latitude.
+
+```mdtest-input parc.json
+{"name":"Parc national de la Jacques-Cartier","g":{"type":"Polygon","coordinates":[[[-71.55,47.05],[-71.25,47.05],[-71.25,47.45],[-71.55,47.45],[-71.55,47.05]]]}}
+```
+```mdtest-input zone-agricole.json
+{"name":"Saint-Augustin-de-Desmaures","g":{"type":"Polygon","coordinates":[[[-71.5,46.72],[-71.4,46.72],[-71.4,46.78],[-71.5,46.78],[-71.5,46.72]]]}}
+```
+```mdtest-input lieux.json
+{"id":1,"kind":"charging station","place":"Stoneham","lon":-71.37,"lat":47.0}
+{"id":2,"kind":"charging station","place":"Parc national de la Jacques-Cartier","lon":-71.39,"lat":47.25}
+{"id":3,"kind":"weather station","place":"Saint-Augustin-de-Desmaures","lon":-71.45,"lat":46.75}
+{"id":4,"kind":"weather station","place":"Parc national de la Jacques-Cartier","lon":-71.25,"lat":47.3}
+{"id":5,"kind":"school","place":"Saint-Augustin-de-Desmaures","lon":-71.46,"lat":46.74}
+{"id":6,"kind":"school","place":"L'Ancienne-Lorette","lon":-71.36,"lat":46.79}
+```
+
 ## st_intersects
 
 ```
@@ -59,6 +77,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_int
 [true,true]
 ```
 
+### Common uses
+
+Which charging stations are in the park, its boundary included?
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT l.id, l.place FROM '$HOME/lieux.json' AS l CROSS JOIN '$HOME/parc.json' AS p
+  WHERE l.kind = 'charging station' AND st_intersects(p.g, st_point(l.lon, l.lat))"
+```
+```mdtest-output
+{id:2,place:"Parc national de la Jacques-Cartier"}
+```
+
+This is the usual "is this point in this area?" test.  For many points against many polygons, use [geo_locate](../operators/geo_locate.md).
+
 ## st_disjoint
 
 ```
@@ -76,6 +109,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_disj
 ```
 ```mdtest-output
 true
+```
+
+### Common uses
+
+Which weather stations are outside the agricultural zone?
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT l.id, l.place FROM '$HOME/lieux.json' AS l CROSS JOIN '$HOME/zone-agricole.json' AS z
+  WHERE l.kind = 'weather station' AND st_disjoint(z.g, st_point(l.lon, l.lat))"
+```
+```mdtest-output
+{id:4,place:"Parc national de la Jacques-Cartier"}
 ```
 
 ## st_contains
@@ -97,6 +143,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_con
 [true,false]
 ```
 
+### Common uses
+
+Which places lie strictly inside the park?  Station 4 sits on its eastern limit (-71.25), so it is left out.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT l.id, l.kind FROM '$HOME/lieux.json' AS l CROSS JOIN '$HOME/parc.json' AS p
+  WHERE st_contains(p.g, st_point(l.lon, l.lat)) ORDER BY id"
+```
+```mdtest-output
+{id:2,kind:"charging station"}
+```
+
 ## st_within
 
 ```
@@ -114,6 +173,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_with
 ```
 ```mdtest-output
 true
+```
+
+### Common uses
+
+Tag each school with whether it is within the agricultural zone (pipe syntax, the zone read once with a join):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from '$HOME/lieux.json' | where kind == 'school'
+  | cross join (from '$HOME/zone-agricole.json') as {l, z}
+  | values {id:l.id, in_zone:st_within(st_point(l.lon, l.lat), z.g)} | sort id"
+```
+```mdtest-output
+{id:5,in_zone:true}
+{id:6,in_zone:false}
 ```
 
 ## st_covers
@@ -135,6 +209,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_cove
 true
 ```
 
+### Common uses
+
+Count the places in the park, boundary included: station 4 on the limit now counts, as against `st_contains`.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT count(*) AS places FROM '$HOME/lieux.json' AS l CROSS JOIN '$HOME/parc.json' AS p
+  WHERE st_covers(p.g, st_point(l.lon, l.lat))"
+```
+```mdtest-output
+{places:2}
+```
+
+Use `st_covers` rather than `st_contains` when a point on a limit belongs to the area, as a station on a park boundary usually does.
+
 ## st_coveredby
 
 ```
@@ -152,6 +241,24 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_cove
 ```
 ```mdtest-output
 true
+```
+
+### Common uses
+
+Add a field `in_park` to every place, true on the boundary as well:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT l.id, st_coveredby(st_point(l.lon, l.lat), p.g) AS in_park
+  FROM '$HOME/lieux.json' AS l CROSS JOIN '$HOME/parc.json' AS p ORDER BY id"
+```
+```mdtest-output
+{id:1,in_park:false}
+{id:2,in_park:true}
+{id:3,in_park:false}
+{id:4,in_park:true}
+{id:5,in_park:false}
+{id:6,in_park:false}
 ```
 
 ## st_containsproperly
@@ -173,6 +280,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_cont
 true
 ```
 
+### Common uses
+
+For a point the same answer as `st_contains`; a quick check that no school is in the park:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  SELECT count(*) AS schools FROM '$HOME/lieux.json' AS l CROSS JOIN '$HOME/parc.json' AS p
+  WHERE l.kind = 'school' AND st_containsproperly(p.g, st_point(l.lon, l.lat))"
+```
+```mdtest-output
+{schools:0}
+```
+
 ## st_relatematch
 
 ```
@@ -191,6 +311,23 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_rel
 ```mdtest-output
 [true,false]
 ```
+
+### Common uses
+
+Name the relation of pairs of areas from their DE-9IM matrices (as [geo_de9im_staged](../operators/geo_de9im.md) gives them): a protected area that overlaps the agricultural zone, one that only touches it, one inside it.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  values {pair:'park / farm zone', im:'212101212'}, {pair:'reserve / farm zone', im:'FF2F11212'}, {pair:'wetland / farm zone', im:'2FF1FF212'}
+  | values {pair, overlaps:st_relatematch(im, 'T*T***T**'), touches:st_relatematch(im, 'F***T****'), within:st_relatematch(im, 'T*F**F***')}"
+```
+```mdtest-output
+{pair:"park / farm zone",overlaps:true,touches:false,within:false}
+{pair:"reserve / farm zone",overlaps:false,touches:true,within:false}
+{pair:"wetland / farm zone",overlaps:false,touches:false,within:true}
+```
+
+The patterns are those of the OGC predicates: overlaps `T*T***T**` (for two areas), touches `F***T****` (one of three patterns), within `T*F**F***`.
 
 ## In SQL
 

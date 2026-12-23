@@ -96,3 +96,85 @@ R gives the same numbers with `calc_sdd(points = xy)` and `calc_sde(points = xy)
 by `sf::st_transform(…, 32198)` from NAD83 (sdd 7 760.73 m; sigma 3 994.66 and 10 222.56 m, θ 66.83°).  The long axis
 (`sigma_y`, turned 66.8° clockwise from north) follows the river, from Saint-Augustin to Beauport: the places spread
 two and a half times more along it than across it.
+
+## Common uses
+
+Use these operators to summarise where a set of points is and how spread out: the centre of the charging
+stations of a city, and whether it moves from year to year.  The mean centre is a point; the standard distance a
+radius (about two thirds of the points within it when they are spread evenly); the ellipse also gives the
+direction of the spread.
+
+```mdtest-input bornes.json
+{"id":1,"year":2020,"lon":-71.29,"lat":46.81}
+{"id":2,"year":2020,"lon":-71.23,"lat":46.82}
+{"id":3,"year":2020,"lon":-71.21,"lat":46.84}
+{"id":4,"year":2020,"lon":-71.33,"lat":46.78}
+{"id":5,"year":2020,"lon":-71.25,"lat":46.86}
+{"id":6,"year":2024,"lon":-71.18,"lat":46.80}
+{"id":7,"year":2024,"lon":-71.17,"lat":46.76}
+{"id":8,"year":2024,"lon":-71.24,"lat":46.74}
+{"id":9,"year":2024,"lon":-71.14,"lat":46.79}
+{"id":10,"year":2024,"lon":-71.29,"lat":46.81}
+```
+```mdtest-input munis.json
+{"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
+{"id":2,"name":"Saint-Benoît-Labre","pop":1800,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.1],[-70.8,46.1],[-70.8,46.2],[-70.9,46.2],[-70.9,46.1]]]}}
+{"id":3,"name":"Saint-Théophile","pop":700,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.1],[-70.7,46.1],[-70.7,46.2],[-70.8,46.2],[-70.8,46.1]]]}}
+{"id":4,"name":"Saint-Gédéon-de-Beauce","pop":2300,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.1],[-70.6,46.1],[-70.6,46.2],[-70.7,46.2],[-70.7,46.1]]]}}
+{"id":5,"name":"Beauceville","pop":10000,"sites":11,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.2],[-70.9,46.2],[-70.9,46.3],[-71.0,46.3],[-71.0,46.2]]]}}
+{"id":6,"name":"Saint-Odilon-de-Cranbourne","pop":1500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.2],[-70.8,46.2],[-70.8,46.3],[-70.9,46.3],[-70.9,46.2]]]}}
+{"id":7,"name":"Saint-Côme–Linière","pop":3200,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.2],[-70.7,46.2],[-70.7,46.3],[-70.8,46.3],[-70.8,46.2]]]}}
+{"id":8,"name":"Saint-Martin","pop":2500,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.2],[-70.6,46.2],[-70.6,46.3],[-70.7,46.3],[-70.7,46.2]]]}}
+{"id":9,"name":"Saint-Joseph-de-Beauce","pop":4800,"sites":15,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.3],[-70.9,46.3],[-70.9,46.4],[-71.0,46.4],[-71.0,46.3]]]}}
+{"id":10,"name":"Saint-Frédéric","pop":1000,"sites":3,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.3],[-70.8,46.3],[-70.8,46.4],[-70.9,46.4],[-70.9,46.3]]]}}
+{"id":11,"name":"Tring-Jonction","pop":1400,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.3],[-70.7,46.3],[-70.7,46.4],[-70.8,46.4],[-70.8,46.3]]]}}
+{"id":12,"name":"Saint-Évariste-de-Forsyth","pop":1900,"sites":2,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.3],[-70.6,46.3],[-70.6,46.4],[-70.7,46.4],[-70.7,46.3]]]}}
+{"id":13,"name":"Sainte-Marie","pop":13000,"sites":49,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.4],[-70.9,46.4],[-70.9,46.5],[-71.0,46.5],[-71.0,46.4]]]}}
+{"id":14,"name":"Vallée-Jonction","pop":1900,"sites":6,"geometry":{"type":"Polygon","coordinates":[[[-70.9,46.4],[-70.8,46.4],[-70.8,46.5],[-70.9,46.5],[-70.9,46.4]]]}}
+{"id":15,"name":"Saint-Elzéar","pop":2400,"sites":4,"geometry":{"type":"Polygon","coordinates":[[[-70.8,46.4],[-70.7,46.4],[-70.7,46.5],[-70.8,46.5],[-70.8,46.4]]]}}
+{"id":16,"name":"Lac-Poulin","pop":600,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.4],[-70.6,46.4],[-70.6,46.5],[-70.7,46.5],[-70.7,46.4]]]}}
+```
+
+---
+
+**Where is the centre of the charging stations, year by year?**  One group per year (made-up stations in Québec City and Lévis):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:year, lon, lat, w:1.0} | geo_mean_center 32198 | values {year:g, n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000} | sort year"
+```
+```mdtest-output
+{year:2020,n:5,lon:-71.262,lat:46.822}
+{year:2024,n:5,lon:-71.204,lat:46.78}
+```
+
+The centre moves south-east: the stations of 2024 are on the south shore.
+
+---
+
+**The centre of population of the Beauce**, each municipality at the centre of its square, weighted by its population:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/munis.json' | values {g:'Beauce', lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05, w:pop * 1.0} | geo_mean_center 32198 | values {n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000}"
+```
+```mdtest-output
+{n:16,lon:-70.896,lat:46.26}
+```
+
+Saint-Georges (32,000 people, in the south-west corner) weighs most: the centre falls south-west of the middle of
+the grid (-70.8, 46.3).
+
+---
+
+**How spread out, and in which direction?**  Standard distance and ellipse of all the stations:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:0, lon, lat, w:1.0} | geo_std_distance 32198 | values {sdd_km:round(sdd / 100) / 10}"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:0, lon, lat, w:1.0} | geo_std_ellipse 32198 | values {major, theta:round(theta), sx_km:round(sigma_x / 100) / 10, sy_km:round(sigma_y / 100) / 10}"
+```
+```mdtest-output
+{sdd_km:6.4}
+{major:"y",theta:112.,sx_km:5.8,sy_km:7.}
+```
+
+About two thirds of the stations are within 6.4 km of their centre.  The ellipse is longer on its `y` axis (7.0 km
+against 5.8 km), turned by `theta`; its `geometry` can be drawn on the map as is.

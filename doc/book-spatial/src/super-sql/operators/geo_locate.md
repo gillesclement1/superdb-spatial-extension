@@ -129,6 +129,67 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 Point 2 drops out because it lies on the boundary of both squares, as `ST_Contains` would drop it; with `p.loc <= 2`
 (`ST_Intersects`) it would come out twice, once in each square.
 
+## Common uses
+
+---
+
+**Which MRC is each school in?**  Two regional county municipalities (MRC) north of Québec City, drawn as rough
+rectangles, and four schools given by their coordinates:
+
+```mdtest-input mrc.json
+{"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
+{"fid":11,"name":"La Côte-de-Beaupré","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.25,46.9],[-70.6,46.9],[-70.6,47.4],[-71.25,47.4],[-71.25,46.9]]]]}}
+```
+```mdtest-input ecoles.json
+{"pid":1,"level":"primary","lon":-71.4,"lat":46.95}
+{"pid":2,"level":"secondary","lon":-71.47,"lat":46.93}
+{"pid":3,"level":"primary","lon":-70.95,"lat":47.03}
+{"pid":4,"level":"primary","lon":-71.22,"lat":46.81}
+```
+```mdtest-command dir=lib
+for t in "fid mrc" "pid ecoles"; do super db -attach ~/lake create -q -orderby $t; done
+super db -attach ~/lake load -q -use mrc ~/mrc.json
+super db -attach ~/lake load -q -use ecoles ~/ecoles.json
+super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from mrc | values {layer:'mrc', fid, geometry} | geo_prepare_locate"
+super db -attach ~/lake -I geo-rel.spq -s -c "
+  SELECT e.pid AS school, m.name AS mrc
+  FROM (FROM ecoles | geo_locate 'mrc') AS e
+  JOIN mrc AS m ON e.fid = m.fid
+  ORDER BY school"
+```
+```mdtest-output
+{school:1,mrc:"La Jacques-Cartier"}
+{school:2,mrc:"La Jacques-Cartier"}
+{school:3,mrc:"La Côte-de-Beaupré"}
+```
+
+School 4 is in Québec City, outside both MRC: it has no row.  A `LEFT JOIN` from `ecoles` keeps it with a null MRC.
+
+---
+
+**How many contaminated sites does each MRC hold?**  Count the rows of `geo_locate` by polygon:
+
+```mdtest-input terrains.json
+{"pid":101,"lon":-71.45,"lat":46.9}
+{"pid":102,"lon":-71.3,"lat":47.1}
+{"pid":103,"lon":-71.0,"lat":47.0}
+{"pid":104,"lon":-70.9,"lat":47.05}
+{"pid":105,"lon":-70.8,"lat":47.2}
+```
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby pid terrains
+super db -attach ~/lake load -q -use terrains ~/terrains.json
+super db -attach ~/lake -I geo-rel.spq -s -c "
+  from terrains | geo_locate 'mrc'
+  | aggregate sites:=count() by fid | sort fid"
+```
+```mdtest-output
+{fid:10,sites:2}
+{fid:11,sites:3}
+```
+
+A layer is prepared once: the same tables `geo_bands` and `geo_boxes` answer for the schools and for the sites.
+
 ## See also
 
 - PostGIS [ST_Intersects](https://postgis.net/docs/ST_Intersects.html),
