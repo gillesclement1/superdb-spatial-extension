@@ -56,13 +56,22 @@ hot spot intensifies when its Gi* rises; a cold spot intensifies when its Gi* fa
 
 | Condition | Hot spot (cold spot: the same, the other way) |
 |---|---|
-| H ≥ 90 % of n, hot at the final time | `intensifying` (significant rise), `diminishing` (significant fall), `persistent` (no significant trend) |
-| H ≥ 90 % of n, not hot at the final time | `historical` |
-| hot at the final time, H < 90 % of n, ever significantly cold | `oscillating` |
-| … never cold, the final time its only hot one | `new` |
+| H ≥ 90 % of n, hot at the final time | `intensifying` (significant rise), `diminishing` (significant fall), `persistent` (no significant trend; hot at the final time: our reading ¹) |
+| H ≥ 90 % of n, not hot at the final time | `historical` ¹ |
+| hot at the final time, H < 90 % of n, ever significantly cold | `oscillating` (before `new`: our reading ²) |
+| … never cold, the final time its only hot one | `new` ² |
 | … its hot times a single run of 2 or more ending at the final time | `consecutive` |
 | … otherwise | `sporadic` |
 | none of these | `no pattern detected` |
+
+The order of the rows is the extension's; where two of ArcGIS's definitions overlap, its documentation does not say
+which comes first, and the table gives our reading:
+
+1. ArcGIS's `persistent` (90 % of the times hot, no trend) does not mention the final time, and its `historical` is
+   a place hot 90 % of the times but not at the final one: both fit such a place.  We read `historical` for it, and
+   `persistent` only when the final time is hot.
+2. A place cold long ago and hot only at the final time fits `new` (never hot before) and `oscillating` (hot now,
+   cold before).  We read `oscillating`, whose history is the more specific.
 
 **sfdep's rules** (`<rules>` `"sfdep"`) are its list of 17 tests in its order, the first that holds.  They differ
 from ArcGIS's where sfdep's code departs from the definitions it follows:
