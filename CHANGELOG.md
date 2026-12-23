@@ -13,7 +13,7 @@ form of their input: GeoJSON in, GeoJSON out, typed in, typed out, never a mix. 
 their Feature and FeatureCollection forms) go from one form to the other and back, foreign members included;
 `geo_typed_as` types a column read back from Parquet or Arrow; `geo_kind`, `geo_coords`, `geo_parts` and
 `geo_foreign` read a geometry in either form (see [Queries on Typed Geometries](https://gillesclement1.github.io/superdb-spatial-extension/super-sql/typed-geometries.html)).
-A layer stored typed takes half the memory for polygons; the functions take the same time on either form.
+A layer stored typed takes half the memory for polygons.  Performance: see [BENCHMARKS.md](BENCHMARKS.md).
 
 **Stricter on input.**  A value that is not a valid geometry gives the error of `geo_typed`, `{message, on}`, in
 every function, where 1.x computed something or failed further on: coordinates of the wrong depth, strings, booleans
