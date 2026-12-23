@@ -16,8 +16,9 @@ their Feature and FeatureCollection forms) go from one form to the other and bac
 A layer stored typed takes half the memory for polygons.  Performance: see [BENCHMARKS.md](BENCHMARKS.md).
 
 **Stricter on input.**  A value that is not a valid geometry gives the error of `geo_typed`, `{message, on}`, in
-every function, where 1.x computed something or failed further on: coordinates of the wrong depth, strings, booleans
-or nulls.  A malformed bbox (not an array of numbers) makes the geometry refused, more strictly than PostGIS, which
+every function, where 1.x computed something or failed further on: coordinates of the wrong depth, strings, booleans,
+nulls, or a position of fewer than 2 numbers (`[]` or `[x]` in a line or a ring, where 1.x gave a length of 0 or a
+wrong extent; `[]` stays the empty Point).  A malformed bbox (not an array of numbers) makes the geometry refused, more strictly than PostGIS, which
 ignores it; a `null` bbox is read as none, on a geometry, a Feature or a FeatureCollection alike.  A member `coordinates` in a GeometryCollection, or `geometries` in another
 kind, is refused (RFC 7946, section 7.1) instead of being dropped; a `null` one is read as none (Parquet writes the
 members a row lacks as null).

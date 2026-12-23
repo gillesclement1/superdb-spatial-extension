@@ -70,7 +70,9 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   coordinates, printed `[0.,0.]` where 1.x printed `[0,0]`.  JSON output is
   the same.
 * **Invalid input is refused earlier**: coordinates of the wrong depth,
-  strings, booleans or nulls give "geo_typed: not a valid Polygon" (and the
+  strings, booleans, nulls, or a position of fewer than 2 numbers (`[]`
+  or `[x]` in a line or a ring, `[x]` as a Point; `[]` stays the empty
+  Point) give "geo_typed: not a valid Polygon" (and the
   like) in every function, where 1.x computed something or failed further
   on.  A script that tests an error message tests the new one.
 * **A malformed bbox makes the geometry refused**, more strictly than

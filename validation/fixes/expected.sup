@@ -27,6 +27,7 @@
 {fix:"L16 WKB of empty geometries",r:{p:0x010300000000000000,m:0x010600000000000000,gc:0x010700000000000000,back:{type:"LineString",coordinates:[]}}}
 {fix:"L17 predicate of an empty polygon",r:{c:false,i:false}}
 {fix:"L18 empty polygon as a MultiPolygon",r:{type:"MultiPolygon",coordinates:[]}}
+{fix:"T4 position of fewer than 2 numbers",r:{empty:true,one:true,point:true,gc:true,emptypoint:{type:"Point",coordinates:[]},z:{type:"LineString",coordinates:[[1.,2.,3.],[4.,5.,6.]]},f:true}}
 {fix:"L2 locate after two preparations",r:{pid:1,fid:1,loc:1}}
 {fix:"L2 locate after two preparations",r:{pid:2,fid:1,loc:2}}
 {fix:"L9 concavehull",r:{fid:1,error:true}}
