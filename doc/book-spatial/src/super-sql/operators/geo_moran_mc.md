@@ -58,7 +58,9 @@ a unit is its own neighbour (as spdep: the draws are among the other units).  Al
 error, as for `geo_moran`.  The work grows as units × `nsim` for `geo_moran_mc` (0.3 s for 999 permutations of
 1,277 municipalities, 2 s for 9,999) and as units × `nsim` × the largest number of neighbours for `geo_lisa_perm`
 (0.8 s and 100 MB for 999, 7 s and 490 MB for 9,999 on the same municipalities; spdep, in C, takes 2.6 s for
-9,999).
+9,999).  `geo_lisa_perm` draws about 7 million neighbours a second, and its memory grows with `nsim` (100 MB at
+999, 490 MB at 9,999 here): it refuses more than 500,000,000 draws (units × `nsim` × the largest number of
+neighbours), with one error, rather than run for more than a minute.
 
 ## Examples
 

@@ -27,6 +27,8 @@ for p in "1 2" "2 3" "3 4" "4 5" "5 6"; do
   echo "{wid:\"z0\",i:$1,j:$2,w:0.}"; echo "{wid:\"z0\",i:$2,j:$1,w:0.}"
   echo "{wid:\"pm\",i:$1,j:$2,w:1.}"; echo "{wid:\"pm\",i:$2,j:$1,w:-1.}"
 done >> "$T/w.sup"
+# a star: unit 1 and 10,000 units around it (Cmax 10,000)
+awk 'BEGIN { for (j = 2; j <= 10001; j++) { printf "{wid:\"star\",i:1,j:%d,w:1.}\n{wid:\"star\",i:%d,j:1,w:1.}\n", j, j } }' >> "$T/w.sup"
 $S db $A load -q -use geo_weights "$T/w.sup"
 c() { printf '%s\t' "$1"; shift; $S db $A $L -s -c "$@" 2>&1 | tr '\n' ' ' | sed 's/ *$//'; echo; }
 V='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.},{id:7,v:9.},{id:8,v:2.}'
@@ -61,6 +63,7 @@ l1=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 4" | tr '\n' ' ')
 l2=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 4" | tr '\n' ' ')
 l3=$($S db $A $L -s -c "$V | geo_lisa_perm 'c', 99, 5" | tr '\n' ' ')
 printf 'lisa_perm: the same seed twice, another seed\t%s %s\n' "$([ "$l1" = "$l2" ] && echo same)" "$([ "$l1" != "$l3" ] && echo other)"
+c "lisa_perm: n × NSIM × Cmax beyond 500,000,000 (a star of 10,000: one error, no draw)" "values 0 | unnest i:=_st_range(10001) | values {id:i + 1, v:(i % 7) * 1.0} | geo_lisa_perm 'star', 9999, 1"
 c "lisa_perm: p_sim in [0, 1], p_folded in [1 / (NSIM + 1), 1], NSIM 9" "$V | geo_lisa_perm 'c', 9, 3 | where id < 7 | aggregate bad:=count() filter (p_sim < 0.0 or p_sim > 1.0 or p_folded < 0.1 or p_folded > 1.0), n:=count()"
 c "lisa_perm: an extreme unit reaches p_sim 0 (rank 1 or NSIM + 1), p_folded 1 / (NSIM + 1)" "$V | geo_lisa_perm 'c', 9, 1 | where id == 2 | values {id, p_sim, p_folded}"
 c "moran_mc: the observed I above every simulation (rank NSIM + 1): p_greater 1 / (NSIM + 1), p_two_sided 0" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:3.},{id:4,v:4.},{id:5,v:5.},{id:6,v:6.} | geo_moran_mc 'c', 9, 3 | values {rank, p_greater, p_less, p_two_sided}"

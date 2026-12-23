@@ -182,6 +182,8 @@ fn _gp_lp_g(lgzs, lgcmax, lgn, lgnsim, lgseed, lgself): (
             ? error({message:"geo_lisa_perm: NSIM must be an integer between 1 and 9999", on:lgnsim})
           : not _gp_int(lgseed) or lgseed < 1 ? error({message:"geo_lisa_perm: the seed must be an integer >= 1", on:lgseed})
           : lgn < 3 ? error({message:"geo_lisa_perm: fewer than 3 units", on:lgn})
+          : lgn * lgnsim * greatest(lgcmax, 1) > 500000000
+            ? error({message:"geo_lisa_perm: more than 500,000,000 draws (units × NSIM × the largest number of neighbours; about 7 million a second): lower NSIM", on:{n:lgn, nsim:lgnsim, cmax:lgcmax}})
           : lgself > 0 ? error({message:"geo_lisa_perm: a unit is its own neighbour (the permutations draw among the others: weights without the units themselves)", on:lgself})
           : {zs:lgzs, n:lgn, cmax:greatest(lgcmax, 1), nsim:lgnsim, seed:lgseed, st:_gn_stream(lgseed),
              pw:_gp_pows(greatest(lgcmax, 1)), bp:_gp_bpows(greatest(lgcmax, 1), lgnsim)}}
