@@ -56,7 +56,9 @@ vertex).  The kept vertices are those of GDAL's `ST_Simplify` (GEOS).
 Simplifying each polygon on its own opens gaps and overlaps between neighbours.  Here the layer is cut into
 *chains*, simplified once each:
 - `geo_dp_vertices` lists the vertices of every ring on the 1e-7 degree grid (repeated vertices dropped; a null or
-  empty geometry gives none, a value that is not a valid geometry, or another kind, an error row `{message, on}`);
+  empty geometry gives none, a value that is not a valid geometry, or another kind, an error row `{message, on}`:
+  `geo_dp_degrees` and `geo_dp_chains` leave it out, as the join of the chains below does
+  (`where not is_error(this)`), and `geo_dp_rebuild` gives it back as it is, after the polygons);
 - `geo_dp_degrees` counts the distinct neighbours of each point over the whole layer: a point with other than 2
   neighbours is a *node* (where three polygons meet, or where a shared boundary ends);
 - `geo_dp_chains` cuts the rings at the nodes, and keeps each chain once, in a canonical direction; a ring without
@@ -148,7 +150,7 @@ super $I -o ~/v.bsup -c "values {fid, geometry} | geo_dp_vertices" ~/two.json
 super db -attach ~/lakep load -q -use geo_dp_v ~/v.bsup
 super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_v | geo_dp_degrees | load geo_dp_deg"
 super db -attach ~/lakep $I -o /dev/null -c "
-  fork (from geo_dp_v) (from geo_dp_deg)
+  fork (from geo_dp_v | where not is_error(this)) (from geo_dp_deg)
   | join as {V, D} on V.X = D.X and V.Y = D.Y
   | values {...V, node:D.deg != 2}
   | geo_dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
@@ -179,7 +181,7 @@ super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 0 $r); do printf
 super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 1 $r); do printf '(from st%d | where drop) ' $i; done)
   | values {c, s, e, k, u, v, su, sv, eu, ev} | load geo_dp_drop"
 super db -attach ~/lakep $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pts"
-super db -attach ~/lakep $I -s -c "geo_dp_rebuild | sort fid"
+super db -attach ~/lakep $I -s -c "geo_dp_rebuild"
 ```
 ```mdtest-output
 type Position=[float64]

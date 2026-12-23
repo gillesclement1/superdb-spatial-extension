@@ -205,5 +205,13 @@ for d in "buffer|geo-buffer.sh 100 4" "subdivide|geo-subdivide.sh 12"; do
   $S $L -s -c "values {fid, r:is_error(geometry) ? under(geometry).message : geo_kind(geometry)} | uniq
     | aggregate r:=collect(this) | values {fix:'T8 $dn', r}" "$T/bd.bsup"
 done
+# T9 (2.0): the recipe of geo_simplify on the book's two polygons and a Polygon with a position [x]: the two simplified
+# polygons, then the error row of geo_dp_vertices as it is, and the repair checks (before: geo_dp_degrees did not
+# compile, "no such field X applied to error")
+printf '%s\n' '{"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[0.0,0.0],[1.0,0.02],[2.0,-0.02],[3.0,0.01],[4.0,0.0],[4.0,4.0],[2.0,4.05],[0.0,4.0],[0.0,0.0]]]]}}' \
+  '{"fid":2,"geometry":{"type":"MultiPolygon","coordinates":[[[[0.0,0.0],[0.0,-4.0],[4.0,-4.0],[4.0,0.0],[3.0,0.01],[2.0,-0.02],[1.0,0.02],[0.0,0.0]]]]}}' \
+  '{"fid":3,"geometry":{"type":"Polygon","coordinates":[[[5,5],[6],[6,6],[5,5]]]}}' > "$T/dp.json"
+r9=$(SUPER=$S sh validation/fixes/dp-recipe.sh "$B" "$T/dp.json" 2>&1 | tr '\n' ' ' | sed 's/"/\\"/g; s/ *$//') || r9="recipe failed: $r9"
+echo "{fix:\"T9 simplify recipe with an invalid row\",r:\"$r9\"}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

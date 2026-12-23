@@ -114,9 +114,11 @@ op _geo_dp_vertex_rows: (
   | where X != NX or Y != NY
 )
 
--- vertices -> {X, Y, deg}: the number of distinct neighbours of each point over the layer
+-- vertices -> {X, Y, deg}: the number of distinct neighbours of each point over the layer (the error rows of
+-- geo_dp_vertices are left out here; geo_dp_rebuild gives them back)
 op geo_dp_degrees: (
-  fork
+  where not is_error(this)
+  | fork
     ( values {X, Y, NX, NY} )
     ( values {X:NX, Y:NY, NX:X, NY:Y} )
   | distinct this
@@ -125,8 +127,10 @@ op geo_dp_degrees: (
 
 -- vertices joined to their degree {..., node} -> chains {key, fr, ch}, one per chain of the layer (ch: the vertices
 -- {X, Y, x, y} from node to node, in the canonical direction: the smaller of (first, second) and (last, last but one))
+-- (the error rows of geo_dp_vertices are left out here; geo_dp_rebuild gives them back)
 op geo_dp_chains: (
-  aggregate vs:=collect({k, X, Y, x, y, node}), nodes:=sum(node ? 1 : 0) by rid
+  where not is_error(this)
+  | aggregate vs:=collect({k, X, Y, x, y, node}), nodes:=sum(node ? 1 : 0) by rid
   | values {nodes, a:[unnest vs | sort k | values {X, Y, x, y, node}]}
   -- start at the first node, or at the smallest vertex of a ring without node
   | values {nodes, a, p0:nodes > 0 ? [unnest a | count {v:this, i} | where v.node | head 1 | values i - 1][0]
@@ -156,9 +160,17 @@ op geo_dp_kept_points: (
   | distinct this
 )
 
--- vertices {fid, j, h, rid, k, X, Y, x, y} and the kept points {X, Y} -> {fid, geometry} (MultiPolygon), rings closed
+-- vertices {fid, j, h, rid, k, X, Y, x, y} and the kept points {X, Y} -> {fid, geometry} (MultiPolygon), rings closed;
+-- the error rows of geo_dp_vertices (a geometry that is not valid, or not polygonal) come out as they are; sorted
+-- (the polygons in the order of fid, then the errors)
 op geo_dp_rebuild: (
-  fork ( from geo_dp_v@main ) ( from geo_dp_pts@main )
+  fork
+    ( _geo_dp_rebuild_rows )
+    ( from geo_dp_v@main | where is_error(this) )
+  | sort this
+)
+op _geo_dp_rebuild_rows: (
+  fork ( from geo_dp_v@main | where not is_error(this) ) ( from geo_dp_pts@main )
   | join as {V, P} on V.X = P.X and V.Y = P.Y
   | values {...V}
   | aggregate vs:=collect({k, x, y}), j:=any(j), h:=any(h), fid:=any(fid) by rid
