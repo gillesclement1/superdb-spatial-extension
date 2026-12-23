@@ -11,7 +11,7 @@ geo_to_multipolygon(g geometry) -> MultiPolygon
 geo_bbox(g Polygon | MultiPolygon) -> {xmin, ymin, xmax, ymax: float64}
 ```
 
-Library: `geo.spq`.  PostGIS equivalents: `ST_Multi(geom)`, `Box2D(geom)` / `ST_XMin` …
+Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalents: `ST_Multi(geom)`, `Box2D(geom)` / `ST_XMin` …
 
 ## Description
 

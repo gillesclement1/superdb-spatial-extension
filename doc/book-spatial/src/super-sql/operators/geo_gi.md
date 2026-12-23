@@ -15,7 +15,7 @@ input:   {id: any, v: number}
 output:  {id, v, g, e_g, var_g, z, p}     (one row per id)
 ```
 
-Library: `geo-stats.spq` (with `geo.spq` and `geo-knn.spq`).  Equivalent in R: `spdep::localG(x, listw,
+Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  Equivalent in R: `spdep::localG(x, listw,
 zero.policy = TRUE)`, its `internals` attribute for `g`, `e_g` and `var_g`; `geo_gi_star` is `localG` on
 `include.self(nb)`.  No equivalent in PostGIS.
 

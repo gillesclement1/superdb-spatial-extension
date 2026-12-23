@@ -15,7 +15,7 @@ output:  {n, nx, ny, tiles, X2, df, p, p_clustered, p_regular,
           quadrats: [{i, j, observed, expected, area, residual}]}                 (one row)
 ```
 
-Library: `geo-pattern.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
+Library: `geo-pattern.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
 and `geo-points.spq`).  Equivalent in R: `spatstat::quadrat.test(X, nx, ny)` (method `"Chisq"`).  No equivalent
 in PostGIS.
 

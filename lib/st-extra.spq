@@ -1,8 +1,8 @@
 -- More scalar functions with PostGIS names (st_*), in SuperSQL only: projections for Québec and UTM (st_transform),
 -- collections and extent, closest points and sphere distances, linear referencing, affine transformations, snapping
--- to a grid, clipping by a box, WKT/EWKT input, EWKT/SVG/KML/GML output, geohash.  Needs geo.spq, geo-rel.spq and
--- st.spq (include them first, in that order).  Same conventions as st.spq: lower-case names, GeoJSON records in
--- longitude/latitude degrees (WGS 84), measures in metres on the ellipsoid, error() values for what is not handled,
+-- to a grid, clipping by a box, WKT/EWKT input, EWKT/SVG/KML/GML output, geohash.  Needs geo-types.spq, geo.spq,
+-- geo-rel.spq and st.spq (in any order, lib/DEPENDS).  Same conventions as st.spq: lower-case names, geometries in
+-- either form (GeoJSON or typed, geo-types.spq) in longitude/latitude degrees (WGS 84), measures in metres on the ellipsoid, error() values for what is not handled,
 -- helpers prefixed _st_, a parameter name of its own for every function.
 
 -- ---------------------------------------------------------------- hyperbolic functions (not native in SuperSQL)

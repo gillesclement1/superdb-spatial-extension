@@ -16,7 +16,7 @@ OUTPUT  BSUP {fid, geometry}: a MultiPolygon on the 1e-7 degree grid; a LineStri
         the feature are aligned or fewer than 3
 ```
 
-Library: `geo-concave.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq`); the rings are
+Library: `geo-concave.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq`); the rings are
 built by `geo-build.sh`.  `$SUPER` names the SuperDB binary, `$GEO_LIB` the library, `GEO_WORK=DIR` keeps the work
 files, `GEO_CONCAVE_K` sets the number of neighbours per position (24 by default).
 

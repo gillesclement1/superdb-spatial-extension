@@ -14,7 +14,7 @@ input:   {lon: number, lat: number}
 output:  {r, n, area, theo, un, border, trans, iso, l_theo, l_un, l_border, l_trans, l_iso}   (one row per r)
 ```
 
-Library: `geo-pattern.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
+Library: `geo-pattern.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
 and `geo-points.spq`).  Equivalents in R: `spatstat::Kest(X, r, correction = c("none", "border", "translate",
 "isotropic"))` and `Lest`.  No equivalent in PostGIS.
 
@@ -28,8 +28,8 @@ to read: `L(r) = r` at random (`l_theo`), and its variance hardly depends on r.
 As spatstat, the computation is planar: the points are projected to `<epsg>` (a projection in metres: Quebec
 Lambert 32198, MTM, UTM, see [st_transform](../functions/st_transform.md); degrees, 4326, 4269 or 4617, are refused, with one error, and so is Web Mercator, 3857, whose areas are 2.1 times too large in Quebec), and `r` and `area` are in metres and
 m².  The window, the region where points could have been, is either a rectangle in the projected coordinates,
-`{xmin, ymin, xmax, ymax}`, or a GeoJSON `Polygon` or `MultiPolygon` in lon/lat (projected vertex by vertex; holes
-are holes).  The window matters: the area gives the density, and its edge hides the neighbours that lie beyond it.
+`{xmin, ymin, xmax, ymax}`, or a `Polygon` or `MultiPolygon` in lon/lat, GeoJSON or typed (such as `st_makeenvelope`'s), projected
+vertex by vertex (holes are holes).  The window matters: the area gives the density, and its edge hides the neighbours that lie beyond it.
 Points outside the window are given back as errors and left out, as `ppp()` leaves them out.
 
 The distances are `r = k × rmax / nr` for `k = 0 .. nr`.  For each r (n points, area A):

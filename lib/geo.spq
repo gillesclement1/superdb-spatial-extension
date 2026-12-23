@@ -1,5 +1,5 @@
 -- Spatial helpers of the SuperDB spatial extension, in SuperSQL only (no native function).
--- GeoJSON geometries, longitude then latitude (WGS 84 or NAD83: the difference is negligible at the scale of a
+-- Geometries in either form (GeoJSON or typed, geo-types.spq), longitude then latitude (WGS 84 or NAD83: the difference is negligible at the scale of a
 -- town). Point in polygon is planar in longitude/latitude; areas are geodesic (geo_area, m² on the WGS 84
 -- ellipsoid), never projected.
 -- No native function is used (SuperDB built from superdb/super-rs at 4d8853b or later): in SuperSQL, the bounding

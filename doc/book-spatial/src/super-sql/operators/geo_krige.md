@@ -21,7 +21,7 @@ geo_idw_cv        input: {tid, lon, lat, v}   output: {tid, n, observed, pred, r
 <model>: {model: "Sph" | "Exp" | "Gau", nugget: number, psill: number, range: number}   (geo_variogram_fit's output)
 ```
 
-Library: `geo-krige.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
+Library: `geo-krige.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
 `geo-points.spq`, `geo-pattern.spq` and `geo-interp.spq`).  Equivalents in R: `gstat::krige(v ~ 1, points,
 targets, model, nmax, maxdist)` and `gstat::krige.cv(v ~ 1, points, model, nmax, maxdist)` (without a model and
 with `set = list(idp = p)` for IDW).  No equivalent in PostGIS.

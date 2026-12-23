@@ -14,7 +14,7 @@ input:   {id: any, v: number}
 output:  {n, n_islands, C, EC, VC_rand, VC_norm, z_rand, z_norm, p_rand, p_norm, p_rand_greater, p_norm_greater}   (one row)
 ```
 
-Library: `geo-autocorr.spq` (with `geo.spq`, `geo-knn.spq` and `geo-stats.spq`); the weights `<wid>` are in the
+Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and `geo-stats.spq`); the weights `<wid>` are in the
 table `geo_weights` ([geo_weights_*](geo_weights.md)).  Equivalent in R: `spdep::geary.test(x, listw, randomisation,
 zero.policy = TRUE)`.  No equivalent in PostGIS.
 

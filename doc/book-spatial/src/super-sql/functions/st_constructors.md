@@ -4,11 +4,15 @@
 
 build geometries, and the SRID functions
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples run in the
-`lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
+`lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
+(see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
-These functions build GeoJSON geometries from numbers or from other geometries.  No SRID is carried with a
+These functions build geometries from numbers or from other geometries.  Since 2.0 the constructors that take
+numbers or text (`st_geomfromgeojson`, `st_point`, `st_makepoint`, `st_makeenvelope`) return the typed form; those
+that take a geometry (`st_makeline`, `st_makepolygon`, `st_multi`, `st_setsrid`) return the form of their argument
+(see [What the constructors return](../../migration-2.0.md#what-the-constructors-return)).  No SRID is carried with a
 geometry: coordinates are longitude and latitude in degrees, `st_setsrid` returns its input, and `st_srid` returns
 4326 by convention, even for coordinates that [st_transform](st_transform.md) put in another system.
 
@@ -32,7 +36,7 @@ st_geomfromgeojson(json string) -> geometry
 
 PostGIS: `ST_GeomFromGeoJSON(text)`.
 
-Parses a GeoJSON geometry given as text.  A GeoJSON file read by `super` needs no parsing: its geometries are already values.  Nothing is checked: an unknown `type` comes back as it is (the functions that read it later give an error), and coordinates written as integers (`[-71,46]`) stay `int64`.
+Parses a GeoJSON geometry given as text.  A GeoJSON file read by `super` needs no parsing: its geometries are already values.  The text is checked as `geo_typed` checks a geometry: an unknown `type`, coordinates of the wrong depth, or text that is not a value give an error, `{message, on}`; the result is typed, its coordinates `float64` (`[-71,46]` gives `[-71.,46.]`).
 
 Example:
 

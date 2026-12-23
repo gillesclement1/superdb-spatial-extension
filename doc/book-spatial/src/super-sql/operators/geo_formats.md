@@ -12,7 +12,7 @@ geo_asflatgeobuf NAME, GEOM           input rows {GEOM, other fields}     output
 geo_fromflatgeobuf FIELD              input rows {FIELD: bytes}           output a row per feature {fields, geometry}
 ```
 
-Library: `geo-formats.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`).  `GEOM` and
+Library: `geo-formats.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`).  `GEOM` and
 `FIELD` are field names, as strings.  PostGIS equivalents: the aggregates `ST_AsMVT(row, name, extent, geom_name)` and
 `ST_AsFlatGeobuf(row, false, geom_name)`, and `ST_FromFlatGeobuf`.  To write the bytes to a file: `values hex(mvt)`
 gives the hex digits.

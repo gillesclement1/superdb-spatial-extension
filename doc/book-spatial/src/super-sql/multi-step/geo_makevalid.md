@@ -14,7 +14,7 @@ INPUT   {fid, geometry (Polygon or MultiPolygon, degrees)}, any format super rea
 OUTPUT  BSUP {fid, geometry: MultiPolygon, degrees, on the 1e-7 degree grid}; a feature with no area gets no row
 ```
 
-Library: `geo-repair.spq` with the overlay (`geo-overlay.spq`, run by `geo-overlay.sh`).  `$SUPER` names the
+Library: `geo-repair.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`) with the overlay (`geo-overlay.spq`, run by `geo-overlay.sh`).  `$SUPER` names the
 SuperDB binary, `$GEO_LIB` the library, `GEO_WORK=DIR` keeps the work files.
 
 ## Description

@@ -17,7 +17,7 @@ geo_idw_points:  {tid: any, lon: number, lat: number, v: number}   (a point)
 output:          {cid, n, pred}                                    (one row per target, in order of cid)
 ```
 
-Library: `geo-interp.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
+Library: `geo-interp.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
 `geo-points.spq` and `geo-pattern.spq`).  Equivalent in R: `gstat::idw(v ~ 1, points, targets, idp = p, nmax,
 maxdist)`.  PostGIS interpolates only to a raster (`ST_InterpolateRaster`, with GDAL's `invdist`); here the
 targets are any places: centroids of municipalities, hexagons, addresses.

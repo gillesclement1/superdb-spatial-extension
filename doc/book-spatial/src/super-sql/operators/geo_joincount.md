@@ -14,7 +14,7 @@ input:   {id: any, v: string | number | bool}
 output:  {v, n_v, jc, E, V, z, p_greater, p}       (one row per category)
 ```
 
-Library: `geo-autocorr.spq` (with `geo.spq`, `geo-knn.spq` and `geo-stats.spq`).  Equivalent in R:
+Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and `geo-stats.spq`).  Equivalent in R:
 `spdep::joincount.test(factor(v), listw, zero.policy = TRUE)` (nonfree sampling).  No equivalent in PostGIS.
 
 ## Description

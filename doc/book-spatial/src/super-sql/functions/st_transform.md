@@ -4,7 +4,7 @@
 
 coordinates from one EPSG code to another: the systems of Québec, and UTM
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four).  The examples run in the
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 
 `st_transform` converts the positions of a geometry between longitude/latitude and the projected systems used in

@@ -16,7 +16,7 @@ geo_moran:  {n, n_islands, I, EI, VI_norm, VI_rand, z_norm, z_rand, p_norm, p_ra
 geo_lisa:   {id, v, ii, e_ii, var_ii, z, p, quadrant: "HH" | "LL" | "HL" | "LH"}                 (one row per id)
 ```
 
-Library: `geo-stats.spq` (with `geo.spq` and `geo-knn.spq`); the weights `<wid>` are in the table
+Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`); the weights `<wid>` are in the table
 `geo_weights` ([geo_weights_*](geo_weights.md)).  Equivalents in R: `spdep::moran.test(x, listw, randomisation,
 zero.policy = TRUE, alternative = "two.sided")` and `spdep::localmoran(x, listw, zero.policy = TRUE)`.  No
 equivalent in PostGIS.

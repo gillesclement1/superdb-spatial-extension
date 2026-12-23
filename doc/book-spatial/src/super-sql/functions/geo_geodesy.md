@@ -12,7 +12,7 @@ geo_edge_area(lon1, lat1, lon2, lat2 float64) -> float64
 geo_edge_area_short(lon1, lat1, lon2, lat2 float64) -> float64
 ```
 
-Library: `geo.spq`.  PostGIS equivalents: `ST_Distance(geog, geog)` for two points, and for the edge areas the
+Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalents: `ST_Distance(geog, geog)` for two points, and for the edge areas the
 internals of `ST_Area(geog)`.
 
 ## Description

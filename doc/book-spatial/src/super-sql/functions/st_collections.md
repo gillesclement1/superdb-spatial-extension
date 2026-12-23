@@ -4,7 +4,7 @@
 
 polygons from lines, collections, extent
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four).  The examples run in the
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 
 `st_collect_array` and `st_extent` take an array: SuperSQL has no user-defined aggregate.  Use them after

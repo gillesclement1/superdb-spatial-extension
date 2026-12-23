@@ -4,7 +4,7 @@
 
 distances on the sphere, nearest points
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four).  The examples run in the
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 
 `st_distancesphere` measures on the sphere, as PostGIS (the other measures of this library are on the WGS 84

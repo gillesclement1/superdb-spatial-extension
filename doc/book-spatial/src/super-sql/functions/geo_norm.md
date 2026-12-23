@@ -12,7 +12,7 @@ geo_norm_sf(x float64) -> float64      P(Z > x)
 geo_norm_p2(z float64) -> float64      2 P(Z > |z|), the two-sided p-value of z
 ```
 
-Library: `geo-stats.spq`.  Equivalent in R: `pnorm(x)`, `pnorm(x, lower.tail = FALSE)`, `2 * pnorm(abs(z),
+Library: `geo-stats.spq` (with `geo-types.spq`).  Equivalent in R: `pnorm(x)`, `pnorm(x, lower.tail = FALSE)`, `2 * pnorm(abs(z),
 lower.tail = FALSE)`.  SuperDB has no `erf`.
 
 ## Description

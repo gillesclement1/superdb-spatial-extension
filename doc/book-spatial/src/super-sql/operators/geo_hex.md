@@ -19,9 +19,9 @@ output: {s: float64, id: string, c: int64, r: int64, n: int64,
 |---|---|
 | `geo_hex_cell(lon, lat, s)` | `{s, id, c, r}`: the hexagon of a point |
 | `geo_hex_center(c, r, s)` | `[lon, lat]`: the centre of a hexagon |
-| `geo_hex_polygon(c, r, s)` | the outline of a hexagon, a GeoJSON Polygon in longitude and latitude |
+| `geo_hex_polygon(c, r, s)` | the outline of a hexagon, a Polygon (typed) in longitude and latitude |
 
-Library: `geo-hex.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`).  Equivalents in PostGIS:
+Library: `geo-hex.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`).  Equivalents in PostGIS:
 `ST_HexagonGrid` and `ST_Hexagon`, joined to the points and counted; H3's `latLngToCell` for a global grid.
 
 ## Description

@@ -12,7 +12,7 @@ geo_cluster_intersecting <layer>     (no input)                    output {pid, 
 sh scripts/geo-kmeans.sh K INPUT OUTPUT                            input {pid, x, y}   output {pid, x, y, c}
 ```
 
-Library: `geo-cluster.spq` (with `geo.spq`, `geo-rel.spq` and `geo-knn.spq`).  PostGIS equivalents:
+Library: `geo-cluster.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq` and `geo-knn.spq`).  PostGIS equivalents:
 `ST_ClusterIntersectingWin(geom) OVER ()` (the groups of the aggregate `ST_ClusterIntersecting`) and
 `ST_ClusterKMeans(geom, k) OVER ()`.  For clusters of density, see [geo_dbscan](geo_dbscan.md).
 

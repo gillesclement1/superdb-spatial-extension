@@ -20,7 +20,7 @@ geo_de9im <la>, <lb>
 output of geo_de9im_staged and geo_de9im: {a: int64, b: int64, im: string}
 ```
 
-Library: `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-de9im.spq`.
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-de9im.spq`.
 PostGIS equivalents: `ST_Relate(geomA, geomB)`, and `ST_Intersects`,
 `ST_Disjoint`, `ST_Touches`, `ST_Overlaps`, `ST_Equals`, `ST_Within`,
 `ST_Contains`, `ST_Covers`, `ST_CoveredBy`, `ST_ContainsProperly`.

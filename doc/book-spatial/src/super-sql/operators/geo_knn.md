@@ -18,7 +18,7 @@ geo_knn           input:  {pid: any, lon: float64, lat: float64}
                   output: {pid, tid, rang: int64, d: float64}    (N rows per point)
 ```
 
-Library: `geo-knn.spq` (with `geo.spq`).  Equivalent in PostGIS: `ORDER BY geom <-> point LIMIT N` over a GiST
+Library: `geo-knn.spq` (with `geo-types.spq`, `geo.spq`).  Equivalent in PostGIS: `ORDER BY geom <-> point LIMIT N` over a GiST
 index (KNN), or a `LATERAL` join for every point.
 
 ## Description

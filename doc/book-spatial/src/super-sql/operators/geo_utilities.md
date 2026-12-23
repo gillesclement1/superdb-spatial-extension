@@ -18,7 +18,7 @@ geo_box_cells    output: each input row with geo_cell: int64, one to four rows p
 geo_point_cells  output: each input row with geo_cell: int64, sixteen rows per point
 ```
 
-Library: `geo.spq`.  PostGIS equivalents: `ST_Multi(geom)`, `Box2D(geom)` / `ST_XMin` …, and the GiST index for
+Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalents: `ST_Multi(geom)`, `Box2D(geom)` / `ST_XMin` …, and the GiST index for
 the grid join.
 
 ## Description

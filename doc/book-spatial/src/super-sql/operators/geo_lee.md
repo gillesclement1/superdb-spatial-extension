@@ -14,7 +14,7 @@ input:   {id: any, x: number, y: number}
 output:  {n, L, EL, VL, z, p_greater, p}       (one row)
 ```
 
-Library: `geo-autocorr.spq` (with `geo.spq`, `geo-knn.spq` and `geo-stats.spq`).  Equivalent in R:
+Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and `geo-stats.spq`).  Equivalent in R:
 `spdep::lee.test(x, y, listw, zero.policy = TRUE)`.  No equivalent in PostGIS.
 
 ## Description

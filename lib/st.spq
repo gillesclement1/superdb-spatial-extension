@@ -1,5 +1,5 @@
--- PostGIS-style scalar functions (st_*) over GeoJSON geometries, in SuperSQL only.  Needs geo.spq (geodesics,
--- edge areas) and geo-rel.spq (_geo_int, _geo_orient, _geo_inbox).
+-- PostGIS-style scalar functions (st_*) over geometries in either form (GeoJSON or typed, geo-types.spq), in SuperSQL
+-- only.  Needs geo-types.spq, geo.spq (geodesics, edge areas) and geo-rel.spq (_geo_int, _geo_orient, _geo_inbox).
 --
 -- Decisions:
 -- - lower-case names only (SuperSQL user functions are case sensitive; the documentation writes ST_Area);

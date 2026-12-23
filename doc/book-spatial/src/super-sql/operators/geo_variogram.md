@@ -16,7 +16,7 @@ geo_variogram      input: {lon: number, lat: number, v: number}   output: {bin, 
 geo_variogram_fit  input: {np, dist, gamma}                        output: {model, nugget, psill, range, sse, at_limit}
 ```
 
-Library: `geo-interp.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
+Library: `geo-interp.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
 `geo-points.spq` and `geo-pattern.spq`).  Equivalents in R: `gstat::variogram(v ~ 1, points, cutoff, width)` and
 `gstat::fit.variogram(v, vgm(psill, model, range, nugget))`.  No equivalent in PostGIS.
 

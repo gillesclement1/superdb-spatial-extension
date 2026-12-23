@@ -19,7 +19,7 @@ geo_relrisk_bw  input: {pid, lon, lat, case}
                 output: {method, sigma, iopt, at_limit, hmin, hmax, n, n_case, cv: [{h, cv}]}   (one row)
 ```
 
-Library: `geo-relrisk.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
+Library: `geo-relrisk.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
 `geo-points.spq` and `geo-pattern.spq`).  Equivalents in R: `spatstat::relrisk(X, sigma, at = "points")` (with
 `relative` and `normalise`) and `spatstat::bw.relrisk(X, method)`, X a point pattern marked control and case.  No
 equivalent in PostGIS.

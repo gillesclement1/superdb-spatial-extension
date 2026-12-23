@@ -11,6 +11,9 @@ step() { printf '%-28s' "$1"; }
 step "lib/DEPENDS"
 python3 -I validation/depends/depends.py lib | cmp -s - lib/DEPENDS || { echo "not current: python3 -I validation/depends/depends.py lib > lib/DEPENDS"; exit 1; }
 echo ok
+step "Library: of the pages"
+python3 -I validation/depends/pages.py lib doc/book-spatial/src > "$X/pages.log" 2>&1 || { echo; cat "$X/pages.log"; exit 1; }
+echo ok
 step "parameters in subqueries"
 python3 -I validation/params/check.py lib > "$X/params.log" 2>&1 || { echo; cat "$X/params.log"; exit 1; }
 echo ok

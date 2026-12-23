@@ -22,7 +22,7 @@ Library: `geoarrow.spq` (with `geo-types.spq`, since 2.0).  PostGIS equivalent: 
 SuperDB reads Parquet directly.  When GDAL writes the geometry in the GeoArrow encoding
 (`ogr2ogr -f Parquet -lco GEOMETRY_ENCODING=GEOARROW`), SuperDB reads it as nested arrays of `{x, y}` records:
 `{x, y}` for a point, `[{x, y}]` for a line or a multipoint, `[[{x, y}]]` for a polygon or a multiline,
-`[[[{x, y}]]]` for a multipolygon.  `geo_from_geoarrow` turns such a value into a GeoJSON geometry of type `type`
+`[[[{x, y}]]]` for a multipolygon.  `geo_from_geoarrow` turns such a value into a geometry (typed) of type `type`
 (the layer's type, which `ogr2ogr -nlt` fixes); null stays null.
 
 - `digits` rounds the coordinates to that many decimals: 7 (about 1 cm) matches GDAL's GeoJSONSeq in EPSG:4326

@@ -15,7 +15,7 @@ input:   {cid: any, tid: any, d: number, x: number, y: number}     (y null or ab
 output:  {cid, n, sum_w, mean_x, sd_x, var_x, skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}
 ```
 
-Library: `geo-gw.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq` and
+Library: `geo-gw.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq` and
 `geo-points.spq`).  Equivalent in R: `GWmodel::gwss(data, vars = c("x", "y"), kernel, adaptive = FALSE, bw)`.  No
 equivalent in PostGIS.
 

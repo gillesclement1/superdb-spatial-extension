@@ -21,7 +21,7 @@ geo_area_shares        output: {a: int64, b: int64, m2: float64, pa: float64, pb
 geo_length_in          output: {a: int64, b: int64, m: float64}
 ```
 
-Library: `geo.spq`, `geo-rel.spq`, `geo-area.spq`.  PostGIS equivalents:
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`.  PostGIS equivalents:
 `ST_Area(ST_Intersection(a, b)::geography)`, `ST_Length(ST_Intersection(line, polygon)::geography)`.
 
 ## Description

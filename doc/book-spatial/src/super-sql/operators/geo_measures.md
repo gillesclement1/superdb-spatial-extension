@@ -20,7 +20,7 @@ geo_point_distance  input:  {pid, fid, lon, lat, cy, x1, y1, x2, y2}       (a po
                     output: {pid, fid, d: float64}
 ```
 
-Library: `geo.spq`.  PostGIS equivalent: `ST_Distance(geog, geog)` for whole layers.
+Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalent: `ST_Distance(geog, geog)` for whole layers.
 
 ## Description
 

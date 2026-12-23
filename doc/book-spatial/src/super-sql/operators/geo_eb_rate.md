@@ -15,7 +15,7 @@ input:   {id: any, events: number, pop: number}
 output:  {id, events, pop, raw, eb, eb_local}
 ```
 
-Library: `geo-stats.spq` (with `geo.spq` and `geo-knn.spq`).  Equivalents in R: `spdep::EBest(events, pop)`
+Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  Equivalents in R: `spdep::EBest(events, pop)`
 (`family = "poisson"`) and `spdep::EBlocal(events, pop, nb)`.  No equivalent in PostGIS.
 
 ## Description

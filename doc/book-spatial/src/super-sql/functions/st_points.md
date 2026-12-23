@@ -5,7 +5,7 @@
 The geometric median of points, a square grid over a geometry, random points in a polygon: three functions of
 PostGIS
 
-Library: `geo-points.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
+Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
 `geo-stats.spq`).  The examples run in the `lib/` directory.  All are planar, on the coordinates as they are (in
 degrees for longitude and latitude), as PostGIS on `geometry`: project first with
 [st_transform](st_transform.md) for a median in metres.

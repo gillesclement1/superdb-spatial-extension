@@ -16,7 +16,7 @@ D        distance in metres on the ground; D < 0 shrinks polygons (points and li
 Q        segments per quarter circle (8 by default, as in PostGIS)
 ```
 
-Library: `geo-buffer.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`), and the driver
+Library: `geo-buffer.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`), and the driver
 `scripts/geo-buffer.sh`, which builds the offset curves with one query and gives them to
 [geo_overlay](geo_overlay.md).  Equivalent in PostGIS: `ST_Buffer(geom, D, 'quad_segs=Q')` with round ends and
 joins.

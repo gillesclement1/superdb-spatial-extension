@@ -16,7 +16,7 @@ geo_tps_points  input: {tid: any, lon: number, lat: number, v: number}   (a poin
                 output: {cid, pred}                                      (one row per target, in order of cid)
 ```
 
-Library: `geo-tps.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
+Library: `geo-tps.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
 `geo-points.spq`, `geo-pattern.spq`, `geo-interp.spq` and `geo-krige.spq`).  Equivalent in R: `fields::Tps(x, v,
 lambda = lambda, scale.type = "unscaled")` and its `predict` at the targets, `x` the points in the same projection.
 No equivalent in PostGIS.

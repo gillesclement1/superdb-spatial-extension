@@ -16,7 +16,7 @@ geo_moran_mc:   {n, nsim, seed, I, rank, p_greater, p_less, p_two_sided, mean, v
 geo_lisa_perm:  {id, v, ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness, kurtosis, quadrant}  (one row per id)
 ```
 
-Library: `geo-perm.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
+Library: `geo-perm.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
 and `geo-points.spq`); the weights `<wid>` are in the table `geo_weights` ([geo_weights_*](geo_weights.md)).
 Equivalents in R: `spdep::moran.mc(x, listw, nsim, zero.policy = TRUE, alternative)` and
 `spdep::localmoran_perm(x, listw, nsim, zero.policy = TRUE)`.  No equivalent in PostGIS.

@@ -19,7 +19,7 @@ geo_std_ellipse:   {g, n, x, y, lon, lat, sigma_x, sigma_y, theta, major: "x" | 
                     geometry: Polygon}
 ```
 
-Library: `geo-points.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
+Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
 `geo-stats.spq`).  Equivalents in R: `aspace::calc_mnc`, `calc_sdd` and `calc_sde` (with `weighted = TRUE`
 and the weights), on projected coordinates.  PostGIS has `ST_Centroid` of a collection (no weights), nothing for
 the spread.

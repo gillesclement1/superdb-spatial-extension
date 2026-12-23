@@ -4,8 +4,9 @@
 
 areas, lengths and distances in metres, on the WGS 84 ellipsoid
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq` (include all three).  The examples run in the
-`lib/` directory.  Geometries are GeoJSON values (see [Types](../types.md)); the names are in
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
+`lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
+(see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
 Measures are geodesic, in metres, like PostGIS on the `geography` type (`ST_Area(g::geography)`), never in the

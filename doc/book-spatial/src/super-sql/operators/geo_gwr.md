@@ -17,7 +17,7 @@ geo_gwr     output: {cid, beta, se, t, yhat, residual, stud_residual, local_r2, 
 geo_gwr_bw  output: {bw, cv, aicc, trs, singular}                                     (one row per bandwidth)
 ```
 
-Library: `geo-gw.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq` and
+Library: `geo-gw.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq` and
 `geo-points.spq`).  Equivalents in R: `GWmodel::gwr.basic(y ~ x1 + x2, data, bw, kernel, adaptive = FALSE)`, and
 `gwr.cv` and `gwr.aic`, the criteria `bw.gwr` minimises.  No equivalent in PostGIS.
 

@@ -4,7 +4,7 @@
 
 move, scale, rotate, snap to a grid, clip by a box
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four).  The examples run in the
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 
 These functions work in the plane of longitude and latitude, in degrees (as PostGIS on `geometry` 4326).  Each

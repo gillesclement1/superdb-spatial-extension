@@ -16,7 +16,7 @@ input POLYGONS:  {g: any, geometry: Polygon | MultiPolygon}              (degree
 output:          {g, geometry: MultiPolygon}                             (degrees, one per g)
 ```
 
-Library: `geo-build.spq` (with `geo.spq` and `geo-rel.spq`), and the driver `scripts/geo-build.sh`, which runs its
+Library: `geo-build.spq` (with `geo-types.spq`, `geo.spq` and `geo-rel.spq`), and the driver `scripts/geo-build.sh`, which runs its
 steps on a throwaway database.  It is the last stage of [geo_overlay](geo_overlay.md); there is no single PostGIS
 equivalent (`ST_Polygonize`, `ST_BuildArea` and `ST_MakePolygon` come closest).
 

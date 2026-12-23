@@ -14,7 +14,7 @@ input:  {pid: any, geometry: Polygon | MultiPolygon}
 output: {pid: any, x: float64, y: float64}
 ```
 
-Library: `geo.spq`.  PostGIS equivalent: `ST_PointOnSurface(geom)`.
+Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalent: `ST_PointOnSurface(geom)`.
 
 ## Description
 

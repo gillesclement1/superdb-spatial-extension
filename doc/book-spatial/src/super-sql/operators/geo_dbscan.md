@@ -15,7 +15,7 @@ input:   {pid: any, lon: float64, lat: float64}     (points of the layer: pid is
 output:  {pid, cluster, core: bool}                  (cluster null: noise)
 ```
 
-Library: `geo-knn.spq` (with `geo.spq`); the layer is prepared by [geo_prepare_knn](geo_knn.md).  Equivalents in
+Library: `geo-knn.spq` (with `geo-types.spq`, `geo.spq`); the layer is prepared by [geo_prepare_knn](geo_knn.md).  Equivalents in
 PostGIS: `ST_ClusterDBSCAN(geom, eps, minpoints) OVER ()` and `ST_ClusterWithin`.
 
 ## Description

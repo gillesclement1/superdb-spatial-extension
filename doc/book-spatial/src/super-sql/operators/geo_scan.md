@@ -14,7 +14,7 @@ input:  {id: any, geometry: Polygon | MultiPolygon}   (planar coordinates)
 output: {id, r: int64, c: int64, n: int64}             (a run of cells)
 ```
 
-Library: `geo-scan.spq` (with `geo.spq` and `geo-rel.spq`).  Equivalents: GDAL's `gdal_rasterize`; in PostGIS,
+Library: `geo-scan.spq` (with `geo-types.spq`, `geo.spq` and `geo-rel.spq`).  Equivalents: GDAL's `gdal_rasterize`; in PostGIS,
 `ST_AsRaster` or `ST_Intersects(raster, geometry)` over a raster grid.
 
 ## Description

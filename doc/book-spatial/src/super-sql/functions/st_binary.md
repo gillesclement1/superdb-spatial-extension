@@ -4,7 +4,7 @@
 
 WKB and EWKB, encoded polylines, the geometries of vector tiles
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-formats.spq`.  The examples
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-formats.spq`.  The examples
 run in the `lib/` directory.  For WKT, EWKT, GeoJSON, KML, GML, SVG and geohash, see [text formats](st_formats.md)
 and [output](st_output.md); for whole tiles and FlatGeobuf files, the
 [operators](../operators/geo_formats.md).

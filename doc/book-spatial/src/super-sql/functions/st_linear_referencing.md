@@ -4,7 +4,7 @@
 
 points and parts of a line by fraction of its length
 
-Library: `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all four).  The examples run in the
+Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 
 Fractions are of the geodesic length on the WGS 84 ellipsoid (`st_length`), as PostGIS 3.4 on `geography`; a

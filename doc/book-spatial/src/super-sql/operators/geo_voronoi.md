@@ -16,7 +16,7 @@ geo_voronoi  output: {pid, geometry: Polygon}       (one cell per point, in long
 geo_delaunay output: {pid, a, b}                     (a triangle pid, a, b per corner)
 ```
 
-Library: `geo-voronoi.spq` (with `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` and
+Library: `geo-voronoi.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` and
 [`geo-knn.spq`](geo_knn.md)); the layer is prepared by `geo_prepare_knn`.  Equivalents in PostGIS:
 `ST_VoronoiPolygons` and `ST_DelaunayTriangles`.
 

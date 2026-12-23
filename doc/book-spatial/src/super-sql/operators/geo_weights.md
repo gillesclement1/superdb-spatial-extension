@@ -24,7 +24,7 @@ geo_weights_row      input:  {wid, i, j, w}  output: {wid, i, j, w}     (w divid
 geo_spatial_lag      input:  {id: any, v: number}  output: {id, v: float64, lag: float64, nn: int64}
 ```
 
-Library: `geo-stats.spq` (with `geo.spq` and `geo-knn.spq`).  Equivalents in R: `spdep::poly2nb`,
+Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  Equivalents in R: `spdep::poly2nb`,
 `knearneigh` + `knn2nb`, `dnearneigh`, `include.self`, `nb2listw` (styles `"B"` and `"W"`),
 `nb2listwdist` (type `"idw"`), `lag.listw`.  No equivalent in PostGIS (a self-join with `ST_Touches` or
 `ST_DWithin` gives the pairs, nothing more).

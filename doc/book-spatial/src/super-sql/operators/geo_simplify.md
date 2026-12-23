@@ -27,7 +27,7 @@ geo_dp_round   input:  state rows with keep and drop false
                output: the next state rows, the newly kept vertices (keep), the dropped ones (drop)
 ```
 
-Library: `geo-simplify.spq` (after `geo-rel.spq`).  PostGIS
+Library: `geo-simplify.spq` (after `geo-types.spq` and `geo-rel.spq`).  PostGIS
 equivalents: `ST_Simplify(geom, tolerance)` for lines, `ST_SimplifyPreserveTopology` and
 `ST_CoverageSimplify` for polygon layers.
 

@@ -14,7 +14,7 @@ input:   {d: float64}     (for each point, the distance in metres to its nearest
 output:  {n, d_obs, d_exp, r, z, p, r_donnelly, z_donnelly, p_donnelly}     (one row)
 ```
 
-Library: `geo-points.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
+Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
 `geo-stats.spq`).  Equivalent in R: `spatstat.explore::clarkevans.test(X, correction = "none" | "Donnelly",
 alternative = "two.sided")` (asymptotic test).  No equivalent in PostGIS.
 

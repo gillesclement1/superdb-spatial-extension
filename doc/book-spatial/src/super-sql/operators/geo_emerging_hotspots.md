@@ -15,7 +15,7 @@ input:   {id: any, t: any, v: number}     (a complete cube: every place at every
 output:  {id, tau, p_value, classification, series: [{t, gi_star, p_sim}]}    (one row per place, in order of id)
 ```
 
-Library: `geo-emerging.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
+Library: `geo-emerging.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
 `geo-points.spq` and `geo-perm.spq`).  Equivalent in R: `sfdep::emerging_hotspot_analysis(x, .var, k, nsim,
 threshold)`, itself after ArcGIS Pro's Emerging Hot Spot Analysis.  No equivalent in PostGIS.
 

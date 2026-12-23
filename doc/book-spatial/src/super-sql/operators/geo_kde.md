@@ -20,7 +20,7 @@ geo_kde_bandwidth  input:  {g: any, lon: float64, lat: float64}
                    output: {g, n, sigma: float64, h: float64}
 ```
 
-Library: `geo-points.spq` (with `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
+Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
 `geo-stats.spq`); the layer of `geo_kde` is prepared by [geo_prepare_knn](geo_knn.md).  Equivalents in R:
 `spatstat.explore::density.ppp(X, sigma, kernel = "quartic", edge = FALSE)`, `bw.scott.iso`, `stats::bw.nrd0`.
 PostGIS has no kernel density (`ST_InterpolateRaster` interpolates values, it does not estimate a density).
