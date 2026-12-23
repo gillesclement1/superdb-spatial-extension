@@ -214,7 +214,7 @@ op geo_weights_row: (
     ( pass )
     ( aggregate rs:=sum(w) by wid, i )
   | join as {R, S} on R.wid = S.wid and R.i = S.i
-  | values {wid:R.wid, i:R.i, j:R.j, w:S.rs == 0.0 ? 0.0 : R.w / S.rs}
+  | values {wid:R.wid, i:R.i, j:R.j, w:S.rs == 0.0 ? 0.0 : R.w * 1.0 / S.rs}
 )
 
 -- ---------------------------------------------------------------- shared steps

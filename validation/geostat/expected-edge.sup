@@ -1,6 +1,7 @@
 lag: island 7 gives 0, 8's neighbour 99 has no value	{id:1,lag:2.,nn:1} {id:2,lag:5.,nn:2} {id:3,lag:5.,nn:2} {id:4,lag:10.,nn:2} {id:5,lag:8.,nn:2} {id:6,lag:6.,nn:1} {id:7,lag:0.,nn:0} {id:8,lag:0.,nn:0}
 lag: a null and a string value	{id:3,v:4.,lag:0.,nn:0} error({message:"geo_spatial_lag: null value",on:1}) error({message:"geo_spatial_lag: a number is expected",on:{id:2,v:"a"}})
 lag: row of zero weights after geo_weights_row	{wid:"z",i:1,j:2,w:0.} {wid:"z",i:2,j:1,w:1.}
+weights_row: integer weights (1 and 3: 0.25 and 0.75)	{wid:"a",i:1,j:2,w:0.25} {wid:"a",i:1,j:3,w:0.75} {wid:"a",i:2,j:1,w:1.}
 moran: island 7 and 8 (no neighbour among the values): n 6	{n:6,n_islands:2,I:0.15}
 moran: a null value is left out, given back as an error	{n:6} error({message:"geo_moran: null value",on:9})
 moran: variance 0	error({message:"geo_moran: all the values are equal (variance 0)",on:6})

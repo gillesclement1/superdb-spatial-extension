@@ -35,6 +35,7 @@ V='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.
 c "lag: island 7 gives 0, 8's neighbour 99 has no value" "$V | geo_spatial_lag 'c' | values {id, lag, nn}"
 c "lag: a null and a string value" "values {id:1,v:null},{id:2,v:'a'},{id:3,v:4} | geo_spatial_lag 'c'"
 c "lag: row of zero weights after geo_weights_row" "from geo_weights | where wid == 'z' | geo_weights_row | sort i"
+c "weights_row: integer weights (1 and 3: 0.25 and 0.75)" "values {wid:'a',i:1,j:2,w:1},{wid:'a',i:1,j:3,w:3},{wid:'a',i:2,j:1,w:2} | geo_weights_row | sort i, j"
 c "moran: island 7 and 8 (no neighbour among the values): n 6" "$V | geo_moran 'c' | values {n, n_islands, I:round(I * 1e9) / 1e9}"
 c "moran: a null value is left out, given back as an error" "$V, {id:9,v:null} | geo_moran 'c' | values is_error(this) ? this : {n}"
 c "moran: variance 0" "values {id:1,v:3.},{id:2,v:3.},{id:3,v:3.},{id:4,v:3.},{id:5,v:3.},{id:6,v:3.} | geo_moran 'c'"
