@@ -31,6 +31,8 @@ echo '{wid:"z",i:1,j:2,w:0.}' >> "$T/w.sup"
 echo '{wid:"z",i:2,j:1,w:1.}' >> "$T/w.sup"
 # the chain with subnormal weights (1e-320)
 grep '"c"' "$T/w.sup" | sed 's/"c"/"tn"/; s/w:1\./w:1e-320/' >> "$T/w.sup"
+# and with weights of 1e-160, normal numbers whose squares are subnormal
+grep '"c"' "$T/w.sup" | sed 's/"c"/"tq"/; s/w:1\./w:1e-160/' >> "$T/w.sup"
 $S db $A load -q -use geo_weights "$T/w.sup"
 c() { printf '%s\t' "$1"; shift; $S db $A $L -s -c "$@" 2>&1 | tr '\n' ' ' | sed 's/ *$//'; echo; }
 V='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.},{id:7,v:9.},{id:8,v:2.}'
@@ -113,6 +115,12 @@ c "extreme: moran, values near 1e80 (as values near 1: the statistics are scale-
 c "extreme: moran, values near 1 (the same numbers)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_moran 'c' | values {n, I, VI_rand, z_rand}"
 c "extreme: moran, values near 1e-200" "values {id:1,v:1e-200},{id:2,v:2e-200},{id:3,v:4e-200},{id:4,v:3e-200},{id:5,v:6e-200},{id:6,v:5e-200} | geo_moran 'c' | values {n, I, VI_rand, z_rand}"
 c "extreme: moran, subnormal weights (an error)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_moran 'tn'"
+c "extreme: lisa, subnormal weights (an error per unit)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_lisa 'tn'"
+c "extreme: gi, subnormal weights (an error per unit)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_gi 'tn'"
+c "extreme: lisa, weights of 1e-160 (squares subnormal: an error per unit)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_lisa 'tq'"
+c "extreme: gi, weights of 1e-160 (squares subnormal: an error per unit)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_gi 'tq'"
+c "extreme: moran, weights of 1e-160" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_moran 'tq'"
+c "extreme: gi_star, subnormal weights (the weight 1 of i itself: computed)" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_gi_star 'tn' | head 1"
 c "extreme: lisa, values near 1e80" "$X8 | geo_lisa 'c' | values is_error(this) ? this : {id, ii, z} | head 2"
 c "extreme: gi_star, values near 1e80" "$X8 | geo_gi_star 'c' | values is_error(this) ? this : {id, z} | head 2"
 c "extreme: gi, values near 1e80" "$X8 | geo_gi 'c' | values is_error(this) ? this : {id, z} | head 2"

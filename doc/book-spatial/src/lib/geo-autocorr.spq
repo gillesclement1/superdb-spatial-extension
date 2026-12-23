@@ -54,6 +54,7 @@ fn _ga_geary(gm): (
   gm.zz <= 1e-20 * gm.v2 ? error({message:"geo_geary: all the values are equal (variance 0)", on:gm.nall})
     : gm.nnb < 4 ? error({message:"geo_geary: fewer than 4 ids with a neighbour", on:gm.nnb})
     : not (gm.s0 > 0.0) or _gs_nan(gm.s0) ? error({message:"geo_geary: the weights sum to S0 <= 0 (C divides by S0: not defined)", on:gm.s0})
+    : _gs_wsub(gm.s0, gm.s1) ? error({message:"geo_geary: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:gm.s1})
     : _ga_geary2(gm, gm.nnb * 1.0, gm.nall * 1.0, gm.nnb * gm.z4 / (gm.zz * gm.zz))
 )
 -- spdep's geary.test: n adjusted (the ids with a neighbour) except where geary.test writes length(neighbours)

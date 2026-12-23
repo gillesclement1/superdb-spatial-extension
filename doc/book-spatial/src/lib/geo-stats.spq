@@ -397,6 +397,7 @@ op geo_moran W: (
 fn _gs_moran(moran_mo): (
   moran_mo.zz <= 1e-20 * moran_mo.v2 ? error({message:"geo_moran: all the values are equal (variance 0)", on:moran_mo.nall})
     : moran_mo.nnb < 4 ? error({message:"geo_moran: fewer than 4 ids with a neighbour", on:moran_mo.nnb})
+    : _gs_wsub(moran_mo.s0, moran_mo.s1) ? error({message:"geo_moran: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:moran_mo.s1})
     : _gs_moran2(moran_mo, moran_mo.nnb * 1.0, moran_mo.nall * moran_mo.z4 / (moran_mo.zz * moran_mo.zz), -1.0 / (moran_mo.nnb - 1.0))
 )
 fn _gs_moran2(moran2_mo, moran2_n, K, moran2_EI): (
@@ -443,8 +444,12 @@ op _gs_lisa_raw W: (
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort id
 )
+-- weights whose squares sum below the smallest normal number (2.2e-308) while the weights do not sum to 0: the
+-- variance has lost its digits (subnormal weights give a variance 0, weights of 1e-160 a z from a few digits)
+fn _gs_wsub(wsw, wsw2): ( wsw != 0.0 and abs(wsw2) < 2.2250738585072014e-308 )
 fn _gs_lisa(lisa_lr, lisa_lm): (
   lisa_lr.zz <= 1e-20 * lisa_lr.v2 ? error({message:"geo_lisa: all the values are equal (variance 0)", on:lisa_lr.id})
+    : _gs_wsub(lisa_lr.wi, lisa_lr.wi2) ? error({message:"geo_lisa: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:lisa_lr.id})
     : _gs_lisa2(lisa_lr, lisa_lm, lisa_lr.zz / lisa_lr.n)
 )
 fn _gs_lisa2(lisa2_lr, lisa2_lm, m2): (
@@ -497,7 +502,9 @@ fn _gs_g1(g1_gr, g1_lag, g1_wi, g1_s1i, hs, g1_star): (
 -- numerator of z, lag - W_i x̄, from the centred values too: Σ w (v_j - m) - W_i (x̄ - m), x̄ - m 0 for G*i and
 -- -(v - m) / (n - 1) for Gi.
 fn _gs_g2(g2_gr, g2_lag, g2_wi, g2_s1i, g2_star): (
-  g2_star ? _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.m, 0.0, _gs_var0(g2_gr.ss / g2_gr.n, g2_gr), g2_gr.s, g2_star)
+  _gs_wsub(g2_wi, g2_s1i)
+    ? error({message:f"{g2_star ? 'geo_gi_star' : 'geo_gi'}: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:g2_gr.id})
+  : g2_star ? _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.m, 0.0, _gs_var0(g2_gr.ss / g2_gr.n, g2_gr), g2_gr.s, g2_star)
     : _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.m - g2_gr.z / (g2_gr.n - 1.0), 0.0 - g2_gr.z / (g2_gr.n - 1.0),
              _gs_var0(greatest(0.0, g2_gr.ss - g2_gr.n / (g2_gr.n - 1.0) * g2_gr.z * g2_gr.z) / (g2_gr.n - 1.0), g2_gr),
              g2_gr.s - g2_gr.v, g2_star)

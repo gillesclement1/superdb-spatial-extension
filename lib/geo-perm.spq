@@ -142,18 +142,19 @@ op geo_lisa_perm W, NSIM, SEED: (
       -- the observed local Moran and the quadrants, as geo_lisa
       | fork
         ( pass )
-        ( _gs_lisa_raw W | values {id, ii, quadrant} )
-      | join as {X, L} on X.id = L.id
+        -- (a unit refused by geo_lisa is refused below too, by the same rule on its weights)
+        ( _gs_lisa_raw W | where not is_error(this) | values {id, ii, quadrant} )
+      | left join as {X, L} on X.id = L.id
       | values {...X, ii:L.ii, quadrant:L.quadrant}
       | fork
         ( pass )
         -- each unit's weights, in the order of its neighbours' k
         ( _gs_pairs W
-          | sort this | aggregate ws:=collect({k:rj.k, w}), self:=count() filter (i == j), _a1:=collect(abs(w)) by i | values {i, ws, self, aw:_gs_sum(_a1)}
+          | sort this | aggregate ws:=collect({k:rj.k, w}), self:=count() filter (i == j), _a1:=collect(abs(w)), _a2:=collect(w), _a3:=collect(w * w) by i | values {i, ws, self, aw:_gs_sum(_a1), sub:_gs_wsub(_gs_sum(_a2), _gs_sum(_a3))}
           -- a unit whose weights are all 0 has no neighbour: an island (its ii is 0 whatever the draws)
-          | values {i, ws:aw > 0.0 ? [unnest ws | sort k | values w] : [], self} )
+          | values {i, ws:aw > 0.0 ? [unnest ws | sort k | values w] : [], self, sub} )
       | left join as {X, N} on X.id = N.i
-      | values {...X, ws:coalesce(ok(N.ws), []), self:coalesce(ok(N.self), 0)}
+      | values {...X, ws:coalesce(ok(N.ws), []), self:coalesce(ok(N.self), 0), sub:coalesce(ok(N.sub), false)}
       | fork
         ( values {c:0, r:this} )
         ( sort this | aggregate zs:=collect({k, z}), cmax:=max(len(ws)), n:=count(), _a1:=collect(self) | values {zs, cmax, n, self:_gs_sum(_a1)}
@@ -166,7 +167,9 @@ op geo_lisa_perm W, NSIM, SEED: (
         ( where is_error(this) )
         ( where not is_error(this) and len(ws) == 0 | values _gp_lp_island(this) )
         -- the NSIM simulations of a unit inside a function: n × NSIM rows in one stream held 3.8 GB at NSIM 9,999
-        ( where not is_error(this) and len(ws) > 0
+        ( where not is_error(this) and len(ws) > 0 and sub
+          | values error({message:"geo_lisa_perm: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:id}) )
+        ( where not is_error(this) and len(ws) > 0 and not sub
           | values _gp_lp1(this, _gp_lp_sims(z / m2, sk, g, ws, k)) ) ) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort id

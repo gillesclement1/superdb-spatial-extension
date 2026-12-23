@@ -31,6 +31,8 @@ done >> "$T/w.sup"
 awk 'BEGIN { for (j = 2; j <= 10001; j++) { printf "{wid:\"star\",i:1,j:%d,w:1.}\n{wid:\"star\",i:%d,j:1,w:1.}\n", j, j } }' >> "$T/w.sup"
 # the chain with subnormal weights (1e-320)
 grep '"c"' "$T/w.sup" | sed 's/"c"/"tn"/; s/w:1\./w:1e-320/' >> "$T/w.sup"
+# and with weights of 1e-160, normal numbers whose squares are subnormal
+grep '"c"' "$T/w.sup" | sed 's/"c"/"tq"/; s/w:1\./w:1e-160/' >> "$T/w.sup"
 $S db $A load -q -use geo_weights "$T/w.sup"
 c() { printf '%s\t' "$1"; shift; $S db $A $L -s -c "$@" 2>&1 | tr '\n' ' ' | sed 's/ *$//'; echo; }
 V='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.},{id:7,v:9.},{id:8,v:2.}'
@@ -266,5 +268,9 @@ c "extreme: lee, the same near 1" "values {id:1,x:1.,y:1.},{id:2,x:2.,y:3.},{id:
 c "extreme: moran_mc, values near 1e80 (as near 1)" "$X8 | geo_moran_mc 'c', 99, 1 | values {I, rank, p_greater}"
 c "extreme: moran_mc, values near 1" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.} | geo_moran_mc 'c', 99, 1 | values {I, rank, p_greater}"
 c "extreme: moran_mc, subnormal weights (an error)" "$V | geo_moran_mc 'tn', 99, 1"
+c "extreme: lisa_perm, subnormal weights (an error per unit)" "$V | geo_lisa_perm 'tn', 99, 1"
+c "extreme: lisa_perm, weights of 1e-160 (squares subnormal: an error per unit)" "$V | geo_lisa_perm 'tq', 99, 1"
+c "extreme: geary, weights of 1e-160 (an error)" "$V | geo_geary 'tq'"
+c "extreme: lee, weights of 1e-160" "values {id:1,x:1.,y:2.},{id:2,x:2.,y:1.},{id:3,x:4.,y:3.},{id:4,x:3.,y:5.},{id:5,x:6.,y:4.},{id:6,x:5.,y:6.} | geo_lee 'tq'"
 c "extreme: lisa_perm, values near 1e80" "$X8 | geo_lisa_perm 'c', 99, 1 | values is_error(this) ? this : {id, ii, p_sim} | head 2"
 c "extreme: joincount, subnormal weights" "values {id:1,v:'a'},{id:2,v:'b'},{id:3,v:'a'},{id:4,v:'b'},{id:5,v:'a'},{id:6,v:'b'} | geo_joincount 'tn'"
