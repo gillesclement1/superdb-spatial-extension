@@ -8,6 +8,17 @@ database: each step reads the tables the previous ones loaded, and the driver re
 The steps themselves are ordinary [operators](../operators/intro.md) declared by the library; the driver only
 orders them and loads their results.  That is why these pages document a command line rather than a pipe stage.
 
+**Under `super db` only, on the branch `main`.**  The steps of [geo_build](geo_build.md) and [geo_overlay](geo_overlay.md), and the operators they call, read tables of the database (geo_b*, geo_o*), always
+on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
+before it reads anything, and the first line of the error is
+
+```
+unknown argument "commit" in <file>.spq at line <n>, column <c>:
+```
+
+(the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
+current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
+
 | Operation | Driver | PostGIS equivalent | |
 |---|---|---|---|
 | [geo_overlay](geo_overlay.md) | `scripts/geo-overlay.sh` | `ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference` | polygon overlay, built as polygons |

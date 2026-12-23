@@ -25,6 +25,9 @@ echo ok
 step "examples of the book"
 (cd doc/book-spatial/runner && MDDIR=$PWD/../src go test -count=1 ./... > "$X/book.log" 2>&1) || { echo; tail -30 "$X/book.log"; exit 1; }
 echo ok
+step "tables: super db only"
+sh validation/join/check.sh "$X" > "$X/join.log" 2>&1 || { echo; cat "$X/join.log"; exit 1; }
+echo ok
 step "st_* on unsupported input"
 sh validation/errors/validate.sh > "$X/err.log" 2>&1 || { echo; tail -20 "$X/err.log"; exit 1; }
 echo ok

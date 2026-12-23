@@ -1,5 +1,31 @@
 # Changes
 
+## Tables read on the branch main, under super db only
+
+**What was wrong, and when.**  68 operators read tables of the database, directly or through another operator:
+the weights of the spatial statistics (geo_weights), the points of geo_prepare_knn (geo_knn_points,
+geo_knn_counts), the tables of geo_prepare (geo_cells, geo_bands, geo_boxes, geo_rings, geo_edges, geo_contacts),
+and those of geo_intersection_area, geo_de9im, geo_validate, geo_simplify, geo_build, geo_overlay and geo_geocode.
+Under `super db`, where these names are tables, every result was right, and the examples of this book are
+unchanged.  Under `super -c`, a name is a file of the current directory: when files of these names existed (tables
+exported, say), SuperDB reread the file once per input row wherever the read follows the input (in the body of an
+operator, in a branch of fork, on the right of a join), and the results were wrong, without an error: 24 of the
+book's 47 queries that call these operators, rerun under `super -c` on the tables exported to files, gave wrong
+numbers (Moran's I with each pair of weights counted once per district, densities of geo_kde 450 times too large,
+relations and areas wrong).  Without such files, `super -c` stopped with "file does not exist".
+
+**Now.**  Every read of a table in the library is `from <table>@main`: under `super db`, the same rows (the branch
+`main`, the one `load` writes to unless `-use` names another); under `super -c`, the query stops before it reads
+anything, with this error, for geo_moran for one:
+
+```
+unknown argument "commit" in geo-stats.spq at line 280, column 30:
+```
+
+The introduction of each family concerned says so.  `validation/join/check.sh` checks that every read of a table is
+pinned to `main`, that each of the 68 operators is refused under `super -c` and compiles under `super db`, and that
+each of the 47 queries of the book is refused under `super -c` (before: all of them ran or failed otherwise).
+
 ## Spatial statistics, lot 2
 
 New operators, each checked against R: [geo_moran_mc, geo_lisa_perm](super-sql/operators/geo_moran_mc.md) (spdep),

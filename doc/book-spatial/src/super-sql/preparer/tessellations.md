@@ -3,6 +3,17 @@
 A tessellation covers the plane with cells, without gaps or overlaps.  Counting points or measuring polygons by
 cell gives maps and statistics whose units are all alike, unlike administrative boundaries.
 
+**Under `super db` only, on the branch `main`.**  [geo_voronoi and geo_delaunay](../operators/geo_voronoi.md) read tables of the database (geo_knn_points, geo_knn_counts), always
+on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
+before it reads anything, and the first line of the error is
+
+```
+unknown argument "commit" in <file>.spq at line <n>, column <c>:
+```
+
+(the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
+current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
+
 | Entry | Kind | Cells | What it does |
 |---|---|---|---|
 | [geo_hex_bin](../operators/geo_hex.md) | operator, functions | hexagons of a fixed grid in Québec Lambert | the hexagon of each point, and the points of each hexagon |

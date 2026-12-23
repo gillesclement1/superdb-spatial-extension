@@ -139,7 +139,7 @@ op _ge_nbk W: (
     ( pass )
     ( fork
         ( pass )
-        ( from geo_weights | where wid == W and i != j | values {i, j} | sort j )
+        ( from geo_weights@main | where wid == W and i != j | values {i, j} | sort j )
       | join as {P, E} on P.id = E.j
       | values {i:E.i, kj:P.k}
       | sort i, kj
