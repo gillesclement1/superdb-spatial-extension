@@ -14,10 +14,10 @@ fn st_linelocatepoint(lla, llp): ( _gl_llp_t(lla, _gt_in(lla), _gt_in(llp), llp)
 fn _gl_llp_t(gll0, gllt, gllq, gllq0): (
   is_error(_st_lr_bad(gll0, gllt, "st_linelocatepoint")) ? _st_lr_bad(gll0, gllt, "st_linelocatepoint")
     : gllq0 is null or is_error(gllq) or not is(gllq, <Point>) ? error({message:"st_linelocatepoint: a Point expected", on:gllq0})
-    : _gl_llp2(gllt.coordinates, gllq.coordinates)
+    : _gl_llp2(gllt.coordinates, gllq.coordinates, gllq0)
 )
-fn _gl_llp2(gl2c, gl2p): (
-  len(gl2p) == 0 ? error({message:"st_linelocatepoint: a Point expected", on:gl2p})
+fn _gl_llp2(gl2c, gl2p, gl2p0): (
+  len(gl2p) == 0 ? error({message:"st_linelocatepoint: a Point expected", on:gl2p0})
     : _gl_locate(gl2c, _st_lens(gl2c), _st_near_edge_l([gl2c], gl2p[0], gl2p[1]))
 )
 fn _gl_locate(glc, gll, gle): ( _gl_locate2(_st_sum(gll), _st_sum(gll[0:gle.i]) + geo_geodesic(glc[gle.i][0], glc[gle.i][1], gle.qx, gle.qy)::float64) )

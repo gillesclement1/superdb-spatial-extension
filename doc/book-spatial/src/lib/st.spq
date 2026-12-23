@@ -199,11 +199,14 @@ fn _st_tenv(exn, eyn, exx, eyx): (
                       [exx::float64, eyn::float64], [exn::float64, eyn::float64]]]}, <Polygon>)
 )
 -- (both forms: the result has the form of the first argument)
-fn st_makeline(la, lb): ( _st_makeline_t(la, _gt_in(la), _gt_in(lb)) )
-fn _st_makeline_t(ml0, mla, mlb): (
-  mla is null or mlb is null ? null : is_error(mla) ? mla : is_error(mlb) ? mlb
-    : is(mla, <Point>) and is(mlb, <Point>) ? _gt_out(ml0, cast({coordinates:[mla.coordinates, mlb.coordinates]}, <LineString>))
-    : error({message:"st_makeline: two points expected", on:{a:ml0}})
+-- (an empty point is an error: the line would have a position without coordinates; "on" the two arguments as given)
+fn st_makeline(la, lb): ( _st_makeline_t(la, lb, _gt_in(la), _gt_in(lb)) )
+fn _st_makeline_t(ml0, ml0b, mla, mlb): (
+  mla is null or mlb is null ? null : is_error(mla) ? _gt_err_on(ml0, mla) : is_error(mlb) ? _gt_err_on(ml0b, mlb)
+    : not is(mla, <Point>) or not is(mlb, <Point>) ? error({message:"st_makeline: two points expected", on:{a:ml0, b:ml0b}})
+    : len(mla.coordinates) == 0 or len(mlb.coordinates) == 0
+      ? error({message:"st_makeline: an empty point has no position", on:{a:ml0, b:ml0b}})
+    : _gt_out(ml0, cast({coordinates:[mla.coordinates, mlb.coordinates]}, <LineString>))
 )
 fn st_makepolygon(ring): ( _st_makepolygon_t(ring, _gt_in(ring)) )
 fn _st_makepolygon_t(mp0, mpr): (

@@ -29,6 +29,8 @@
 {fix:"L18 empty polygon as a MultiPolygon",r:{type:"MultiPolygon",coordinates:[]}}
 {fix:"T4 position of fewer than 2 numbers",r:{empty:true,one:true,point:true,gc:true,emptypoint:{type:"Point",coordinates:[]},z:{type:"LineString",coordinates:[[1.,2.,3.],[4.,5.,6.]]},f:true}}
 {fix:"T12 the on of an error is the argument as given",r:{node:"Point",sl:"Point",sl2:"GeometryCollection",split:"Point"}}
+{fix:"T16 st_makeline with an empty point is an error",r:{e:true,e2:true}}
+{fix:"T17 the on of st_makeline and st_linelocatepoint is the argument as given",r:{ml:{a:{type:"Point",coordinates:[1,2]},b:{type:"MultiPoint",coordinates:[[1,2]]}},llp:{type:"Point",coordinates:[]}}}
 {fix:"L2 locate after two preparations",r:{pid:1,fid:1,loc:1}}
 {fix:"L2 locate after two preparations",r:{pid:2,fid:1,loc:2}}
 {fix:"L9 concavehull",r:{fid:1,error:true}}
