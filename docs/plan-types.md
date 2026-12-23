@@ -323,7 +323,7 @@ geo-types), and its GeoJSON output is accepted for good; at 2.0 it takes the dep
 
 **Parquet refuses a typed geometry**, since the field `foreign?:any` (`parquetio: unsupported type: super(all)`), even
 when the field is absent.  With `foreign?:string` a column of one kind could be written (its name lost).  Write
-`geo_untyped(g)` to Parquet and type it again on reading (`geo_typed`, or `geo_typed_as` for a column without
+`geo_untyped(g)` to Parquet and type it again on reading (decision of 2026-12-22: `any` is kept, the ADM first; the book shows the round trip; `geo_typed`, or `geo_typed_as` for a column without
 `type`).  The atlas writes no geometry to Parquet (searched: it reads Parquet only, Overture and the soils).  For the
 SuperDB team: Parquet could write a field of type `any` as its SUP text, or leave an absent optional field out.
 
@@ -334,7 +334,7 @@ refuses.  A null `properties` (RFC 7946 allows it) fails the cast, the any/null 
 it.  Measured on 50 000 features of mixed kinds and properties: 1.41 MB stored against 1.23 MB for the plain records
 (+15 %), the same times (`where properties.i % 7 == 0`: 0.03 s against 0.02 s; `st_area`: 1.42 s against 1.43 s),
 memory +4 MB.  The geometry, already typed, carries the gain; the name of the feature adds only `is(f, <Feature>)`.
-Not adopted: to try again once the any/null defect is fixed, if a query needs to tell a feature from another record.
+Not adopted (decision of 2026-12-22): to try again once the any/null defect is fixed upstream, if a query needs to tell a feature from another record.
 
 About 12 sessions in all.  This is an estimate from one pilot: the delicate files are slower than the pilot's
 functions, the mechanical ones faster.  Each step keeps both forms, so the work can stop after any of them.

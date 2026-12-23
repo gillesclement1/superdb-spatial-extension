@@ -133,11 +133,31 @@ super -I geo-types.spq -j -c "fuse | values {fid, geometry:geo_untyped(geo_typed
 ## Parquet and Arrow
 
 Parquet and Arrow hold neither a named type nor a union, nor the type `any`
-of the field `foreign`: a typed geometry cannot be written to them.  Write
-the GeoJSON form (`geo_untyped`), one kind per column, and type it again on
-reading with `geo_typed`.  A column written without its `type` field (by
-another tool, or an older version of the extension) is typed with its known
-kind by `geo_typed_as(g, kind)`; a `null` bbox is taken as none:
+of the field `foreign`: a typed geometry cannot be written to them, even
+without foreign members.
+
+```text
+$ super -I geo-types.spq -f parquet -o layer.parquet -c "values {fid:1, geometry:geo_typed({type:'Point',coordinates:[1,2]})}"
+parquetio: unsupported type: super(all)
+```
+
+Write the GeoJSON form instead (`geo_untyped`), one kind per column, and
+type it again on reading with `geo_typed`: the round trip keeps everything,
+foreign members included.  Both ways in one command (Parquet on the pipe):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -f parquet -c "values {fid:1, geometry:geo_untyped(geo_typed({type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]],crs:'EPSG:4326'}))}" | super -I geo-types.spq -s -c "values {fid, geometry:geo_typed(geometry)}" -
+```
+```mdtest-output
+type Position=[float64]
+type BBox=[float64]
+type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
+{fid:1,geometry:{coordinates:[[[0.,0.],[1.,0.],[1.,1.],[0.,0.]]],foreign?:{crs:"EPSG:4326"}::any}::Polygon}
+```
+
+A column written without its `type` field (by another tool, or an older
+version of the extension) is typed with its known kind by
+`geo_typed_as(g, kind)`; a `null` bbox is taken as none:
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -s -c "values geo_typed_as({coordinates:[[[[0,0],[1,0],[1,1],[0,0]]]], bbox:null}, 'MultiPolygon')"
