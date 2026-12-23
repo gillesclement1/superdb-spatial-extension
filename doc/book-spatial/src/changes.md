@@ -6,20 +6,28 @@
 take valid polygons.  Given a MultiPolygon whose parts share an edge (common in simplified or dissolved layers), they
 gave areas many times too large: 968,179 km² for a municipality of 57,537 km² in a region of 380,560 km², 253,189 km²
 for a rectangle of 4,266 km² across the shared edge of two squares.  The two copies of the shared edge, one in each
-direction, broke the alternation of the crossings (entering, leaving) on which the measure rests.
+direction, broke the alternation of the crossings (entering, leaving) on which the measure rests.  Parts that
+overlap gave areas too small, without a word (1,707 km² for 4,266).
 
-- Two copies of an edge in opposite directions in one polygon are now left out, so that the polygon is measured as
-  the union of its parts (the rectangle: 4,266 km², as GEOS).
-- Every row is checked: an area of a ∩ b above the smaller of the two polygons, by more than 0.1 % and 1 m², is an
-  error value, `geo_intersection_area: the area of a ∩ b exceeds the smaller of the two areas`, with the pair and
-  the three areas, never a number.  The slack is for long edges (a crossing lies on the straight line in longitude
-  and latitude, the area is that of the geodesic): up to 5e-5 on real layers, as with GEOS and SpatiaLite.
-- Other invalid inputs (parts that overlap, or share only part of an edge) can still give a wrong area below that
-  bound: repair the layers first (GDAL's `-makevalid`, or check them with [geo_validate](super-sql/operators/geo_validate.md)).
+- **Shared edges.**  An edge and its exact reverse in one polygon are left out, in pairs (of nf copies one way and nr
+  the other, min(nf, nr) pairs go), and a ring cut that way is followed piece by piece: the polygon is measured as
+  the union of its parts, as GEOS's MakeValid gives it.  Crossings at one point are taken leaving before entering,
+  so parts that share only part of an edge are measured as their union too.
+- **The depth, checked exactly.**  Along each chain of a's boundary the crossings of b's boundary must alternate
+  between entering and leaving, from the depth of the chain's start (and the same for b against a).  A depth of 2 or
+  -1 (parts that overlap, a part twice) gives an error value in place of the row:
+  `geo_intersection_area: the crossings do not alternate between entering and leaving (depth 2 or -1) in polygon b`,
+  with the pair, the layer and the fid.  `geo_length_in` checks the same.
+- **The excess, a net.**  An area of a ∩ b above the smaller polygon by more than 1 % and 1 m² is an error too
+  (`... exceeds the smaller of the two areas by more than 1 %`, with the three areas).  The slack is for long edges:
+  a crossing lies on the straight line in longitude and latitude, the area is that of the geodesic, so a valid pair
+  can exceed by 0.12 % (a municipality of 4 vertices in its region; SpatiaLite gives the same ratio).  The areas of
+  a and b are summed sorted, then pairwise (`_gs_fsum`, now in `geo.spq` with `_gs_sum`).
 
-On valid layers the areas are unchanged: on the CPTAQ agricultural zones in Quebec's municipalities (3,984 pairs) and
-on the federal polling divisions crossed with the provincial sections (92,155 and 96,335 pairs), every area is the
-same to 0.002 m², no row is an error.  Test: `validation/fixes`, L15 and L16.
+On valid layers the areas are unchanged: on the CPTAQ agricultural zones in Quebec's municipalities, the
+administrative regions crossed with the municipalities, and the federal polling divisions crossed with the
+provincial sections, no row is an error and every area is the same to 0.002 m².  Tests: `validation/fixes`, L15 to
+L18 (twelve valid and invalid inputs in `area-cases.jsonl`, each giving the area of its valid form or an error).
 
 ## Spatial statistics, lot 2
 

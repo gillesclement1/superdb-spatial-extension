@@ -297,17 +297,7 @@ fn _gs_fin(gfr, gfname): (
     ? error({message:f"{gfname}: a statistic is not a finite number (degenerate weights, such as subnormal ones, or sums that overflow)", on:gfr})
     : gfr
 )
--- The sum of an array, pairwise, in its order: the same bytes on every run.  The aggregate's sum is not: on a
--- whole batch it multiplies a repeated value by its count, so its result depends on how the rows are batched,
--- which changes from run to run after a join or a fork.  The library collects after a sort (collect keeps the
--- input order) and sums the array with _gs_sum; nulls are skipped, and an array of nulls (or none) sums to null,
--- as sum.
-fn _gs_sum(gsma): ( gsma is null or len(gsma) == 0 ? null : _gs_sumr(gsma, 0, len(gsma)) )
-fn _gs_sumr(gsra, gsrl, gsrh): (
-  gsrh - gsrl == 1 ? gsra[gsrl]
-    : _gs_add(_gs_sumr(gsra, gsrl, gsrl + (gsrh - gsrl) / 2), _gs_sumr(gsra, gsrl + (gsrh - gsrl) / 2, gsrh))
-)
-fn _gs_add(gsaa, gsab): ( gsaa is null ? gsab : gsab is null ? gsaa : gsaa + gsab )
+-- (_gs_sum, the pairwise sum: in geo.spq, which the operators of geo-area and geo-build use too)
 -- 2^-e, e the binary exponent of mx (1 for mx 0)
 fn _gs_scale(scmx): ( scmx > 0.0 ? pow(2.0, 0.0 - floor(log(scmx) / log(2.0))) : 1.0 )
 op _gs_moments: (

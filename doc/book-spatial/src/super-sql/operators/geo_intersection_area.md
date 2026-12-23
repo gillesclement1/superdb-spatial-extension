@@ -55,16 +55,22 @@ Differences from PostGIS:
   by [geo_area](geo_area.md), each edge taken as a geodesic.  On
   real polygon layers, the areas agree with a native implementation (GEOS intersection, GeographicLib area) to
   a few square metres, and lengths of lines to a few millimetres;
-- the polygons should be valid.  Two copies of an edge in opposite directions in one polygon (two parts that share
-  an edge, a hole and the island that fills it, a spike) are left out, so that polygon is measured as the union of
-  its parts, as GEOS's MakeValid gives it.  Other invalid polygons (parts or rings that overlap, or share only part
-  of an edge) can give a wrong area; when that area exceeds the smaller of the two polygons, by more than 0.1 % and
-  1 m², the row is an error, not a number:
-  `geo_intersection_area: the area of a ∩ b exceeds the smaller of the two areas` (with `a`, `b`, `m2`, `area_a`
-  and `area_b` in its `on`).  `geo_area_shares` checks the same.  The 0.1 % is slack for the edges: a crossing lies
-  on the straight line in longitude and latitude, the edge's area is that of its geodesic, so a long edge cut at a
-  crossing does not keep its geodesic exactly; on real layers a ∩ b exceeds the smaller polygon by up to 5e-5 of its
-  area, as with GEOS and SpatiaLite.
+- the polygons should be valid.  An edge and its exact reverse in one polygon (two parts that share an edge, a hole
+  and the island that fills it, a spike) are left out in pairs, and the ring is followed piece by piece, so that
+  polygon is measured as the union of its parts, as GEOS's MakeValid gives it; parts that share only part of an edge
+  too.  Two checks give an error value in place of a row, never a wrong number they can see:
+  - the depth: along a's boundary the crossings of b's boundary alternate between entering and leaving, from the
+    depth of the chain's start (and b's against a); parts that overlap, or a part given twice, break it:
+    `geo_intersection_area: the crossings do not alternate between entering and leaving (depth 2 or -1) in polygon b`
+    (the pair, the layer and the fid in its `on`); `geo_length_in` checks the same;
+  - the excess: an area of a ∩ b above the smaller polygon by more than 1 % and 1 m² (`a`, `b`, `m2`, `area_a` and
+    `area_b` in its `on`).  The 1 % is slack for long edges: a crossing lies on the straight line in longitude and
+    latitude, the edge's area is that of its geodesic, so a long edge cut at a crossing does not keep its geodesic
+    exactly; a valid pair can exceed the smaller polygon by 0.1 % (a polygon of 4 vertices), as with GEOS and
+    SpatiaLite.
+
+  An overlap that no boundary crosses (a part inside another, inside the other polygon) is seen only by the excess.
+  `geo_area_shares` checks the same.
 
 ## Examples
 

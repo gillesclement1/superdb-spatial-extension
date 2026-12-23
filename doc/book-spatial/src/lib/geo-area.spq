@@ -54,11 +54,12 @@ op _geo_aedges: (
   | values {layer:E.layer, fid:E.fid, rid:E.rid, fw:(R.a2 > 0.0) != R.hole, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
   | values {layer, fid, rid, k:fw ? k : 0 - k, x1:fw ? x1 : x2, y1:fw ? y1 : y2, x2:fw ? x2 : x1, y2:fw ? y2 : y1}
   | values {...this, eid:rid * 4194304 + k + 2097152}
-  -- an edge that comes with its exact reverse in the same polygon is not on its boundary: two parts that share an
-  -- edge, a hole and the island that fills it, a spike that goes and comes back (invalid, but common in simplified or
-  -- dissolved layers).  Both copies are left out, in pairs, so that the boundary is that of the union, as GEOS's
-  -- MakeValid gives it; left in, they broke the alternation of the crossings (an area many times the polygon's).
-  -- The rings stay open there: the measure follows chains, not closed rings.
+  -- an edge and its exact reverse in the same polygon are not on its boundary: two parts that share an edge, a hole
+  -- and the island that fills it, a spike that goes and comes back (invalid, but common in simplified or dissolved
+  -- layers).  They are left out in pairs: of nf copies one way and nr the other, min(nf, nr) pairs go and |nf - nr|
+  -- copies stay, so that the boundary is that of the union, as GEOS's MakeValid gives it; left in, they broke the
+  -- alternation of the crossings (an area many times the polygon's).  The rings stay open there: the measure follows
+  -- chains, not closed rings.  Only the edges that have a reverse copy are ranked (a sort of those few).
   | values {...this, f:x1 < x2 or (x1 == x2 and y1 < y2)}
   | values {...this, ux1:f ? x1 : x2, uy1:f ? y1 : y2, ux2:f ? x2 : x1, uy2:f ? y2 : y1}
   | fork
@@ -66,8 +67,67 @@ op _geo_aedges: (
     ( aggregate nf:=count() filter (f), nr:=count() filter (not f) by layer, fid, ux1, uy1, ux2, uy2 )
   | join as {E, C}
       on E.layer = C.layer and E.fid = C.fid and E.ux1 = C.ux1 and E.uy1 = C.uy1 and E.ux2 = C.ux2 and E.uy2 = C.uy2
-  | where C.nf != C.nr
-  | values {layer:E.layer, fid:E.fid, rid:E.rid, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2, eid:E.eid}
+  | values {layer:E.layer, fid:E.fid, rid:E.rid, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2, eid:E.eid,
+            f:E.f, ux1:E.ux1, uy1:E.uy1, ux2:E.ux2, uy2:E.uy2, n:least(C.nf, C.nr)}
+  | fork
+    ( where n == 0 | values {...this, keep:true} )
+    -- the copies of each way ranked 1, 2, ... by eid; the first n of each way go
+    ( where n > 0
+      | sort layer, fid, ux1, uy1, ux2, uy2, f, eid
+      | count {...this, r}
+      | fork
+        ( pass )
+        ( aggregate r0:=min(r) by layer, fid, ux1, uy1, ux2, uy2, f )
+      | join as {E, G} on E.layer = G.layer and E.fid = G.fid and E.ux1 = G.ux1 and E.uy1 = G.uy1 and E.ux2 = G.ux2
+          and E.uy2 = G.uy2 and E.f = G.f
+      | values {...E, keep:E.r - G.r0 >= E.n} )
+  | values {layer, fid, rid, k, x1, y1, x2, y2, eid, keep}
+  | _geo_split_rings
+)
+
+-- A ring that lost edges is cut into pieces (chains): each gets its own rid, so that the measure follows each piece
+-- on its own (its crossings, or one of its vertices when it crosses nothing).  Edges {layer, fid, rid, k, x1, y1, x2,
+-- y2, eid, keep} -> the kept edges {layer, fid, rid, k, x1, y1, x2, y2, eid}.  Piece p of a ring is its run of kept
+-- edges after the p-th removed one (by k); the run after the last removed edge goes on into the run before the first
+-- (a ring is closed): that is piece 0, which keeps the ring's rid, its last run first (k less the ring's span).  The
+-- other pieces get rids fid * 2^20 + 2^19 + 0, 1, ... (so a polygon has fewer than 2^19 rings, and as many pieces).
+-- Rings that lost nothing (nearly all) go through unchanged.
+op _geo_split_rings: (
+  fork
+    ( pass )
+    ( aggregate cut:=count() filter (not keep), kmin:=min(k), kmax:=max(k) by layer, fid, rid )
+  | join as {E, R} on E.layer = R.layer and E.fid = R.fid and E.rid = R.rid
+  | values {...E, cut:R.cut, span:R.kmax - R.kmin + 1}
+  | fork
+    ( where cut == 0 | values {layer, fid, rid, k, x1, y1, x2, y2, eid} )
+    ( where cut > 0
+      -- q the number of removed edges before a kept one in its ring: the global ranks, less those of earlier rings
+      | sort layer, fid, rid, k
+      | count {...this, r}
+      | fork
+        ( where not keep | count {...this, m} | values {...this, ne:0} )
+        ( where keep | count {...this, ne} | values {...this, m:0} )
+      | fork
+        ( pass )
+        ( where not keep | aggregate m0:=min(m) by layer, fid, rid )
+      | join as {E, M} on E.layer = M.layer and E.fid = M.fid and E.rid = M.rid
+      | where E.keep
+      | values {...E, q:E.r - E.ne - (M.m0 - 1)}
+      | values {...this, p:q % cut, k:q == cut ? k - span : k}
+      | fork
+        ( where p == 0 | values {layer, fid, rid, k, x1, y1, x2, y2} )
+        ( where p > 0
+          | fork
+            ( pass )
+            ( values {layer, fid, rid, p} | distinct this | sort layer, fid, rid, p | count {...this, c}
+              | fork
+                ( pass )
+                ( aggregate c0:=min(c) by layer, fid )
+              | join as {P, C} on P.layer = C.layer and P.fid = C.fid
+              | values {layer:P.layer, fid:P.fid, rid:P.rid, p:P.p, nrid:P.fid * 1048576 + 524288 + P.c - C.c0} )
+          | join as {E, N} on E.layer = N.layer and E.fid = N.fid and E.rid = N.rid and E.p = N.p
+          | values {layer:E.layer, fid:E.fid, rid:N.nrid, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2} )
+      | values {...this, eid:rid * 4194304 + k + 2097152} )
 )
 
 -- S12 of a piece from (x1, y1) to (x2, y2), degrees: geo.spq's, Vincenty from 0.01 degree
@@ -191,36 +251,42 @@ op _geo_plocate L: (
 op geo_intersection_area LA, LB: (
   _geo_intersection_area LA, LB
   | _geo_ia_areas LA, LB
-  | values _geo_ia_check(this)
+  | values _geo_ia_check(this, LA, LB, "geo_intersection_area")
   | values is_error(this) ? this : {a, b, m2}
 )
 
--- The invariant m2 <= min(area a, area b), the areas being those of geo_aedges (the sums of their S12).  The
--- slack: the edges are geodesics, but a crossing is placed on the straight line in longitude and latitude (as GEOS
--- places it, in the plane), so a piece of a long edge does not follow its geodesic exactly; a ∩ b then exceeds a by
--- up to 5.1e-5 of its area on the real layers measured (the CPTAQ zones in Quebec's municipalities, the same figure as
--- SpatiaLite's ST_Area(ST_Intersection(a, b), 1)), and by a few mm² on slivers of cm².  An invalid polygon (parts
--- or rings that overlap or share part of an edge) breaks the alternation of the crossings: there the excess was 40 %
--- to 650 times the smaller area.
-const GEO_AREA_SLACK = 1e-3
+-- Two checks, each an error value in place of the row.  (1) The depth: along a chain of a's boundary, the crossings
+-- of b's boundary alternate between entering and leaving (depth 0 or 1 after each), and the same for b's boundary
+-- against a; a depth of 2 or -1 (an overlap, a part twice) is caught exactly, an area too small as well as too large.
+-- (2) The excess, a net behind it: m2 <= min(area a, area b), the areas being the sums of the S12 of geo_aedges.  Its
+-- slack: the edges are geodesics, but a crossing lies on the straight line in longitude and latitude (as GEOS places
+-- it, in the plane), so a piece of a long edge does not follow the edge's geodesic; on valid layers a ∩ b exceeds
+-- the smaller polygon by up to 0.12 % (a municipality of 4 vertices in its region; SpatiaLite's
+-- ST_Area(ST_Intersection(a, b), 1) gives the same ratio).  The invalid inputs measured exceeded it by 24 % to 648
+-- times.
+const GEO_AREA_SLACK = 0.01
 const GEO_AREA_SLACK_M2 = 1.0
-fn _geo_ia_check(r): (
-  r.m2 > least(r.aa, r.ab) * (1.0 + GEO_AREA_SLACK) + GEO_AREA_SLACK_M2
-    ? error({message:"geo_intersection_area: the area of a ∩ b exceeds the smaller of the two areas: an invalid polygon (parts or rings that overlap or share part of an edge); repair the layers (GDAL's -makevalid, or the book's geo_validate)",
+fn _geo_ia_check(r, la, lb, name): (
+  r.da > 0 or r.db > 0
+    ? error({message:f"{name}: the crossings do not alternate between entering and leaving (depth 2 or -1) in polygon {r.db > 0 ? 'b' : 'a'}",
+             on:{a:r.a, b:r.b, layer:r.db > 0 ? lb : la, fid:r.db > 0 ? r.b : r.a}})
+    : r.m2 > least(r.aa, r.ab) * (1.0 + GEO_AREA_SLACK) + GEO_AREA_SLACK_M2
+    ? error({message:f"{name}: the area of a ∩ b exceeds the smaller of the two areas by more than 1 %",
              on:{a:r.a, b:r.b, m2:r.m2, area_a:r.aa, area_b:r.ab}})
     : r
 )
 
--- {a, b, m2, ...} -> the same with aa and ab, the areas of a and of b (abs of the sum of their edges' S12)
+-- {a, b, m2, ...} -> the same with aa and ab, the areas of a and of b (abs of the sum of their edges' S12, sorted,
+-- then summed pairwise: _gs_fsum)
 op _geo_ia_areas LA, LB: (
   fork
     ( pass )
-    ( from geo_aedges | where layer == LA | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+    ( from geo_aedges | where layer == LA | aggregate _s:=collect(s12) by fid | values {fid, area:abs(_gs_fsum(_s))} )
   | join as {I, A} on I.a = A.fid
   | values {...I, aa:A.area}
   | fork
     ( pass )
-    ( from geo_aedges | where layer == LB | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+    ( from geo_aedges | where layer == LB | aggregate _s:=collect(s12) by fid | values {fid, area:abs(_gs_fsum(_s))} )
   | join as {I, B} on I.b = B.fid
   | values {...I, ab:B.area}
 )
@@ -230,14 +296,14 @@ op _geo_intersection_area LA, LB: (
     ( _geo_edges_in LA, LB | values {side:0, a:fid, b:o, rid, k, x1, y1, x2, y2, s12} )
     ( _geo_edges_in LB, LA | values {side:1, a:o, b:fid, rid, k, x1, y1, x2, y2, s12} )
   | _geo_measure LA, LB, false
-  | values {a, b, m2:abs(s), c:0}
-  -- a pair is kept when it has an area or its boundaries meet
+  | values {a, b, m2:abs(s), c:0, da, db}
+  -- a pair is kept when it has an area or its boundaries meet (or a check failed)
   | fork
     ( pass )
-    ( from geo_across | where la == LA and lb == LB and side == 2 | values {a, b, m2:0.0, c:1} )
-  | aggregate m2:=sum(m2), c:=max(c) by a, b
-  | where m2 > 0.0 or c == 1
-  | values {a, b, m2}
+    ( from geo_across | where la == LA and lb == LB and side == 2 | values {a, b, m2:0.0, c:1, da:0, db:0} )
+  | aggregate m2:=sum(m2), c:=max(c), da:=max(da), db:=max(db) by a, b
+  | where m2 > 0.0 or c == 1 or da > 0 or db > 0
+  | values {a, b, m2, da, db}
 )
 
 -- -> {a, b, m} for every line a of layer LA (geo_prepare_lines) and polygon b of layer LB: the geodesic length in
@@ -247,13 +313,17 @@ op _geo_intersection_area LA, LB: (
 op geo_length_in LA, LB: (
   _geo_edges_in LA, LB | values {side:0, a:fid, b:o, rid, k, x1, y1, x2, y2, s12}
   | _geo_measure LA, LB, true
-  | where s > 0.0
-  | values {a, b, m:s}
+  | where s > 0.0 or db > 0
+  | values db > 0
+      ? error({message:"geo_length_in: the crossings do not alternate between entering and leaving (depth 2 or -1) in polygon b",
+               on:{a, b, layer:LB, fid:b}})
+      : {a, b, m:s}
 )
 
 -- edges {side, a, b, rid, k, x1, y1, x2, y2, s12} whose end lies in the other polygon's box (side 0: of a in b, side 1:
 -- of b in a), s12 the edge's measure (S12, or length for lines when LINE) -> {a, b, s}: the sum of the measures of the
--- pieces inside the other polygon (side 0 only when LINE)
+-- pieces inside the other polygon (side 0 only when LINE), and da, db 1 when the crossings of a chain do not
+-- alternate (side 1: in a, side 0: in b)
 op _geo_measure LA, LB, LINE: (
   fork
     ( from geo_across | where la == LA and lb == LB and side < (LINE ? 1 : 2)
@@ -275,7 +345,9 @@ op _geo_measure LA, LB, LINE: (
             on E.side = C.side and E.a = C.a and E.b = C.b and E.rid = C.rid and E.kb = C.kb
           | values {side:E.side, a:E.a, b:E.b, rid:E.rid, k:E.k, t:2.0, u1:0.0, u2:0.0, delta:0, x1:E.x1, y1:E.y1,
                     X:0.0, Y:0.0, e:false, s12:E.s12, x2:E.x2, y2:E.y2} ) )
-  | sort side, a, b, rid, k, t, u1, u2
+  -- crossings at the same point (two copies of an edge, one each way, that do not cancel exactly: parts that share
+  -- part of an edge): leaving before entering, so that the depth stays 0 or 1
+  | sort side, a, b, rid, k, t, u1, u2, delta
   | count {...this, r}
   -- m the rank of a crossing, p the number of crossings before an edge end
   | fork
@@ -297,7 +369,33 @@ op _geo_measure LA, LB, LINE: (
     ( where not (e or prev) | values {...this, piece:s12} )
   | fork
     -- the piece ending at a crossing is inside when the crossing leaves
-    ( where e | values {a, b, v:delta < 0 ? piece : 0.0} )
+    ( where e | values {a, b, v:delta < 0 ? piece : 0.0, da:0, db:0} )
+    -- the check: the deltas of a chain alternate from the first's
+    ( where e
+      | fork
+        ( pass )
+        ( aggregate f:=min(m), df:=min(m * 4 + delta + 1) by side, a, b, rid | values {side, a, b, rid, f, df:df % 4 - 1} )
+      | join as {X, R} on X.side = R.side and X.a = R.a and X.b = R.b and X.rid = R.rid
+      | where X.delta != ((X.m - R.f) % 2 == 0 ? R.df : 0 - R.df)
+      | values {a:X.a, b:X.b, v:0.0, da:X.side == 1 ? 1 : 0, db:X.side == 0 ? 1 : 0} )
+    -- and the depth before the first crossing (the opposite of where it goes) is that of the start of its edge, as
+    -- _geo_plocate finds it (by parity: in two parts that overlap, a point is at depth 2 and its parity says 0)
+    ( where e
+      | fork
+        ( pass )
+        ( aggregate f:=min(m) by side, a, b, rid )
+      | join as {X, R} on X.side = R.side and X.a = R.a and X.b = R.b and X.rid = R.rid
+      | where X.m == R.f
+      | values {side:X.side, a:X.a, b:X.b, rid:X.rid, x:X.x1, y:X.y1, d0:X.delta < 0 ? 1 : 0}
+      | fork
+        ( values {g:{side, a, b, rid, d0}, d:0} )
+        ( where side == 0 | values {pid:rid, fid:b, g:{side, a, b, rid, d0}, X:2 * x, Y:2 * y, s:1} | _geo_plocate LB
+          | values {g, d} )
+        ( where side == 1 | values {pid:rid, fid:a, g:{side, a, b, rid, d0}, X:2 * x, Y:2 * y, s:-1} | _geo_plocate LA
+          | values {g, d} )
+      | aggregate d:=max(d) by g
+      | where d != g.d0
+      | values {a:g.a, b:g.b, v:0.0, da:g.side == 1 ? 1 : 0, db:g.side == 0 ? 1 : 0} )
     -- the piece ending at an edge end is inside when the depth after the last crossing before it is 1
     ( fork
         ( where not e | values {side, a, b, rid, x2, y2, piece, p} )
@@ -311,15 +409,15 @@ op _geo_measure LA, LB, LINE: (
         -- chains that cross: the depth after the crossing before (deltas alternate from the first's), or before the
         -- first crossing the opposite of where it goes (for a ring, the same as after its last)
         ( where df != 0
-          | values {a, b, v:(p >= f ? ((p - f) % 2 == 0 ? df : 0 - df) : 0 - df) > 0 ? piece : 0.0} )
+          | values {a, b, v:(p >= f ? ((p - f) % 2 == 0 ? df : 0 - df) : 0 - df) > 0 ? piece : 0.0, da:0, db:0} )
         -- chains that do not: all inside or all outside, as one of their vertices (moved like its layer)
         ( where df == 0
           | aggregate S:=sum(piece), x:=any(x2), y:=any(y2) by side, a, b, rid
           | fork
             ( where side == 0 | values {pid:rid, fid:b, g:{a, b, S}, X:2 * x, Y:2 * y, s:1} | _geo_plocate LB )
             ( where side == 1 | values {pid:rid, fid:a, g:{a, b, S}, X:2 * x, Y:2 * y, s:-1} | _geo_plocate LA )
-          | values {a:g.a, b:g.b, v:d == 1 ? g.S : 0.0} ) )
-  | aggregate s:=sum(v) by a, b
+          | values {a:g.a, b:g.b, v:d == 1 ? g.S : 0.0, da:0, db:0} ) )
+  | aggregate s:=sum(v), da:=max(da), db:=max(db) by a, b
 )
 
 -- -> {a, b, m2, pa, pb}: geo_intersection_area LA, LB with the shares of a and of b that a ∩ b covers (m2 / area),
@@ -327,6 +425,6 @@ op _geo_measure LA, LB, LINE: (
 op geo_area_shares LA, LB: (
   _geo_intersection_area LA, LB
   | _geo_ia_areas LA, LB
-  | values _geo_ia_check(this)
+  | values _geo_ia_check(this, LA, LB, "geo_area_shares")
   | values is_error(this) ? this : {a, b, m2, pa:aa > 0.0 ? m2 / aa : 0.0, pb:ab > 0.0 ? m2 / ab : 0.0}
 )
