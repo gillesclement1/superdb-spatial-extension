@@ -63,3 +63,6 @@
 {fix:"L17 c12",r:"8874 km2, not 8533"}
 {fix:"L17 c13",r:"geo_intersection_area: polygon b reaches both -1"}
 {fix:"L18 long edges, valid",r:"pb 1.0012"}
+{fix:"T1 typed window, GeoJSON",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
+{fix:"T1 typed window, st_makeenvelope",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
+{fix:"T1 typed window, geo_typed",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}

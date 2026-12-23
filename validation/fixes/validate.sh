@@ -135,5 +135,20 @@ printf '%s\n' \
 $S db $X $GA -o /dev/null -c "from xc | where layer == 'la' or layer == 'lb' | geo_prepare_area"
 $S db $X $GA -o /dev/null -c "geo_crossings 'la', 'lb' | load geo_across" 2> /dev/null || true
 $S db $X $GA -s -c "geo_area_shares 'la', 'lb' | values {fix:'L18 long edges, valid', r:is_error(this) ? under(this).message[0:48] : f'pb {round(pb * 10000) / 10000}'}" 2>&1
+# T1 (2.0): a typed window (st_makeenvelope, geo_typed of a GeoJSON MultiPolygon) gives the results of the same window
+# in GeoJSON, in geo_kest, geo_quadrat_test and geo_relrisk_bw (before: refused, "the window is a rectangle ...")
+LP="-I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/geo-knn.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-stats.spq -I $B/geo-points.spq -I $B/geo-pattern.spq -I $B/geo-relrisk.spq"
+PP="values {pid:1,lon:-71.25,lat:46.85,case:true},{pid:2,lon:-71.22,lat:46.82,case:false},{pid:3,lon:-71.28,lat:46.88,case:true},{pid:4,lon:-71.23,lat:46.87,case:false},{pid:5,lon:-71.26,lat:46.83,case:false}"
+for w in "GeoJSON|{type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}" \
+         "st_makeenvelope|st_makeenvelope(-71.3,46.8,-71.2,46.9)" \
+         "geo_typed|geo_typed({type:'MultiPolygon',coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]})"; do
+  wn=${w%%|*}; wv=${w#*|}
+  $S $LP -s -c "$PP | fork
+    ( geo_kest 32198, $wv, 4000.0, 1 | aggregate s:=sum(un) | values {k:'kest', v:s} )
+    ( geo_quadrat_test 32198, $wv, 2, 2 | values {k:'quadrat', v:X2} )
+    ( geo_relrisk_bw 32198, $wv, 'leastsquares' | values {k:'relrisk_bw', v:is_error(this) ? under(this).message : 'ok'} )
+    | sort k | aggregate r:=collect(is_error(this) ? under(this).message[0:40] : v)
+    | values {fix:'T1 typed window, $wn', r}" 2>&1 | grep -v '^type '
+done
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

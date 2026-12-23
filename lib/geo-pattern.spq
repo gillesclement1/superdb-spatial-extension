@@ -1,10 +1,10 @@
--- Point patterns in a window (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq and
+-- Point patterns in a window (after geo-types.spq, geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq and
 -- geo-points.spq): Ripley's K and L (spatstat::Kest, Lest), the quadrat test (spatstat::quadrat.test).
 --
 -- The statistics are planar, as spatstat's: the points {lon, lat} are projected to EPSG (as geo_mean_center: Quebec
 -- Lambert 32198, MTM, UTM...), distances and areas in metres and m².  The window W is either a rectangle in the
--- projected coordinates, {xmin, ymin, xmax, ymax} (spatstat's owin(c(xmin, xmax), c(ymin, ymax))), or a GeoJSON
--- Polygon or MultiPolygon in lon/lat, projected vertex by vertex (owin(poly = ...)); holes are holes.  Points
+-- projected coordinates, {xmin, ymin, xmax, ymax} (spatstat's owin(c(xmin, xmax), c(ymin, ymax))), or a Polygon or
+-- MultiPolygon in lon/lat (GeoJSON or typed), projected vertex by vertex (owin(poly = ...)); holes are holes.  Points
 -- outside W are given back as errors and left out, as ppp() leaves them out.
 --   op geo_kest EPSG, W, RMAX, NR    rows {lon, lat} -> one row per r = k RMAX / NR (k = 0 .. NR): {r, n, area,
 --                                    theo, un, border, trans, iso, l_theo, l_un, l_border, l_trans, l_iso}: K(r)
@@ -46,9 +46,12 @@ fn _pp_win(pwsrid, pww, pwname): (
            or pww.xmax <= pww.xmin or pww.ymax <= pww.ymin
            ? error({message:f"{pwname}: the rectangle must have numbers xmin < xmax and ymin < ymax", on:pww})
            : _pp_rect(pww.xmin * 1.0, pww.ymin * 1.0, pww.xmax * 1.0, pww.ymax * 1.0))
-    : kind(pww) == "record" and has(pww, "type") and (pww.type == "Polygon" or pww.type == "MultiPolygon")
-      ? _pp_poly(pwsrid, pww, pwname)
-    : error({message:f"{pwname}: the window is a rectangle (a record of xmin, ymin, xmax, ymax) or a Polygon or MultiPolygon", on:pww})
+    : _pp_win2(pwsrid, pww, _gt_in(pww), pwname)
+)
+-- a Polygon or MultiPolygon, in either form (GeoJSON or typed)
+fn _pp_win2(pw2srid, pw20, pw2g, pw2name): (
+  not is_error(pw2g) and _gt_is_area(pw2g) ? _pp_poly(pw2srid, _gt_polys(pw2g), pw2name, pw20)
+    : error({message:f"{pw2name}: the window is a rectangle (a record of xmin, ymin, xmax, ymax) or a Polygon or MultiPolygon", on:pw20})
 )
 fn _pp_rect(prx0, pry0, prx1, pry1): (
   {rect:true, xmin:prx0, ymin:pry0, xmax:prx1, ymax:pry1, area:(prx1 - prx0) * (pry1 - pry0),
@@ -56,8 +59,9 @@ fn _pp_rect(prx0, pry0, prx1, pry1): (
    polys:[[[[prx0, pry0], [prx1, pry0], [prx1, pry1], [prx0, pry1], [prx0, pry0]]]],
    fx0:prx0, fy0:pry0, fx1:prx1, fy1:pry1}
 )
-fn _pp_poly(ppsrid, ppg, ppname): (
-  _pp_poly2([unnest [{s:ppsrid, ps:ppg.type == "Polygon" ? [ppg.coordinates] : ppg.coordinates}] | unnest p:=ps with s
+-- (polys: the polygons of the window, each an array of rings, as _gt_polys gives them; g: the window as given)
+fn _pp_poly(ppsrid, pppolys, ppname, ppg): (
+  _pp_poly2([unnest [{s:ppsrid, ps:pppolys}] | unnest p:=ps with s
              | values [unnest [{s, p}] | unnest r:=p with s
                        | values [unnest [{s, r}] | unnest q:=r with s | values _gp_fwd(s, q[0], q[1])]]], ppname, ppg)
 )
