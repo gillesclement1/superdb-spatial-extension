@@ -3,7 +3,7 @@
 The details of each version of the extension: what changed, how it was measured and checked, and the limits.
 The [Changes](https://gillesclement1.github.io/superdb-spatial-extension/changes.html) page of the book gives the summary.
 
-## Version 2.0: named types for the kinds of geometry
+## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 
 The kinds of geometry have their own named types, in a new file, `geo-types.spq`, which almost every file now needs:
 add `-I geo-types.spq` to a command that lists its files (see [Migrating to 2.0](https://gillesclement1.github.io/superdb-spatial-extension/migration-2.0.html)).  Every function
@@ -13,7 +13,11 @@ form of their input: GeoJSON in, GeoJSON out, typed in, typed out, never a mix. 
 their Feature and FeatureCollection forms) go from one form to the other and back, foreign members included;
 `geo_typed_as` types a column read back from Parquet or Arrow; `geo_kind`, `geo_coords`, `geo_parts` and
 `geo_foreign` read a geometry in either form (see [Queries on Typed Geometries](https://gillesclement1.github.io/superdb-spatial-extension/super-sql/typed-geometries.html)).
-A layer stored typed takes half the memory for polygons.  Performance: see [BENCHMARKS.md](BENCHMARKS.md).
+A layer stored typed takes half the memory for polygons.
+
+**Performance.**  On a layer stored typed, 2.0 runs at the speed of 1.x, in the same memory (over 115 operations, 0.98 of its time
+and 0.99 of its memory, in geometric mean); on GeoJSON layers it takes 13 % more time and 11 % more memory, mostly in
+small functions, where checking and typing each argument costs more than the computation (see [2.0 against 1.x](BENCHMARKS.md#extension-20-against-1x)).
 
 **One rule for the drivers: never a row lost without a signal.**  A geometry that is null or absent, not valid, or of
 a kind the driver does not handle gives its row with the error (`{fid, geometry: the error}`, `{a, …}` or `{b, …}`
@@ -36,7 +40,9 @@ members a row lacks as null).
 
 **Other changes.**  In SUP output, a geometry computed from a GeoJSON argument has float64 coordinates (`[0.,0.]`
 where 1.x printed `[0,0]`).  The writers give null for null, as PostGIS.  `st_node` and `st_split` refuse a geometry
-that is not linear; `st_makeline` takes two points; `st_geometryn` out of range gives null; an empty geometry has its
+that is not linear; `st_makeline` takes two points; `st_geometryn` out of range gives null, and an error for an `n` that is not an integer (1.x: a
+Polygon whose coordinates are an error); `st_collect` with a null gives the error of the other argument if it is not
+valid (1.x: the value as is); an empty geometry has its
 WKB, and an empty polygon contains, intersects and is within nothing (false); `st_asewkt` writes a nested
 GeometryCollection.
 

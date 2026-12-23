@@ -12,7 +12,7 @@ and about ninety scalar functions named after their PostGIS counterparts (`st_ar
 
 It is a library of SuperSQL functions and operators (`.spq` files): no native function, no external geometry
 library, nothing to compile. It runs on SuperDB built from `superdb/super-rs` at `4d8853b` or later (see below).
-Geometries are GeoJSON values or, since 2.0, their typed form (named types, `geo-types.spq`), longitude then latitude in
+Geometries are GeoJSON values or, since 2.0.0 (2026-12-23), their typed form (named types, `geo-types.spq`), longitude then latitude in
 degrees (WGS 84).
 
 > The extension is a working prototype. It is not part of SuperDB, and its names and signatures may still change.

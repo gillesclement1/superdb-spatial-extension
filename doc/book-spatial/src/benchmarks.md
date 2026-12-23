@@ -96,3 +96,11 @@ the 1 334 municipalities and the 3 617 public schools of Québec.  Each measure,
 
 The memory grows with the number of pairs of the weights, about 360 bytes a pair.  Distance bands wide enough to give
 every unit thousands of neighbours are the limit.
+
+<a id="v2"></a>
+## Version 2.0 against 1.x
+
+On a layer stored typed, 2.0 runs at the speed of 1.x, in the same memory (over 115 operations, 0.98 of its time
+and 0.99 of its memory, in geometric mean, 5 rounds each); on GeoJSON layers it takes 13 % more time and 11 % more
+memory, mostly in small functions.  The method, the families, the regressions that remain and their causes are in the
+[benchmarks on GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md#extension-20-against-1x).

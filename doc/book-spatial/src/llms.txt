@@ -5,6 +5,7 @@
 > polygon layers, areas of intersection, validity, simplification, and scalar
 > st_* functions named after PostGIS.  Written in SuperSQL only.
 
+- Version 2.0.0 (2026-12-23).
 - Geometries are GeoJSON records ({type, coordinates}) or values of the named types of geo-types.spq (Point, ...,
   GeometryCollection: the kind in the type, float64 coordinates); every function takes either form, a geometry
   computed from an argument has its form, constructors (st_point, st_geomfromtext, ...) return the typed form, and

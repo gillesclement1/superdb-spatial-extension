@@ -3,7 +3,7 @@
 What each version brings, in short.  For each change, the measures, the edge cases and how it was checked are in
 the [changelog on GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/CHANGELOG.md).
 
-## Version 2.0: named types for the kinds of geometry
+## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 
 **New**
 - Each kind of geometry has its own named type, in a new file, `geo-types.spq`.  A layer stored typed takes half
@@ -23,6 +23,10 @@ the [changelog on GitHub](https://github.com/gillesclement1/superdb-spatial-exte
 - **Invalid geometries are refused** with one error, `{message, on}`, in every function.  A `null` bbox or member
   is read as absent.
 - **Areas give the same bytes on every run**, and their rows come in the order of `a, b`.
+
+**Performance**: On a layer stored typed, 2.0 runs at the speed of 1.x, in the same memory (over 115 operations, 0.98 of its time
+and 0.99 of its memory, in geometric mean); on GeoJSON layers it takes 13 % more time and 11 % more memory, mostly in
+small functions, where checking and typing each argument costs more than the computation (see [2.0 against 1.x](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md#extension-20-against-1x)).
 
 **Limits**: the typed form stays inside SuperDB; a page, a file or a model that expects GeoJSON gets it through
 `geo_untyped`.
