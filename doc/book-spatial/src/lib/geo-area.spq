@@ -54,6 +54,20 @@ op _geo_aedges: (
   | values {layer:E.layer, fid:E.fid, rid:E.rid, fw:(R.a2 > 0.0) != R.hole, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
   | values {layer, fid, rid, k:fw ? k : 0 - k, x1:fw ? x1 : x2, y1:fw ? y1 : y2, x2:fw ? x2 : x1, y2:fw ? y2 : y1}
   | values {...this, eid:rid * 4194304 + k + 2097152}
+  -- an edge that comes with its exact reverse in the same polygon is not on its boundary: two parts that share an
+  -- edge, a hole and the island that fills it, a spike that goes and comes back (invalid, but common in simplified or
+  -- dissolved layers).  Both copies are left out, in pairs, so that the boundary is that of the union, as GEOS's
+  -- MakeValid gives it; left in, they broke the alternation of the crossings (an area many times the polygon's).
+  -- The rings stay open there: the measure follows chains, not closed rings.
+  | values {...this, f:x1 < x2 or (x1 == x2 and y1 < y2)}
+  | values {...this, ux1:f ? x1 : x2, uy1:f ? y1 : y2, ux2:f ? x2 : x1, uy2:f ? y2 : y1}
+  | fork
+    ( pass )
+    ( aggregate nf:=count() filter (f), nr:=count() filter (not f) by layer, fid, ux1, uy1, ux2, uy2 )
+  | join as {E, C}
+      on E.layer = C.layer and E.fid = C.fid and E.ux1 = C.ux1 and E.uy1 = C.uy1 and E.ux2 = C.ux2 and E.uy2 = C.uy2
+  | where C.nf != C.nr
+  | values {layer:E.layer, fid:E.fid, rid:E.rid, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2, eid:E.eid}
 )
 
 -- S12 of a piece from (x1, y1) to (x2, y2), degrees: geo.spq's, Vincenty from 0.01 degree
@@ -172,8 +186,46 @@ op _geo_plocate L: (
 )
 
 -- -> {a, b, m2} for every polygon a of layer LA and b of layer LB whose boxes meet: the area of a ∩ b in m² (pairs
--- whose boundaries only touch get 0; pairs that do not meet get no row)
+-- whose boundaries only touch get 0; pairs that do not meet get no row).  A pair whose m2 exceeds the smaller of the
+-- two areas (_geo_ia_check) is an error value, not a number.
 op geo_intersection_area LA, LB: (
+  _geo_intersection_area LA, LB
+  | _geo_ia_areas LA, LB
+  | values _geo_ia_check(this)
+  | values is_error(this) ? this : {a, b, m2}
+)
+
+-- The invariant m2 <= min(area a, area b), the areas being those of geo_aedges (the sums of their S12).  The
+-- slack: the edges are geodesics, but a crossing is placed on the straight line in longitude and latitude (as GEOS
+-- places it, in the plane), so a piece of a long edge does not follow its geodesic exactly; a ∩ b then exceeds a by
+-- up to 5.1e-5 of its area on the real layers measured (the CPTAQ zones in Quebec's municipalities, the same figure as
+-- SpatiaLite's ST_Area(ST_Intersection(a, b), 1)), and by a few mm² on slivers of cm².  An invalid polygon (parts
+-- or rings that overlap or share part of an edge) breaks the alternation of the crossings: there the excess was 40 %
+-- to 650 times the smaller area.
+const GEO_AREA_SLACK = 1e-3
+const GEO_AREA_SLACK_M2 = 1.0
+fn _geo_ia_check(r): (
+  r.m2 > least(r.aa, r.ab) * (1.0 + GEO_AREA_SLACK) + GEO_AREA_SLACK_M2
+    ? error({message:"geo_intersection_area: the area of a ∩ b exceeds the smaller of the two areas: an invalid polygon (parts or rings that overlap or share part of an edge); repair the layers (GDAL's -makevalid, or the book's geo_validate)",
+             on:{a:r.a, b:r.b, m2:r.m2, area_a:r.aa, area_b:r.ab}})
+    : r
+)
+
+-- {a, b, m2, ...} -> the same with aa and ab, the areas of a and of b (abs of the sum of their edges' S12)
+op _geo_ia_areas LA, LB: (
+  fork
+    ( pass )
+    ( from geo_aedges | where layer == LA | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+  | join as {I, A} on I.a = A.fid
+  | values {...I, aa:A.area}
+  | fork
+    ( pass )
+    ( from geo_aedges | where layer == LB | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
+  | join as {I, B} on I.b = B.fid
+  | values {...I, ab:B.area}
+)
+
+op _geo_intersection_area LA, LB: (
   fork
     ( _geo_edges_in LA, LB | values {side:0, a:fid, b:o, rid, k, x1, y1, x2, y2, s12} )
     ( _geo_edges_in LB, LA | values {side:1, a:o, b:fid, rid, k, x1, y1, x2, y2, s12} )
@@ -273,14 +325,8 @@ op _geo_measure LA, LB, LINE: (
 -- -> {a, b, m2, pa, pb}: geo_intersection_area LA, LB with the shares of a and of b that a ∩ b covers (m2 / area),
 -- for area-weighted interpolation: a value of a goes to b in proportion pa, a value of b to a in proportion pb
 op geo_area_shares LA, LB: (
-  fork
-    ( geo_intersection_area LA, LB )
-    ( from geo_aedges | where layer == LA | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
-  | join as {I, A} on I.a = A.fid
-  | values {a:I.a, b:I.b, m2:I.m2, pa:A.area > 0.0 ? I.m2 / A.area : 0.0}
-  | fork
-    ( pass )
-    ( from geo_aedges | where layer == LB | aggregate s:=sum(s12) by fid | values {fid, area:abs(s)} )
-  | join as {I, B} on I.b = B.fid
-  | values {a:I.a, b:I.b, m2:I.m2, pa:I.pa, pb:B.area > 0.0 ? I.m2 / B.area : 0.0}
+  _geo_intersection_area LA, LB
+  | _geo_ia_areas LA, LB
+  | values _geo_ia_check(this)
+  | values is_error(this) ? this : {a, b, m2, pa:aa > 0.0 ? m2 / aa : 0.0, pb:ab > 0.0 ? m2 / ab : 0.0}
 )

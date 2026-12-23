@@ -1,5 +1,26 @@
 # Changes
 
+## geo_intersection_area: invalid polygons
+
+**A wrong area is now an error.**  [geo_intersection_area and geo_area_shares](super-sql/operators/geo_intersection_area.md)
+take valid polygons.  Given a MultiPolygon whose parts share an edge (common in simplified or dissolved layers), they
+gave areas many times too large: 968,179 km² for a municipality of 57,537 km² in a region of 380,560 km², 253,189 km²
+for a rectangle of 4,266 km² across the shared edge of two squares.  The two copies of the shared edge, one in each
+direction, broke the alternation of the crossings (entering, leaving) on which the measure rests.
+
+- Two copies of an edge in opposite directions in one polygon are now left out, so that the polygon is measured as
+  the union of its parts (the rectangle: 4,266 km², as GEOS).
+- Every row is checked: an area of a ∩ b above the smaller of the two polygons, by more than 0.1 % and 1 m², is an
+  error value, `geo_intersection_area: the area of a ∩ b exceeds the smaller of the two areas`, with the pair and
+  the three areas, never a number.  The slack is for long edges (a crossing lies on the straight line in longitude
+  and latitude, the area is that of the geodesic): up to 5e-5 on real layers, as with GEOS and SpatiaLite.
+- Other invalid inputs (parts that overlap, or share only part of an edge) can still give a wrong area below that
+  bound: repair the layers first (GDAL's `-makevalid`, or check them with [geo_validate](super-sql/operators/geo_validate.md)).
+
+On valid layers the areas are unchanged: on the CPTAQ agricultural zones in Quebec's municipalities (3,984 pairs) and
+on the federal polling divisions crossed with the provincial sections (92,155 and 96,335 pairs), every area is the
+same to 0.002 m², no row is an error.  Test: `validation/fixes`, L15 and L16.
+
 ## Spatial statistics, lot 2
 
 New operators, each checked against R: [geo_moran_mc, geo_lisa_perm](super-sql/operators/geo_moran_mc.md) (spdep),

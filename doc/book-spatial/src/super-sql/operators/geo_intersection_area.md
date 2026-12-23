@@ -55,7 +55,16 @@ Differences from PostGIS:
   by [geo_area](geo_area.md), each edge taken as a geodesic.  On
   real polygon layers, the areas agree with a native implementation (GEOS intersection, GeographicLib area) to
   a few square metres, and lengths of lines to a few millimetres;
-- the polygons should be valid.
+- the polygons should be valid.  Two copies of an edge in opposite directions in one polygon (two parts that share
+  an edge, a hole and the island that fills it, a spike) are left out, so that polygon is measured as the union of
+  its parts, as GEOS's MakeValid gives it.  Other invalid polygons (parts or rings that overlap, or share only part
+  of an edge) can give a wrong area; when that area exceeds the smaller of the two polygons, by more than 0.1 % and
+  1 m², the row is an error, not a number:
+  `geo_intersection_area: the area of a ∩ b exceeds the smaller of the two areas` (with `a`, `b`, `m2`, `area_a`
+  and `area_b` in its `on`).  `geo_area_shares` checks the same.  The 0.1 % is slack for the edges: a crossing lies
+  on the straight line in longitude and latitude, the edge's area is that of its geodesic, so a long edge cut at a
+  crossing does not keep its geodesic exactly; on real layers a ∩ b exceeds the smaller polygon by up to 5e-5 of its
+  area, as with GEOS and SpatiaLite.
 
 ## Examples
 
