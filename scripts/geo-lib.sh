@@ -103,9 +103,13 @@ geo_check() {
     | values {r, g0, gt:is_error(g0) or g0 is null ? g0 : _gt_in(g0)}
     | values {r, g0, gt, ok:is_error(g0) or g0 is null or is_error(gt) ? false : ($_gc_ok)}"
   # (an absent geometry: the reader of JSON, or fuse, gives the whole input a type whose geometry may be missing,
-  # which BSUP keeps and the type checker of the next queries refuses: the geometries are then written again from
-  # their typed form, in the form they had, so that their type is that of a geometry alone)
-  if [ "$(run -f line -c "where $_gc_abs | head 1 | count()" "$1")" = 1 ]; then
+  # which BSUP keeps and the type checker of the next queries refuses.  A row without the field (JSON): the rows go
+  # through SUP, as text, which gives them back as they were, without that type.  "missing" in a fused layer: SUP
+  # keeps it; the geometries are written again from their typed form, in the form they had)
+  if [ "$(run -f line -c "where not has(this, 'geometry') | head 1 | count()" "$1")" = 1 ]; then
+    run -f sup -o "$2.sup" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"
+    run -o "$2" -c "pass" "$2.sup"
+  elif [ "$(run -f line -c "where $_gc_abs | head 1 | count()" "$1")" = 1 ]; then
     run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:is(g0, <Geometry>) ? gt : geo_untyped(gt)}" "$1"
   else
     run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"

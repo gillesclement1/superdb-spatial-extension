@@ -170,7 +170,8 @@ st_geometryn(g geometry, n int) -> geometry
 
 PostGIS: `ST_GeometryN(geom, n)`.
 
-Part `n` of a Multi geometry, or member `n` of a GeometryCollection; a single geometry is its own part 1.
+Part `n` of a Multi geometry, or member `n` of a GeometryCollection; a single geometry is its own part 1.  Out of range gives null; an `n` that is
+not an integer (`1.0`) gives an error.
 
 Example:
 

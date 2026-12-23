@@ -51,7 +51,7 @@ st_collect(a geometry, b geometry) -> geometry
 
 PostGIS: `ST_Collect(g1, g2)`.
 
-Two single geometries of the same type make the Multi type; anything else makes a `GeometryCollection`, `{type:"GeometryCollection", geometries:[a, b]}`, the inputs kept as they are; a null argument gives the other one.
+Two single geometries of the same type make the Multi type; anything else makes a `GeometryCollection`, `{type:"GeometryCollection", geometries:[a, b]}`, the inputs kept as they are; a null argument gives the other one, or its error if it is not a valid geometry.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_collect(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"

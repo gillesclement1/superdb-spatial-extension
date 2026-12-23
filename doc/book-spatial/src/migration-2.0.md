@@ -1,6 +1,6 @@
 # Migrating to 2.0
 
-Version 2.0 of the extension gives the kinds of geometry their own named
+Version 2.0.0 of the extension (2026-12-23) gives the kinds of geometry their own named
 types (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`,
 `MultiPolygon`, `GeometryCollection`, in `geo-types.spq`).  A geometry has
 two forms: the GeoJSON form, as before, and the typed form, where the kind
@@ -110,7 +110,7 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   does not handle gives its row with the error, where 1.x left it out:
   `{fid, geometry: the error}` from `geo-makevalid.sh` (Polygon and
   MultiPolygon only), `geo-buffer.sh` (not a GeometryCollection),
-  `geo-subdivide.sh` and `geo-concavehull.sh` (not a
+  `geo-subdivide.sh` (any kind), `geo-concavehull.sh` (not a
   GeometryCollection, not empty); `{g, geometry: the error}` from
   `geo-build.sh -polygons` (Polygon and MultiPolygon, not empty);
   `{a, geometry: the error}` (`{b, …}` for B) from `geo-overlay.sh`

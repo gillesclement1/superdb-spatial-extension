@@ -31,6 +31,8 @@
 {fix:"T12 the on of an error is the argument as given",r:{node:"Point",sl:"Point",sl2:"GeometryCollection",split:"Point"}}
 {fix:"T16 st_makeline with an empty point is an error",r:{e:true,e2:true}}
 {fix:"T17 the on of st_makeline and st_linelocatepoint is the argument as given",r:{ml:{a:{type:"Point",coordinates:[1,2]},b:{type:"MultiPoint",coordinates:[[1,2]]}},llp:{type:"Point",coordinates:[]}}}
+{fix:"T26 st_geometryn with n not an integer is an error on n",r:{t:{message:"st_geometryn: n must be an integer",on:1.},g:{message:"st_geometryn: n must be an integer",on:1.}}}
+{fix:"T27 st_collect of an invalid geometry and null is the error",r:{a:true,b:true,c:{type:"Point",coordinates:[1,2]}}}
 {fix:"L2 locate after two preparations",r:{pid:1,fid:1,loc:1}}
 {fix:"L2 locate after two preparations",r:{pid:2,fid:1,loc:2}}
 {fix:"L9 concavehull",r:{fid:1,error:true}}
@@ -104,3 +106,4 @@
 {fix:"T22 overlay errors in the same order in both forms",r:true,g:"[\"{a:101}\",\"{a:102}\",\"{a:103}\",\"{a:104}\",\"{a:105}\",\"{b:11}\"]"}
 {fix:"T23 concave hull of empty geometries",r:[{fid:1,r:"geo-concavehull: an empty geometry"},{fid:2,r:"geo-concavehull: an empty geometry"}]}
 {fix:"T24 union: the same bytes on 8 runs",r:true}
+{fix:"T25 a row without geometry",r:"{type:\"Polygon\",bbox:[0,0,4,4],coordinates:[[[0,0],[4,0],[4,4],[0,4],[0,0]]],id:\"x\"}"}

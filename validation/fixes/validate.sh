@@ -326,5 +326,11 @@ for i in 1 2 3 4 5 6 7 8; do
 done
 n24=$(cksum "$T"/u24.*.bsup | awk '{print $1}' | sort -u | wc -l | tr -d ' ')
 $S -s -c "values {fix:'T24 union: the same bytes on 8 runs', r:$n24 == 1}"
+# T25 (2.0): a GeoJSON layer with a row without the field geometry: the other rows keep their geometry as given (the
+# bbox before coordinates, the int64 numbers), the bytes of 1.x (before: written again from the typed form)
+printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","bbox":[0,0,4,4],"coordinates":[[[0,0],[4,0],[4,4],[0,4],[0,0]]],"id":"x"}}' \
+  '{"fid":3,"name":"absent"}' > "$T/s25.json"
+SUPER=$S sh "$B/../scripts/geo-subdivide.sh" 256 "$T/s25.json" "$T/s25.bsup" > /dev/null 2>&1 || echo '{fix:"T25 a row without geometry",r:"script failed"}'
+$S -s -c "where fid == 1 | values {fix:'T25 a row without geometry', r:f'{geometry}'}" "$T/s25.bsup"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

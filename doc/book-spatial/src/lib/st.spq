@@ -262,9 +262,17 @@ fn _st_numgeometries_t(gngt0, gngt): (
 fn st_geometryn(gn, n): ( _st_geometryn_t(gn, _gt_in(gn), n) )
 fn _st_geometryn_t(gnt0, gnt, gntn): (
   is_error(_st_tbad(gnt0, gnt, true)) ? _st_tbad(gnt0, gnt, true)
+    : gntn is null ? null
+    : not _st_int(gntn) ? error({message:"st_geometryn: n must be an integer", on:gntn})
     : is(gnt, <Point>) or is(gnt, <LineString>) or is(gnt, <Polygon>) ? (gntn == 1 ? _gt_out(gnt0, gnt) : null)
     : gntn >= 1 and gntn <= _st_nparts(gnt) ? _gt_out(gnt0, _st_part(gnt, gntn - 1))
     : null
+)
+-- an integer of any width (an index)
+fn _st_int(sti): (
+  kind(sti) == "primitive"
+    and (typeof(sti) == <int64> or typeof(sti) == <int32> or typeof(sti) == <int16> or typeof(sti) == <int8>
+         or typeof(sti) == <uint64> or typeof(sti) == <uint32> or typeof(sti) == <uint16> or typeof(sti) == <uint8>)
 )
 -- the number of parts of a Multi kind or a collection, and part i alone (as _gt_parts, without building the others)
 fn _st_nparts(gnp): ( is(gnp, <GeometryCollection>) ? len(gnp.geometries) : len(gnp.coordinates) )

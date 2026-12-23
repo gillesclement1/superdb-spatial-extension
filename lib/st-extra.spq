@@ -225,9 +225,12 @@ fn _st_polygon_t(gpot0, gpot): (
 -- PostGIS: ST_Collect(g1, g2).  Two single geometries of the same type make the Multi type; anything else a
 -- GeometryCollection ({type:"GeometryCollection", geometries:[...]}); a null argument gives the other one.  Either
 -- form: the result has the form of g1.
+-- (one null: the other as given, or its error if it is not a valid geometry)
 fn st_collect(gcoa, gcob): (
-  gcoa is null ? gcob : gcob is null ? gcoa : _st_collect_t(gcoa, _gt_in(gcoa), _gt_in(gcob))
+  gcoa is null ? _st_collect1(gcob) : gcob is null ? _st_collect1(gcoa) : _st_collect_t(gcoa, _gt_in(gcoa), _gt_in(gcob))
 )
+fn _st_collect1(gc1): ( gc1 is null ? null : _st_collect1t(gc1, _gt_in(gc1)) )
+fn _st_collect1t(gc1t0, gc1t): ( is_error(gc1t) ? gc1t : gc1t0 )
 fn _st_collect_t(gcot0, gcota, gcotb): (
   is_error(gcota) ? gcota : is_error(gcotb) ? gcotb : _gt_out(gcot0, _st_coll2_t(gcota, gcotb))
 )
