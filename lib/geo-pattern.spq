@@ -39,7 +39,7 @@ fn _pp_win(pwsrid, pww, pwname): (
     : _st_crs(pwsrid).k == "geo" ? error({message:f"{pwname}: EPSG must be a projected system in metres (such as 32198), not degrees", on:pwsrid})
     -- Web Mercator (3857, and its old code 900913): metres only at the equator (scale 1 / cos(latitude): areas 2.1
     -- times too large in Quebec)
-    : _st_crs(pwsrid).k == "merc" ? error({message:f"{pwname}: EPSG 3857 (Web Mercator) does not measure distances or areas: use a projection such as 32198", on:pwsrid})
+    : _st_crs(pwsrid).k == "merc" ? error({message:f"{pwname}: EPSG {pwsrid} (Web Mercator) does not measure distances or areas: use a projection such as 32198", on:pwsrid})
     : pww is null ? error({message:f"{pwname}: the window is null", on:null})
     : kind(pww) == "record" and has(pww, "xmin") and has(pww, "ymin") and has(pww, "xmax") and has(pww, "ymax")
       ? (not _gp_num(pww.xmin) or not _gp_num(pww.ymin) or not _gp_num(pww.xmax) or not _gp_num(pww.ymax)
@@ -123,7 +123,7 @@ fn _pp_segd3(s3px, s3py, s3ux, s3uy, s3t): ( sqrt((s3px - s3t * s3ux) * (s3px - 
 -- window), or errors: one for each point not usable or outside the window, a single one for a window not usable
 op _pp_points EPSG, W, NAME: (
   values lon is null or lat is null ? error({message:f"{NAME}: null coordinate", on:this})
-    : not _gp_num(lon) or not _gp_num(lat) ? error({message:f"{NAME}: the coordinates must be numbers", on:this})
+    : not _gp_ll(lon, lat) ? error({message:f"{NAME}: the coordinates must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : this
   | fork
     ( where is_error(this) )

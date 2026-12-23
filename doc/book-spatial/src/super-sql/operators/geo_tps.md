@@ -29,7 +29,9 @@ With `<lambda>` 0 it passes through every point (an interpolation, like [geo_idw
 [geo_krige_points](geo_krige.md), but smooth and without a variogram); the larger `<lambda>`, the smoother the
 surface, down to the least squares plane of the points.  The surface is
 `f(p) = sum_i c_i K(|p - p_i|) + d0 + d1 x + d2 y`, with `K(r) = r² log(r) / (8 pi)` (fields' kernel), r in metres:
-`<lambda>` is in the units of K, and the same value smooths more when the points are closer together.  fields'
+`<lambda>` is in the units of K, and the same value smooths more when the points are closer together; it goes from
+0 to 1e300 (the system is divided by its largest diagonal before it is solved: at 1e200, the spline is the least
+squares plane of the points).  fields'
 `Tps` chooses lambda by generalised cross-validation when it is not given; here it is a parameter.
 
 The points and targets are projected to `<epsg>`, in metres (as [geo_kest](geo_kest.md): degrees and Web

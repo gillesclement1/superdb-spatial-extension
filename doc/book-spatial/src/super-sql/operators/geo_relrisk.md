@@ -68,7 +68,9 @@ coordinates, 6e-14.
 
 **Size.**  The pairs of points (the points times the points and the targets) are all formed: more than 20,000,000
 is refused (about 4,400 points).  geo_relrisk_bw forms them once; its time goes to the weights and the sums of
-each point at each of the 32 bandwidths, within the cutoffs.  Measured on the 1,334 municipal centroids of Quebec (cases: a value above a
+each point at each of the 32 bandwidths, within the cutoffs: at 4,470 points (near the limit), 153 s and 3.9 GB.
+The weights are computed as `exp(-((d - d_min) / sigma) ((d + d_min) / sigma) / 2)`, so that no square of a
+distance or of sigma underflows: with a sigma of 1e-200 metres, p is the type of the nearest point.  Measured on the 1,334 municipal centroids of Quebec (cases: a value above a
 threshold), sigma 20 km:
 
 | Operation | Time | Memory | spatstat |

@@ -73,12 +73,39 @@ that imports pts.jsonl and meuse.jsonl into a location in their EPSG, runs `v.su
 `smooth` given, one segment (`segmax` and `npmin` above the number of points, so that the spline is global) and
 the targets as a point layer, and writes its values to `expected-r3-rst.jsonl`.
 
+**The review of lot 3: no NaN, whatever the scale.**  Before publication, a review found numbers that gave NaN
+without an error, and a wrong kriging without an error; each case is now an edge case of
+`validation/geostat/edge3.sh`, with a check that none of their outputs holds a NaN or an infinite number.  They are
+fixed by working at the scale of the data rather than by bounds:
+- IDW (geo_idw, geo_idw_points, geo_idw_cv): with P 110 on points 1 km apart, every d^-P underflowed to 0, and
+  the prediction was 0 / 0.  The weights are now relative to the nearest point, (d_min / d)^P: at most 1, and 1
+  for the nearest, so that their sum is at least 1 (the same predictions, to rounding).
+- The relative risk: with a sigma of 1e-200 metres, 2 sigma² was 0.  The weights are computed as
+  exp(-((d - d_min) / sigma) ((d + d_min) / sigma) / 2): p is the type of the nearest point.
+- Kriging: with a sill below about 1e-155, the products of the elimination underflowed (with a psill of 1e-200, a
+  prediction of 5.41 instead of 1.577, and a variance 0), and a sill of 1e-310 gave NaN.  The model is divided by
+  its sill before the systems are built, and the variance multiplied back: the prediction does not depend on that
+  scale.  The zscores of geo_krige_cv come from the variance in units of the sill; one beyond the largest number
+  (a sill near 1e-308) is an error.
+- The thin plate spline: with LAMBDA 1e200, the elimination overflowed, and the error spoke of two points at the
+  same place with LAMBDA 0.  The system is divided by its largest diagonal: LAMBDA goes up to 1e300 (at 1e200, the
+  least squares plane), and a singular system with LAMBDA above 0 has its own message.
+
+**Identifiers given twice, coordinates out of range, the cost of kriging.**  An identifier given twice (tid, cid or
+pid) is now one error that names it, and its rows are left out.  A longitude outside [-180, 180] or a latitude
+outside [-90, 90] is refused (it was projected to some place), in lot 3 and in the operators of lots 1 and 2 that
+take lon and lat (geo_mean_center, geo_std_distance, geo_std_ellipse, geo_kde_bandwidth, the centres of geo_kde,
+geo_kest, geo_quadrat_test, geo_idw_points and geo_variogram).  Kriging refuses more than 20,000,000,000 for the sum of n³ over the targets (about 8 minutes, at
+0.66 s a target of 300 points, as the review measured); the memory reaches 4.4 GB at the limit of 20,000,000 pairs.
+
 **Changed in lot 2.**  [geo_idw and geo_idw_points](super-sql/operators/geo_idw.md) sum their weights with `_gs_sum`
-(pairwise, in the order of the points) instead of the aggregate's sum, as every other sum of the library: their
-predictions move by 7e-16 at most (273 of 400 targets on the test points), and geo_idw_cv gives the same bytes as
-geo_idw.  EPSG 900913, the old code of Web Mercator, was accepted by [geo_kest](super-sql/operators/geo_kest.md),
-[geo_quadrat_test](super-sql/operators/geo_quadrat_test.md), [geo_variogram](super-sql/operators/geo_variogram.md)
-and geo_idw_points, which refused 3857: it is refused too.
+(pairwise, in the order of the points) instead of the aggregate's sum, as every other sum of the library, and their
+weights are relative to the nearest point (above).  Against the published lot 2, on the 150 predictions of
+`validate2.sh` (30 targets, 5 configurations), 95 move, by 2.6e-15 at most; the review measured 3.7e-15 at worst
+on its own targets.  geo_idw_cv gives the same bytes as geo_idw.  EPSG 900913, the old code of Web Mercator, was
+accepted by [geo_kest](super-sql/operators/geo_kest.md), [geo_quadrat_test](super-sql/operators/geo_quadrat_test.md),
+[geo_variogram](super-sql/operators/geo_variogram.md) and geo_idw_points, which refused 3857: it is refused too,
+with a message that names it.
 
 ## Spatial statistics, lot 2
 

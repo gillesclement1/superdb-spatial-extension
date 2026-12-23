@@ -35,8 +35,8 @@
 -- ---------------------------------------------------------------- the inputs
 
 op _rr_rows NAME, TARGETS: (
-  values lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
-      ? error({message:f"{NAME}: lon and lat must be finite numbers", on:this})
+  values lon is null or lat is null or not _gp_ll(lon, lat)
+      ? error({message:f"{NAME}: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : has(this, "pid") and has(this, "case") and not has(this, "cid")
       ? (pid is null ? error({message:f"{NAME}: null pid", on:this})
          : typeof(case) != <bool> ? error({message:f"{NAME}: case must be true (a case) or false (a control)", on:this})
@@ -82,6 +82,7 @@ op _rr_pairs NAME: (
 
 op geo_relrisk EPSG, SIGMA: (
   _rr_rows "geo_relrisk", true
+  | _gp_ids "geo_relrisk", "pid", "cid"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
@@ -115,9 +116,12 @@ op geo_relrisk EPSG, SIGMA: (
 -- {sc, sk}: the scaled sums of the cases and of the controls within the cutoff (null: no point within it)
 fn _rr_sums(rsnb, rssg, rscut): (
   len(rsnb) == 0 or rsnb[0].d > rscut ? null
-    : _rr_sums2([unnest [{nb:rsnb, s2:2.0 * rssg * rssg, d0:rsnb[0].d * rsnb[0].d, cut:rscut}] | unnest e:=nb with s2, d0, cut
-                 | where e.d <= cut | values {c:e.c, w:exp((d0 - e.d * e.d) / s2)}])
+    : _rr_sums2([unnest [{nb:rsnb, sg:rssg, d0:rsnb[0].d, cut:rscut}] | unnest e:=nb with sg, d0, cut
+                 | where e.d <= cut | values {c:e.c, w:_rr_k(e.d, d0, sg)}])
 )
+-- the weight of a point at d, relative to the nearest (at d0): exp((d0² - d²) / (2 s²)), as exp(-((d - d0) / s)
+-- ((d + d0) / s) / 2), so that no square of a distance or of s underflows or overflows: 1 at d0, 0 when too far
+fn _rr_k(rkd, rkd0, rks): ( rkd == rkd0 ? 1.0 : exp(-0.5 * ((rkd - rkd0) / rks) * ((rkd + rkd0) / rks)) )
 fn _rr_sums2(rs2w): (
   {sc:coalesce(_gs_sum([unnest rs2w | where c | values w]), 0.0), sk:coalesce(_gs_sum([unnest rs2w | where not c | values w]), 0.0)}
 )
@@ -136,6 +140,7 @@ fn _rr_p2(rp2r, rp2p, rp2rr, rp2fp, rp2fr): (
 
 op geo_relrisk_bw EPSG, W, METHOD: (
   _rr_rows "geo_relrisk_bw", false
+  | _gp_ids "geo_relrisk_bw", "pid", "cid"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
@@ -222,8 +227,8 @@ fn _rr_cvk(cknb, ckh, ckc, ckls): (
 )
 -- the points within cut, with their weights scaled by the nearest point
 fn _rr_w(rwnb, rwh, rwcut): (
-  [unnest [{nb:rwnb, s2:2.0 * rwh * rwh, d0:rwnb[0].d * rwnb[0].d, cut:rwcut}] | unnest e:=nb with s2, d0, cut
-   | where e.d <= cut | values {d:e.d, same:e.same, y:e.y, w:exp((d0 - e.d * e.d) / s2)}]
+  [unnest [{nb:rwnb, h:rwh, d0:rwnb[0].d, cut:rwcut}] | unnest e:=nb with h, d0, cut
+   | where e.d <= cut | values {d:e.d, same:e.same, y:e.y, w:_rr_k(e.d, d0, h)}]
 )
 fn _rr_cvl(clh, clw, clct): (
   _rr_cvl2(clh.k, _gs_sum([unnest [{w:clw, c:clh.ca}] | unnest e:=w with c | where e.d <= c | values e.w]),

@@ -61,15 +61,17 @@ op geo_idw P, NMAX, MAXDIST: (
 fn _gi_idw(gic, gip): (
   len(gic) == 0 ? null
     : gic[0].d == 0.0 ? gic[0].v
-    : _gi_idw2([unnest [{c:gic, p:gip}] | unnest e:=c with p | values {w:1.0 / pow(e.d, p), v:e.v}])
+    -- the weights relative to the nearest point (c is in order of d): (d_min / d)^P, at most 1 and 1 for the
+    -- nearest, so that their sum neither underflows nor overflows whatever P and the unit
+    : _gi_idw2([unnest [{c:gic, p:gip, d0:gic[0].d}] | unnest e:=c with p, d0 | values {w:pow(d0 / e.d, p), v:e.v}])
 )
 fn _gi_idw2(gi2w): ( _gs_sum([unnest gi2w | values w * v]) / _gs_sum([unnest gi2w | values w]) )
 
 -- ---------------------------------------------------------------- the pairs of geo_idw, built from points
 
 op geo_idw_points EPSG, P, NMAX, MAXDIST: (
-  values lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
-      ? error({message:"geo_idw_points: lon and lat must be numbers", on:this})
+  values lon is null or lat is null or not _gp_ll(lon, lat)
+      ? error({message:"geo_idw_points: lon and lat must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : has(this, "tid") and has(this, "v") and not has(this, "cid") ? {s:1, id:tid, lon, lat, v}
     : has(this, "cid") and not has(this, "tid") and not has(this, "v") ? {s:0, id:cid, lon, lat, v:null}
     : error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}", on:this})
@@ -140,8 +142,8 @@ fn _gi_pchk(pcwin, pcmax): (
 
 op geo_variogram EPSG, CUTOFF, WIDTH: (
   values lon is null or lat is null or v is null ? error({message:"geo_variogram: null coordinate or value", on:this})
-    : not _gp_num(lon) or not _gp_num(lat) or not _gp_num(v) or not _gs_val(v)
-      ? error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150", on:this})
+    : not _gp_ll(lon, lat) or not _gp_num(v) or not _gs_val(v)
+      ? error({message:"geo_variogram: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90]), v a finite number within ±1e150", on:this})
     : this
   | fork
     ( where is_error(this) )

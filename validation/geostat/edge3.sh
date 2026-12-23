@@ -99,3 +99,36 @@ c "tps: no point" "$C | geo_tps_points 32198, 0.0"
 c "tps: a very large LAMBDA (near the least squares plane: 2.959694 in R)" "fork ($P) ($C | head 1) | geo_tps_points 32198, 1e15 | values round(pred * 1e6) / 1e6"
 c "tps: 501 points (one error)" "fork (values 0 | unnest i:=_st_range(501) | values {tid:i, lon:-71.2 + (i % 20) * 0.001, lat:46.8 + (i / 20) * 0.001, v:i * 1.0}) ($C) | geo_tps_points 32198, 1.0"
 c "tps: more than 20,000,000 pairs (one error)" "fork (values 0 | unnest i:=_st_range(400) | values {tid:i, lon:-71.2 + (i % 20) * 0.001, lat:46.8 + (i / 20) * 0.001, v:i * 1.0}) (values 0 | unnest i:=_st_range(50001) | values {cid:i, lon:-71.2, lat:46.8}) | geo_tps_points 32198, 1.0"
+# ---------------------------------------------------------------- extreme scales (the review of lot 3): no NaN, no infinite number
+c "idw_points (lot 2): P 110 on points 1 km apart (the weights relative to the nearest: the nearest dominates)" "fork ($P) ($C) | geo_idw_points 32198, 110.0, null, null | values {cid, n, pred:round(pred * 1e9) / 1e9}"
+c "idw_cv: P 110 (the nearest dominates)" "$P | geo_idw_cv 32198, 110.0, null, null | values {tid, pred:round(pred * 1e9) / 1e9}"
+c "relrisk: SIGMA 1e-200 at the points (p the type of the nearest point; rr infinite where it is a case: an error)" "$Q | geo_relrisk 32198, 1e-200 | values {pid, case, p}"
+c "relrisk: SIGMA 1e-200, a target at a case (no control weighs: an error), one farther (an error)" "$Q, {cid:1,lon:-71.2,lat:46.8}, {cid:2,lon:-71.198,lat:46.802} | geo_relrisk 32198, 1e-200 | where has(this, 'cid') or is_error(this)"
+c "krige: psill 1e-200, nugget 0 (pred as psill 1, var 1e-200 times)" "values 0 | fork (fork ($P) ($C) | geo_krige_points 32198, {model:'Exp', nugget:0.0, psill:1e-200, range:3000.0}, null, null | values {cid, pred, v:var * 1e200}) (fork ($P) ($C) | geo_krige_points 32198, {model:'Exp', nugget:0.0, psill:1.0, range:3000.0}, null, null | values {cid, pred, v:var}) | aggregate a:=collect(this) by cid | values {cid, pred:abs(a[0].pred - a[1].pred) <= 1e-12 * abs(a[1].pred), var:abs(a[0].v - a[1].v) <= 1e-12 * a[1].v}"
+c "krige: psill 1e-310 (subnormal), nugget 0" "fork ($P) ($C) | geo_krige_points 32198, {model:'Exp', nugget:0.0, psill:1e-310, range:3000.0}, null, null | values {cid, n, pred:round(pred * 1e9) / 1e9, var0:var == 0.0}"
+c "krige: nugget 1e140, psill 1e140" "fork ($P) ($C) | geo_krige_points 32198, {model:'Sph', nugget:1e140, psill:1e140, range:3000.0}, null, null | values {cid, pred:round(pred * 1e9) / 1e9, var:round(var / 1e131) / 1e9}"
+c "krige_cv: psill 1e-200 (zscores 1e100 times those of psill 1)" "values 0 | fork ($P | geo_krige_cv 32198, {model:'Exp', nugget:0.0, psill:1e-200, range:3000.0}, null, null | values {tid, z:zscore * 1e-100}) ($P | geo_krige_cv 32198, {model:'Exp', nugget:0.0, psill:1.0, range:3000.0}, null, null | values {tid, z:zscore}) | aggregate a:=collect(z) by tid | values abs(a[0] - a[1]) <= 1e-9 * abs(a[1]) | uniq"
+c "tps: LAMBDA 1e200 (the least squares plane: 2.959694 in R)" "fork ($P) ($C | head 1) | geo_tps_points 32198, 1e200 | values round(pred * 1e6) / 1e6"
+c "tps: LAMBDA 1e301 (refused)" "fork ($P) ($C | head 1) | geo_tps_points 32198, 1e301"
+c "no NaN or infinite number in the outputs of these cases" "fork
+  (fork ($P) ($C) | geo_idw_points 32198, 110.0, null, null) ($P | geo_idw_cv 32198, 110.0, null, null) ($P | geo_idw_cv 32198, 300.0, null, null)
+  ($Q | geo_relrisk 32198, 1e-200) ($Q, {cid:1,lon:-71.2,lat:46.8} | geo_relrisk 32198, 1e-200)
+  (fork ($P) ($C) | geo_krige_points 32198, {model:'Exp', nugget:0.0, psill:1e-200, range:3000.0}, null, null)
+  (fork ($P) ($C) | geo_krige_points 32198, {model:'Exp', nugget:0.0, psill:1e-310, range:3000.0}, null, null)
+  (fork ($P) ($C) | geo_krige_points 32198, {model:'Gau', nugget:1e-320, psill:4e-320, range:3000.0}, null, null)
+  ($P | geo_krige_cv 32198, {model:'Exp', nugget:0.0, psill:1e-310, range:3000.0}, null, null)
+  (fork ($P) ($C) | geo_tps_points 32198, 1e200) (fork ($P) ($C) | geo_tps_points 32198, 1e300)
+  | where not is_error(this) | unnest e:=flatten(this) | where typeof(e.value) == <float64> and (_gs_nan(e.value) or abs(e.value) > 1.7976931348623157e308) | count()"
+# ---------------------------------------------------------------- identifiers given twice, coordinates out of range
+c "krige: a tid given twice (an error naming it, the rest computed)" "fork ($P, {tid:1,lon:-71.3,lat:46.7,v:9.}) ($C) | geo_krige_points 32198, $M, null, null | values is_error(this) ? this : {cid, n}"
+c "krige: a cid given twice" "fork ($P) ($C, {cid:1,lon:-71.3,lat:46.7}) | geo_krige_points 32198, $M, null, null | values is_error(this) ? this : {cid, n}"
+c "krige_cv: a tid given twice" "$P, {tid:1,lon:-71.3,lat:46.7,v:9.} | geo_krige_cv 32198, $M, null, null | values is_error(this) ? this : {tid, n}"
+c "idw_cv: a tid given twice" "$P, {tid:'a',lon:-71.3,lat:46.7,v:9.}, {tid:'a',lon:-71.31,lat:46.7,v:9.} | geo_idw_cv 32198, 2.0, null, null | values is_error(this) ? this : {tid, n}"
+c "relrisk: a pid given twice" "$Q, {pid:1,lon:-71.3,lat:46.7,case:false} | geo_relrisk 32198, 1000.0 | values is_error(this) ? this : {pid}"
+c "relrisk_bw: a pid given twice" "values 0 | fork ($B) (values {pid:3,lon:-71.19,lat:46.8,case:true}) | geo_relrisk_bw 32198, $W, 'likelihood' | values is_error(this) ? this : {n}"
+c "tps: a tid and a cid given twice" "fork ($P, {tid:2,lon:-71.3,lat:46.7,v:9.}) ($C, {cid:2,lon:-71.3,lat:46.7}) | geo_tps_points 32198, 0.0 | values is_error(this) ? this : {cid}"
+c "krige: lat 95 and lon 200 (errors), the rest computed" "fork ($P, {tid:6,lon:-71.,lat:95.,v:1.}) ($C, {cid:3,lon:200.,lat:46.}) | geo_krige_points 32198, $M, null, null | values is_error(this) ? this : {cid, n}"
+c "relrisk: lat -91 (an error)" "$Q, {pid:6,lon:-71.2,lat:-91.,case:true} | geo_relrisk 32198, 1000.0 | values is_error(this) ? this : {pid}"
+c "tps: lon -180.5 (an error)" "fork ($P, {tid:6,lon:-180.5,lat:46.,v:1.}) ($C) | geo_tps_points 32198, 0.0 | values is_error(this) ? this : {cid}"
+c "krige: lon 180 and lat 90 accepted (the bounds)" "fork ($P) (values {cid:3,lon:180.,lat:90.}) | geo_krige_points 32198, $M, 1, null | values is_error(this) ? this : {cid, n}"
+c "krige: more than 20,000,000,000 n³ over the targets (one error)" "fork (values 0 | unnest i:=_st_range(300) | values {tid:i, lon:-71.2 + (i % 20) * 0.001, lat:46.8 + (i / 20) * 0.001, v:i * 1.0}) (values 0 | unnest i:=_st_range(800) | values {cid:i, lon:-71.19, lat:46.805}) | geo_krige_points 32198, $M, null, null"

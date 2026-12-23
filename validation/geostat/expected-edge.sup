@@ -34,7 +34,7 @@ mean_center: two groups	{g:"a",n:2,w_sum:4.,x:-71.15,y:46.150000000000006} {g:"b
 std_distance: two points	error({message:"geo_std_distance: fewer than 3 points",on:0})
 std_ellipse: three points on a line of latitude in degrees (Σx'y' = 0: theta 90)	{theta:90.,sigma_x:1.2246467991473515e-16,sigma_y:2.0000000000000004,major:"y"}
 std_ellipse: three points on a meridian (Σx'y' = 0, Σx'² < Σy'²: tan θ 0 / 0, theta 90)	{theta:90.,sigma_x:2.0000000000000004,sigma_y:1.2246467991473515e-16,major:"x"}
-mean_center: a longitude as text, w missing, a NaN latitude	error({message:"geo_mean_center: the weight w must be a number >= 0",on:{g:1,lon:-71.,lat:46.}}) error({message:"geo_mean_center: the coordinates must be numbers",on:{g:2,lon:-71.,lat:NaN,w:1.}}) error({message:"geo_mean_center: the coordinates must be numbers",on:{g:0,lon:"-71",lat:46.,w:1.}})
+mean_center: a longitude as text, w missing, a NaN latitude	error({message:"geo_mean_center: the weight w must be a number >= 0",on:{g:1,lon:-71.,lat:46.}}) error({message:"geo_mean_center: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",on:{g:2,lon:-71.,lat:NaN,w:1.}}) error({message:"geo_mean_center: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",on:{g:0,lon:"-71",lat:46.,w:1.}})
 bandwidth: one point	error({message:"geo_kde_bandwidth: fewer than 2 points",on:0})
 bandwidth: an unknown method	error({message:"geo_kde_bandwidth: the method is \"scott\" or \"silverman\"",on:"nrd"})
 kde_sum: h 0	error({message:"geo_kde_sum: H must be a number > 0",on:0.})

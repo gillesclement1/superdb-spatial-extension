@@ -48,6 +48,17 @@ fn _gp_num(gnumv): (
          or typeof(gnumv) == <int8> or typeof(gnumv) == <uint8>)
     and not _gs_nan(gnumv::float64) and abs(gnumv::float64) <= 1.7976931348623157e308
 )
+-- rows {s, id, ...} (s 0 a target, otherwise a point) and errors -> the same, the rows of an id given more than
+-- once (among the points: PN, or among the targets: TN) replaced by one error that names it
+op _gp_ids NAME, PN, TN: (
+  fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | aggregate rs:=collect(this), n:=count() by t:=(s == 0), id
+      | values n > 1 ? error({message:f"{NAME}: the {t ? TN : PN} {id} is given {n} times (its rows are left out)", on:id}) : rs[0] )
+)
+-- lon and lat finite numbers within [-180, 180] and [-90, 90]
+fn _gp_ll(gllo, glla): ( _gp_num(gllo) and _gp_num(glla) ? gllo >= -180 and gllo <= 180 and glla >= -90 and glla <= 90 : false )
 fn _gp_int(gintv): (
   kind(gintv) == "primitive"
     and (typeof(gintv) == <int64> or typeof(gintv) == <int32> or typeof(gintv) == <uint64> or typeof(gintv) == <uint32>
@@ -58,7 +69,7 @@ fn _gp_int(gintv): (
 -- or non-numeric weight, an unknown SRID
 op _gp_xy SRID, NAME: (
   values lon is null or lat is null ? error({message:f"{NAME}: null coordinate", on:this})
-    : not _gp_num(lon) or not _gp_num(lat) ? error({message:f"{NAME}: the coordinates must be numbers", on:this})
+    : not _gp_ll(lon, lat) ? error({message:f"{NAME}: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]", on:this})
     : is_error(_st_crs(SRID)) ? _st_crs(SRID)
     : not has(this, "w") or w is null or not _gp_num(w) or w < 0.0
       ? error({message:f"{NAME}: the weight w must be a number >= 0", on:this})
@@ -215,8 +226,8 @@ op geo_kde_sum H: (
 
 op geo_kde L, H: (
   values not _gp_num(H) or H <= 0.0 ? error({message:"geo_kde: H must be a number > 0", on:H})
-    : lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
-      ? error({message:"geo_kde: the coordinates of a centre must be numbers", on:this})
+    : lon is null or lat is null or not _gp_ll(lon, lat)
+      ? error({message:"geo_kde: the coordinates of a centre must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : {cid, lon, lat}
   | fork
     ( where is_error(this) )

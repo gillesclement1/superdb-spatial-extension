@@ -14,6 +14,8 @@
 -- conditionally positive definite of order 2), by a Cholesky elimination; the plane is the one through the
 -- anchors at v_a - ((K + LAMBDA I) c)_a.  Errors: fewer than 3 points, points on a line (the plane is undetermined),
 -- a singular system (a pivot below 1e-12 of the largest diagonal: two points at the same place with LAMBDA 0).
+-- The system is divided by its largest diagonal before the elimination (numbers near 1, whatever LAMBDA and the
+-- unit): LAMBDA up to 1e300, where the spline is the least squares plane of the points.
 -- Limits: at most 500 points (one system of n - 3 unknowns, n³ / 3 steps: about 4 s and 600 MB at 500), at most
 -- 20,000,000 pairs of a target and a point.
 
@@ -28,7 +30,7 @@ fn _gt_bary2(gb2b, gb2c): ( [1.0 - gb2b - gb2c, gb2b, gb2c] )
 fn _gt_first(gfa): ( len(gfa) == 0 ? null : gfa[0] )
 fn _gt_lchk(glw, gll): (
   is_error(glw) ? glw
-    : not _gp_num(gll) or gll < 0 ? error({message:"geo_tps_points: LAMBDA must be a finite number >= 0", on:gll})
+    : not _gp_num(gll) or gll < 0 or gll > 1e300 ? error({message:"geo_tps_points: LAMBDA must be a finite number from 0 to 1e300", on:gll})
     : gll * 1.0
 )
 
@@ -66,13 +68,21 @@ fn _gt_fe(fep, fel, fean): (
           | values {x:e.x, y:e.y, v:e.v, l:_gt_bary(e, an), ka:[_gt_kp(e, a[0]), _gt_kp(e, a[1]), _gt_kp(e, a[2])]}], fel, fean)
 )
 fn _gt_ff(ffp, ffl, ffan): ( _gt_fg(ffp, ffl, ffan, len(ffp) - 3, _gt_sys(ffp, ffl, len(ffp) - 3)) )
+-- the system divided by its largest diagonal s (the same solution; numbers near 1 in the elimination, whatever
+-- LAMBDA and the unit), then eliminated: a pivot below 1e-12 is singular
 fn _gt_fg(fgp, fgl, fgan, fgn, fgm): (
-  _gt_fh(fgp, fgl, fgan, fgn,
-         _gt_el(fgm, fgn, 1e-12 * coalesce(_gt_first([unnest [{m:fgm, n:fgn}] | unnest i:=_st_range(n) with m, n | values m[i * (n + 1) + i] | sort -r this | head 1]), 0.0), []))
+  _gt_fg2(fgp, fgl, fgan, fgn, fgm,
+          coalesce(_gt_first([unnest [{m:fgm, n:fgn}] | unnest i:=_st_range(n) with m, n | values m[i * (n + 1) + i] | sort -r this | head 1]), 1.0))
+)
+fn _gt_fg2(fg2p, fg2l, fg2an, fg2n, fg2m, fg2s): (
+  not _gp_num(fg2s) or not (fg2s > 0.0)
+    ? error({message:"geo_tps_points: the system is beyond the range of numbers (LAMBDA too large for these points)", on:{n:fg2n + 3, lambda:fg2l}})
+    : _gt_fh(fg2p, fg2l, fg2an, fg2n, _gt_el([unnest [{m:fg2m, s:fg2s}] | unnest e:=m with s | values e / s], fg2n, 1e-12, []))
 )
 fn _gt_fh(fhp, fhl, fhan, fhn, fhe): (
   is_error(fhe)
-    ? error({message:"geo_tps_points: the system is singular (two points at the same place, with LAMBDA 0)", on:{n:fhn + 3, lambda:fhl}})
+    ? error({message:fhl == 0.0 ? "geo_tps_points: the system is singular (two points at the same place, with LAMBDA 0)"
+                               : "geo_tps_points: the system is singular (points too close for the precision of the numbers)", on:{n:fhn + 3, lambda:fhl}})
     : _gt_fi(fhp, fhl, fhan, _gt_bs(fhe, fhn - 1, []))
 )
 -- w the c of the points after the anchors; the c of the anchors; then the plane at the anchors
@@ -138,6 +148,7 @@ fn _gt_pred2(gp2l, gp2r): ( gp2l[0] * gp2r[0] + gp2l[1] * gp2r[1] + gp2l[2] * gp
 
 op geo_tps_points EPSG, LAMBDA: (
   _gk_rows false, "geo_tps_points"
+  | _gp_ids "geo_tps_points", "tid", "cid"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
