@@ -105,7 +105,8 @@ weights are relative to the nearest point (above).  Against the published lot 2,
 on its own targets.  geo_idw_cv gives the same bytes as geo_idw.  EPSG 900913, the old code of Web Mercator, was
 accepted by [geo_kest](super-sql/operators/geo_kest.md), [geo_quadrat_test](super-sql/operators/geo_quadrat_test.md),
 [geo_variogram](super-sql/operators/geo_variogram.md) and geo_idw_points, which refused 3857: it is refused too,
-with a message that names it.
+with a message that names it.  geo_idw_points refuses a tid or a cid given twice, as the operators of lot 3 (one
+error that names it; its rows are left out).
 
 ## Spatial statistics, lot 2
 

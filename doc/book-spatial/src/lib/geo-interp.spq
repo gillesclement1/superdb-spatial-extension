@@ -75,6 +75,7 @@ op geo_idw_points EPSG, P, NMAX, MAXDIST: (
     : has(this, "tid") and has(this, "v") and not has(this, "cid") ? {s:1, id:tid, lon, lat, v}
     : has(this, "cid") and not has(this, "tid") and not has(this, "v") ? {s:0, id:cid, lon, lat, v:null}
     : error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}", on:this})
+  | _gp_ids "geo_idw_points", "tid", "cid"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this) | _gi_pts EPSG, P, NMAX, MAXDIST )
