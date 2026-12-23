@@ -166,4 +166,27 @@ c "ehs: all the values equal at time 2" "values 1,2,3,4,5,6 | values {id:this} |
 c "ehs: a null id, a NaN value (errors), then the cube is incomplete" "values 1,2,3,4,5,6 | values {id:this} | $E | values {id:id == 1 and t == 1 ? null : id, t, v:id == 2 and t == 2 ? 0.0 / 0.0 : v} | geo_emerging_hotspots 'c', 1, 9, 3, 0.05"
 c "ehs: place 7, an island (itself only), with the chain" "values 1,2,3,4,5,6,7 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 9, 3, 0.05 | where id == 7 | values {id, g:[unnest series | values round(gi_star * 1000) / 1000]}"
 c "ehs: unknown weights (every place alone)" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'nothing', 1, 9, 3, 0.05 | head 1 | values {id, classification}"
-c "ehs: the same seed, the same p_sim; another seed, others" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values [unnest series | values p_sim] | aggregate a:=collect(this) | fork (pass) (values 0 | join (values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values [unnest series | values p_sim] | aggregate a:=collect(this)) on true | values right) (values 0 | join (values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots 'c', 1, 99, 4, 0.05 | values [unnest series | values p_sim] | aggregate a:=collect(this)) on true | values right) | aggregate s:=collect(a) | values {same:s[0] == s[1], other:s[0] != s[2]}"
+P1="values 1,2,3,4,5,6 | values {id:this} | $E"
+r1=$($S db $A $L -s -c "$P1 | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values [unnest series | values p_sim]" | tr '\n' ' ')
+r2=$($S db $A $L -s -c "$P1 | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values [unnest series | values p_sim]" | tr '\n' ' ')
+r3=$($S db $A $L -s -c "$P1 | geo_emerging_hotspots 'c', 1, 99, 4, 0.05 | values [unnest series | values p_sim]" | tr '\n' ' ')
+printf 'ehs: the same seed, the same p_sim; another seed, others\t%s %s\n' "$([ "$r1" = "$r2" ] && echo same)" "$([ "$r1" != "$r3" ] && echo other)"
+# the rules of ArcGIS (the default), on series built by hand: gi_star, significant or not, tau, the trend's p-value
+A() { c "ehs rules: $1" "values _ge_cls_arcgis($2, $3, $4, $5, 0.05) | fork (pass) (values _ge_cls_sfdep($2, $3, $4, $5, 0.05)) | aggregate a:=collect(this) | values {arcgis:a[0], sfdep:a[1]}"; }
+T10='[true,true,true,true,true,true,true,true,true,true]'
+A "a cold spot weakening steadily (place 4): diminishing cold, not intensifying hot" "[-4.4,-4.1,-3.9,-3.6,-3.3,-3.1,-2.9,-2.8,-2.7,-2.6]" "$T10" 0.9 0.001
+A "a hot spot rising" "[2.,2.2,2.5,2.7,3.,3.2,3.5,3.7,4.,4.2]" "$T10" 1.0 0.0001
+A "a hot spot falling" "[4.2,4.,3.7,3.5,3.2,3.,2.7,2.5,2.2,2.]" "$T10" -1.0 0.0001
+A "a hot spot, no trend" "[3.,3.2,2.9,3.1,3.,2.8,3.2,3.,3.1,2.9]" "$T10" 0.02 0.9
+A "a cold spot rising toward 0 (a cold spot diminishes)" "[-4.,-3.8,-3.6,-3.4,-3.2,-3.,-2.8,-2.6,-2.4,-2.2]" "$T10" 1.0 0.0001
+A "a cold spot falling (intensifying cold)" "[-2.2,-2.4,-2.6,-2.8,-3.,-3.2,-3.4,-3.6,-3.8,-4.]" "$T10" -1.0 0.0001
+A "hot 9 times of 10, not at the end: historical hot" "[3.,3.,3.,3.,3.,3.,3.,3.,3.,0.5]" "[true,true,true,true,true,true,true,true,true,false]" -0.3 0.3
+A "hot only at the end: new hot" "[0.1,0.2,0.1,0.3,0.2,0.1,0.2,0.3,0.1,2.5]" "[false,false,false,false,false,false,false,false,false,true]" 0.3 0.3
+A "cold long ago, hot only at the end: oscillating (ArcGIS), oscilating (sfdep)" "[-2.5,0.2,0.1,0.3,0.2,0.1,0.2,0.3,0.1,2.5]" "[true,false,false,false,false,false,false,false,false,true]" 0.3 0.3
+A "a run of 3 hot at the end, none before: consecutive hot" "[0.1,0.2,0.1,0.3,0.2,0.1,0.2,2.3,2.1,2.5]" "[false,false,false,false,false,false,false,true,true,true]" 0.5 0.05
+A "2 hot at the end after a cold time: oscillating (both)" "[0.1,0.2,0.1,0.3,0.2,0.1,-2.2,2.3,2.1,2.5]" "[false,false,false,false,false,false,true,false,true,true]" 0.5 0.05
+A "hot on and off, hot at the end, never cold: sporadic hot" "[2.1,0.2,2.1,0.3,0.2,2.1,0.2,0.3,2.1,2.5]" "[true,false,true,false,false,true,false,false,true,true]" 0.1 0.6
+A "hot on and off, not at the end: no pattern (sfdep: sporadic)" "[2.1,0.2,2.1,0.3,0.2,2.1,0.2,0.3,2.1,0.5]" "[true,false,true,false,false,true,false,false,true,false]" 0.0 1.0
+A "cold at the end, hot before: oscillating cold" "[2.1,0.2,0.1,0.3,0.2,0.1,0.2,0.3,-2.1,-2.5]" "[true,false,false,false,false,false,false,false,true,true]" -0.4 0.1
+A "nothing significant: no pattern" "[0.1,0.2,0.1,0.3,0.2,0.1,0.2,0.3,0.1,0.5]" "[false,false,false,false,false,false,false,false,false,false]" 0.2 0.5
+c "ehs: RULES unknown (one error)" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots_rules 'c', 1, 9, 3, 0.05, 'esri'"

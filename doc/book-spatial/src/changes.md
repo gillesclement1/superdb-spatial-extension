@@ -17,3 +17,7 @@ new [geo_variogram](super-sql/operators/geo_variogram.md)), refuse an EPSG in de
 error.  Before, geo_kest and geo_quadrat_test accepted it silently and computed in degrees: distances and areas
 without meaning (r in degrees, a K function mixing a degree of longitude and one of latitude).  A query that
 passed 4326 must pass a projection: Quebec Lambert (32198), MTM or UTM.
+
+**Emerging hot spots: ArcGIS's rules.**  geo_emerging_hotspots classes the places by ArcGIS Pro's definitions;
+geo_emerging_hotspots_rules with `"sfdep"` keeps sfdep's rules, quirks included, to compare with R (a weakening
+cold spot is an intensifying hot spot there).

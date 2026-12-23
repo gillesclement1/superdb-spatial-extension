@@ -110,12 +110,12 @@ $S $L -j -c "$GP | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 |
 $S $L -j -c "$GP | values {cid, tid, d, x:x2} | geo_gwss 'gaussian', 2000.0 | values {t:'gwss', key:f'gaussian 2000 x2 {cid}', f:{mean_x, sd_x, var_x, skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}}" $V/gw.jsonl
 # emerging hot spots: the cube of reference2.R; the extension's draws (exact), then 999 draws (Monte Carlo)
 EH="from polys | unnest t:=[1,2,3,4,5,6,7,8] with id, v | values {id, t, v:v + (id <= 12 ? 0.4 * t : 0.0) + 0.2 * sin(id * 7.0 + t * 3.0)}"
-q -j -c "$EH | geo_emerging_hotspots 'queen', 1, 99, 5, 0.05
+q -j -c "$EH | geo_emerging_hotspots_rules 'queen', 1, 99, 5, 0.05, 'sfdep'
   | fork
     ( values {t:'ehs_x', key:f'{id}', tau, p_value, classification} )
     ( unnest e:=series with id | values {t:'ehs_gi', key:f'{id} {e.t}', f:{gi_star:e.gi_star}} )
     ( unnest e:=series with id | values {t:'ehs_psim', key:f'{id} {e.t}', f:{p_sim:e.p_sim}} )"
-q -j -c "$EH | geo_emerging_hotspots 'queen', 1, 999, 11, 0.01 | unnest e:=series with id | values {t:'ehs_mc', key:f'{id} {e.t}', p:e.p_sim}" > "$T/ehs-mc.jsonl"
+q -j -c "$EH | geo_emerging_hotspots_rules 'queen', 1, 999, 11, 0.01, 'sfdep' | unnest e:=series with id | values {t:'ehs_mc', key:f'{id} {e.t}', p:e.p_sim}" > "$T/ehs-mc.jsonl"
 # the chi-squared distribution
 $S $L -j -c "where t == 'chisq' | values {t, key, f:{sf:geo_chisq_sf(x, df), cdf:geo_chisq_cdf(x, df)}}" $V/expected-r2.jsonl
 } > "$T/ours2.jsonl"

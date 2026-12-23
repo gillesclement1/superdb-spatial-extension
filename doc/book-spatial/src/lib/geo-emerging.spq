@@ -15,13 +15,17 @@
 --     cube (every place, every time), (min(#{G >= G_sim}, #{G <= G_sim}) + 1) / (NSIM + 1);
 --   - the trend: Mann-Kendall on the series of Gi* (Kendall::MannKendall: tau-b, and a two-sided p-value, normal
 --     with continuity correction and the variance corrected for ties);
---   - the class: the first rule of sfdep's list that holds, with a time significant when p_sim <= THRESHOLD.
+--   - the class, a time being significant when p_sim <= THRESHOLD: by ArcGIS Pro's definitions (_ge_cls_arcgis);
+--     geo_emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES with RULES "sfdep" takes instead the first
+--     rule of sfdep's list that holds, its quirks included (its results, to compare), and "arcgis" is the default.
 -- Draws: the generator of geo-points.spq (stream SEED), with replacement among the N - 1 other observations (sfdep
 -- draws without replacement; at L card draws among thousands, the difference is far below the Monte Carlo error).
 -- Draw (o NSIM + p) M + s is slot s of simulation p of observation o = (t's rank - 1) n + the place's rank, M the
 -- largest number of slots.
 
-op geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: (
+op geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: ( _ge_run W, K, NSIM, SEED, THRESHOLD, "arcgis" )
+op geo_emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES: ( _ge_run W, K, NSIM, SEED, THRESHOLD, RULES )
+op _ge_run W, K, NSIM, SEED, THRESHOLD, RULES: (
   values id is null or t is null ? error({message:"geo_emerging_hotspots: null id or t", on:this})
     : not _gp_num(v) ? error({message:"geo_emerging_hotspots: v must be a number (not NaN)", on:this})
     : {id, t, x:v * 1.0}
@@ -44,17 +48,18 @@ op geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: (
       | fork
         ( values {z:0, q, c} )
         ( aggregate n:=count(distinct q.id), nt:=max(q.r), m:=count(), d:=count(distinct q.r * 1000000000 + q.k) by z:=0
-          | values {z, h:_ge_chk(n, nt, m, d, K, NSIM, SEED, THRESHOLD)} )
+          | values {z, h:_ge_chk(n, nt, m, d, K, NSIM, SEED, THRESHOLD, RULES)} )
       | join as {X, H} on X.z = H.z
       | where not (is_error(H.h) and X.c > 1)
       | values is_error(H.h) ? H.h : {...X.q, o:(X.q.r - 1) * H.h.n + X.q.k, n:H.h.n, nt:H.h.nt}
       | fork
         ( where is_error(this) )
-        ( where not is_error(this) | _ge_gi W, K, NSIM, SEED | _ge_class THRESHOLD ) )
+        ( where not is_error(this) | _ge_gi W, K, NSIM, SEED | _ge_class THRESHOLD, RULES ) )
   | sort id
 )
-fn _ge_chk(gcn, gcnt, gcm, gcd, gck, gcnsim, gcseed, gcthr): (
-  gcd != gcm ? error({message:"geo_emerging_hotspots: an id twice at the same t", on:gcm - gcd})
+fn _ge_chk(gcn, gcnt, gcm, gcd, gck, gcnsim, gcseed, gcthr, gcrules): (
+  gcrules != "arcgis" and gcrules != "sfdep" ? error({message:"geo_emerging_hotspots: RULES is arcgis or sfdep", on:gcrules})
+    : gcd != gcm ? error({message:"geo_emerging_hotspots: an id twice at the same t", on:gcm - gcd})
     : gcm != gcn * gcnt ? error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)", on:{ids:gcn, times:gcnt, rows:gcm}})
     : gcnt < 3 ? error({message:"geo_emerging_hotspots: fewer than 3 times (Mann-Kendall)", on:gcnt})
     : gcn < 3 ? error({message:"geo_emerging_hotspots: fewer than 3 places", on:gcn})
@@ -147,7 +152,7 @@ op _ge_nbk W: (
 
 -- ---------------------------------------------------------------- the trend and the class
 -- rows {id, t, r, gi_star, p_sim} -> {id, tau, p_value, classification, series}
-op _ge_class THRESHOLD: (
+op _ge_class THRESHOLD, RULES: (
   fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -156,7 +161,7 @@ op _ge_class THRESHOLD: (
       | values {id, series, mk:_ge_mk([unnest series | values gi_star])}
       | values {id, tau:mk.tau, p_value:mk.sl, classification:_ge_cls([unnest series | values gi_star],
                 [unnest [{s:series, th:THRESHOLD}] | unnest e:=s with th | values e.p_sim is not null and e.p_sim <= th],
-                mk.tau, mk.sl, THRESHOLD), series} )
+                mk.tau, mk.sl, THRESHOLD, RULES), series} )
 )
 -- Kendall::MannKendall on a series g (no null): S, tau-b, varS corrected for ties, sl two-sided with continuity
 -- correction (1 when S is 0)
@@ -177,7 +182,10 @@ fn _ge_mk3(gm3s, gm3n0, gm3a, gm3b, gm3v): (
    sl:gm3s == 0.0 or not (gm3v > 0.0) ? 1.0 : 2.0 * geo_norm_sf((abs(gm3s) - 1.0) / sqrt(gm3v))}
 )
 -- sfdep's rules, in its order (its names, "oscilating" included); the first that holds
-fn _ge_cls(gcg, gcs, gct, gcp, gcthr): (
+fn _ge_cls(gcg, gcs, gct, gcp, gcthr, gcrules): (
+  gcrules == "sfdep" ? _ge_cls_sfdep(gcg, gcs, gct, gcp, gcthr) : _ge_cls_arcgis(gcg, gcs, gct, gcp, gcthr)
+)
+fn _ge_cls_sfdep(gcg, gcs, gct, gcp, gcthr): (
   _ge_cls2(gcg, gcs, gct, gcp, gcthr, len(gcg) * 1.0, gcg[len(gcg) - 1], gcs[len(gcs) - 1],
            len([unnest gcs | where this]) * 1.0,
            len([unnest [{g:gcg, s:gcs}] | unnest i:=_st_range(len(g)) with g, s | where s[i] and g[i] > 0.0]) * 1.0,
@@ -201,5 +209,43 @@ fn _ge_cls2(c2g, c2s, c2tau, c2p, c2thr, c2n, c2lg, c2ls, c2nsig, c2nhot, c2ncol
     : c2lg > 0.0 and c2ncold / c2n >= 0.9 ? "historical coldspot"
     : c2nhot / c2n < 0.9 and c2ncold == 0.0 and c2nhot > 0.0 ? "sporadic hotspot"
     : c2ncold / c2n < 0.9 and c2nhot == 0.0 and c2ncold > 0.0 ? "sporadic coldspot"
+    : "no pattern detected"
+)
+-- The rules of ArcGIS Pro (How Emerging Hot Spot Analysis works), each family once, without sfdep's quirks: H and C
+-- the numbers of significant hot and cold times (Gi* > 0 or < 0 and p_sim <= THRESHOLD), n the times, the trend
+-- significant when its p-value <= THRESHOLD (a hot spot intensifies when Gi* rises, a cold spot when it falls):
+--   H >= 0.9 n:  hot at the final time: intensifying (rising), diminishing (falling), persistent (no significant
+--                trend); otherwise historical;
+--   C >= 0.9 n:  the same for cold spots (intensifying when falling);
+--   hot at the final time (H < 0.9 n): oscillating if ever a significant cold spot; else new if the final time is
+--                its only hot one; consecutive if its hot times are a single run of 2 or more that ends at the final
+--                time; else sporadic;
+--   cold at the final time: the same, the other way;
+--   otherwise no pattern detected (a past hot or cold time, not the final one, below 90 %: no pattern, where sfdep
+--   says sporadic).
+fn _ge_cls_arcgis(gag, gas, gat, gap, gathr): (
+  _ge_cls_a2(gat, gap, gathr, len(gag) * 1.0,
+             [unnest [{g:gag, s:gas}] | unnest i:=_st_range(len(g)) with g, s | values s[i] and g[i] > 0.0],
+             [unnest [{g:gag, s:gas}] | unnest i:=_st_range(len(g)) with g, s | values s[i] and g[i] < 0.0])
+)
+fn _ge_cls_a2(ga2t, ga2p, ga2thr, ga2n, ga2h, ga2c): (
+  _ge_cls_a3(ga2t, ga2p <= ga2thr, ga2n, ga2h[len(ga2h) - 1], ga2c[len(ga2c) - 1],
+             len([unnest ga2h | where this]) * 1.0, len([unnest ga2c | where this]) * 1.0, _ge_trail(ga2h), _ge_trail(ga2c))
+)
+-- the length of the run of true at the end of an array of bools
+fn _ge_trail(gtb): (
+  len(gtb) - 1 - coalesce([unnest [{b:gtb}] | unnest i:=_st_range(len(b)) with b | where not b[i] | aggregate m:=max(i) | values m][0], -1)
+)
+fn _ge_cls_a3(a3t, a3sig, a3n, a3fh, a3fc, a3h, a3c, a3rh, a3rc): (
+  a3h >= 0.9 * a3n
+    ? (not a3fh ? "historical hotspot"
+       : a3sig and a3t > 0.0 ? "intensifying hotspot" : a3sig and a3t < 0.0 ? "diminishing hotspot" : "persistent hotspot")
+    : a3c >= 0.9 * a3n
+      ? (not a3fc ? "historical coldspot"
+         : a3sig and a3t < 0.0 ? "intensifying coldspot" : a3sig and a3t > 0.0 ? "diminishing coldspot" : "persistent coldspot")
+    : a3fh
+      ? (a3c > 0.0 ? "oscillating hotspot" : a3h == 1.0 ? "new hotspot" : a3rh >= 2 and a3h == a3rh ? "consecutive hotspot" : "sporadic hotspot")
+    : a3fc
+      ? (a3h > 0.0 ? "oscillating coldspot" : a3c == 1.0 ? "new coldspot" : a3rc >= 2 and a3c == a3rc ? "consecutive coldspot" : "sporadic coldspot")
     : "no pattern detected"
 )

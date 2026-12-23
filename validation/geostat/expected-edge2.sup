@@ -125,4 +125,20 @@ ehs: all the values equal at time 2	error({message:"geo_emerging_hotspots: all t
 ehs: a null id, a NaN value (errors), then the cube is incomplete	error({message:"geo_emerging_hotspots: v must be a number (not NaN)",on:{id:2,t:2,v:NaN}}) error({message:"geo_emerging_hotspots: null id or t",on:{id:null,t:1,v:1.6}}) error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)",on:{ids:6,times:4,rows:22}})
 ehs: place 7, an island (itself only), with the chain	{id:7,g:[1.458,1.82,1.4,1.049]}
 ehs: unknown weights (every place alone)	{id:1,classification:"no pattern detected"}
-ehs: the same seed, the same p_sim; another seed, others	{same:false,other:false}
+ehs: the same seed, the same p_sim; another seed, others	same other
+ehs rules: a cold spot weakening steadily (place 4): diminishing cold, not intensifying hot	{arcgis:"diminishing coldspot",sfdep:"intensifying hotspot"}
+ehs rules: a hot spot rising	{arcgis:"intensifying hotspot",sfdep:"intensifying hotspot"}
+ehs rules: a hot spot falling	{arcgis:"diminishing hotspot",sfdep:"diminishing hotspot"}
+ehs rules: a hot spot, no trend	{arcgis:"persistent hotspot",sfdep:"persistent hotspot"}
+ehs rules: a cold spot rising toward 0 (a cold spot diminishes)	{arcgis:"diminishing coldspot",sfdep:"intensifying hotspot"}
+ehs rules: a cold spot falling (intensifying cold)	{arcgis:"intensifying coldspot",sfdep:"intensifying coldspot"}
+ehs rules: hot 9 times of 10, not at the end: historical hot	{arcgis:"historical hotspot",sfdep:"persistent hotspot"}
+ehs rules: hot only at the end: new hot	{arcgis:"new hotspot",sfdep:"new hotspot"}
+ehs rules: cold long ago, hot only at the end: oscillating (ArcGIS), oscilating (sfdep)	{arcgis:"oscillating hotspot",sfdep:"oscilating hotspot"}
+ehs rules: a run of 3 hot at the end, none before: consecutive hot	{arcgis:"consecutive hotspot",sfdep:"consecutive hotspot"}
+ehs rules: 2 hot at the end after a cold time: oscillating (both)	{arcgis:"oscillating hotspot",sfdep:"oscilating hotspot"}
+ehs rules: hot on and off, hot at the end, never cold: sporadic hot	{arcgis:"sporadic hotspot",sfdep:"sporadic hotspot"}
+ehs rules: hot on and off, not at the end: no pattern (sfdep: sporadic)	{arcgis:"no pattern detected",sfdep:"sporadic hotspot"}
+ehs rules: cold at the end, hot before: oscillating cold	{arcgis:"oscillating coldspot",sfdep:"oscilating coldspot"}
+ehs rules: nothing significant: no pattern	{arcgis:"no pattern detected",sfdep:"no pattern detected"}
+ehs: RULES unknown (one error)	error({message:"geo_emerging_hotspots: RULES is arcgis or sfdep",on:"esri"})

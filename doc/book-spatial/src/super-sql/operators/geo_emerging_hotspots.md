@@ -8,6 +8,7 @@ Emerging hot spots: how the hot and cold spots of a value change over time, plac
 
 ```
 geo_emerging_hotspots <wid>, <k>, <nsim>, <seed>, <threshold>
+geo_emerging_hotspots_rules <wid>, <k>, <nsim>, <seed>, <threshold>, <rules>
 ```
 ```
 input:   {id: any, t: any, v: number}     (a complete cube: every place at every time)
@@ -22,9 +23,11 @@ threshold)`, itself after ArcGIS Pro's Emerging Hot Spot Analysis.  No equivalen
 
 For each place and each time, the space-time Getis-Ord Gi* says whether the place and its neighbours, now and at
 the `<k>` previous times, hold high (hot) or low (cold) values compared with the whole territory at that time.
-The series of Gi* of a place then gets a trend (Mann-Kendall) and a class, from sfdep's rules: `new`,
-`consecutive`, `intensifying`, `persistent`, `diminishing`, `sporadic`, `oscilating` (sfdep's spelling) or
-`historical` `hotspot` or `coldspot`, or `no pattern detected`.
+The series of Gi* of a place then gets a trend (Mann-Kendall) and a class: `new`, `consecutive`, `intensifying`,
+`persistent`, `diminishing`, `sporadic`, `oscillating` or `historical` `hotspot` or `coldspot`, or `no pattern
+detected`.  geo_emerging_hotspots classes by the definitions of ArcGIS Pro; geo_emerging_hotspots_rules with
+`<rules>` `"sfdep"` reproduces sfdep's rules as they are, quirks included (to compare with R), and with `"arcgis"`
+is geo_emerging_hotspots.
 
 As sfdep, with the pairs i ≠ j of the weights `<wid>` in `geo_weights` ([geo_weights_*](geo_weights.md); their
 weights are not used):
@@ -38,7 +41,7 @@ weights are not used):
   of the cube, every place and every time; p_sim = (min(#{G ≥ G_sim}, #{G ≤ G_sim}) + 1) / (nsim + 1);
 - the trend: Kendall's MannKendall on the series of Gi*, `tau` (tau-b) and `p_value` (two-sided, normal with
   continuity correction, variance corrected for ties); null when a Gi* of the place is null;
-- the class: the first of sfdep's rules that holds, a time being significant when p_sim ≤ `<threshold>`.
+- the class, below, a time being significant when p_sim ≤ `<threshold>`.
 
 The draws come from the generator of [geo_moran_mc](geo_moran_mc.md) (seed `<seed>`): the same seed gives the same
 results.  They are made with replacement among the N - 1 other observations, where sfdep draws without; at a few
@@ -47,18 +50,40 @@ type that sorts: years, dates).  An incomplete cube, an id twice at a time, fewe
 whose values are all equal, `<k>` outside 0 to the number of times - 1, `<nsim>` outside 1 to 9,999, a seed below
 1, or a threshold outside (0, 1), is an error; so is a null id or time, or a value that is not a number.
 
-sfdep's rules are reproduced as they are, with two of their quirks: `intensifying hotspot` counts the significant
-times hot or cold, so a cold spot that weakens steadily can be classed as an intensifying hot spot (place 4 of the
-test data: Gi* from -4.4 to -2.6, significant at every time); and `intensifying coldspot` compares the trend's
-p-value with `<=` where `intensifying hotspot` uses `<`.  Read the class with the series.
+**The classes (ArcGIS Pro, the default).**  H and C are the numbers of significant hot and cold times (Gi* above
+or below 0 and p_sim ≤ threshold), n the number of times; the trend is significant when its p-value ≤ threshold.  A
+hot spot intensifies when its Gi* rises; a cold spot intensifies when its Gi* falls.
+
+| Condition | Hot spot (cold spot: the same, the other way) |
+|---|---|
+| H ≥ 90 % of n, hot at the final time | `intensifying` (significant rise), `diminishing` (significant fall), `persistent` (no significant trend) |
+| H ≥ 90 % of n, not hot at the final time | `historical` |
+| hot at the final time, H < 90 % of n, ever significantly cold | `oscillating` |
+| … never cold, the final time its only hot one | `new` |
+| … its hot times a single run of 2 or more ending at the final time | `consecutive` |
+| … otherwise | `sporadic` |
+| none of these | `no pattern detected` |
+
+**sfdep's rules** (`<rules>` `"sfdep"`) are its list of 17 tests in its order, the first that holds.  They differ
+from ArcGIS's where sfdep's code departs from the definitions it follows:
+
+- `intensifying hotspot` counts the significant times hot *or cold*, so a cold spot that weakens steadily is classed
+  as an intensifying hot spot.  Place 4 of the test data: over 8 times, Gi* -2.95, then -4.38, rising to -2.56,
+  significantly cold at each time, the rise significant (tau 0.64, p 0.035): sfdep says `intensifying hotspot`, ArcGIS's rules `diminishing coldspot`;
+- a place 90 % of the time a hot spot but not at the final time is `persistent` for sfdep, `historical` for ArcGIS;
+- a place hot on and off but not at the final time is `sporadic` for sfdep, no pattern for ArcGIS (sporadic needs
+  the final time);
+- the trend's p-value is compared with `<` for intensifying hot spots and `<=` elsewhere; the class is spelled
+  `oscilating`.
 
 Validation: on 51 polygons over 8 times, Gi* within 1e-13 of sfdep's; with the extension's draws written again in
-R, sfdep's own classify_hotspot gives the same class for every place, tau within 1.2e-7 (Kendall computes in
+R, sfdep's own classify_hotspot gives the same class for every place (rules `"sfdep"`), tau within 1.2e-7 (Kendall computes in
 single precision); and sfdep's own p_sim (R's generator) is within the Monte Carlo error of the extension's.
 Measured on the 1,281 municipalities over 10 years (synthetic values, an emerging cluster around Montréal), k 1,
-199 permutations: 23 s and 75 MB (sfdep: 1.6 min); Gi* within 1.2e-11 of sfdep's; 91.6 % of the classes the same as
-sfdep's, as many as between two runs of sfdep with two seeds (91.1 %): at a threshold of 0.01 with 199
-permutations, the class of a place on the edge changes with the draws.
+199 permutations: 23 s and 75 MB (sfdep: 1.6 min); Gi* within 1.2e-11 of sfdep's; with rules `"sfdep"`, 91.6 % of
+the classes the same as sfdep's, as many as between two runs of sfdep with two seeds (91.1 %): at a threshold of 0.01 with 199
+permutations, the class of a place on the edge changes with the draws.  ArcGIS's rules are checked on series built
+by hand, one or more for each class.
 
 ## Examples
 
@@ -98,10 +123,10 @@ lag (k 0: with nine districts and up to four neighbours, k 1 would leave n / car
 super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -I geo-emerging.spq -s -c "from quartiers | unnest t:=[2019,2020,2021,2022,2023,2024] with id, v | values {id, t, v:v + (id in [1, 2, 4] ? 1.5 * (t - 2019) : 0.0) + (id * t) % 3 * 0.2} | geo_emerging_hotspots 'reine', 0, 199, 1, 0.05 | values {id, tau:round(tau * 1000) / 1000, p_value:round(p_value * 1000) / 1000, classification}"
 ```
 ```mdtest-output
-{id:1,tau:1.,p_value:0.009,classification:"oscilating hotspot"}
-{id:2,tau:1.,p_value:0.009,classification:"sporadic coldspot"}
+{id:1,tau:1.,p_value:0.009,classification:"oscillating hotspot"}
+{id:2,tau:1.,p_value:0.009,classification:"no pattern detected"}
 {id:3,tau:-1.,p_value:0.009,classification:"no pattern detected"}
-{id:4,tau:1.,p_value:0.009,classification:"sporadic coldspot"}
+{id:4,tau:1.,p_value:0.009,classification:"no pattern detected"}
 {id:5,tau:null,p_value:null,classification:"no pattern detected"}
 {id:6,tau:-1.,p_value:0.009,classification:"no pattern detected"}
 {id:7,tau:-0.733,p_value:0.06,classification:"no pattern detected"}
@@ -110,7 +135,8 @@ super db -attach ~/lake -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st
 ```
 
 The three rising districts end hot: district 1, significantly cold in 2019 and 2020 and hot in 2024, is an
-oscillating hot spot; 2 and 4, significant only while cold, are sporadic cold spots.  District 5, at the centre, has
+oscillating hot spot; 2 and 4, significantly cold in the first years only, have no pattern by ArcGIS's rules
+(sfdep, with `geo_emerging_hotspots_rules 'reine', 0, 199, 1, 0.05, 'sfdep'`: sporadic cold spots).  District 5, at the centre, has
 every other district as a neighbour: card = n, so its Gi* has no variance and stays null, and it has no trend.
 
 ---
