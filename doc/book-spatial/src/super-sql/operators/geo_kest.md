@@ -26,8 +26,7 @@ clustered at that distance; below it, they are regular.  `L(r) = sqrt(K(r) / π)
 to read: `L(r) = r` at random (`l_theo`), and its variance hardly depends on r.
 
 As spatstat, the computation is planar: the points are projected to `<epsg>` (a projection in metres: Quebec
-Lambert 32198, MTM, UTM, see [st_transform](../functions/st_transform.md); degrees, 4326, 4269 or 4617, are refused, with one error: accepted silently before lot 2, see
-[Changes](../../changes.md)), and `r` and `area` are in metres and
+Lambert 32198, MTM, UTM, see [st_transform](../functions/st_transform.md); degrees, 4326, 4269 or 4617, are refused, with one error), and `r` and `area` are in metres and
 m².  The window, the region where points could have been, is either a rectangle in the projected coordinates,
 `{xmin, ymin, xmax, ymax}`, or a GeoJSON `Polygon` or `MultiPolygon` in lon/lat (projected vertex by vertex; holes
 are holes).  The window matters: the area gives the density, and its edge hides the neighbours that lie beyond it.
