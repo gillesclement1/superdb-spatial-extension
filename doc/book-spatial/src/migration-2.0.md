@@ -93,7 +93,12 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   row itself for the two stages.  `geo_point_on_surface` of a
   LineString is that error, and of an empty polygon no row; 1.x gave
   `{x: null, y: null}` for both.  A null or empty geometry gives no row,
-  as before.
+  as their pages say.
+* **The order of the members**: a geometry computed from a GeoJSON
+  argument writes `type`, then `coordinates` (or `geometries`), then
+  `bbox`, then the foreign members, whatever their order in the argument
+  (`{"type":"Point","bbox":[...],"coordinates":[...]}` comes back with
+  `bbox` after `coordinates`).  JSON readers do not depend on it.
 * **The drivers of `scripts/`** give the form of their input: GeoJSON in,
   GeoJSON out, byte for byte as 1.x; typed in, typed out; never a mix in
   one output (a layer with any GeoJSON geometry gives GeoJSON).
