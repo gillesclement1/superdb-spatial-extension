@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 B=${1:-lib}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-L="-I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-hull.spq -I $B/geo-compare.spq -I $B/geo-lines.spq -I $B/geo-area.spq -I $B/geo-de9im.spq"
+L="-I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-hull.spq -I $B/geo-compare.spq -I $B/geo-lines.spq -I $B/geo-area.spq -I $B/geo-de9im.spq -I $B/geo-formats.spq"
 {
 # each case alone, so that a failing case does not hide the others (see cases.tsv: label, expression)
 C='const gc = {type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]}]}

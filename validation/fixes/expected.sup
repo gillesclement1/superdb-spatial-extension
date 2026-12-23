@@ -23,6 +23,10 @@
 {fix:"L8 split of a polygon",r:error({message:"st_split: a line or a multiline is expected (a polygon is not split)",on:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}})}
 {fix:"L13 predicate of an empty point",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
 {fix:"L14 predicate of null",r:error({message:"st: null geometry",on:null})}
+{fix:"L15 WKB read of null",r:null}
+{fix:"L16 WKB of empty geometries",r:{p:0x010300000000000000,m:0x010600000000000000,gc:0x010700000000000000,back:{type:"LineString",coordinates:[]}}}
+{fix:"L17 predicate of an empty polygon",r:{c:false,i:false}}
+{fix:"L18 empty polygon as a MultiPolygon",r:{type:"MultiPolygon",coordinates:[]}}
 {fix:"L2 locate after two preparations",r:{pid:1,fid:1,loc:1}}
 {fix:"L2 locate after two preparations",r:{pid:2,fid:1,loc:2}}
 {fix:"L9 concavehull",r:{fid:1,error:true}}

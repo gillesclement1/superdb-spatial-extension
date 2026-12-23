@@ -12,7 +12,7 @@ fn geo_to_multipolygon(g): ( _geo_to_mp_t(g, _gt_in(g)) )
 fn _geo_to_mp_t(gmp0, gmpt): (
   gmp0 is null ? null
     : is_error(gmpt) ? gmpt
-    : is(gmpt, <Polygon>) ? _gt_out(gmp0, cast({coordinates:[gmpt.coordinates]}, <MultiPolygon>))
+    : is(gmpt, <Polygon>) ? _gt_out(gmp0, cast({coordinates:len(gmpt.coordinates) == 0 ? [] : [gmpt.coordinates]}, <MultiPolygon>))
     : is(gmpt, <MultiPolygon>) ? _gt_out(gmp0, cast({coordinates:gmpt.coordinates}, <MultiPolygon>))
     : error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon", on:gmp0})
 )

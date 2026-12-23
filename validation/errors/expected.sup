@@ -20,7 +20,7 @@
 {f:"geo_to_multipolygon",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"geo_to_multipolygon",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"geo_to_multipolygon",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geo_to_multipolygon",k:"empty",r:{type:"MultiPolygon",coordinates:[[]::[[[float64]]]]}}
+{f:"geo_to_multipolygon",k:"empty",r:{type:"MultiPolygon",coordinates:[]}}
 {f:"geo_to_multipolygon",k:"emptypoint",r:error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon",on:{type:"Point",coordinates:[]}})}
 {f:"geo_to_multipolygon",k:"gc",r:error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
 {f:"geo_to_multipolygon",k:"gcempty",r:error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon",on:{type:"GeometryCollection",geometries:[]}})}
@@ -56,10 +56,10 @@
 {f:"st_asbinary",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"st_asbinary",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"st_asbinary",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"st_asbinary",k:"empty",r:error({message:"join: array of string arg required",on:[]})}
+{f:"st_asbinary",k:"empty",r:0x010300000000000000}
 {f:"st_asbinary",k:"emptypoint",r:0x0101000000000000000000f87f000000000000f87f}
 {f:"st_asbinary",k:"gc",r:0x0107000000030000000101000000cdcccccccccc51c06666666666664740010200000002000000cdcccccccccc51c066666666666647403333333333d351c03333333333734740010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
-{f:"st_asbinary",k:"gcempty",r:error({message:"join: array of string arg required",on:[]})}
+{f:"st_asbinary",k:"gcempty",r:0x010700000000000000}
 {f:"st_asbinary",k:"int",r:error({message:"geo_typed: not a GeoJSON geometry",on:1})}
 {f:"st_asbinary",k:"no-coordinates",r:error({message:"geo_typed: not a valid Point",on:{type:"Point"}})}
 {f:"st_asbinary",k:"not-record",r:error({message:"geo_typed: not a GeoJSON geometry",on:"abc"})}
@@ -74,10 +74,10 @@
 {f:"st_asewkb",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"st_asewkb",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"st_asewkb",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"st_asewkb",k:"empty",r:error({message:"join: array of string arg required",on:[]})}
+{f:"st_asewkb",k:"empty",r:0x0103000020e610000000000000}
 {f:"st_asewkb",k:"emptypoint",r:0x0101000020e6100000000000000000f87f000000000000f87f}
 {f:"st_asewkb",k:"gc",r:0x0107000020e6100000030000000101000000cdcccccccccc51c06666666666664740010200000002000000cdcccccccccc51c066666666666647403333333333d351c03333333333734740010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
-{f:"st_asewkb",k:"gcempty",r:error({message:"join: array of string arg required",on:[]})}
+{f:"st_asewkb",k:"gcempty",r:0x0107000020e610000000000000}
 {f:"st_asewkb",k:"int",r:error({message:"geo_typed: not a GeoJSON geometry",on:1})}
 {f:"st_asewkb",k:"no-coordinates",r:error({message:"geo_typed: not a valid Point",on:{type:"Point"}})}
 {f:"st_asewkb",k:"not-record",r:error({message:"geo_typed: not a GeoJSON geometry",on:"abc"})}
@@ -110,10 +110,10 @@
 {f:"st_ashexewkb",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"st_ashexewkb",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"st_ashexewkb",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"st_ashexewkb",k:"empty",r:error({message:"join: array of string arg required",on:[]})}
+{f:"st_ashexewkb",k:"empty",r:"0103000020E610000000000000"}
 {f:"st_ashexewkb",k:"emptypoint",r:"0101000020E6100000000000000000F87F000000000000F87F"}
 {f:"st_ashexewkb",k:"gc",r:"0107000020E6100000030000000101000000CDCCCCCCCCCC51C06666666666664740010200000002000000CDCCCCCCCCCC51C066666666666647403333333333D351C03333333333734740010300000001000000050000003333333333D351C06666666666664740CDCCCCCCCCCC51C06666666666664740CDCCCCCCCCCC51C033333333337347403333333333D351C033333333337347403333333333D351C06666666666664740"}
-{f:"st_ashexewkb",k:"gcempty",r:error({message:"join: array of string arg required",on:[]})}
+{f:"st_ashexewkb",k:"gcempty",r:"0107000020E610000000000000"}
 {f:"st_ashexewkb",k:"int",r:error({message:"geo_typed: not a GeoJSON geometry",on:1})}
 {f:"st_ashexewkb",k:"no-coordinates",r:error({message:"geo_typed: not a valid Point",on:{type:"Point"}})}
 {f:"st_ashexewkb",k:"not-record",r:error({message:"geo_typed: not a GeoJSON geometry",on:"abc"})}
@@ -164,7 +164,7 @@
 {f:"st_contains",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"st_contains",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"st_contains",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"st_contains",k:"empty",r:null}
+{f:"st_contains",k:"empty",r:false}
 {f:"st_contains",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
 {f:"st_contains",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}
 {f:"st_contains",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}
@@ -182,7 +182,7 @@
 {f:"st_covers",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"st_covers",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"st_covers",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"st_covers",k:"empty",r:null}
+{f:"st_covers",k:"empty",r:false}
 {f:"st_covers",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
 {f:"st_covers",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}
 {f:"st_covers",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}
@@ -326,7 +326,7 @@
 {f:"st_intersects",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"st_intersects",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"st_intersects",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"st_intersects",k:"empty",r:null}
+{f:"st_intersects",k:"empty",r:false}
 {f:"st_intersects",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
 {f:"st_intersects",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}
 {f:"st_intersects",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}
@@ -470,7 +470,7 @@
 {f:"st_within",k:"bbox-strings",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
 {f:"st_within",k:"bool-coord",r:error({message:"geo_typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
 {f:"st_within",k:"circle",r:error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"st_within",k:"empty",r:null}
+{f:"st_within",k:"empty",r:false}
 {f:"st_within",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
 {f:"st_within",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}
 {f:"st_within",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})}

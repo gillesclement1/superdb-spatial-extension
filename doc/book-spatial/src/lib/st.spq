@@ -97,7 +97,7 @@ fn _st_locate_r(gkr, lrx, lry): (
 -- location of point pt relative to geometry gt (point or polygonal)
 -- (typed)
 fn _st_loc(gt, pt): (
-  _gt_is_area(gt) ? _st_locate_r(_gt_lines(gt), pt.coordinates[0], pt.coordinates[1])
+  _gt_is_area(gt) ? (len(gt.coordinates) == 0 ? 0 : _st_locate_r(_gt_lines(gt), pt.coordinates[0], pt.coordinates[1]))
     : is(gt, <Point>) ? (_geo_int(gt.coordinates[0]) == _geo_int(pt.coordinates[0])
                           and _geo_int(gt.coordinates[1]) == _geo_int(pt.coordinates[1]) ? 1 : 0)
     : _st_pair_err()

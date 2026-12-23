@@ -42,9 +42,13 @@ CHANGES = [
     ("the error of a WKB writer is no longer wrapped by hex() or upper()",
      lambda f, a, b, bad, nul: f in ("wkb", "ewkb", "hexewkb") and err(a) and err(b)
                                and a["error"] in ("hex: error value encountered", "upper: error value encountered")),
-    ("TEMPORARY, removed by the next commit: st_asbinary(null) is null now, and st_geomfromwkb(null) gives an empty "
-     "GeometryCollection (a defect of st_geomfromwkb, fixed in the next commit)",
-     lambda f, a, b, bad, nul: f == "wkb_back" and nul and b == {"type": "GeometryCollection", "geometries": []}),
+    ("empty geometries have their WKB, as PostGIS (before: the error of join on an empty array)",
+     lambda f, a, b, bad, nul: f in ("wkb", "ewkb", "hexewkb", "wkb_back") and err(a) and not err(b)),
+    ("an empty polygon contains, intersects and is within nothing: false, as PostGIS (before: null)",
+     lambda f, a, b, bad, nul: f in ("contains", "intersects", "within") and a is None and b is False),
+    ("an empty Polygon as a MultiPolygon is the empty MultiPolygon (before: one polygon without rings)",
+     lambda f, a, b, bad, nul: f == "multi" and a == {"type": "MultiPolygon", "coordinates": [[]]}
+                               and b == {"type": "MultiPolygon", "coordinates": []}),
     ("an integer beyond 2^53 is a float64 now: its WKT is written as a float",
      lambda f, a, b, bad, nul: f == "astext" and isinstance(a, str) and "9007199254740993" in a),
 ]
