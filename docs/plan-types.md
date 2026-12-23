@@ -12,7 +12,7 @@ function asks `g.type == "Polygon"`.  The SuperDB team proposed a sum of named t
 
 ```
 type Position = [float64]
-type Point = {coordinates:Position, bbox?:BBox, foreign?:string}
+type Point = {coordinates:Position, bbox?:BBox, foreign?:any}
 ...
 type Geometry = Point | MultiPoint | LineString | MultiLineString | Polygon | MultiPolygon | GeometryCollection
 ```
@@ -41,10 +41,16 @@ Feature or a FeatureCollection: `type`, then its members in the order of the inp
 (`1` is written `1` in JSON, `1.` in SUP).
 
 **Foreign members** (RFC 7946 §6.1: `crs`, `name`, `title`…): decision of 2026-12-22, they are kept, never dropped (no
-loss of data, a fusion that can be inverted).  A named type cannot hold a record of any members (SuperDB has no type
-"any": a record field fixes its members and their types for every value), so a typed geometry holds them in an
-optional string, `foreign?:string`, the SUP text of the record of those members (`{crs:"EPSG:4326"}`), and
-`geo_untyped` puts them back in their place (`parse_sup`): the round trip is exact.  A Feature or a FeatureCollection
+loss of data, a fusion that can be inverted).  A typed geometry holds them as a record in its optional field
+`foreign?:any`: `any` is the top type in super Rust (`super(all)`), each value keeps its own record and its types
+(`{crs:"EPSG:4326"}`, `{name:"g"}` in one layer, one named type), and `geo_untyped` spreads it back in place: the round
+trip is exact, typed nulls included (`crs:null::string` stays a string null; `defuse`, which the typing uses to read a
+fused value, would make it a plain null, so the members are taken from the argument as given unless fuse left some
+missing).  The field is absent when there is no member: never an empty record, never a null (the any/null defect
+reported to the SuperDB team does not arise).  Queried in place with `geo_foreign(g).crs` (a field of an `any` value
+is reached through `under`: `under(g.foreign ?? {}).crs`).  The first version of the review held them as SUP text in a
+string: a frankentype, replaced the same day.  Since `any` works here, Feature and FeatureCollection could become
+named types too (`properties:any`): to try in step 4.  A Feature or a FeatureCollection
 is a plain record and keeps them in place (`name` and `crs` of ogr2ogr, `exceededTransferLimit`…).  In the atlas's
 layers they appear only at the collection level.  The functions that compute a new geometry (`st_force2d`,
 `st_reverse`…) do not carry them, as before; those that return their argument (`st_envelope` of a point) do.

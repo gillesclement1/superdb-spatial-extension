@@ -105,3 +105,23 @@ for f in sys.argv[2:]:
     b = [json.loads(x) for x in open(f)]
     if a != b: print("fused features: not the input back", f); [print(" ", json.dumps(x)[:200]) for x in b]; sys.exit(1)
 print("fused features:", len(a), "come back as they went in")' validation/types/features-partial.jsonl "$X/f0.json" "$X/f.json"
+
+# 5. Foreign members are a record (field "foreign", type any), queried in place: their types survive the round trip,
+#    typed nulls included, and geo_foreign reads them from a stored typed layer, fused or not
+$S -I lib/geo-types.spq -f line -c '
+  values {type:"Point", coordinates:[1.,2.], crs:cast(null, <string>), n:cast(null, <int64>), k:{a:1}}
+  | values typeof(geo_untyped(geo_typed(this))) == typeof(this) and geo_untyped(geo_typed(this)) == this
+         ? "foreign members: types kept, typed nulls included" : "foreign members: CHANGED"' | tee "$X/n"
+grep -q CHANGED "$X/n" && exit 1
+printf '%s\n' '{"type":"Point","coordinates":[1,2],"crs":null}' '{"type":"Point","coordinates":[3,4]}' \
+  '{"type":"Point","coordinates":[5,6],"crs":"EPSG:4326","foo":1}' \
+  '{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[1,2],"title":"x"}],"name":"g"}' > "$X/fr.json"
+$S -I lib/geo-types.spq -o "$X/fr.bsup" -c 'values geo_typed(this)' "$X/fr.json"
+$S -I lib/geo-types.spq -o "$X/frf.bsup" -c 'fuse | values geo_typed(this)' "$X/fr.json"
+for f in "$X/fr.bsup" "$X/frf.bsup"; do
+  $S -I lib/geo-types.spq -f line -c 'values {k:keys(geo_foreign(this)), c:has(geo_foreign(this), "crs") ? geo_foreign(this).crs : "-"}
+    | aggregate s:=collect(this) | values f"{s}"' "$f" > "$X/q"
+  [ "$(cat "$X/q")" = '[{k:["crs"],c:null},{k:[]::[string],c:"-"},{k:["crs","foo"],c:"EPSG:4326"},{k:["name"],c:"-"}]' ] ||
+    { echo "foreign members: not read in place from $f: $(cat "$X/q")"; exit 1; }
+done
+echo "foreign members: read in place with geo_foreign, fused or not"

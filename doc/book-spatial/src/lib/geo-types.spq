@@ -17,9 +17,11 @@
 -- - the check is structural (the depth of the arrays, numbers): a ring that does not close, a line of one position or
 --   a position of one number pass, as in GeoJSON readers; geo_validate checks the geometry itself;
 -- - other members of a GeoJSON geometry ("foreign members", RFC 7946 section 6.1, such as "crs") are kept, never
---   dropped: a named type holds them in its optional field "foreign", a string, the SUP text of the record of those
---   members ({crs:"EPSG:4326"}); geo_untyped puts them back in their place (parse_sup).  A string because SuperDB has
---   no type "any": a record field would fix the members and their types once for all values;
+--   dropped: a named type holds them, as a record, in its optional field "foreign" of type any (SuperDB's top type,
+--   super(all) in Rust: every value keeps its own type, {crs:null} included), and geo_untyped puts them back in their
+--   place.  The field is absent when there is no foreign member: never an empty record nor a null.  A query reads a
+--   member with geo_foreign(g).crs (or under(g.foreign ?? {}).crs: a field of an "any" value is reached through
+--   under);
 -- - a GeoJSON value fused with others (fuse) has its absent members as "missing" values: those are read as absent
 --   (defuse), never as an error or a value;
 -- - Feature and FeatureCollection are not named types: SuperDB has no type "any" for the properties (`any` in a type
@@ -32,13 +34,13 @@
 
 type Position = [float64]
 type BBox = [float64]
-type Point = {coordinates:Position, bbox?:BBox, foreign?:string}
-type MultiPoint = {coordinates:[Position], bbox?:BBox, foreign?:string}
-type LineString = {coordinates:[Position], bbox?:BBox, foreign?:string}
-type MultiLineString = {coordinates:[[Position]], bbox?:BBox, foreign?:string}
-type Polygon = {coordinates:[[Position]], bbox?:BBox, foreign?:string}
-type MultiPolygon = {coordinates:[[[Position]]], bbox?:BBox, foreign?:string}
-type GeometryCollection = {geometries:[Geometry], bbox?:BBox, foreign?:string}
+type Point = {coordinates:Position, bbox?:BBox, foreign?:any}
+type MultiPoint = {coordinates:[Position], bbox?:BBox, foreign?:any}
+type LineString = {coordinates:[Position], bbox?:BBox, foreign?:any}
+type MultiLineString = {coordinates:[[Position]], bbox?:BBox, foreign?:any}
+type Polygon = {coordinates:[[Position]], bbox?:BBox, foreign?:any}
+type MultiPolygon = {coordinates:[[[Position]]], bbox?:BBox, foreign?:any}
+type GeometryCollection = {geometries:[Geometry], bbox?:BBox, foreign?:any}
 type Geometry = Point | MultiPoint | LineString | MultiLineString | Polygon | MultiPolygon | GeometryCollection
 
 -- ---------------------------------------------------------------- GeoJSON -> typed
@@ -54,19 +56,23 @@ fn _gt_in(gty): (
 -- g0 as given, g the same without its absent (fused) members
 fn _gt_in1(gti0, gti): (
   not has(gti, "type") ? error({message:"geo_typed: not a GeoJSON geometry", on:gti0})
-    : gti.type == "GeometryCollection" ? _geo_typed_gc(gti0, gti, _gt_foreign(gti),
+    : gti.type == "GeometryCollection" ? _geo_typed_gc(gti0, gti, _gt_foreign(gti0, gti),
                                                        has(gti, "geometries") and kind(gti.geometries) == "array"
                                                          ? [unnest gti.geometries | values _gt_in(this)] : null)
-    : _gt_in2(gti0, gti, _gt_foreign(gti))
+    : _gt_in2(gti0, gti, _gt_foreign(gti0, gti))
 )
--- the foreign members of a GeoJSON geometry, as the text the field "foreign" holds; null for none
-fn _gt_foreign(gfo): (
+-- the foreign members of a GeoJSON geometry, the record the field "foreign" holds; null for none (an empty record is
+-- never stored: see the header on null)
+-- (g0 as given, g defused: the members are taken from g0, with their types, null types included, unless fuse left
+-- some of them missing, which only g has not)
+fn _gt_foreign(gfo0, gfo): (
   len(keys(gfo)) == (has(gfo, "type") ? 1 : 0) + (has(gfo, "coordinates") ? 1 : 0) + (has(gfo, "geometries") ? 1 : 0)
                     + (has(gfo, "bbox") ? 1 : 0)
     ? null
-    : _gt_foreign2([unnest [gfo] | drop type, coordinates, geometries, bbox][0])
+    : _gt_foreign2([unnest [gfo0] | drop type, coordinates, geometries, bbox][0],
+                   [unnest [gfo] | drop type, coordinates, geometries, bbox][0])
 )
-fn _gt_foreign2(gfo2): ( len(keys(gfo2)) == 0 ? null : f"{gfo2}" )
+fn _gt_foreign2(gfo20, gfo2): ( len(keys(gfo2)) == 0 ? null : len(keys(gfo20)) == len(keys(gfo2)) ? gfo20 : gfo2 )
 -- the record to cast: coordinates, bbox when there is one, foreign members when there are some
 fn _gt_rec(grc, grcf): (
   {coordinates:has(grc, "coordinates") ? grc.coordinates : null,
@@ -164,7 +170,7 @@ fn geo_untyped(guy): (
 )
 -- the bbox, when there is one, then the foreign members
 fn _geo_untyped_bb(gub, gubb, gubf): (
-  {...gub, ...(gubb is null ? {} : {bbox:cast(gubb, <[float64]>)}), ...(gubf is null ? {} : parse_sup(gubf))}
+  {...gub, ...(gubb is null ? {} : {bbox:cast(gubb, <[float64]>)}), ...(gubf is null ? {} : under(gubf))}
 )
 fn geo_untyped_feature(guf): ( guf is null or is_error(guf) ? guf : _geo_untyped_feature2(defuse(guf)) )
 fn _geo_untyped_feature2(guf2): (
@@ -239,6 +245,9 @@ fn _gt_emit(gem): ( gem is null or is_error(gem) ? gem : geo_untyped(gem) )
 -- that only some kinds have (coordinates, geometries) outside a conditional: these functions take either form and
 -- give the parts without that error (see the book, "Queries on Typed Geometries").
 
+-- the foreign members of a geometry (either form), a record, {} for none; null for null
+fn geo_foreign(gfr): ( _geo_foreign2(_gt_in(gfr)) )
+fn _geo_foreign2(gfr2): ( gfr2 is null or is_error(gfr2) ? gfr2 : under(gfr2.foreign ?? {}) )
 -- the kind, "Point" to "GeometryCollection"; null for null; an error for a value that is not a geometry
 fn geo_kind(gkd): ( _geo_kind2(_gt_in(gkd)) )
 fn _geo_kind2(gkd2): ( gkd2 is null or is_error(gkd2) ? gkd2 : nameof(gkd2) )

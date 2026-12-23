@@ -21,15 +21,15 @@ super -I geo-types.spq -s -c "values geo_typed({type:'Point',coordinates:[-71.2,
 ```mdtest-output
 type Position=[float64]
 type BBox=[float64]
-type Point={coordinates:Position,bbox?:BBox,foreign?:string}
-{coordinates:[-71.2,46.8],foreign?:"{crs:\"EPSG:4326\"}"}::Point
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.2,46.8],foreign?:{crs:"EPSG:4326"}::any}::Point
 ```
 
 The members of a GeoJSON geometry other than `type`, `coordinates`,
 `geometries` and `bbox` (the "foreign members" of RFC 7946, such as `crs`)
-are kept in the optional field `foreign`, as the SUP text of the record of
-those members.  A string, because SuperDB has no type "any": a record field
-would fix the members and their types once for all the values of a layer.
+are kept in the optional field `foreign`, a record of those members as they
+are, of type `any` (SuperDB's top type, `super(all)`): each geometry keeps
+its own members and their types.  The field is absent when there is none.
 `geo_untyped` puts them back in their place:
 
 ```mdtest-command dir=lib
@@ -37,6 +37,17 @@ super -I geo-types.spq -j -c "values geo_untyped(geo_typed({type:'Point',coordin
 ```
 ```mdtest-output
 {"type":"Point","coordinates":[-71.2,46.8],"crs":"EPSG:4326"}
+```
+
+and `geo_foreign` reads them in place, in either form (`{}` when there is
+none; on a value of type `any`, a field is reached through `under`, which
+`geo_foreign` does):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -s -c "values geo_foreign(geo_typed({type:'Point',coordinates:[-71.2,46.8],crs:'EPSG:4326'})).crs"
+```
+```mdtest-output
+"EPSG:4326"
 ```
 
 `geo_typed_feature` and `geo_typed_collection` type the geometries of a
