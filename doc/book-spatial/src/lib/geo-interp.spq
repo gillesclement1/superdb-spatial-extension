@@ -89,7 +89,9 @@ op _gi_pts EPSG, P, NMAX, MAXDIST: (
     ( where not is_error(G.chk)
       | values {s:R.p.r.s, id:R.p.r.id, v:R.p.r.v, k:R.p.k, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), m:G.chk}
       | values {s, id, v, k, x:xy[0], y:xy[1], g:m > 0.0,
-                cx:m > 0.0 ? floor(xy[0] / m)::int64 : 0, cy:m > 0.0 ? floor(xy[1] / m)::int64 : 0}
+                -- cells a little larger than MAXDIST (1 + 1e-9): x / m rounded one way for a point and the other
+                -- way for a target could otherwise put two points at MAXDIST two cells apart
+                cx:m > 0.0 ? floor(xy[0] / (m * (1.0 + 1e-9)))::int64 : 0, cy:m > 0.0 ? floor(xy[1] / (m * (1.0 + 1e-9)))::int64 : 0}
       | fork
         ( values {c:0, p:this} )
         -- the pairs to examine: the targets of a cell by the points of the cells around it (all, without MAXDIST)

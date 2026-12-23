@@ -95,7 +95,19 @@ for o in "2.0, null, null" "2.0, 8, null" "1.0, null, 5000.0" "3.0, 4, 8000.0" "
   q -j -c "fork (from pts | $FV) (from targets) | geo_idw_points 32198, $o" > "$T/idw-p.jsonl"
   cmp -s "$T/idw-x.jsonl" "$T/idw-p.jsonl" || idwp="FAILED ($o)"
 done
-echo "$idwp" | grep -q FAILED && echo "FAILED  geo_idw_points: not the same as the cross join: $idwp" > "$T/cmp2i.txt" || echo "ok      geo_idw_points: 5 configurations, the same bytes as geo_idw on the cross join" > "$T/cmp2i.txt"
+# MAXDIST equal to the distance of a pair (a point exactly at MAXDIST, at the edge of the grid's cells)
+for m in $(q -f line -c "from pts | $FV | values {k:0, tid, xy:_gp_fwd(32198, lon, lat), v}
+    | join (from targets | values {k:0, cid, xy:_gp_fwd(32198, lon, lat)}) as {P, C} on P.k = C.k
+    | values sqrt((P.xy[0] - C.xy[0]) * (P.xy[0] - C.xy[0]) + (P.xy[1] - C.xy[1]) * (P.xy[1] - C.xy[1]))
+    | sort this | count {d:this, k} | where k % 2000 == 1 | values d"); do
+  q -j -c "from pts | $FV | values {k:0, tid, xy:_gp_fwd(32198, lon, lat), v}
+    | join (from targets | values {k:0, cid, xy:_gp_fwd(32198, lon, lat)}) as {P, C} on P.k = C.k
+    | values {cid:C.cid, tid:P.tid, v:P.v, d:sqrt((P.xy[0] - C.xy[0]) * (P.xy[0] - C.xy[0]) + (P.xy[1] - C.xy[1]) * (P.xy[1] - C.xy[1]))}
+    | geo_idw 2.0, null, $m" > "$T/idw-x.jsonl"
+  q -j -c "fork (from pts | $FV) (from targets) | geo_idw_points 32198, 2.0, null, $m" > "$T/idw-p.jsonl"
+  cmp -s "$T/idw-x.jsonl" "$T/idw-p.jsonl" || idwp="FAILED (MAXDIST $m, a pair's distance)"
+done
+echo "$idwp" | grep -q FAILED && echo "FAILED  geo_idw_points: not the same as the cross join: $idwp" > "$T/cmp2i.txt" || echo "ok      geo_idw_points: 5 configurations and 6 MAXDIST equal to a pair's distance, the same bytes as geo_idw on the cross join" > "$T/cmp2i.txt"
 for a in "30000/2000|30000.0, 2000.0|2000.0" "8000/500|8000.0, 500.0|500.0"; do
   k=${a%%|*}; o=${a#*|}; o=${o%|*}
   q -j -c "from pts | $FV | geo_variogram 32198, $o | values {t:'variogram', key:f'$k {bin}', f:{np, dist, gamma}}"

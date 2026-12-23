@@ -36,7 +36,7 @@ value that is not a number, is left out and given back as an error.
 
 **geo_idw_points** builds the pairs itself, from the points and the targets: it projects them to `<epsg>` (in
 metres, as [geo_kest](geo_kest.md): degrees are refused), and, with `<maxdist>`, pairs a target only with the points
-of the 9 cells around it on a grid of `<maxdist>` metres.  The others are beyond `<maxdist>`, so the predictions
+of the 9 cells around it on a grid of `<maxdist>` metres (a little more: 1 + 1e-9, so that rounding never puts a point at `<maxdist>` two cells away).  The others are beyond `<maxdist>`, so the predictions
 are the same, to the bit, as geo_idw's on every pair; every target gets a row, `n` 0 and a null `pred` when no
 point is near.
 
