@@ -199,7 +199,7 @@ r2=$($S db $A $L -s -c "$P1 | geo_emerging_hotspots 'c', 1, 99, 3, 0.05 | values
 r3=$($S db $A $L -s -c "$P1 | geo_emerging_hotspots 'c', 1, 99, 4, 0.05 | values [unnest series | values p_sim]" | tr '\n' ' ')
 printf 'ehs: the same seed, the same p_sim; another seed, others\t%s %s\n' "$([ "$r1" = "$r2" ] && echo same)" "$([ "$r1" != "$r3" ] && echo other)"
 # the rules of ArcGIS (the default), on series built by hand: gi_star, significant or not, tau, the trend's p-value
-A() { c "ehs rules: $1" "values _ge_cls_arcgis($2, $3, $4, $5, 0.05) | fork (pass) (values _ge_cls_sfdep($2, $3, $4, $5, 0.05)) | aggregate a:=collect(this) | values {arcgis:a[0], sfdep:a[1]}"; }
+A() { c "ehs rules: $1" "values {arcgis:_ge_cls_arcgis($2, $3, $4, $5, 0.05), sfdep:_ge_cls_sfdep($2, $3, $4, $5, 0.05)}"; }
 T10='[true,true,true,true,true,true,true,true,true,true]'
 A "a cold spot weakening steadily (place 4): diminishing cold, not intensifying hot" "[-4.4,-4.1,-3.9,-3.6,-3.3,-3.1,-2.9,-2.8,-2.7,-2.6]" "$T10" 0.9 0.001
 A "a hot spot rising" "[2.,2.2,2.5,2.7,3.,3.2,3.5,3.7,4.,4.2]" "$T10" 1.0 0.0001
