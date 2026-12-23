@@ -45,15 +45,12 @@ op geo_gwss KERNEL, BW: (
       | where w > 0.0
       | fork
         ( pass )
-        ( aggregate sw:=sum(w), sx:=sum(w * x), sy:=sum(w * coalesce(y, 0.0)), srx:=sum(w * rx), sry:=sum(w * coalesce(ry, 0.0)),
-                    ny:=count() filter (y is not null), n:=count() by cid
+        ( sort this | aggregate _a1:=collect(w), _a2:=collect(w * x), _a3:=collect(w * coalesce(y, 0.0)), _a4:=collect(w * rx), _a5:=collect(w * coalesce(ry, 0.0)), ny:=count() filter (y is not null), n:=count() by cid | values {cid, sw:_gs_sum(_a1), sx:_gs_sum(_a2), sy:_gs_sum(_a3), srx:_gs_sum(_a4), sry:_gs_sum(_a5), ny, n}
           | values {cid, n, ny, sw, mx:sx / sw, my:sy / sw, mrx:srx / sw, mry:sry / sw} )
       | join as {P, M} on P.cid = M.cid
       | values {cid:P.cid, n:M.n, ny:M.ny, sw:M.sw, mx:M.mx, my:M.my, a:P.w / M.sw, dx:P.x - M.mx,
                 dy:P.y is null ? 0.0 : P.y - M.my, drx:P.rx - M.mrx, dry:P.ry is null ? 0.0 : P.ry - M.mry}
-      | aggregate w2:=sum(a * a), vx:=sum(a * dx * dx), kx:=sum(a * dx * dx * dx), vy:=sum(a * dy * dy), ky:=sum(a * dy * dy * dy),
-                  cxy:=sum(a * dx * dy), vrx:=sum(a * drx * drx), vry:=sum(a * dry * dry), crxy:=sum(a * drx * dry)
-          by cid, n, ny, sw, mx, my
+      | sort this | aggregate _a1:=collect(a * a), _a2:=collect(a * dx * dx), _a3:=collect(a * dx * dx * dx), _a4:=collect(a * dy * dy), _a5:=collect(a * dy * dy * dy), _a6:=collect(a * dx * dy), _a7:=collect(a * drx * drx), _a8:=collect(a * dry * dry), _a9:=collect(a * drx * dry) by cid, n, ny, sw, mx, my | values {cid, n, ny, sw, mx, my, w2:_gs_sum(_a1), vx:_gs_sum(_a2), kx:_gs_sum(_a3), vy:_gs_sum(_a4), ky:_gs_sum(_a5), cxy:_gs_sum(_a6), vrx:_gs_sum(_a7), vry:_gs_sum(_a8), crxy:_gs_sum(_a9)}
       | values _gw_ss_out(this) )
   | sort cid
 )
@@ -82,7 +79,7 @@ fn _gw_ss_out2(gs2, gs2y, gs2c): (
 op _gw_ranks: (
   sort x, tid
   | count {r:this, k}
-  | aggregate ts:=collect({tid:r.tid, y:r.y}), lo:=min(k), hi:=max(k) by x:=r.x
+  | sort this | aggregate ts:=collect({tid:r.tid, y:r.y}), lo:=min(k), hi:=max(k) by x:=r.x
   | unnest e:=ts with lo, hi
   | values {tid:e.tid, y:e.y, rx:(lo + hi) / 2.0}
   | fork
@@ -90,7 +87,7 @@ op _gw_ranks: (
     ( where y is not null
       | sort y, tid
       | count {r:this, k}
-      | aggregate ts:=collect({tid:r.tid, rx:r.rx}), lo:=min(k), hi:=max(k) by y:=r.y
+      | sort this | aggregate ts:=collect({tid:r.tid, rx:r.rx}), lo:=min(k), hi:=max(k) by y:=r.y
       | unnest e:=ts with lo, hi
       | values {tid:e.tid, rx:e.rx, ry:(lo + hi) / 2.0} )
   | sort tid
@@ -163,11 +160,7 @@ op _gw_centre: (
 )
 -- the local sums of a cid (and of a bandwidth bw, when there is one): X'WX and X'Wy, X = [1, x1, x2] (centred)
 op _gw_sums: (
-  aggregate a00:=sum(w), a01:=sum(w * x1), a02:=sum(w * x2), a11:=sum(w * x1 * x1), a12:=sum(w * x1 * x2), a22:=sum(w * x2 * x2),
-            b0:=sum(w * y), b1:=sum(w * x1 * y), b2:=sum(w * x2 * y),
-            xi1:=max(x1) filter (cid == tid), xi2:=max(x2) filter (cid == tid), yi:=max(y) filter (cid == tid), k2:=any(k2),
-            ox1:=any(ox1), ox2:=any(ox2)
-    by bw, cid
+  sort this | aggregate _a1:=collect(w), _a2:=collect(w * x1), _a3:=collect(w * x2), _a4:=collect(w * x1 * x1), _a5:=collect(w * x1 * x2), _a6:=collect(w * x2 * x2), _a7:=collect(w * y), _a8:=collect(w * x1 * y), _a9:=collect(w * x2 * y), xi1:=max(x1) filter (cid == tid), xi2:=max(x2) filter (cid == tid), yi:=max(y) filter (cid == tid), k2:=any(k2), ox1:=any(ox1), ox2:=any(ox2) by bw, cid | values {bw, cid, a00:_gs_sum(_a1), a01:_gs_sum(_a2), a02:_gs_sum(_a3), a11:_gs_sum(_a4), a12:_gs_sum(_a5), a22:_gs_sum(_a6), b0:_gs_sum(_a7), b1:_gs_sum(_a8), b2:_gs_sum(_a9), xi1, xi2, yi, k2, ox1, ox2}
 )
 -- the inverse of the symmetric X'WX (2 x 2 within the 3 x 3 with one covariate), or null when singular
 fn _gw_inv(gis): (
@@ -238,21 +231,18 @@ op _gw_reg: (
       | values {...P, yhj:J.yhj, k:0}
       | fork
         ( pass )
-        ( where cid == tid | aggregate ybar:=avg(y) by k:=0 )
+        ( where cid == tid | sort this | aggregate _a1:=collect(y), _a2:=count(y) by k:=0 | values {k, ybar:(_gs_sum(_a1) * 1.0 / _a2)} )
       | join as {P, B} on P.k = B.k
       | values {...P, ybar:B.ybar}
       | fork
-        ( aggregate f:=any(f), yhi:=any(yhi), ybar:=any(ybar), sii:=sum(tid == cid ? s : 0.0), ss:=sum(s * s),
-                    c0:=sum(c[0] * c[0]), c1:=sum(c[1] * c[1]), c2:=sum(c[2] * c[2]),
-                    tssw:=sum(w * (y - ybar) * (y - ybar)), rssw:=sum(w * (y - yhj) * (y - yhj)) by cid
+        ( sort this | aggregate f:=any(f), yhi:=any(yhi), ybar:=any(ybar), _a1:=collect(tid == cid ? s : 0.0), _a2:=collect(s * s), _a3:=collect(c[0] * c[0]), _a4:=collect(c[1] * c[1]), _a5:=collect(c[2] * c[2]), _a6:=collect(w * (y - ybar) * (y - ybar)), _a7:=collect(w * (y - yhj) * (y - yhj)) by cid | values {cid, f, yhi, ybar, sii:_gs_sum(_a1), ss:_gs_sum(_a2), c0:_gs_sum(_a3), c1:_gs_sum(_a4), c2:_gs_sum(_a5), tssw:_gs_sum(_a6), rssw:_gs_sum(_a7)}
           | sort cid )
-        ( aggregate q:=sum(tid == cid ? (1.0 - s) * (1.0 - s) : s * s) by tid | sort tid )
+        ( sort this | aggregate _a1:=collect(tid == cid ? (1.0 - s) * (1.0 - s) : s * s) by tid | values {tid, q:_gs_sum(_a1)} | sort tid )
       | join as {A, Q} on A.cid = Q.tid
       | values {...A, q:Q.q, k:0}
       | fork
         ( pass )
-        ( aggregate n:=count(), rss:=sum((f.yi - yhi) * (f.yi - yhi)), trs:=sum(sii), trsts:=sum(ss),
-                    tss:=sum((f.yi - ybar) * (f.yi - ybar)), k2:=any(f.k2) by k:=0 )
+        ( sort this | aggregate n:=count(), _a1:=collect((f.yi - yhi) * (f.yi - yhi)), _a2:=collect(sii), _a3:=collect(ss), _a4:=collect((f.yi - ybar) * (f.yi - ybar)), k2:=any(f.k2) by k:=0 | values {k, n, rss:_gs_sum(_a1), trs:_gs_sum(_a2), trsts:_gs_sum(_a3), tss:_gs_sum(_a4), k2} )
       | join as {R, G} on R.k = G.k
       | values _gw_out(R, _gw_diag(G)) )
 )
@@ -313,7 +303,7 @@ op geo_gwr_bw KERNEL, BWS: (
           | where w > 0.0
           | _gw_sums
           | values _gw_loo(this)
-          | aggregate n:=count(), cv:=sum(e2), sing:=count() filter (e2 is null), rss:=sum(r2), trs:=sum(s) by bw
+          | sort this | aggregate n:=count(), _a1:=collect(e2), sing:=count() filter (e2 is null), _a2:=collect(r2), _a3:=collect(s) by bw | values {bw, n, cv:_gs_sum(_a1), sing, rss:_gs_sum(_a2), trs:_gs_sum(_a3)}
           | values {bw, cv:sing > 0 ? null : cv, aicc:sing > 0 ? null : _gw_aicc(n * 1.0, rss, trs), trs:sing > 0 ? null : trs, singular:sing} ) )
   | sort bw
 )

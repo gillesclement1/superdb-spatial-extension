@@ -1,5 +1,5 @@
 #!/bin/sh
-# usage: sh validation/run-all.sh   (exit 1 at the first failure; about 3 minutes)
+# usage: sh validation/run-all.sh   (exit 1 at the first failure; about 10 minutes)
 # Every check of the extension, in order: lib/DEPENDS current, the scripts in the book equal to scripts/ and lib/,
 # every example of the book, then the checks against GEOS and against all the pairs (validation/*/validate.sh).
 # Needs: super on the PATH or $SUPER; Go (the book's runner); python3; geosop and GDAL built with SpatiaLite.
@@ -39,6 +39,9 @@ sh validation/geostat/validate.sh > "$X/gs.log" 2>&1 || { echo; cat "$X/gs.log";
 echo ok
 step "spatial statistics vs R, 2"
 sh validation/geostat/validate2.sh > "$X/gs2.log" 2>&1 || { echo; cat "$X/gs2.log"; exit 1; }
+echo ok
+step "statistics, run after run"
+sh validation/geostat/determinism.sh "$X" > "$X/det.log" 2>&1 || { echo; cat "$X/det.log"; exit 1; }
 echo ok
 step "concave hulls vs GEOS"
 python3 -I validation/concave/clouds.py 7 > "$X/c.jsonl"

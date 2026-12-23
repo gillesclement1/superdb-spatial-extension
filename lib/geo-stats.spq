@@ -255,7 +255,7 @@ op geo_weights_self W: ( values {wid:W, i:id, j:id, w:1.0} )
 op geo_weights_row: (
   fork
     ( pass )
-    ( aggregate rs:=sum(w) by wid, i )
+    ( sort this | aggregate _a1:=collect(w) by wid, i | values {wid, i, rs:_gs_sum(_a1)} )
   | join as {R, S} on R.wid = S.wid and R.i = S.i
   | values {wid:R.wid, i:R.i, j:R.j, w:S.rs == 0.0 ? 0.0 : R.w * 1.0 / S.rs}
 )
@@ -297,6 +297,17 @@ fn _gs_fin(gfr, gfname): (
     ? error({message:f"{gfname}: a statistic is not a finite number (degenerate weights, such as subnormal ones, or sums that overflow)", on:gfr})
     : gfr
 )
+-- The sum of an array, pairwise, in its order: the same bytes on every run.  The aggregate's sum is not: on a
+-- whole batch it multiplies a repeated value by its count, so its result depends on how the rows are batched,
+-- which changes from run to run after a join or a fork.  The library collects after a sort (collect keeps the
+-- input order) and sums the array with _gs_sum; nulls are skipped, and an array of nulls (or none) sums to null,
+-- as sum.
+fn _gs_sum(gsma): ( gsma is null or len(gsma) == 0 ? null : _gs_sumr(gsma, 0, len(gsma)) )
+fn _gs_sumr(gsra, gsrl, gsrh): (
+  gsrh - gsrl == 1 ? gsra[gsrl]
+    : _gs_add(_gs_sumr(gsra, gsrl, gsrl + (gsrh - gsrl) / 2), _gs_sumr(gsra, gsrl + (gsrh - gsrl) / 2, gsrh))
+)
+fn _gs_add(gsaa, gsab): ( gsaa is null ? gsab : gsab is null ? gsaa : gsaa + gsab )
 -- 2^-e, e the binary exponent of mx (1 for mx 0)
 fn _gs_scale(scmx): ( scmx > 0.0 ? pow(2.0, 0.0 - floor(log(scmx) / log(2.0))) : 1.0 )
 op _gs_moments: (
@@ -307,19 +318,19 @@ op _gs_moments: (
   | values {...X.r, n:G.n, sc:G.sc, vs:X.r.v * G.sc}
   | fork
     ( values {k:0, r:this} )
-    ( aggregate v2:=sum(vs * vs), ref:=min(v), refs:=min(vs) | values {k:0, v2, ref, refs} )
+    ( sort this | aggregate _a1:=collect(vs * vs), ref:=min(v), refs:=min(vs) | values {v2:_gs_sum(_a1), ref, refs} | values {k:0, v2, ref, refs} )
   | join as {X, G} on X.k = G.k
   | values {...X.r, v2:G.v2, ref:G.ref, refs:G.refs}
   -- z from the values less the smallest one, exact for close values: s / n of large values (1e9 + small numbers)
   -- is off by its rounding, and every z with it
   | fork
     ( values {k:0, r:this} )
-    ( aggregate c:=sum(v - ref) / count(), cs:=sum(vs - refs) / count() | values {k:0, c, cs} )
+    ( sort this | aggregate _a1:=collect(v - ref), _a2:=count(), _a3:=collect(vs - refs), _a4:=count() | values {c:_gs_sum(_a1) / _a2, cs:_gs_sum(_a3) / _a4} | values {k:0, c, cs} )
   | join as {X, G} on X.k = G.k
   | values {...X.r, z:(X.r.vs - X.r.refs) - G.cs, m:X.r.ref + G.c}
   | fork
     ( values {k:0, r:this} )
-    ( aggregate zz:=sum(z * z), z4:=sum(z * z * z * z) | values {k:0, zz, z4} )
+    ( sort this | aggregate _a1:=collect(z * z), _a2:=collect(z * z * z * z) | values {zz:_gs_sum(_a1), z4:_gs_sum(_a2)} | values {k:0, zz, z4} )
   | join as {X, G} on X.k = G.k
   | values {...X.r, zz:G.zz, z4:G.z4}
 )
@@ -330,7 +341,7 @@ op _gs_lag W: (
   fork
     ( pass )
     ( _gs_pairs W
-      | aggregate lag:=sum(w * rj.x), wi:=sum(w), wi2:=sum(w * w), nn:=count() by i )
+      | sort this | aggregate _a1:=collect(w * rj.x), _a2:=collect(w), _a3:=collect(w * w), nn:=count() by i | values {i, lag:_gs_sum(_a1), wi:_gs_sum(_a2), wi2:_gs_sum(_a3), nn} )
   | left join as {X, A} on X.id = A.i
   | values {...X, lag:coalesce(ok(A.lag), 0.0), wi:coalesce(ok(A.wi), 0.0), wi2:coalesce(ok(A.wi2), 0.0),
             nn:coalesce(ok(A.nn), 0)}
@@ -369,12 +380,12 @@ op geo_moran W: (
           | left join as {P, R} on P.i = R.ri and P.j = R.rj
           | values {w:P.w, w2:P.w * P.w + P.w * coalesce(ok(R.wr), 0.0), zij:P.w * P.ri.z * P.rj.z,
                     n:P.ri.n, zz:P.ri.zz, z4:P.ri.z4, v2:P.ri.v2}
-          | aggregate s0:=sum(w), s1:=sum(w2), c:=sum(zij), nall:=any(n), zz:=any(zz), z4:=any(z4), v2:=any(v2)
+          | sort this | aggregate _a1:=collect(w), _a2:=collect(w2), _a3:=collect(zij), nall:=any(n), zz:=any(zz), z4:=any(z4), v2:=any(v2) | values {s0:_gs_sum(_a1), s1:_gs_sum(_a2), c:_gs_sum(_a3), nall, zz, z4, v2}
           | values {k:0, s0, s1, c, nall, zz, z4, v2} )
         -- S2 and the number of ids with a neighbour
         ( unnest e:=[{k:i, w:w, out:true}, {k:j, w:w, out:false}]
-          | aggregate rc:=sum(e.w), nout:=or(e.out) by node:=e.k
-          | aggregate s2:=sum(rc * rc), nnb:=count() filter (nout)
+          | sort this | aggregate _a1:=collect(e.w), nout:=or(e.out) by node:=e.k | values {node, rc:_gs_sum(_a1), nout}
+          | sort this | aggregate _a1:=collect(rc * rc), nnb:=count() filter (nout) | values {s2:_gs_sum(_a1), nnb}
           | values {k:0, s2, nnb} )
       | join as {A, B} on A.k = B.k
       | values _gs_moran({...A, s2:B.s2, nnb:B.nnb}) )
@@ -426,7 +437,7 @@ op _gs_lisa_raw W: (
       | _gs_lag W
       | fork
         ( values {k:0, r:this} )
-        ( aggregate s:=sum(lag), c:=count() | values {k:0, lm:s / c} )
+        ( sort this | aggregate _a1:=collect(lag), c:=count() | values {s:_gs_sum(_a1), c} | values {k:0, lm:s / c} )
       | join as {X, G} on X.k = G.k
       | values _gs_lisa(X.r, G.lm) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
@@ -468,7 +479,7 @@ op _gs_g W, STAR, NAME: (
         ( pass )
         ( _gs_pairs W
           | where STAR or i != j
-          | aggregate lag:=sum(w * rj.v), lagz:=sum(w * rj.z), wi:=sum(w), s1i:=sum(w * w), hs:=or(i == j) by i )
+          | sort this | aggregate _a1:=collect(w * rj.v), _a2:=collect(w * rj.z), _a3:=collect(w), _a4:=collect(w * w), hs:=or(i == j) by i | values {i, lag:_gs_sum(_a1), lagz:_gs_sum(_a2), wi:_gs_sum(_a3), s1i:_gs_sum(_a4), hs} )
       | left join as {X, A} on X.id = A.i
       | values _gs_g1({...X, lagz:coalesce(ok(A.lagz), 0.0)}, coalesce(ok(A.lag), 0.0), coalesce(ok(A.wi), 0.0), coalesce(ok(A.s1i), 0.0),
                       coalesce(ok(A.hs), false), STAR) )
@@ -520,25 +531,25 @@ op geo_eb_rate W: (
       -- global: b, then a
       | fork
         ( values {k:0, r:this} )
-        ( aggregate m:=count(), es:=sum(e), xs:=sum(x) | values {k:0, m, xs, b:es / xs} )
+        ( sort this | aggregate m:=count(), _a1:=collect(e), _a2:=collect(x) | values {m, es:_gs_sum(_a1), xs:_gs_sum(_a2)} | values {k:0, m, xs, b:es / xs} )
       | join as {R, G} on R.k = G.k
       | values {...R.r, m:G.m, xs:G.xs, b:G.b}
       | fork
         ( values {k:0, r:this} )
-        ( aggregate s:=sum(x * (e / x - b) * (e / x - b)) / any(xs), m:=any(m), xs:=any(xs), b:=any(b)
+        ( sort this | aggregate _a1:=collect(x * (e / x - b) * (e / x - b)), _a2:=any(xs), m:=any(m), xs:=any(xs), b:=any(b) | values {s:_gs_sum(_a1) / _a2, m, xs, b}
           | values {k:0, a:greatest(0.0, s - b / (xs / m))} )
       | join as {R, G} on R.k = G.k
       | values {id:R.r.id, events:R.r.events, pop:R.r.pop, e:R.r.e, x:R.r.x, b:R.r.b, a:G.a}
       -- local: m_i over the neighbourhood of i (its neighbours and itself), with its total pop and size
       | fork
         ( pass )
-        ( _gs_hood W | aggregate r:=sum(rj.e), n:=sum(rj.x), c:=count() by i )
+        ( _gs_hood W | sort this | aggregate _a1:=collect(rj.e), _a2:=collect(rj.x), c:=count() by i | values {i, r:_gs_sum(_a1), n:_gs_sum(_a2), c} )
       | join as {X, M} on X.id = M.i
       | values {...X, mi:M.r / M.n, nh:M.n, ch:M.c}
       -- C_i: the sum over the neighbourhood of pop_j (p_j - m_j)², each member with its own m (spdep, geoda = FALSE)
       | fork
         ( pass )
-        ( values {...this, t:x * (e / x - mi) * (e / x - mi)} | _gs_hood W | aggregate cc:=sum(rj.t) by i )
+        ( values {...this, t:x * (e / x - mi) * (e / x - mi)} | _gs_hood W | sort this | aggregate _a1:=collect(rj.t) by i | values {i, cc:_gs_sum(_a1)} )
       | join as {X, C} on X.id = C.i
       | values {...X, ai:greatest(0.0, C.cc / X.nh - X.mi / (X.nh / X.ch))}
       | values {id, events, pop, raw:e / x, eb:b + a * (e / x - b) / (a + b / x),

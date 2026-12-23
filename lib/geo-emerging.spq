@@ -74,12 +74,12 @@ op _ge_gi W, K, NSIM, SEED: (
   -- the mean and variance of each time
   fork
     ( pass )
-    ( aggregate mean:=avg(x) by r | sort r )
+    ( sort this | aggregate _a1:=collect(x), _a2:=count(x) by r | values {r, mean:(_gs_sum(_a1) * 1.0 / _a2)} | sort r )
   | join as {X, M} on X.r = M.r
   | values {...X, mean:M.mean}
   | fork
     ( pass )
-    ( aggregate s2:=sum((x - mean) * (x - mean)) / count(), v2:=sum(x * x) / count(), n:=count() by r | sort r )
+    ( sort this | aggregate _a1:=collect((x - mean) * (x - mean)), _a2:=count(), _a3:=collect(x * x), _a4:=count(), n:=count() by r | values {r, s2:_gs_sum(_a1) / _a2, v2:_gs_sum(_a3) / _a4, n} | sort r )
   | join as {X, S} on X.r = S.r
   | values {...X, s2:S.s2, v2:S.v2, z:0}
   -- a time whose values are all equal: one error, and nothing else
@@ -100,7 +100,7 @@ op _ge_gi W, K, NSIM, SEED: (
       -- the values of the cube, in the order of o, and the generator
       | fork
         ( values {z:0, q:this} )
-        ( aggregate xs:=collect({o, x}), mm:=max(l * len(nk)), n:=any(n) by z:=0
+        ( sort this | aggregate xs:=collect({o, x}), mm:=max(l * len(nk)), n:=any(n) by z:=0
           | values {z, g:{xs:[unnest xs | sort o | values x], m:mm, nsim:NSIM, st:_gn_stream(SEED), pw:_gp_pows(mm), bp:_gp_bpows(mm, NSIM)}} )
       | join as {X, G} on X.z = G.z
       | values {q:X.q, g:G.g, card:len(X.q.nk) * 1.0}
@@ -144,7 +144,7 @@ op _ge_nbk W: (
       | values {i:E.i, kj:P.k}
       | sort i, kj
       | uniq
-      | aggregate kjs:=collect(kj) by i
+      | sort this | aggregate kjs:=collect(kj) by i
       | sort i )
   | left join as {P, N} on P.id = N.i
   | values {id:P.id, nk:[P.k, ...coalesce(ok(N.kjs), [])]}
@@ -156,7 +156,7 @@ op _ge_class THRESHOLD, RULES: (
   fork
     ( where is_error(this) )
     ( where not is_error(this)
-      | aggregate s:=collect({r, t, gi_star, p_sim}) by id
+      | sort this | aggregate s:=collect({r, t, gi_star, p_sim}) by id
       | values {id, series:[unnest s | sort r | values {t, gi_star, p_sim}]}
       | values {id, series, mk:_ge_mk([unnest series | values gi_star])}
       | values {id, tau:mk.tau, p_value:mk.sl, classification:_ge_cls([unnest series | values gi_star],

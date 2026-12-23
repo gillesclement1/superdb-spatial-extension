@@ -51,11 +51,11 @@ op geo_moran_mc W, NSIM, SEED: (
       | values {...r, k:k - 1}
       | fork
         -- every unit: its z, in the order of k
-        ( aggregate zs:=collect({k, z}), zz:=any(zz), n:=any(n), v2:=any(v2)
+        ( sort this | aggregate zs:=collect({k, z}), zz:=any(zz), n:=any(n), v2:=any(v2)
           | values {c:0, zs:[unnest zs | sort k | values z], zz, n, v2} )
         -- the pairs, S0 and the units with a neighbour (spdep's adjust.n)
         ( _gs_pairs W
-          | aggregate ps:=collect({a:ri.k, b:rj.k, w}), s0:=sum(w), nnb:=count(distinct ri.k)
+          | sort this | aggregate ps:=collect({a:ri.k, b:rj.k, w}), _a1:=collect(w), nnb:=count(distinct ri.k) | values {ps, s0:_gs_sum(_a1), nnb}
           | values {c:0, ps, s0, nnb} )
       | join as {Z, P} on Z.c = P.c
       | values _gp_mc0({...Z, ps:P.ps, s0:P.s0, nnb:P.nnb, w:W}, NSIM, SEED)
@@ -66,7 +66,7 @@ op geo_moran_mc W, NSIM, SEED: (
           | values {p, s:_gp_mc_sum(_gp_mc_perm(_gp_block(that.st, p * that.n), that.pw, that.zs), that.ps),
                     r:that}
           | values {p, i:r.nnb / r.s0 * s / r.zz, r}
-          | aggregate sims:=collect(i), r:=any(r) by c:=0
+          | sort this | aggregate sims:=collect(i), r:=any(r) by c:=0
           | values _gp_mc2(r, sims) ) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort this
@@ -149,14 +149,14 @@ op geo_lisa_perm W, NSIM, SEED: (
         ( pass )
         -- each unit's weights, in the order of its neighbours' k
         ( _gs_pairs W
-          | aggregate ws:=collect({k:rj.k, w}), self:=count() filter (i == j), aw:=sum(abs(w)) by i
+          | sort this | aggregate ws:=collect({k:rj.k, w}), self:=count() filter (i == j), _a1:=collect(abs(w)) by i | values {i, ws, self, aw:_gs_sum(_a1)}
           -- a unit whose weights are all 0 has no neighbour: an island (its ii is 0 whatever the draws)
           | values {i, ws:aw > 0.0 ? [unnest ws | sort k | values w] : [], self} )
       | left join as {X, N} on X.id = N.i
       | values {...X, ws:coalesce(ok(N.ws), []), self:coalesce(ok(N.self), 0)}
       | fork
         ( values {c:0, r:this} )
-        ( aggregate zs:=collect({k, z}), cmax:=max(len(ws)), n:=count(), self:=sum(self)
+        ( sort this | aggregate zs:=collect({k, z}), cmax:=max(len(ws)), n:=count(), _a1:=collect(self) | values {zs, cmax, n, self:_gs_sum(_a1)}
           | values _gp_lp_g([unnest zs | sort k | values z], cmax, n, NSIM, SEED, self) )
       | join as {X, G} on X.c = G.c
       -- invalid parameters: one error, not one per unit
