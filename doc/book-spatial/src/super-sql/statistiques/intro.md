@@ -16,44 +16,15 @@ unknown argument "commit" in <file>.spq at line <n>, column <c>:
 (the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
 current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
 
-| Entry | Kind | What it answers | R |
-|---|---|---|---|
-| [geo_weights_*](../operators/geo_weights.md) | operators | which units are neighbours, and with what weight | `spdep::poly2nb`, `knn2nb`, `dnearneigh`, `nb2listw` |
-| [geo_spatial_lag](../operators/geo_weights.md#geo_spatial_lag) | operator | the weighted sum of the neighbours' values | `spdep::lag.listw` |
-| [geo_moran, geo_lisa](../operators/geo_moran.md) | operators | global and local spatial autocorrelation | `spdep::moran.test`, `localmoran` |
-| [geo_moran_mc, geo_lisa_perm](../operators/geo_moran_mc.md) | operators | the same, p-values by permutation (reproducible from a seed) | `spdep::moran.mc`, `localmoran_perm` |
-| [geo_geary](../operators/geo_geary.md) | operator | autocorrelation from the differences between neighbours | `spdep::geary.test` |
-| [geo_joincount](../operators/geo_joincount.md) | operator | units of the same category side by side | `spdep::joincount.test` |
-| [geo_lee](../operators/geo_lee.md) | operator | two values varying together across neighbourhoods | `spdep::lee.test` |
-| [geo_idw](../operators/geo_idw.md) | operator | a value at any place from the points around it | `gstat::idw` |
-| [geo_variogram, geo_variogram_fit](../operators/geo_variogram.md) | operators | the semivariogram and its model | `gstat::variogram`, `fit.variogram` |
-| [geo_krige_points, geo_krige_cv, geo_idw_cv](../operators/geo_krige.md) | operators | a value at any place from the variogram, how sure it is, and which method errs less | `gstat::krige`, `krige.cv` |
-| [geo_tps_points](../operators/geo_tps.md) | operator | a smooth surface through the points, or near them (thin plate spline) | `fields::Tps` |
-| [geo_gwss](../operators/geo_gwss.md) | operator | local means, spreads and correlations | `GWmodel::gwss` |
-| [geo_gwr, geo_gwr_bw](../operators/geo_gwr.md) | operators | a regression whose slopes vary in space, and its bandwidth | `GWmodel::gwr.basic`, `bw.gwr` |
-| [geo_emerging_hotspots](../operators/geo_emerging_hotspots.md) | operator | hot and cold spots over time, and their trend | `sfdep::emerging_hotspot_analysis` |
-| [geo_gi, geo_gi_star](../operators/geo_gi.md) | operators | hot spots and cold spots | `spdep::localG` |
-| [geo_eb_rate](../operators/geo_eb_rate.md) | operator | rates of small populations, smoothed | `spdep::EBest`, `EBlocal` |
-| [geo_mean_center, geo_std_distance, geo_std_ellipse](../operators/geo_centrography.md) | operators | centre, spread and direction of points | `aspace::calc_mnc`, `calc_sdd`, `calc_sde` |
-| [geo_kde, geo_kde_sum, geo_kde_bandwidth](../operators/geo_kde.md) | operators | density of points (quartic kernel) | `spatstat::density.ppp`, `bw.scott`, `bw.nrd0` |
-| [geo_clark_evans](../operators/geo_clark_evans.md) | operator | clustered, random or regular points | `spatstat::clarkevans.test` |
-| [geo_kest](../operators/geo_kest.md) | operator | the same at each distance, with edge corrections (Ripley's K and L) | `spatstat::Kest`, `Lest` |
-| [geo_quadrat_test](../operators/geo_quadrat_test.md) | operator | points spread evenly over a grid of quadrats, or not | `spatstat::quadrat.test` |
-| [geo_relrisk, geo_relrisk_bw](../operators/geo_relrisk.md) | operators | where cases are more frequent than controls, and the bandwidth | `spatstat::relrisk`, `bw.relrisk` |
-| [geo_norm_sf, geo_norm_cdf, geo_norm_p2, geo_chisq_sf, geo_chisq_cdf](../functions/geo_norm.md) | functions | the normal and chi-squared distributions, for p-values | `pnorm`, `pchisq` |
-| [st_geometricmedian, geo_square_grid, st_generatepoints](../functions/st_points.md) | functions, operator | median point, square grid, random points | (PostGIS: `ST_GeometricMedian`, `ST_SquareGrid`, `ST_GeneratePoints`) |
-
-## Weights in a table
-
-Every statistic of autocorrelation compares each unit with its neighbours.  The neighbours and their weights are a
-**spatial weights matrix**, almost all zeros; the extension keeps only its non-zero cells, as rows `{wid, i, j, w}`
-of one table, `geo_weights`, shared by every matrix of the database: `wid` names the matrix, `j` is a neighbour of
-`i` and `w` its weight.  It is R's `listw` object as a table: built once, kept, read by every statistic, and
-inspected with ordinary queries.  An id without a row is an **island**, a unit without neighbours.
-
-The statistics read rows `{id, v}` (a unit and its value) and the name of a matrix.  Only the pairs whose two ends
-are among the rows count: a filter on the values is a filter on the matrix too (but the row sums of standardised
-weights are not recomputed: standardise after choosing the units, see [geo_weights_row](../operators/geo_weights.md#geo_weights_row)).
+| Category | What it answers | R |
+|---|---|---|
+| [Spatial Weights](weights.md) | Which units are neighbours, and with what weight: the matrix that every statistic of autocorrelation and of hot spots reads. | `spdep` |
+| [Spatial Autocorrelation](autocorrelation.md) | Are similar values next to each other, over the whole map and around each unit? | `spdep` |
+| [Hot Spots and Rates](hotspots.md) | Where values concentrate, how that changes over time, and which rates only look extreme because the population is small. | `spdep`, `sfdep` |
+| [Point Patterns](points.md) | Where a set of points is, how spread out, where it is dense, and whether its points cluster more than chance would put them. | `aspace`, `spatstat` |
+| [Interpolation](interpolation.md) | A value at any place, from measures taken at points around it. | `gstat`, `fields` |
+| [Geographically Weighted Models](gw.md) | Means, correlations and regressions whose values vary from place to place. | `GWmodel` |
+| [Distributions and Helpers](outils.md) | The p-values of the tests, and points to test with. | `stats` |
 
 ## The same numbers as R
 
