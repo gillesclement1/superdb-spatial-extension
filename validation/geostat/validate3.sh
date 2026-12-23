@@ -1,7 +1,8 @@
 #!/bin/sh
 # shellcheck disable=SC2086  # $L is split on purpose (super -I options)
 # usage: sh validation/geostat/validate3.sh   (exit 1 on a difference)
-# Needs: super on the PATH or $SUPER.  R is not needed: its values are in expected-r3.jsonl (reference3.R writes them).
+# Needs: super on the PATH or $SUPER.  R is not needed: its values are in expected-r3.jsonl and expected-r3-tps.jsonl
+# (reference3.R and reference3-tps.R write them).
 # Lot 3 of the spatial statistics against R, on the test data pts.jsonl, meuse.jsonl and relrisk.jsonl:
 #   - gstat's krige (ordinary kriging, local by nmax and maxdist, or global), prediction and variance, on the field
 #     of lot 2 over pts.jsonl (EPSG:32198) and on log(zinc) of meuse (EPSG:32631): within a relative 1e-9;
@@ -9,12 +10,15 @@
 #     to the observed value, of which they are a small difference);
 #   - spatstat's relrisk at the points (leave-one-out) and its densities (densityfun) at targets, and bw.relrisk
 #     (likelihood and least squares cross-validation, its 32 bandwidths): within a relative 1e-9;
+#   - fields' Tps (the thin plate spline, LAMBDA > 0) and the same equations solved in R (LAMBDA 0), at targets and
+#     at the points, on the same two fields: within a relative 1e-9 (1e-8 for LAMBDA 0 on pts.jsonl, a badly
+#     conditioned system, reported apart);
 #   - edge cases, against expected-edge3.sup.
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 V=validation/geostat
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq -I lib/geo-krige.spq -I lib/geo-relrisk.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq -I lib/geo-krige.spq -I lib/geo-relrisk.spq -I lib/geo-tps.spq"
 T=${GEOSTAT_WORK:-$(mktemp -d)}; [ -n "${GEOSTAT_WORK:-}" ] || trap 'rm -rf "$T"' EXIT; mkdir -p "$T"
 R3=$V/expected-r3.jsonl
 failed=0
@@ -63,21 +67,32 @@ for a in "amacrine|500 1000 2500" "lansing|800 2000" "ants|1000 2500"; do
         ( unnest c:=cv with k:=0 | count {r:this, i} | values {t:'relrisk_cv', key:f'$set $m {i}', f:{h:r.c.h, cv:r.c.cv}} )" $V/relrisk.jsonl
   done
 done
+# ---------------------------------------------------------------- thin plate spline (at the targets, t, and at the points, p)
+for a in "meuse|0.0|0" "meuse|10.0|10" "meuse|1000.0|1000" "meuse|100000.0|1e+05" "pts|0.0|0" "pts|10000.0|10000" "pts|10000000.0|1e+07"; do
+  d=${a%%|*}; r=${a#*|}; l=${r%%|*}; k=${r#*|}
+  e=$([ "$d" = pts ] && echo 32198 || echo 32631)
+  $S $L -j -c "values has(this, 'cid') ? {cid:f't {cid}', lon, lat} : this
+    | fork ( values this ) ( where has(this, 'tid') | values {cid:f'p {tid}', lon, lat} )
+    | geo_tps_points $e, $l | values {t:'tps', key:f'$d $k {cid}', f:{pred}}" "$T/$d.jsonl" "$T/$d-t.jsonl"
+done
 } > "$T/ours3.jsonl"
 $S $L -j -c "unnest e:=flatten(f) with t, key
   | values {t, key, field:e.path[0], a:typeof(e.value) == <float64> ? (_gs_nan(e.value) ? 'NaN' : e.value) : e.value}" "$T/ours3.jsonl" > "$T/ours3-flat.jsonl"
-$S -j -c "where t in ['krige', 'cv', 'relrisk', 'relrisk_at', 'relrisk_bw', 'relrisk_cv']
+$S -j -c "where t in ['krige', 'cv', 'relrisk', 'relrisk_at', 'relrisk_bw', 'relrisk_cv', 'tps']
   | values {t, key, f:this}
   | unnest e:=flatten(f) with t, key
-  | values {t, key, field:e.path[0], r:e.value,
+  -- the spline through the 400 points (LAMBDA 0) is a badly conditioned system (condition 1e7 in the null space of
+  -- Tᵀ, terms c_i K_i up to 1e6 times the values): neither R nor the extension passes through the points closer than
+  -- 2e-9 (R) and 8e-10 (the extension); within 1e-8 there, reported apart
+  | values {t, g:t == 'tps' and grep('^pts 0 ', key) ? 'tps_lambda0_pts' : t, key, field:e.path[0], r:e.value, tol:t == 'tps' and grep('^pts 0 ', key) ? 1e-8 : 1e-9,
             -- a residual is a small difference: its error is that of pred, measured against the observed value
             s:t == 'cv' and e.path[0] == 'residual' ? abs(f.observed) : t == 'cv' and e.path[0] == 'zscore' ? abs(f.observed) / sqrt(f.var) : 0.0}
-  | where field not in ['t', 'key'] and not (grep('^idw', key) and field in ['var', 'zscore'])" $R3 > "$T/r3-flat.jsonl"
+  | where field not in ['t', 'key'] and not (grep('^idw', key) and field in ['var', 'zscore'])" $R3 $V/expected-r3-tps.jsonl > "$T/r3-flat.jsonl"
 $S -f line -c "
   from '$T/r3-flat.jsonl'
   | join (from '$T/ours3-flat.jsonl') as {R, O} on R.t = O.t and R.key = O.key and R.field = O.field
-  | values {t:R.t, r:R.r, a:O.a, s:R.s}
-  | values {t, ok:(r is null and a is null) or (r is not null and a is not null and typeof(a) != <string> and abs(a - r) <= 1e-9 * greatest(abs(a), abs(r), s) + 1e-14),
+  | values {t:R.g, r:R.r, a:O.a, s:R.s, tol:R.tol}
+  | values {t, ok:(r is null and a is null) or (r is not null and a is not null and typeof(a) != <string> and abs(a - r) <= tol * greatest(abs(a), abs(r), s) + 1e-14),
             rel:r is not null and a is not null and typeof(a) != <string> and greatest(abs(a), abs(r), s) > 0.0 ? abs(a - r) / greatest(abs(a), abs(r), s) : 0.0}
   | aggregate n:=count(), bad:=count() filter (not ok), rel:=max(rel) by t
   | sort t

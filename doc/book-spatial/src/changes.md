@@ -4,13 +4,16 @@
 
 New operators, each checked against R: [geo_krige_points, geo_krige_cv and
 geo_idw_cv](super-sql/operators/geo_krige.md) (gstat's krige and krige.cv), [geo_relrisk and
-geo_relrisk_bw](super-sql/operators/geo_relrisk.md) (spatstat's relrisk and bw.relrisk).
-`validation/geostat/validate3.sh` compares 18,539 numbers with R's: the largest relative gap is 4e-11 for kriging
-and its cross-validation, 6e-11 for the relative risk.  Both come from the projection, not from the computation:
-the extension's projections differ from PROJ's by nanometres (UTM: 0.12 mm), and with the same coordinates the gaps
-fall to 5e-15 (kriging) and 6e-14 (relative risk).  The residuals and zscores of the cross-validations, small
+geo_relrisk_bw](super-sql/operators/geo_relrisk.md) (spatstat's relrisk and bw.relrisk),
+[geo_tps_points](super-sql/operators/geo_tps.md) (fields' Tps).  `validation/geostat/validate3.sh` compares 20,761
+numbers with R's: the largest relative gap is 4e-11 for kriging and its cross-validation, 6e-11 for the relative
+risk, 2e-10 for the thin plate spline (2.2e-9 for one badly conditioned case, below).  The first two come from
+the projection, not from the computation: the extension's projections differ from PROJ's by nanometres (UTM:
+0.12 mm), and with the same coordinates the gaps fall to 5e-15 (kriging) and 6e-14 (relative risk).  The spline's
+come from the conditioning of its system: they fall as LAMBDA grows (2e-13 at 10,000,000 on the 400 test points),
+and stay within 2e-11 on meuse.  The residuals and zscores of the cross-validations, small
 differences of two values, are compared relative to the observed value.  `validation/geostat/determinism.sh` runs
-the five operators 20 times on 900 points: the same bytes on every run.
+the six operators 20 times on 900 points (geo_relrisk_bw with both methods): the same bytes on every run.
 
 **Kriging: ordinary, by point, from a model of geo_variogram_fit.**  The model is the record that
 [geo_variogram_fit](super-sql/operators/geo_variogram.md) gives (spherical, exponential or Gaussian), so that the
@@ -23,7 +26,9 @@ is solved by a Cholesky elimination, with gstat's formulas for the mean, the pre
 them together, and a recursion keeps its arguments until it returns: solved that way, 100 targets of 300 points
 took 5.7 GB.  The system of a target is now solved alone (in a subquery) and in blocks of 16 steps: 233 MB for the
 same 100 targets, whatever their number.  A target with more than 300 points is refused (one error, no
-prediction), and so are more than 20,000,000 pairs to examine.
+prediction), and so are more than 20,000,000 pairs to examine.  The time grows as n³: at 300 points, 0.5 to 0.9 s
+a target (51 s for 100 targets, gstat 0.15 s), 0.14 s at 150, 0.03 s at 75.  It is the arithmetic of the
+elimination, evaluated one number at a time, and not the subqueries: their fixed cost is that of the 75 points.
 
 **Singular systems and variances 0 are errors.**  Two points at the same place among the neighbours of a target
 make its system singular, nugget or not (gstat takes their covariance as the full sill): that target is an error
@@ -44,10 +49,29 @@ machine epsilons (a threshold that depends on the unit of the coordinates), give
 here p is computed.  A place where the controls weigh nothing (an infinite rr) or a target with no point within 8
 sigma is an error, never an infinite number.  All the pairs are formed: more than 20,000,000 is refused.
 
-**Spline with tension: not in this lot.**  The regularized spline with tension (Mitasova and Mitas, 1993) has no
-implementation in R to compare with: GRASS's v.surf.rst is the reference, and R reaches it only through GRASS
-(rgrass), which is not installed here; fields::Tps is the thin plate spline, without tension.  It waits for a
-decision on its reference.
+**geo_relrisk_bw: the sums of its method only.**  The pairs and their distances are formed once (0.5 s on the
+1,334 municipal centroids); the time went to the weights and the sums of each point at each of the 32 bandwidths,
+which computed the sums of both methods, over all the points.  Each method now computes its own sums, and the
+weights only within its cutoffs: 25 s became 12.6 s (likelihood) and 13.2 s (least squares), for the same
+numbers.  The likelihood gives the same bytes; least squares one cv in 32 that moves by its last bit (the mean of
+the squares is summed in the order of its values, which no longer depends on the likelihood's).
+
+**The thin plate spline first, the tension later.**  The regularized spline with tension (Mitasova and Mitas,
+1993) has no implementation in R: its reference is GRASS's v.surf.rst, and a transcription of the paper in R
+would not be one.  The thin plate spline has its reference, fields' Tps: geo_tps_points is that spline, with
+fields' kernel and `scale.type = "unscaled"` (coordinates in metres, as every other operator), so that its LAMBDA
+is fields' lambda.  The constraint on the coefficients is solved by three anchors and their barycentric
+coordinates, which keeps the system positive definite for a Cholesky elimination (the same, by blocks, as
+kriging's).  The spline is global, as Tps: at most 500 points (4.6 s and 560 MB).  LAMBDA is a parameter: Tps's
+choice by generalised cross-validation (an optimiser) is left out.  With LAMBDA 0, which Tps refuses, the
+reference solves the same equations in R; on the 400 test points that system is badly conditioned (points 42 m
+apart in 85 km, condition 1e7): R passes through its points within 2e-9, the extension within 8e-10, and they are
+compared within 1e-8 there, reported apart.
+
+**For the tension, the comparison needs** GRASS 8 installed outside Homebrew (OSGeo's installer), and a script
+that imports pts.jsonl and meuse.jsonl into a location in their EPSG, runs `v.surf.rst` with `tension` and
+`smooth` given, one segment (`segmax` and `npmin` above the number of points, so that the spline is global) and
+the targets as a point layer, and writes its values to `expected-r3-rst.jsonl`.
 
 **Changed in lot 2.**  [geo_idw and geo_idw_points](super-sql/operators/geo_idw.md) sum their weights with `_gs_sum`
 (pairwise, in the order of the points) instead of the aggregate's sum, as every other sum of the library: their

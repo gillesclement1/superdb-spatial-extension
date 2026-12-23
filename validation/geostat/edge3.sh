@@ -2,12 +2,12 @@
 # shellcheck disable=SC2086  # $L is split on purpose (super -I options)
 # usage: sh validation/geostat/edge3.sh WORKDIR   (prints one line per case; validate3.sh compares them with
 # expected-edge3.sup)
-# Edge cases of lot 3 (lib/geo-krige.spq, lib/geo-relrisk.spq): bad parameters and rows, singular systems, points
+# Edge cases of lot 3 (lib/geo-krige.spq, lib/geo-relrisk.spq, lib/geo-tps.spq): bad parameters and rows, singular systems, points
 # at the same place, places with no neighbour, the limits of size.
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq -I lib/geo-krige.spq -I lib/geo-relrisk.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq -I lib/geo-krige.spq -I lib/geo-relrisk.spq -I lib/geo-tps.spq"
 T=$1/edge3
 rm -rf "$T"; mkdir -p "$T"
 c() { printf '%s\t' "$1"; shift; $S $L -s -c "$@" 2>&1 | tr '\n' ' ' | sed 's/ *$//'; echo; }
@@ -79,3 +79,23 @@ c "relrisk_bw: 32 bandwidths, increasing, from hmin to hmax" "$B | geo_relrisk_b
 c "relrisk_bw: two points at the same place, of the same type (hmin from the others: the same)" "values 0 | fork (fork ($B) (values {pid:100,lon:-71.2,lat:46.79,case:true}) | geo_relrisk_bw 32198, $W, 'likelihood' | values hmin) ($B | geo_relrisk_bw 32198, $W, 'likelihood' | values hmin) | uniq | count()"
 c "relrisk_bw: two points at the same place, of two types (hmin from the stoyan bound)" "values 0 | fork ($B) (values {pid:100,lon:-71.2,lat:46.79,case:false}) | geo_relrisk_bw 32198, $W, 'likelihood' | values {hmin:round(hmin * 1e6) / 1e6, stoyan:round(0.15 / sqrt(27.0 / 12000000.0) / 5.0 * 1e6) / 1e6}"
 c "relrisk: more than 20,000,000 pairs (one error)" "values 0 | unnest i:=_st_range(4500) | values {pid:i, lon:-71.2 + (i % 60) * 0.001, lat:46.8 + (i / 60) * 0.001, case:i % 2 == 0} | geo_relrisk 32198, 100.0"
+# ---------------------------------------------------------------- thin plate spline ($P: the five points, $C: the two targets)
+c "tps: EPSG 4326 (degrees, one error)" "fork ($P) ($C) | geo_tps_points 4326, 0.0"
+c "tps: EPSG 3857 (one error)" "fork ($P) ($C) | geo_tps_points 3857, 0.0"
+c "tps: LAMBDA -1" "fork ($P) ($C) | geo_tps_points 32198, -1.0"
+c "tps: LAMBDA null" "fork ($P) ($C) | geo_tps_points 32198, null"
+c "tps: LAMBDA NaN" "fork ($P) ($C) | geo_tps_points 32198, 0.0 / 0.0"
+c "tps: a null value and a row of neither kind (errors), the rest computed" "fork ($P, {tid:6,lon:-71.2,lat:46.8,v:null}, {x:1}) ($C) | geo_tps_points 32198, 0.0 | values is_error(this) ? this : {cid}"
+c "tps: LAMBDA 0 passes through the points" "fork ($P) ($P | values {cid:tid, lon, lat, v0:v}) | geo_tps_points 32198, 0.0 | values round(pred * 1e9) / 1e9"
+c "tps: 2 points" "fork ($P | head 2) ($C) | geo_tps_points 32198, 0.0"
+c "tps: 3 points (the plane through them, whatever LAMBDA)" "fork ($P | head 3) (values {cid:1,lon:-71.195,lat:46.805}) | fork (geo_tps_points 32198, 0.0) (geo_tps_points 32198, 1e9) | values round(pred * 1e9) / 1e9 | uniq"
+c "tps: 4 points" "fork ($P | head 4) ($P | head 4 | values {cid:tid, lon, lat}) | geo_tps_points 32198, 0.0 | values round(pred * 1e9) / 1e9"
+c "tps: points on a meridian (a straight line in Quebec Lambert: one error)" "values 0 | unnest i:=_st_range(6) | values {tid:i, lon:-71.2, lat:46.8 + i * 0.001, v:i * 1.0}, {cid:i, lon:-71.19, lat:46.8} | geo_tps_points 32198, 1.0"
+c "tps: all the points at one place (one error)" "values {tid:1,lon:-71.2,lat:46.8,v:1.},{tid:2,lon:-71.2,lat:46.8,v:2.},{tid:3,lon:-71.2,lat:46.8,v:3.},{cid:1,lon:-71.2,lat:46.8} | geo_tps_points 32198, 1.0"
+c "tps: two points at the same place, LAMBDA 0 (singular, one error)" "fork ($P, {tid:6,lon:-71.19,lat:46.8,v:2.5}) ($C) | geo_tps_points 32198, 0.0"
+c "tps: two points at the same place, LAMBDA 1000 (computed)" "fork ($P, {tid:6,lon:-71.19,lat:46.8,v:2.5}) ($C) | geo_tps_points 32198, 1000.0 | values {cid, ok:pred > 0.0}"
+c "tps: no target" "$P | geo_tps_points 32198, 0.0"
+c "tps: no point" "$C | geo_tps_points 32198, 0.0"
+c "tps: a very large LAMBDA (near the least squares plane: 2.959694 in R)" "fork ($P) ($C | head 1) | geo_tps_points 32198, 1e15 | values round(pred * 1e6) / 1e6"
+c "tps: 501 points (one error)" "fork (values 0 | unnest i:=_st_range(501) | values {tid:i, lon:-71.2 + (i % 20) * 0.001, lat:46.8 + (i / 20) * 0.001, v:i * 1.0}) ($C) | geo_tps_points 32198, 1.0"
+c "tps: more than 20,000,000 pairs (one error)" "fork (values 0 | unnest i:=_st_range(400) | values {tid:i, lon:-71.2 + (i % 20) * 0.001, lat:46.8 + (i / 20) * 0.001, v:i * 1.0}) (values 0 | unnest i:=_st_range(50001) | values {cid:i, lon:-71.2, lat:46.8}) | geo_tps_points 32198, 1.0"

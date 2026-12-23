@@ -183,7 +183,7 @@ op _rr_bw METHOD: (
     ( aggregate a:=any(a), mx:=max(nn), mn:=min(nn), mu:=min(nnu), mxc:=max(nns) filter (c), mxk:=max(nns) filter (not c) by g:=0
       | values {g, hs:_rr_grid(a, mx, mn, mu, mxc, mxk), a, mu} )
   | join as {R, G} on R.g = G.g
-  | values {k:R.p.k, a:G.a, mu:G.mu, hs:G.hs, e:[unnest [{nb:R.p.nb, hs:G.hs, c:R.p.c}] | unnest h:=hs with nb, c | values _rr_cvk(nb, h, c)]}
+  | values {k:R.p.k, a:G.a, mu:G.mu, hs:G.hs, e:[unnest [{nb:R.p.nb, hs:G.hs, c:R.p.c}] | unnest h:=hs with nb, c | values _rr_cvk(nb, h, c, METHOD == "leastsquares")]}
   | unnest e with a, hs
   | sort this
   | aggregate a:=any(a), hs:=any(hs), _l:=collect(e.lp), _q:=collect(e.sq), nl:=count() filter (e.lp is null) by k:=e.k
@@ -212,22 +212,29 @@ fn _rr_grid3(rg3mx, rg3mn, rg3mxc, rg3mxk, rg3lo, rg3hi): (
              ctk:mxk is null ? 8.0 * h : greatest(8.0 * h, 2.0 * mxk), cs:greatest(8.0 * h, 1.1 * mx), nnm:8.0 * h < mn}]
 )
 -- one place, one bandwidth -> {k, lp, sq}: the logarithm of the probability of its type (null when 0), the square
--- of y minus the smoothed y
-fn _rr_cvk(cknb, ckh, ckc): (
-  _rr_cvk2(ckh, ckc ? 1.0 : 0.0, ckc ? ckh.ctc : ckh.ctk, cknb[0].y,
-           [unnest [{nb:cknb, s2:2.0 * ckh.h * ckh.h, d0:cknb[0].d * cknb[0].d}] | unnest e:=nb with s2, d0
-            | values {d:e.d, same:e.same, y:e.y, w:exp((d0 - e.d * e.d) / s2)}])
+-- of y minus the smoothed y; only the sums of METHOD (cls true: least squares), over the points within its cutoffs
+-- (nb is in order of d: the weights of the points beyond are not computed)
+fn _rr_cvk(cknb, ckh, ckc, ckls): (
+  ckls
+    ? (ckh.nnm ? {k:ckh.k, lp:null, sq:((ckc ? 1.0 : 0.0) - cknb[0].y) * ((ckc ? 1.0 : 0.0) - cknb[0].y)}
+       : _rr_cvls(ckh, ckc ? 1.0 : 0.0, _rr_w(cknb, ckh.h, ckh.cs)))
+    : _rr_cvl(ckh, _rr_w(cknb, ckh.h, greatest(ckh.ca, ckc ? ckh.ctc : ckh.ctk)), ckc ? ckh.ctc : ckh.ctk)
 )
-fn _rr_cvk2(ck2h, ck2y, ck2ct, ck2y0, ck2w): (
-  _rr_cvk3(ck2h, ck2y, ck2y0,
-           _gs_sum([unnest [{w:ck2w, c:ck2h.ca}] | unnest e:=w with c | where e.d <= c | values e.w]),
-           _gs_sum([unnest [{w:ck2w, c:ck2ct}] | unnest e:=w with c | where e.same and e.d <= c | values e.w]),
-           _gs_sum([unnest [{w:ck2w, c:ck2h.cs}] | unnest e:=w with c | where e.d <= c | values e.w * e.y]),
-           _gs_sum([unnest [{w:ck2w, c:ck2h.cs}] | unnest e:=w with c | where e.d <= c | values e.w]))
+-- the points within cut, with their weights scaled by the nearest point
+fn _rr_w(rwnb, rwh, rwcut): (
+  [unnest [{nb:rwnb, s2:2.0 * rwh * rwh, d0:rwnb[0].d * rwnb[0].d, cut:rwcut}] | unnest e:=nb with s2, d0, cut
+   | where e.d <= cut | values {d:e.d, same:e.same, y:e.y, w:exp((d0 - e.d * e.d) / s2)}]
 )
-fn _rr_cvk3(ck3h, ck3y, ck3y0, ck3all, ck3this, ck3num, ck3den): (
-  {k:ck3h.k, lp:ck3this is null or ck3this == 0.0 ? null : log(ck3this / ck3all),
-   sq:ck3h.nnm ? (ck3y - ck3y0) * (ck3y - ck3y0) : (ck3y - coalesce(ck3num, 0.0) / ck3den) * (ck3y - coalesce(ck3num, 0.0) / ck3den)}
+fn _rr_cvl(clh, clw, clct): (
+  _rr_cvl2(clh.k, _gs_sum([unnest [{w:clw, c:clh.ca}] | unnest e:=w with c | where e.d <= c | values e.w]),
+           _gs_sum([unnest [{w:clw, c:clct}] | unnest e:=w with c | where e.same and e.d <= c | values e.w]))
+)
+fn _rr_cvl2(cl2k, cl2all, cl2this): ( {k:cl2k, lp:cl2this is null or cl2this == 0.0 ? null : log(cl2this / cl2all), sq:null} )
+fn _rr_cvls(cshh, csy, csw): (
+  _rr_cvls2(cshh.k, csy, _gs_sum([unnest csw | values w * y]), _gs_sum([unnest csw | values w]))
+)
+fn _rr_cvls2(cs2k, cs2y, cs2num, cs2den): (
+  {k:cs2k, lp:null, sq:(cs2y - coalesce(cs2num, 0.0) / cs2den) * (cs2y - coalesce(cs2num, 0.0) / cs2den)}
 )
 -- the smallest cv (the first of equal ones, as which.min; null cv left out)
 fn _rr_best(rbm, rba, rbhs, rbcv): (

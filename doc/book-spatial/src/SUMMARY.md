@@ -83,6 +83,7 @@
     - [geo_idw, geo_idw_points](super-sql/operators/geo_idw.md)
     - [geo_variogram, geo_variogram_fit](super-sql/operators/geo_variogram.md)
     - [geo_krige_points, geo_krige_cv, geo_idw_cv](super-sql/operators/geo_krige.md)
+    - [geo_tps_points](super-sql/operators/geo_tps.md)
     - [geo_gwss](super-sql/operators/geo_gwss.md)
     - [geo_gwr, geo_gwr_bw](super-sql/operators/geo_gwr.md)
     - [geo_emerging_hotspots](super-sql/operators/geo_emerging_hotspots.md)

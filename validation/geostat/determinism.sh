@@ -4,16 +4,16 @@
 # The same query, run RUNS times (20 by default), gives the same bytes: floating-point sums depend on their order,
 # and neither the order of a join's output nor the batching of the rows is fixed from run to run, so the library
 # sorts and then sums with _gs_sum (geo-stats.spq), never with the aggregate's sum.  Lot 3 adds kriging, the
-# cross-validations and the relative risk, on 900 points near Quebec City.  The layer is synthetic (no real
-# data in the repository) and shaped as the real ones that showed the defect: a 30 x 30 grid of cells with sparse
-# ids, queen neighbours (uneven weights row-standardised, and binary), other weights in the same pool, some of them
-# errors, a value per cell from a trend and a fixed pseudo-random noise, two record types (an area in integers on
-# some rows), several loads, and 6 times for the emerging hot spots.
+# cross-validations, the relative risk and the thin plate spline, on 900 points near Quebec City.  The layer is
+# synthetic (no real data in the repository) and shaped as the real ones that showed the defect: a 30 x 30 grid of
+# cells with sparse ids, queen neighbours (uneven weights row-standardised, and binary), other weights in the same
+# pool, some of them errors, a value per cell from a trend and a fixed pseudo-random noise, two record types (an
+# area in integers on some rows), several loads, and 6 times for the emerging hot spots.
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 N=${2:-20}
-L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq -I lib/geo-krige.spq -I lib/geo-relrisk.spq"
+L="-I lib/geo.spq -I lib/geo-rel.spq -I lib/geo-knn.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-stats.spq -I lib/geo-points.spq -I lib/geo-perm.spq -I lib/geo-pattern.spq -I lib/geo-autocorr.spq -I lib/geo-interp.spq -I lib/geo-gw.spq -I lib/geo-emerging.spq -I lib/geo-krige.spq -I lib/geo-relrisk.spq -I lib/geo-tps.spq"
 T=$1/determinism
 rm -rf "$T"; mkdir -p "$T"
 A="-attach $T/lake"
@@ -84,13 +84,15 @@ done
 KM="{model:'Exp', nugget:0.1, psill:1.0, range:1500.0}"
 KW="{xmin:-214000.0, ymin:309500.0, xmax:-206000.0, ymax:317000.0}"
 for q in "geo_moran 'q'" "geo_geary 'b'" "geo_geary 'q'" "geo_lee 'q'|x" "geo_lisa 'q'" "geo_gi_star 'b'" "geo_gi 'b'" "geo_moran_mc 'q', 199, 3" "geo_lisa_perm 'q', 99, 3" "geo_joincount 'b'|jc" "ehs" \
-         "geo_krige_points|k" "geo_krige_cv|k" "geo_idw_cv|k" "geo_relrisk|k" "geo_relrisk_bw|k"; do
+         "geo_krige_points|k" "geo_krige_cv|k" "geo_idw_cv|k" "geo_relrisk|k" "geo_relrisk_bw|k" "geo_relrisk_bw|ls" "geo_tps_points|k"; do
   case $q in
     "geo_krige_points|k") c="fork (from pts | values {tid, lon, lat, v}) (from pts | where tid % 5 == 1 | values {cid:tid, lon:lon + 0.0011, lat}) | geo_krige_points 32198, $KM, 16, 2000.0" ;;
     "geo_krige_cv|k") c="from pts | values {tid, lon, lat, v} | geo_krige_cv 32198, $KM, 12, null" ;;
     "geo_idw_cv|k") c="from pts | values {tid, lon, lat, v} | geo_idw_cv 32198, 2.0, null, 1500.0" ;;
     "geo_relrisk|k") c="fork (from pts | values {pid:tid, lon, lat, case}) (from pts | where tid % 7 == 1 | values {cid:tid, lon:lon + 0.0011, lat}) | geo_relrisk 32198, 400.0" ;;
     "geo_relrisk_bw|k") c="from pts | where tid % 3 == 1 | values {pid:tid, lon, lat, case} | geo_relrisk_bw 32198, $KW, 'likelihood'" ;;
+    "geo_tps_points|k") c="fork (from pts | where tid % 3 == 1 | values {tid, lon, lat, v}) (from pts | where tid % 7 == 1 | values {cid:tid, lon:lon + 0.0011, lat}) | geo_tps_points 32198, 1000.0" ;;
+    "geo_relrisk_bw|ls") c="from pts | where tid % 3 == 1 | values {pid:tid, lon, lat, case} | geo_relrisk_bw 32198, $KW, 'leastsquares'" ;;
     *"|x") c="from vals | values {id, x, y} | ${q%|x}" ;;
     *"|jc") c="from vals | values {id, v:v > 0.5 ? 'a' : 'b'} | ${q%|jc}" ;;
     ehs) c="from cube | geo_emerging_hotspots 'b', 1, 49, 3, 0.05" ;;

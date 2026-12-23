@@ -56,3 +56,22 @@ relrisk_bw: 32 bandwidths, increasing, from hmin to hmax	{n:32,up:true,first:tru
 relrisk_bw: two points at the same place, of the same type (hmin from the others: the same)	1
 relrisk_bw: two points at the same place, of two types (hmin from the stoyan bound)	{hmin:20.,stoyan:20.}
 relrisk: more than 20,000,000 pairs (one error)	error({message:"geo_relrisk: more than 20,000,000 pairs (the points times the points and the targets)",on:20250000})
+tps: EPSG 4326 (degrees, one error)	error({message:"geo_tps_points: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+tps: EPSG 3857 (one error)	error({message:"geo_tps_points: EPSG 3857 (Web Mercator) does not measure distances or areas: use a projection such as 32198",on:3857})
+tps: LAMBDA -1	error({message:"geo_tps_points: LAMBDA must be a finite number >= 0",on:-1.})
+tps: LAMBDA null	error({message:"geo_tps_points: LAMBDA must be a finite number >= 0",on:null})
+tps: LAMBDA NaN	error({message:"geo_tps_points: LAMBDA must be a finite number >= 0",on:NaN})
+tps: a null value and a row of neither kind (errors), the rest computed	{cid:1} {cid:2} error({message:"geo_tps_points: lon and lat must be finite numbers",on:{x:1}}) error({message:"geo_tps_points: the value v must be a finite number (within ±1e150)",on:{tid:6,lon:-71.2,lat:46.8,v:null}})
+tps: LAMBDA 0 passes through the points	1. 2. 4. 3. 6.
+tps: 2 points	error({message:"geo_tps_points: at least 3 points",on:2})
+tps: 3 points (the plane through them, whatever LAMBDA)	2.999919315
+tps: 4 points	1. 2. 4. 3.
+tps: points on a meridian (a straight line in Quebec Lambert: one error)	error({message:"geo_tps_points: the points are on a line (or at one place): the plane of the spline is undetermined",on:{n:6}})
+tps: all the points at one place (one error)	error({message:"geo_tps_points: the points are on a line (or at one place): the plane of the spline is undetermined",on:{n:3}})
+tps: two points at the same place, LAMBDA 0 (singular, one error)	error({message:"geo_tps_points: the system is singular (two points at the same place, with LAMBDA 0)",on:{n:6,lambda:0.}})
+tps: two points at the same place, LAMBDA 1000 (computed)	{cid:1,ok:true} {cid:2,ok:true}
+tps: no target	
+tps: no point	error({message:"geo_tps_points: at least 3 points",on:0})
+tps: a very large LAMBDA (near the least squares plane: 2.959694 in R)	2.959698
+tps: 501 points (one error)	error({message:"geo_tps_points: more than 500 points (the system grows as n³)",on:501})
+tps: more than 20,000,000 pairs (one error)	error({message:"geo_tps_points: more than 20,000,000 pairs of a target and a point",on:20000400})

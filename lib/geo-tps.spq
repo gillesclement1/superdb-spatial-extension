@@ -1,0 +1,167 @@
+-- The thin plate spline (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq,
+-- geo-points.spq, geo-pattern.spq, geo-interp.spq and geo-krige.spq): fields::Tps.
+--   op geo_tps_points EPSG, LAMBDA   rows {tid, lon, lat, v} (the points) and {cid, lon, lat} (the targets) ->
+--                                    {cid, pred}: the thin plate spline of the points at each target, planar in
+--                                    EPSG (in metres, as geo_kest), with the smoothing parameter LAMBDA (>= 0; 0:
+--                                    it passes through the points)
+-- The spline f(p) = sum_i c_i K(|p - p_i|) + d0 + d1 x + d2 y, K(r) = r² log(r) / (8 pi) (fields' Rad.cov, m = 2:
+-- radbas.constant(2, 2) = 1 / (8 pi)), solves (K + LAMBDA I) c + T d = v and Tᵀ c = 0 (T the rows [1, x, y] of the
+-- points): it minimises sum_i (v_i - f(p_i))² + LAMBDA J(f), J the bending energy (fields: Tps(x, v, lambda =
+-- LAMBDA, scale.type = "unscaled"); LAMBDA is in the units of r² log(r) / (8 pi), r in metres).  The constraint Tᵀ
+-- c = 0 is solved by three anchors A, B, C (the point of smallest x, then y; the point farthest from it; the point
+-- farthest from the line between them): with l_a(p) the barycentric coordinates of p in ABC, c_a = -sum_i l_a(p_i)
+-- c_i for the anchors, and the other c solve Zᵀ (K + LAMBDA I) Z w = Zᵀ v (Z = [-l; I], positive definite: K is
+-- conditionally positive definite of order 2), by a Cholesky elimination; the plane is the one through the
+-- anchors at v_a - ((K + LAMBDA I) c)_a.  Errors: fewer than 3 points, points on a line (the plane is undetermined),
+-- a singular system (a pivot below 1e-12 of the largest diagonal: two points at the same place with LAMBDA 0).
+-- Limits: at most 500 points (one system of n - 3 unknowns, n³ / 3 steps: about 4 s and 600 MB at 500), at most
+-- 20,000,000 pairs of a target and a point.
+
+fn _gt_k(gkd2): ( gkd2 > 0.0 ? gkd2 * log(gkd2) / 50.26548245743669 : 0.0 )
+fn _gt_kp(gkp, gkq): ( _gt_k((gkp.x - gkq.x) * (gkp.x - gkq.x) + (gkp.y - gkq.y) * (gkp.y - gkq.y)) )
+-- the barycentric coordinates [l_A, l_B, l_C] of p in the triangle of the anchors {ax, ay, bx, by, cx, cy, det}
+fn _gt_bary(gbp, gba): (
+  _gt_bary2(((gbp.x - gba.ax) * (gba.cy - gba.ay) - (gbp.y - gba.ay) * (gba.cx - gba.ax)) / gba.det,
+            ((gba.bx - gba.ax) * (gbp.y - gba.ay) - (gba.by - gba.ay) * (gbp.x - gba.ax)) / gba.det)
+)
+fn _gt_bary2(gb2b, gb2c): ( [1.0 - gb2b - gb2c, gb2b, gb2c] )
+fn _gt_first(gfa): ( len(gfa) == 0 ? null : gfa[0] )
+fn _gt_lchk(glw, gll): (
+  is_error(glw) ? glw
+    : not _gp_num(gll) or gll < 0 ? error({message:"geo_tps_points: LAMBDA must be a finite number >= 0", on:gll})
+    : gll * 1.0
+)
+
+-- ---------------------------------------------------------------- the fit
+
+-- the points [{x, y, v}] (in a fixed order) -> {p: [{x, y, c}], an: the anchors, r: [3 values]} or an error
+fn _gt_fit(fp, fl): (
+  len(fp) < 3 ? error({message:"geo_tps_points: at least 3 points", on:len(fp)})
+    : _gt_fa(fp, fl, [unnest [{p:fp}] | unnest p | count {e:this, i} | sort e.x, e.y, i | head 1 | values i - 1][0])
+)
+fn _gt_fa(fap, fal, faa): (
+  _gt_fb(fap, fal, faa,
+         [unnest [{p:fap, a:fap[faa]}] | unnest e:=p with a | count {r:this, i}
+          | values {i:i - 1, d:(r.e.x - r.a.x) * (r.e.x - r.a.x) + (r.e.y - r.a.y) * (r.e.y - r.a.y)} | sort 0.0 - d, i | head 1][0])
+)
+fn _gt_fb(fbp, fbl, fba, fbb): (
+  _gt_fc(fbp, fbl, fba, fbb.i, fbb.d,
+         [unnest [{p:fbp, a:fbp[fba], b:fbp[fbb.i]}] | unnest e:=p with a, b | count {r:this, i}
+          | values {i:i - 1, ar:abs((r.b.x - r.a.x) * (r.e.y - r.a.y) - (r.b.y - r.a.y) * (r.e.x - r.a.x))} | sort 0.0 - ar, i | head 1][0])
+)
+-- ar / d is the distance of C from the line AB, d = |AB|²: below 1e-9 |AB|, the points are on a line
+fn _gt_fc(fcp, fcl, fca, fcb, fcd, fcc): (
+  not (fcc.ar > 1e-9 * fcd)
+    ? error({message:"geo_tps_points: the points are on a line (or at one place): the plane of the spline is undetermined", on:{n:len(fcp)}})
+    : _gt_fd([unnest [{p:fcp, a:fca, b:fcb, c:fcc.i}] | unnest e:=p with a, b, c | count {r:this, i}
+              | values {o:i - 1 == r.a ? 0 : i - 1 == r.b ? 1 : i - 1 == r.c ? 2 : i + 2, e:r.e} | sort o | values e], fcl)
+)
+-- the anchors first: each point with its barycentric coordinates l and its kernels ka to the anchors
+fn _gt_fd(fdp, fdl): (
+  _gt_fe(fdp, fdl, {ax:fdp[0].x, ay:fdp[0].y, bx:fdp[1].x, by:fdp[1].y, cx:fdp[2].x, cy:fdp[2].y,
+                    det:(fdp[1].x - fdp[0].x) * (fdp[2].y - fdp[0].y) - (fdp[1].y - fdp[0].y) * (fdp[2].x - fdp[0].x)})
+)
+fn _gt_fe(fep, fel, fean): (
+  _gt_ff([unnest [{p:fep, an:fean, a:[fep[0], fep[1], fep[2]]}] | unnest e:=p with an, a
+          | values {x:e.x, y:e.y, v:e.v, l:_gt_bary(e, an), ka:[_gt_kp(e, a[0]), _gt_kp(e, a[1]), _gt_kp(e, a[2])]}], fel, fean)
+)
+fn _gt_ff(ffp, ffl, ffan): ( _gt_fg(ffp, ffl, ffan, len(ffp) - 3, _gt_sys(ffp, ffl, len(ffp) - 3)) )
+fn _gt_fg(fgp, fgl, fgan, fgn, fgm): (
+  _gt_fh(fgp, fgl, fgan, fgn,
+         _gt_el(fgm, fgn, 1e-12 * coalesce(_gt_first([unnest [{m:fgm, n:fgn}] | unnest i:=_st_range(n) with m, n | values m[i * (n + 1) + i] | sort -r this | head 1]), 0.0), []))
+)
+fn _gt_fh(fhp, fhl, fhan, fhn, fhe): (
+  is_error(fhe)
+    ? error({message:"geo_tps_points: the system is singular (two points at the same place, with LAMBDA 0)", on:{n:fhn + 3, lambda:fhl}})
+    : _gt_fi(fhp, fhl, fhan, _gt_bs(fhe, fhn - 1, []))
+)
+-- w the c of the points after the anchors; the c of the anchors; then the plane at the anchors
+fn _gt_fi(fip, fil, fian, fiw): (
+  _gt_fj(fip, fil, fian,
+         [...[unnest [{p:fip, w:fiw}] | unnest a:=[0, 1, 2] with p, w
+              | values 0.0 - coalesce(_gs_sum([unnest [{p, w, a}] | unnest i:=_st_range(len(w)) with p, w, a | values p[i + 3].l[a] * w[i]]), 0.0)],
+          ...fiw])
+)
+fn _gt_fj(fjp, fjl, fjan, fjc): (
+  {p:[unnest [{p:fjp, c:fjc}] | unnest i:=_st_range(len(p)) with p, c | values {x:p[i].x, y:p[i].y, c:c[i]}], an:fjan,
+   r:[unnest [{p:fjp, c:fjc, l:fjl}] | unnest a:=[0, 1, 2] with p, c, l
+      | values p[a].v - _gs_sum([unnest [{p, c, l, a}] | unnest j:=_st_range(len(p)) with p, c, l, a
+                                  | values (p[j].ka[a] + (j == a ? l : 0.0)) * c[j]])]}
+)
+-- the matrix [Zᵀ (K + LAMBDA I) Z | Zᵀ v] of the points after the anchors, n rows of n + 1, flattened by rows:
+-- M_ij - l_i·ka_j - ka_i·l_j + l_iᵀ M_AA l_j, and v_i - l_i·v_A
+fn _gt_sys(syp, syl, syn): (
+  [unnest [{p:syp, l:syl, n:syn,
+            ma:[unnest [{p:syp, l:syl}] | unnest a:=[0, 1, 2] with p, l | values [p[0].ka[a] + (a == 0 ? l : 0.0), p[1].ka[a] + (a == 1 ? l : 0.0), p[2].ka[a] + (a == 2 ? l : 0.0)]]}]
+   | unnest k:=_st_range(n * (n + 1)) with p, l, n, ma
+   | values {i:k / (n + 1) + 3, j:k % (n + 1) + 3, n, l, p, ma}
+   | values j == n + 3
+       ? p[i].v - (p[i].l[0] * p[0].v + p[i].l[1] * p[1].v + p[i].l[2] * p[2].v)
+       : (i == j ? l : 0.0) + _gt_kp(p[i], p[j])
+         - (p[i].l[0] * p[j].ka[0] + p[i].l[1] * p[j].ka[1] + p[i].l[2] * p[j].ka[2])
+         - (p[i].ka[0] * p[j].l[0] + p[i].ka[1] * p[j].l[1] + p[i].ka[2] * p[j].l[2])
+         + (p[i].l[0] * (ma[0][0] * p[j].l[0] + ma[0][1] * p[j].l[1] + ma[0][2] * p[j].l[2])
+            + p[i].l[1] * (ma[1][0] * p[j].l[0] + ma[1][1] * p[j].l[1] + ma[1][2] * p[j].l[2])
+            + p[i].l[2] * (ma[2][0] * p[j].l[0] + ma[2][1] * p[j].l[1] + ma[2][2] * p[j].l[2]))]
+)
+-- the elimination of [A | b] (A = L Lᵀ), as geo-krige.spq's, by blocks of 16 steps: acc gathers, step by step,
+-- the column of L (from its diagonal down) and the value of L⁻¹ b
+fn _gt_el(em, en, etol, eacc): (
+  en == 0 ? eacc : _gt_el2(_gt_blk(em, en, etol, eacc, least(16, en)), etol)
+)
+fn _gt_el2(e2r, e2tol): ( is_error(e2r) ? e2r : _gt_el(e2r.m, e2r.n, e2tol, e2r.acc) )
+fn _gt_blk(bm, bn, btol, bacc, bk): (
+  bk == 0 ? {m:bm, n:bn, acc:bacc}
+    : not (bm[0] > btol) ? error("singular")
+    : _gt_blk(_gt_step(bm, bn), bn - 1, btol,
+              [...bacc, {l:[unnest [{m:bm, n:bn, s:sqrt(bm[0])}] | unnest t:=_st_range(n) with m, s | values m[t] / s], z:bm[bn] / sqrt(bm[0])}], bk - 1)
+)
+fn _gt_step(sm, sn): (
+  [unnest [{m:sm, n:sn}] | unnest k:=_st_range((n - 1) * n) with m, n
+   | values m[(k / n + 1) * (n + 1) + k % n + 1] - m[k / n + 1] * m[k % n + 1] / m[0]]
+)
+-- the back substitution Lᵀ w = z, from the last unknown: w_k = (z_k - sum_t l_k[t] w_(k+t)) / l_k[0]
+fn _gt_bs(bse, bsk, bsw): (
+  bsk < 0 ? bsw
+    : _gt_bs(bse, bsk - 1,
+             [(bse[bsk].z - coalesce(_gs_sum([unnest [{l:bse[bsk].l, w:bsw}] | unnest t:=_st_range(len(w)) with l, w | values l[t + 1] * w[t]]), 0.0)) / bse[bsk].l[0],
+              ...bsw])
+)
+-- the spline at q
+fn _gt_pred(gpm, gpq): (
+  _gs_sum([unnest [{p:gpm.p, q:gpq}] | unnest e:=p with q | values _gt_kp(q, e) * e.c])
+    + _gt_pred2(_gt_bary(gpq, gpm.an), gpm.r)
+)
+fn _gt_pred2(gp2l, gp2r): ( gp2l[0] * gp2r[0] + gp2l[1] * gp2r[1] + gp2l[2] * gp2r[2] )
+
+-- ---------------------------------------------------------------- the operator
+
+op geo_tps_points EPSG, LAMBDA: (
+  _gk_rows false, "geo_tps_points"
+  | fork
+    ( where is_error(this) | uniq )
+    ( where not is_error(this)
+      | count {r:this, k}
+      | fork
+        ( values {c:0, p:this} )
+        ( aggregate n:=count() filter (r.s == 1), nt:=count() filter (r.s == 0) by c:=0
+          | values {c, n, nt, chk:_gt_lchk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "geo_tps_points"), LAMBDA)} )
+      | join as {R, G} on R.c = G.c
+      | where not ((is_error(G.chk) or G.n > 500 or G.n * G.nt > 20000000) and R.p.k > 1)
+      | values is_error(G.chk) ? G.chk
+          : G.n > 500 ? error({message:"geo_tps_points: more than 500 points (the system grows as n³)", on:G.n})
+          : G.n * G.nt > 20000000 ? error({message:"geo_tps_points: more than 20,000,000 pairs of a target and a point", on:G.n * G.nt})
+          : {s:R.p.r.s, id:R.p.r.id, v:R.p.r.v, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), l:G.chk}
+      | fork
+        ( where is_error(this) )
+        ( where not is_error(this)
+          | values {s, id, x:xy[0], y:xy[1], v, l}
+          | sort this
+          | aggregate p:=collect({x, y, v}) filter (s == 1), t:=collect({id, x, y}) filter (s == 0), l:=any(l) by c:=0
+          | values {m:[unnest [{p:coalesce(p, []), l}] | values _gt_fit(p, l)][0], t:coalesce(t, [])}
+          | values is_error(m) ? m : {m, t}
+          | fork
+            ( where is_error(this) )
+            ( where not is_error(this) | unnest e:=t with m | values {cid:e.id, pred:_gt_pred(m, e)} ) ) )
+  | sort cid
+)

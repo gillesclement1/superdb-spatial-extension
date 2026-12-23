@@ -67,15 +67,16 @@ by a few nanometres, and the kernel's exponent d² / 2 sigma² magnifies them at
 coordinates, 6e-14.
 
 **Size.**  The pairs of points (the points times the points and the targets) are all formed: more than 20,000,000
-is refused (about 4,400 points).  Measured on the 1,334 municipal centroids of Quebec (cases: a value above a
+is refused (about 4,400 points).  geo_relrisk_bw forms them once; its time goes to the weights and the sums of
+each point at each of the 32 bandwidths, within the cutoffs.  Measured on the 1,334 municipal centroids of Quebec (cases: a value above a
 threshold), sigma 20 km:
 
 | Operation | Time | Memory | spatstat |
 |---|---|---|---|
 | geo_relrisk, at the points | 1.0 s | 296 MB | 0.01 s |
 | geo_relrisk, the points and 1,600 targets | 3.6 s | 800 MB | |
-| geo_relrisk_bw, likelihood | 25 s | 358 MB | 0.18 s |
-| geo_relrisk_bw, least squares | 24 s | 343 MB | 0.10 s |
+| geo_relrisk_bw, likelihood | 12.6 s | 385 MB | 0.18 s |
+| geo_relrisk_bw, least squares | 13.2 s | 400 MB | 0.10 s |
 
 ## Examples
 

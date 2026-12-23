@@ -66,7 +66,8 @@ values, are compared relative to the observed value: within 6e-10.
 
 **Size.**  The system of a target holds at most 300 points (more is refused, with one error and no prediction:
 give `nmax`, or a smaller `maxdist`); it is solved alone, in blocks, in about 160 MB and 1 s at 300 points, 0.04 s
-at 64, whatever the number of targets.  More than 20,000,000 pairs of a target and a point to examine is refused,
+at 64, whatever the number of targets.  The time grows as n³: it is the arithmetic of the elimination, one
+number at a time (0.03 s at 75 points, 0.14 s at 150, 0.5 to 0.9 s at 300), not the cost of the subqueries.  More than 20,000,000 pairs of a target and a point to examine is refused,
 as by geo_idw_points.  Measured on the 1,334 municipal centroids of Quebec (a synthetic field), an exponential model:
 
 | Operation | Time | Memory | gstat |

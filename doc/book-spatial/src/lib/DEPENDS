@@ -32,6 +32,7 @@ geo-repair.spq: geo-rel.spq st-extra.spq
 geo-scan.spq: geo.spq
 geo-simplify.spq: geo-rel.spq
 geo-stats.spq: geo-knn.spq
+geo-tps.spq: geo-krige.spq geo-pattern.spq geo-points.spq geo-stats.spq st-extra.spq
 geo-valid.spq: geo-rel.spq
 geo-voronoi.spq: geo-knn.spq geo.spq st-extra.spq
 geoarrow.spq:
