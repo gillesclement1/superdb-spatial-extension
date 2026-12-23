@@ -164,9 +164,9 @@ fn _st_mpos(mpp, mpo): (
     : mpo.k == "grid" ? [_st_snap1(mpp[0], mpo.ox, mpo.sx), _st_snap1(mpp[1], mpo.oy, mpo.sy), ...mpp[2:]]
     : [mpo.a * mpp[0] + mpo.b * mpp[1] + mpo.xoff, mpo.d * mpp[0] + mpo.e * mpp[1] + mpo.yoff, ...mpp[2:]]
 )
-fn _st_m1(m1a, m1o): ( [unnest [{a:m1a, o:m1o}] | unnest p:=a with o | values _st_mpos(p, o)] )
-fn _st_m2(m2a, m2o): ( [unnest [{a:m2a, o:m2o}] | unnest p:=a with o | values _st_m1(p, o)] )
-fn _st_m3(m3a, m3o): ( [unnest [{a:m3a, o:m3o}] | unnest p:=a with o | values _st_m2(p, o)] )
+fn _st_m1(m1a, m1o): ( map(m1a, &_st_mpos, m1o) )
+fn _st_m2(m2a, m2o): ( map(m2a, &_st_m1, m2o) )
+fn _st_m3(m3a, m3o): ( map(m3a, &_st_m2, m3o) )
 -- typed g with every position mapped; a collection is refused by the callers (_st_tbad)
 fn _st_map_t(gmt, gmo): (
   is(gmt, <Point>) ? (len(gmt.coordinates) == 0 ? _gt_with(gmt, []) : _gt_with(gmt, _st_mpos(gmt.coordinates, gmo)))

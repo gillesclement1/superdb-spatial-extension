@@ -43,17 +43,28 @@ fn _st_tbad(tb0, tbt, tbgc): (
 -- all rings: valid polygons)
 -- (gkr typed; its rings, _gt_lines, computed inside the subquery, as 1.x did: given as an argument, the array of
 -- rings of every row of a batch stayed in memory, 4 to 5 times the memory of 1.x on point x polygon predicates)
-fn _st_locate_r(gkr, lrx, lry): (
-  [unnest [{X:_geo_int(lrx), Y:_geo_int(lry), rs:_gt_lines(gkr)}]
-   | unnest r:=rs with X, Y
-   | values {X, Y, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with X, Y, r
-   | values {X, Y, ax:_geo_int(r[i][0]), ay:_geo_int(r[i][1]), bx:_geo_int(r[i + 1][0]), by:_geo_int(r[i + 1][1])}
-   | values {X, Y, ax, ay, bx, by, o:_geo_orient(ax, ay, bx, by, X, Y)}
-   | values {on:o == 0 and _geo_inbox(X, Y, ax, ay, bx, by), cr:(ay > Y) != (by > Y) and ((o > 0) == (by > ay))}
-   | aggregate on:=or(on), n:=sum(cr ? 1 : 0)
-   | values on ? 2 : n % 2][0]
+fn _st_locate_r(gkr, lrx, lry): ( _st_lr_res(_st_lr_geom(gkr, _geo_int(lrx), _geo_int(lry))) )
+-- (the rings and their edges are walked with map and reduce, vectorized over the rows: no subquery per row)
+-- an edge i of ring r against (X, Y): 2 when the point is on it, 1 when the ray from the point crosses it, else 0
+fn _st_lr_edge(lei, ler, leX, leY): (
+  _st_lr_e2(_geo_int(ler[lei][0]), _geo_int(ler[lei][1]), _geo_int(ler[lei + 1][0]), _geo_int(ler[lei + 1][1]), leX, leY)
 )
+fn _st_lr_e2(l2ax, l2ay, l2bx, l2by, l2X, l2Y): (
+  _st_lr_e3(l2ax, l2ay, l2bx, l2by, l2X, l2Y, _geo_orient(l2ax, l2ay, l2bx, l2by, l2X, l2Y))
+)
+fn _st_lr_e3(l3ax, l3ay, l3bx, l3by, l3X, l3Y, l3o): (
+  l3o == 0 and _geo_inbox(l3X, l3Y, l3ax, l3ay, l3bx, l3by) ? 2
+    : (l3ay > l3Y) != (l3by > l3Y) and ((l3o > 0) == (l3by > l3ay)) ? 1 : 0
+)
+-- {m: 2 when an edge holds the point, n: the crossings}, of a ring, of rings, of polygons
+fn _st_lr_ring(lrr, lrX, lrY): ( _st_lr_codes(map(range(len(lrr) - 1), &_st_lr_edge, lrr, lrX, lrY)) )
+fn _st_lr_codes(lcc): ( {m:coalesce(reduce(lcc, &max), 0), n:coalesce(reduce(map(lcc, lambda lck: lck == 1 ? 1 : 0), &sum), 0)} )
+fn _st_lr_rings(lrs, lsX, lsY): ( _st_lr_sum(map(lrs, &_st_lr_ring, lsX, lsY)) )
+fn _st_lr_sum(lsq): ( {m:coalesce(reduce(map(lsq, lambda lse: lse.m), &max), 0), n:coalesce(reduce(map(lsq, lambda lsf: lsf.n), &sum), 0)} )
+fn _st_lr_geom(lgg, lgX, lgY): (
+  is(lgg, <MultiPolygon>) ? _st_lr_sum(map(lgg.coordinates, &_st_lr_rings, lgX, lgY)) : _st_lr_rings(_gt_lines(lgg), lgX, lgY)
+)
+fn _st_lr_res(lrq): ( lrq.m == 2 ? 2 : lrq.n % 2 )
 -- location of point pt relative to geometry gt (point or polygonal)
 -- (typed)
 fn _st_loc(gt, pt): (
@@ -418,27 +429,24 @@ fn _st_area_t(gar0, gart): (
 -- (typed)
 fn _st_area1(garea): (
   _gt_is_area(garea)
-    ? coalesce([unnest [unnest _gt_polys(garea) | unnest [unnest this | count {r:this, j}]]
-         | count {s:this.j == 1 ? 1.0 : -1.0, r:this.r, rid}
-         | values {s, rid, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-         | unnest i:=idx with s, rid, r
-         | values {s, rid, x1:r[i][0]::float64, y1:r[i][1]::float64, x2:r[i + 1][0]::float64, y2:r[i + 1][1]::float64}
-         | values {s, rid, a:abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01 ? geo_edge_area_short(x1, y1, x2, y2)
-                               : geo_edge_area(x1, y1, x2, y2)::float64}
-         | aggregate t:=sum(a), s:=max(s) by rid
-         | aggregate a:=sum(s * abs(t))
-         | values a][0], 0.0)
+    ? coalesce(reduce(map([unnest _gt_polys(garea) | unnest [unnest this | count {r:this, j}] | values {s:j == 1 ? 1.0 : -1.0, r}],
+                          lambda arq: arq.s * abs(_st_ar_ring(arq.r))), &sum), 0.0)
     : 0.0
+)
+-- the sum of the edge areas of a ring (Karney; the authalic sphere for edges under 0.01 degree)
+fn _st_ar_ring(arr): ( coalesce(reduce(map(range(len(arr) - 1), &_st_ar_edge, arr), &sum), 0.0) )
+fn _st_ar_edge(aei, aer): ( _st_ar_e2(aer[aei][0]::float64, aer[aei][1]::float64, aer[aei + 1][0]::float64, aer[aei + 1][1]::float64) )
+fn _st_ar_e2(a2x1, a2y1, a2x2, a2y2): (
+  abs(a2x2 - a2x1) < 0.01 and abs(a2y2 - a2y1) < 0.01 ? geo_edge_area_short(a2x1, a2y1, a2x2, a2y2)
+    : geo_edge_area(a2x1, a2y1, a2x2, a2y2)::float64
 )
 -- m along the geodesics between consecutive positions of the lines (or rings)
 fn _st_len(ls): (
-  coalesce([unnest ls
-   | values {r:this, idx:[unnest this[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with r
-   | values geo_geodesic(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])::float64
-   | aggregate s:=sum(this)
-   | values s][0], 0.0)
+  coalesce(reduce(len(ls) == 1 ? _st_len_edges(ls[0]) : [unnest map(ls, &_st_len_edges) | unnest this], &sum), 0.0)
 )
+-- the geodesic length of each edge of a line
+fn _st_len_edges(lnr): ( map(range(len(lnr) - 1), &_st_len_edge, lnr) )
+fn _st_len_edge(lni, lnq): ( geo_geodesic(lnq[lni][0], lnq[lni][1], lnq[lni + 1][0], lnq[lni + 1][1])::float64 )
 -- as PostGIS on geography: 0 for points and polygons
 fn st_length(glen2): ( _st_length_t(glen2, _gt_in(glen2)) )
 fn _st_length_t(gle0, glet): (

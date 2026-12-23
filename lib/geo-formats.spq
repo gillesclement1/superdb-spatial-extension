@@ -68,30 +68,38 @@ fn _wb_code(wct): (
     : wct == "MultiLineString" ? 5 : wct == "MultiPolygon" ? 6 : wct == "GeometryCollection" ? 7
     : error({message:"st_asbinary: unsupported geometry type", on:wct})
 )
-fn _wb_pos(wpp, wpd): ( wpd == 3 ? f"{_wb_hf64(wpp[0]::float64)}{_wb_hf64(wpp[1]::float64)}{_wb_hf64(len(wpp) >= 3 ? wpp[2]::float64 : 0.0)}"
-                                 : f"{_wb_hf64(wpp[0]::float64)}{_wb_hf64(wpp[1]::float64)}" )
-fn _wb_seq(wsq, wsd): ( f"{_wb_hu32(len(wsq))}{_wb_cat([unnest [{a:wsq, d:wsd}] | unnest p:=a with d | values _wb_pos(p, d)])}" )
-fn _wb_rings(wrr, wrd): ( f"{_wb_hu32(len(wrr))}{_wb_cat([unnest [{a:wrr, d:wrd}] | unnest r:=a with d | values _wb_seq(r, d)])}" )
--- the parts written one after the other; none for an empty geometry (join refuses an empty array)
-fn _wb_cat(wca): ( len(wca) == 0 ? "" : join(wca, "") )
--- the hex WKB of typed g with dims d (2 or 3); kind: "iso", or "ewkb" (flags), srid only on the outer geometry
-fn _wb_geom(wgg, wgd, wgk, wgsrid): ( f"01{_wb_hu32(_wb_type(nameof(wgg), wgd, wgk, wgsrid))}{wgsrid ? _wb_hu32(4326) : ''}{_wb_body(wgg, wgd, wgk)}" )
+-- the positions of a sequence as float64s, d (2 or 3) values each (a missing altitude is 0)
+fn _wb_f64s(wsq, wsd): (
+  wsd == 3 ? [unnest wsq | values [this[0]::float64, this[1]::float64, len(this) >= 3 ? this[2]::float64 : 0.0]]
+    : cast(wsq, <[[float64]]>)
+)
+fn _wb_pos(wpp, wpd): ( pack(_wb_f64s([wpp], wpd)) )
+fn _wb_seq(wsq, wsd): ( pack({n:len(wsq)::uint32, p:_wb_f64s(wsq, wsd)}) )
+fn _wb_rings(wrr, wrd): ( pack({n:len(wrr)::uint32, r:[unnest [{a:wrr, d:wrd}] | unnest r:=a with d | values _wb_seq(r, d)]}) )
+-- the WKB of typed g with dims d (2 or 3); kind: "iso", or "ewkb" (flags), srid only on the outer geometry
+fn _wb_geom(wgg, wgd, wgk, wgsrid): (
+  pack(wgsrid ? {o:1::uint8, t:_wb_type(nameof(wgg), wgd, wgk, wgsrid)::uint32, s:4326::uint32, b:_wb_body(wgg, wgd, wgk)}
+              : {o:1::uint8, t:_wb_type(nameof(wgg), wgd, wgk, wgsrid)::uint32, b:_wb_body(wgg, wgd, wgk)})
+)
 -- a part of a Multi geometry, from its kind and its coordinates
 fn _wb_part(wpn, wpc, wpd2, wpk): (
-  f"01{_wb_hu32(_wb_type(wpn, wpd2, wpk, false))}{wpn == 'Point' ? _wb_pos(wpc, wpd2) : wpn == 'LineString' ? _wb_seq(wpc, wpd2) : _wb_rings(wpc, wpd2)}"
+  pack({o:1::uint8, t:_wb_type(wpn, wpd2, wpk, false)::uint32,
+        b:wpn == 'Point' ? _wb_pos(wpc, wpd2) : wpn == 'LineString' ? _wb_seq(wpc, wpd2) : _wb_rings(wpc, wpd2)})
 )
 fn _wb_type(wtt, wtd, wtk, wtsrid): (
   wtk == "iso" ? _wb_code(wtt) + (wtd == 3 ? 1000 : 0)
     : _wb_code(wtt) + (wtd == 3 ? 2147483648 : 0) + (wtsrid ? 536870912 : 0)
 )
+-- the parts, each a WKB, after their number
+fn _wb_parts(wpa): ( pack({n:len(wpa)::uint32, p:wpa}) )
 fn _wb_body(wbg, wbd, wbk): (
-  is(wbg, <Point>) ? (len(wbg.coordinates) == 0 ? (wbd == 3 ? "000000000000f87f000000000000f87f000000000000f87f" : "000000000000f87f000000000000f87f") : _wb_pos(wbg.coordinates, wbd))
+  is(wbg, <Point>) ? (len(wbg.coordinates) == 0 ? (wbd == 3 ? 0x000000000000f87f000000000000f87f000000000000f87f : 0x000000000000f87f000000000000f87f) : _wb_pos(wbg.coordinates, wbd))
     : is(wbg, <LineString>) ? _wb_seq(wbg.coordinates, wbd)
     : is(wbg, <Polygon>) ? _wb_rings(wbg.coordinates, wbd)
-    : is(wbg, <MultiPoint>) ? f"{_wb_hu32(len(wbg.coordinates))}{_wb_cat([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('Point', p, d, k)])}"
-    : is(wbg, <MultiLineString>) ? f"{_wb_hu32(len(wbg.coordinates))}{_wb_cat([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('LineString', p, d, k)])}"
-    : is(wbg, <MultiPolygon>) ? f"{_wb_hu32(len(wbg.coordinates))}{_wb_cat([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('Polygon', p, d, k)])}"
-    : f"{_wb_hu32(len(wbg.geometries))}{_wb_cat([unnest [{a:wbg.geometries, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom(p, d, k, false)])}"
+    : is(wbg, <MultiPoint>) ? _wb_parts([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('Point', p, d, k)])
+    : is(wbg, <MultiLineString>) ? _wb_parts([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('LineString', p, d, k)])
+    : is(wbg, <MultiPolygon>) ? _wb_parts([unnest [{a:wbg.coordinates, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_part('Polygon', p, d, k)])
+    : _wb_parts([unnest [{a:wbg.geometries, d:wbd, k:wbk}] | unnest p:=a with d, k | values _wb_geom(p, d, k, false)])
 )
 -- the WKB of argument g0 (either form), t its typed form
 fn _wb_out(wo0, wot, wok, wosrid): (
@@ -99,9 +107,9 @@ fn _wb_out(wo0, wot, wok, wosrid): (
     : is_error(wot) ? wot
     : _wb_geom(wot, _wb_dims(wot), wok, wosrid)
 )
--- the bytes, or the upper-case hex digits, of a WKB in hex; an error as it is
-fn _wb_bytes(wbx): ( wbx is null or is_error(wbx) ? wbx : hex(wbx) )
-fn _wb_upper(wux): ( wux is null or is_error(wux) ? wux : upper(wux) )
+-- the bytes, or the upper-case hex digits, of a WKB; an error as it is
+fn _wb_bytes(wbx): ( wbx )
+fn _wb_upper(wux): ( wux is null or is_error(wux) ? wux : upper(hex(wux)) )
 -- PostGIS: ST_AsBinary(geom): ISO WKB, little-endian
 fn st_asbinary(gab): ( _wb_bytes(_wb_out(gab, _gt_in(gab), "iso", false)) )
 -- PostGIS: ST_AsEWKB(geom): EWKB with the SRID 4326
@@ -115,9 +123,13 @@ fn st_ashexewkb(ghx): ( _wb_upper(_wb_out(ghx, _gt_in(ghx), "ewkb", true)) )
 -- ISO types (1000s: Z, 2000s: M, 3000s: ZM) and EWKB flags (Z, M, SRID); a GeometryCollection of simple
 -- geometries.  The extra values (Z, M) stay in the positions.  Reading is a walk: each step reads one ring count or
 -- the header of one part, up to 1024 steps; then every position at once.
--- the header at hex offset o: {le, t (1 to 7), d (values per position), n (hex digits read)}
-fn _wr_head(whh, who): ( _wr_head2(whh, who, _wb_byte(whh, who) == 1) )
-fn _wr_head2(w2h, w2o, w2le): ( _wr_head3(w2h, w2o, w2le, _wb_u32(w2h, w2o + 2, w2le)) )
+-- the byte order of a flag (1: little-endian), for unpack
+fn _wr_ord(wole): ( wole ? "little" : "big" )
+-- the unsigned 32-bit integer at byte offset o
+fn _wr_u32(wuh, wuo, wule): ( unpack(wuh, wuo, <uint32>, _wr_ord(wule))::int64 )
+-- the header at byte offset o: {le, t (1 to 7), d (values per position), n (bytes read)}
+fn _wr_head(whh, who): ( _wr_head2(whh, who, unpack(whh, who, <uint8>) == 1) )
+fn _wr_head2(w2h, w2o, w2le): ( _wr_head3(w2h, w2o, w2le, _wr_u32(w2h, w2o + 1, w2le)) )
 fn _wr_head3(w3h, w3o, w3le, w3t): (
   _wr_head4(w3le, w3t >= 536870912 ? w3t % 536870912 : w3t,
             (w3t / 2147483648) % 2 == 1, (w3t / 1073741824) % 2 == 1, (w3t / 536870912) % 2 == 1)
@@ -125,30 +137,27 @@ fn _wr_head3(w3h, w3o, w3le, w3t): (
 fn _wr_head4(w4le, w4t, w4z, w4m, w4s): (
   {le:w4le, t:w4t % 1000,
    d:2 + (w4z or (w4t / 1000) % 2 == 1 or w4t / 1000 == 3 ? 1 : 0) + (w4m or w4t / 1000 >= 2 ? 1 : 0),
-   n:w4s ? 18 : 10}
+   n:w4s ? 9 : 5}
 )
--- n positions of d values from hex offset o
-fn _wr_pos(wph, wpo, wpn, wpd, wple): (
-  [unnest [{h:wph, o:wpo, n:wpn, d:wpd, le:wple}] | unnest i:=_st_range(n) with h, o, d, le
-   | values [unnest [{h, o, d, le, i}] | unnest c:=_WB_K16[0:d] with h, o, d, le, i | values _wb_f64(h, o + 16 * (d * i + c), le)]]
-)
+-- n positions of d values from byte offset o
+fn _wr_pos(wph, wpo, wpn, wpd, wple): ( unpack(wph, wpo, <[[float64]]>, _wr_ord(wple), [wpn, wpd]) )
 -- phase 1, the walk: each step reads one ring count or one part header, and notes an item {g (part), k (1 point,
 -- 2 line, 3 ring, 0 empty polygon), o (hex offset of the positions), n, d, le}; state {h, o, parts, rings, g, le, d,
 -- items, done}
 fn _wr_step(wst): (
-  wst.done ? wst : wst.rings > 0 ? _wr_ring(wst, _wb_u32(wst.h, wst.o, wst.le))
+  wst.done ? wst : wst.rings > 0 ? _wr_ring(wst, _wr_u32(wst.h, wst.o, wst.le))
     : wst.parts > 0 ? _wr_part(wst, _wr_head(wst.h, wst.o))
     : {h:wst.h, o:wst.o, parts:0, rings:0, g:wst.g, le:wst.le, d:wst.d, items:wst.items, done:true}
 )
 fn _wr_ring(wrs, wrn): (
-  {h:wrs.h, o:wrs.o + 8 + 16 * wrs.d * wrn, parts:wrs.parts, rings:wrs.rings - 1, g:wrs.g, le:wrs.le, d:wrs.d,
-   items:[...wrs.items, {g:wrs.g, k:3, o:wrs.o + 8, n:wrn, d:wrs.d, le:wrs.le}], done:false}
+  {h:wrs.h, o:wrs.o + 4 + 8 * wrs.d * wrn, parts:wrs.parts, rings:wrs.rings - 1, g:wrs.g, le:wrs.le, d:wrs.d,
+   items:[...wrs.items, {g:wrs.g, k:3, o:wrs.o + 4, n:wrn, d:wrs.d, le:wrs.le}], done:false}
 )
-fn _wr_part(wps, wph): ( _wr_part2(wps, wph, wps.o + wph.n, wph.t == 1 ? 1 : _wb_u32(wps.h, wps.o + wph.n, wph.le)) )
+fn _wr_part(wps, wph): ( _wr_part2(wps, wph, wps.o + wph.n, wph.t == 1 ? 1 : _wr_u32(wps.h, wps.o + wph.n, wph.le)) )
 fn _wr_part2(wqs, wqh, wqo, wqn): (
-  wqh.t == 1 ? _wr_put(wqs, wqh, wqo + 16 * wqh.d, {g:wqs.g + 1, k:1, o:wqo, n:1, d:wqh.d, le:wqh.le}, 0)
-    : wqh.t == 2 ? _wr_put(wqs, wqh, wqo + 8 + 16 * wqh.d * wqn, {g:wqs.g + 1, k:2, o:wqo + 8, n:wqn, d:wqh.d, le:wqh.le}, 0)
-    : wqh.t == 3 ? _wr_put(wqs, wqh, wqo + 8, {g:wqs.g + 1, k:0, o:wqo + 8, n:0, d:wqh.d, le:wqh.le}, wqn)
+  wqh.t == 1 ? _wr_put(wqs, wqh, wqo + 8 * wqh.d, {g:wqs.g + 1, k:1, o:wqo, n:1, d:wqh.d, le:wqh.le}, 0)
+    : wqh.t == 2 ? _wr_put(wqs, wqh, wqo + 4 + 8 * wqh.d * wqn, {g:wqs.g + 1, k:2, o:wqo + 4, n:wqn, d:wqh.d, le:wqh.le}, 0)
+    : wqh.t == 3 ? _wr_put(wqs, wqh, wqo + 4, {g:wqs.g + 1, k:0, o:wqo + 4, n:0, d:wqh.d, le:wqh.le}, wqn)
     : error({message:"st_geomfromwkb: nested collections are not supported", on:wqh.t})
 )
 fn _wr_put(wus, wuh, wuo, wui, wur): (
@@ -180,7 +189,8 @@ op _wr_walk: (
   | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block | _wr_block
 )
 op _wr_walk1024: ( _wr_walk | _wr_walk | _wr_walk | _wr_walk )
-fn _wr_hex(wxh): ( typeof(wxh) == <bytes> ? hex(wxh) : lower(wxh) )
+-- the bytes of a WKB given as bytes or as hex digits
+fn _wr_hex(wxh): ( typeof(wxh) == <bytes> ? wxh : hex(lower(wxh)) )
 -- PostGIS: ST_GeomFromWKB(bytes), ST_GeomFromEWKB(bytes) (or a string of hex digits)
 fn st_geomfromwkb(gwb): ( gwb is null ? null : _wr_out(_wr_top(_wr_hex(gwb))) )
 fn st_geomfromewkb(gew): ( gew is null ? null : _wr_out(_wr_top(_wr_hex(gew))) )
@@ -189,7 +199,7 @@ fn _wr_top(wth): ( _wr_top2(wth, _wr_head(wth, 0)) )
 -- a simple geometry is one part; a Multi type or a collection, n parts
 fn _wr_top2(wt2h, wt2t): (
   _wr_end(wt2h, wt2t.t, [unnest [wt2t.t <= 3 ? {h:wt2h, o:0, parts:1, rings:0, g:-1, le:wt2t.le, d:wt2t.d, items:[], done:false}
-                                    : {h:wt2h, o:wt2t.n + 8, parts:_wb_u32(wt2h, wt2t.n, wt2t.le), rings:0, g:-1, le:wt2t.le, d:wt2t.d, items:[], done:false}]
+                                    : {h:wt2h, o:wt2t.n + 4, parts:_wr_u32(wt2h, wt2t.n, wt2t.le), rings:0, g:-1, le:wt2t.le, d:wt2t.d, items:[], done:false}]
                          | _wr_walk1024][0])
 )
 -- phase 2: the positions of every item, then the parts
