@@ -130,7 +130,7 @@ op _vor_block L: (
   | values {pid, lon, lat, rad, lv, cx:_geo_cell_index(lon, -80.0, lv), cy:_geo_cell_index(lat, 44.0, lv)}
   | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, rad, lv, cx, cy
   | values {pid, lon, lat, rad, key:_geo_cell_key(lv, cx + o[0], cy + o[1])}
-  | join (from geo_knn_points | where layer == L) as {P, T} on P.key = T.key
+  | join (from geo_knn_points@main | where layer == L) as {P, T} on P.key = T.key
   | values {pid:P.pid, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat), rad:P.rad}
   | where d <= rad
   | values {pid, tid, tlon, tlat, d}

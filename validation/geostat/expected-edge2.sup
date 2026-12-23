@@ -37,12 +37,12 @@ kest: a window not a window (one error)	error({message:"geo_kest: the window is 
 kest: xmin >= xmax	error({message:"geo_kest: the rectangle must have numbers xmin < xmax and ymin < ymax",on:{xmin:1.,ymin:0.,xmax:1.,ymax:2.}})
 kest: a polygon of no area	error({message:"geo_kest: the window has no area",on:{type:"Polygon",coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.3,46.7],[-71.3,46.7]]]}})
 kest: a ring of 3 positions	error({message:"geo_kest: a ring of the window has fewer than 4 positions, or the window is empty",on:{type:"Polygon",coordinates:[[[-71.3,46.7],[-71.1,46.7],[-71.3,46.7]]]}})
-kest: a point outside, a null and a string coordinate (errors), 3 left	{r:0.,n:3} {r:100.,n:3} {r:200.,n:3} error({message:"geo_kest: a point outside the window (left out, as ppp)",on:{lon:-70.,lat:46.8}}) error({message:"geo_kest: the coordinates must be numbers",on:{lon:"a",lat:46.8}}) error({message:"geo_kest: null coordinate",on:{lon:null,lat:46.8}})
+kest: a point outside, a null and a string coordinate (errors), 3 left	{r:0.,n:3} {r:100.,n:3} {r:200.,n:3} error({message:"geo_kest: a point outside the window (left out, as ppp)",on:{lon:-70.,lat:46.8}}) error({message:"geo_kest: the coordinates must be numbers (lon within [-180, 180], lat within [-90, 90])",on:{lon:"a",lat:46.8}}) error({message:"geo_kest: null coordinate",on:{lon:null,lat:46.8}})
 kest: a single point	error({message:"geo_kest: fewer than 2 points in the window",on:1})
 kest: no point	
 kest: two points at the same place (d = 0 counts at r = 0)	{r:0.,un:666666.6666666666,border:444444.44444444444,trans:666666.6666666666,iso:666666.6666666666} {r:100.,un:2000000.,border:1.3333333333333333e+06,trans:2.0567862025591892e+06,iso:2000000.}
 kest: the border correction with no point far enough from the edge (null; R NaN)	{r:0.,border:0.} {r:500.,border:null} {r:1000.,border:null}
-kest: r beyond half the diagonal (trans and iso null)	{r:0.,trans:0.,iso:0.} {r:600.,trans:2.2251728343120394e+06,iso:2000000.} {r:1200.,trans:null,iso:null}
+kest: r beyond half the diagonal (trans and iso null)	{r:0.,trans:0.,iso:0.} {r:600.,trans:2.225172834312039e+06,iso:2000000.} {r:1200.,trans:null,iso:null}
 kest: a polygon window (trans and iso null)	{r:0.,n:3,un:0.,trans:null,iso:null} {r:100.,n:3,un:1.1280324511421818e+08,trans:null,iso:null}
 kest: a MultiPolygon of two squares, a point in each	{r:0.,n:2,area:169.} {r:100.,n:2,area:169.}
 kest: a point in the hole (error), one in the polygon (fewer than 2)	error({message:"geo_kest: fewer than 2 points in the window",on:1}) error({message:"geo_kest: a point outside the window (left out, as ppp)",on:{lon:-71.2,lat:46.8}})
@@ -74,7 +74,7 @@ lee: no unit with a neighbour	error({message:"geo_lee: no unit has a neighbour",
 lee: x = y (L is Moran-like, positive here)	{n:6,L:0.504761905}
 idw: two points at distance 0 (the smaller tid); a tie at NMAX 1 (the smaller tid)	{cid:1,n:1,pred:1.} {cid:2,n:1,pred:1.}
 idw: MAXDIST below every distance of cid 2 (pred null)	{cid:1,n:2,pred:1.} {cid:2,n:0,pred:null}
-idw: MAXDIST equal to the distances of cid 2 (kept)	{cid:1,n:2,pred:1.} {cid:2,n:2,pred:3.0000000000000004}
+idw: MAXDIST equal to the distances of cid 2 (kept)	{cid:1,n:2,pred:1.} {cid:2,n:2,pred:3.}
 idw: P 0 (the mean, except at distance 0)	{cid:1,n:3,pred:1.} {cid:2,n:3,pred:4.666666666666667}
 idw: P negative	error({message:"geo_idw: P must be a finite number >= 0",on:-1.})
 idw: NMAX 0	error({message:"geo_idw: NMAX must be an integer >= 1, or null",on:0})
@@ -85,10 +85,11 @@ idw: 1e9 + small values (to the precision of a float64 at 1e9)	1.333333
 idw_points: without MAXDIST (every target, every point)	{cid:1,n:3,pred:2.000010549} {cid:2,n:3,pred:9.99982129} {cid:3,n:3,pred:2.999771805}
 idw_points: MAXDIST 5000 (cid 3 alone: n 0, pred null)	{cid:1,n:2,pred:2.} {cid:2,n:1,pred:10.} {cid:3,n:0,pred:null}
 idw_points: a target on a point (its value)	{cid:1,n:1,pred:7.}
+idw_points: a cid and a tid given twice (an error naming each, the rest computed)	error({message:"geo_idw_points: the tid 3 is given 2 times (its rows are left out)",on:3}) error({message:"geo_idw_points: the cid 2 is given 2 times (its rows are left out)",on:2}) {cid:1,n:2}
 idw_points: EPSG in degrees (one error)	error({message:"geo_idw_points: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
 idw_points: MAXDIST 0 (one error)	error({message:"geo_idw_points: MAXDIST must be a number > 0 (metres), or null",on:0.})
 idw_points: P negative (one error)	error({message:"geo_idw: P must be a finite number >= 0",on:-1.})
-idw_points: a row both point and target, a null lon (errors)	error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{tid:1,cid:1,lon:-71.2,lat:46.8,v:1.}}) error({message:"geo_idw_points: lon and lat must be numbers",on:{tid:2,lon:null,lat:46.8,v:1.}}) error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{cid:3,lon:-71.,lat:46.,v:2.}})
+idw_points: a row both point and target, a null lon (errors)	error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{tid:1,cid:1,lon:-71.2,lat:46.8,v:1.}}) error({message:"geo_idw_points: lon and lat must be numbers (lon within [-180, 180], lat within [-90, 90])",on:{tid:2,lon:null,lat:46.8,v:1.}}) error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{cid:3,lon:-71.,lat:46.,v:2.}})
 idw_points: no point (each target: n 0, pred null)	{cid:1,n:0,pred:null} {cid:2,n:0,pred:null}
 idw_points: no point, P negative (one error)	error({message:"geo_idw: P must be a finite number >= 0",on:-2.})
 idw_points: 4,500 points by 4,500 targets without MAXDIST (one error)	error({message:"geo_idw_points: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it",on:20250000})
@@ -101,7 +102,7 @@ variogram: EPSG 4326 (degrees, refused)	error({message:"geo_variogram: EPSG must
 variogram: EPSG 1234 (unknown)	error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:1234})
 kest: EPSG 4269 (degrees, refused, once)	error({message:"geo_kest: EPSG must be a projected system in metres (such as 32198), not degrees",on:4269})
 quadrat: EPSG 4326 (degrees, refused, once)	error({message:"geo_quadrat_test: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
-variogram: a null, a NaN and a string value (errors), the rest binned	{bin:0,np:1} {bin:1,np:3} error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150",on:{lon:-71.2,lat:46.8,v:NaN}}) error({message:"geo_variogram: null coordinate or value",on:{lon:-71.2,lat:46.8,v:null}}) error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150",on:{lon:-71.2,lat:"x",v:1.}})
+variogram: a null, a NaN and a string value (errors), the rest binned	{bin:0,np:1} {bin:1,np:3} error({message:"geo_variogram: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90]), v a finite number within ±1e150",on:{lon:-71.2,lat:46.8,v:NaN}}) error({message:"geo_variogram: null coordinate or value",on:{lon:-71.2,lat:46.8,v:null}}) error({message:"geo_variogram: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90]), v a finite number within ±1e150",on:{lon:-71.2,lat:"x",v:1.}})
 variogram: one point, no pair (nothing)	0
 variogram: a constant (gamma 0)	{bin:1,np:1,gamma:0.}
 fit: an unknown model	error({message:"geo_variogram_fit: MODEL is \"Sph\", \"Exp\" or \"Gau\"",on:"Mat"})
@@ -173,7 +174,7 @@ nonfinite: ehs, weights all 0	{id:1,classification:"no pattern detected"} {id:2,
 nonfinite: idw, a distance +Inf, a value -Inf (errors)	{cid:1,n:1,pred:2.} error({message:"geo_idw: the value v must be a finite number",on:{cid:1,tid:3,d:2.,v:-Inf}}) error({message:"geo_idw: the distance d must be a finite number >= 0",on:{cid:1,tid:2,d:+Inf,v:1.}})
 nonfinite: idw, P +Inf, MAXDIST +Inf	error({message:"geo_idw: P must be a finite number >= 0",on:+Inf})
 nonfinite: idw, MAXDIST +Inf	error({message:"geo_idw: MAXDIST must be a finite number > 0, or null",on:+Inf})
-nonfinite: variogram, a value +Inf	{bin:1,np:1,dist:1524.4316084969705,gamma:2.} error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150",on:{lon:-71.21,lat:46.8,v:+Inf}})
+nonfinite: variogram, a value +Inf	{bin:1,np:1,dist:1524.4316084969705,gamma:2.} error({message:"geo_variogram: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90]), v a finite number within ±1e150",on:{lon:-71.21,lat:46.8,v:+Inf}})
 nonfinite: variogram, CUTOFF +Inf	error({message:"geo_variogram: CUTOFF must be a number > 0 (metres)",on:+Inf})
 nonfinite: variogram_fit, a gamma +Inf, a dist +Inf	error({message:"geo_variogram_fit: fewer than 3 bins",on:2}) error({message:"geo_variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)",on:{np:10,dist:200.,gamma:+Inf}}) error({message:"geo_variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)",on:{np:10,dist:+Inf,gamma:2.}})
 nonfinite: kest, RMAX +Inf	error({message:"geo_kest: RMAX must be a number > 0 (metres)",on:+Inf})
@@ -188,7 +189,7 @@ planar: EPSG 3857 refused (kest, quadrat, variogram, idw_points)	error({message:
 extreme: geary, values near 1e80 (as near 1)	{n:6,C:0.45714285714285724,VC_rand:0.12114285714285712,z_rand:1.559684120344906}
 extreme: geary, values near 1	{n:6,C:0.45714285714285713,VC_rand:0.1211428571428571,z_rand:1.559684120344907}
 extreme: geary, subnormal weights (an error)	error({message:"geo_geary: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left",on:0.})
-extreme: lee, x and y near 1e78 and 1e80	{n:6,L:0.1714285714285714,EL:0.27999999999999997,VL:0.050384076593600356,z:-0.4836919956099824,p_greater:0.6856977626379572,p:0.6286044747240855}
+extreme: lee, x and y near 1e78 and 1e80	{n:6,L:0.1714285714285714,EL:0.27999999999999997,VL:0.05038407659360036,z:-0.4836919956099824,p_greater:0.6856977626379572,p:0.6286044747240855}
 extreme: lee, the same near 1	{n:6,L:0.17142857142857143,EL:0.27999999999999997,VL:0.050384076593600405,z:-0.483691995609982,p_greater:0.685697762637957,p:0.6286044747240859}
 extreme: moran_mc, values near 1e80 (as near 1)	{I:0.3599999999999999,rank:92.,p_greater:0.09}
 extreme: moran_mc, values near 1	{I:0.36,rank:92.,p_greater:0.09}

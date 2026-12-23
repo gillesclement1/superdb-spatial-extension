@@ -48,7 +48,7 @@ op _knn_block L: (
   values {pid, lon, lat, lv, cx:_geo_cell_index(lon, -80.0, lv), cy:_geo_cell_index(lat, 44.0, lv)}
   | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, lv, cx, cy
   | values {pid, lon, lat, key:_geo_cell_key(lv, cx + o[0], cy + o[1])}
-  | join (from geo_knn_points | where layer == L) as {P, T} on P.key = T.key
+  | join (from geo_knn_points@main | where layer == L) as {P, T} on P.key = T.key
   | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat)}
 )
 
@@ -56,7 +56,7 @@ op _knn_block L: (
 -- of the grid are too small: a sparse layer, or a point far from it)
 op _knn_all L: (
   values {pid, lon, lat, k:0}
-  | join (from geo_knn_points | where layer == L and key == _knn_cell(0, lon, lat) | values {tid, lon, lat, k:0})
+  | join (from geo_knn_points@main | where layer == L and key == _knn_cell(0, lon, lat) | values {tid, lon, lat, k:0})
       as {P, T} on P.k = T.k
   | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat)}
 )
@@ -70,7 +70,7 @@ op _geo_knn L, N, X: (
   | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, l, cx, cy
   | values {pid, lon, lat, l, o, key:_geo_cell_key(l, cx + o[0], cy + o[1])}
   | fork
-    ( join (from geo_knn_counts | where layer == L) as {P, C} on P.key = C.key
+    ( join (from geo_knn_counts@main | where layer == L) as {P, C} on P.key = C.key
       | values {pid:P.pid, lon:P.lon, lat:P.lat, l:P.l, n:C.n} )
     -- (a point whose blocks are all empty keeps a row)
     ( where l == 0 and o == [0, 0] | values {pid, lon, lat, l, n:0} )

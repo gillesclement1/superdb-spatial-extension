@@ -140,9 +140,9 @@ op geo_dp_chains: (
 -- kept vertices {c, k} (see the book, geo_simplify) and chains {c, ch} -> the kept points {X, Y}; the nodes are each chain's ends
 op geo_dp_kept_points: (
   fork
-    ( from geo_dp_ch | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
+    ( from geo_dp_ch@main | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
       | unnest p:=ps with c | values {c, k:p.k, X:p.X, Y:p.Y} )
-    ( from geo_dp_keep )
+    ( from geo_dp_keep@main )
   | join as {P, K} on P.c = K.c and P.k = K.k
   | values {X:P.X, Y:P.Y}
   | distinct this
@@ -150,7 +150,7 @@ op geo_dp_kept_points: (
 
 -- vertices {fid, j, h, rid, k, X, Y, x, y} and the kept points {X, Y} -> {fid, geometry} (MultiPolygon), rings closed
 op geo_dp_rebuild: (
-  fork ( from geo_dp_v ) ( from geo_dp_pts )
+  fork ( from geo_dp_v@main ) ( from geo_dp_pts@main )
   | join as {V, P} on V.X = P.X and V.Y = P.Y
   | values {...V}
   | aggregate vs:=collect({k, x, y}), j:=any(j), h:=any(h), fid:=any(fid) by rid
@@ -192,9 +192,9 @@ fn _geo_dp_share(P, Q): (
 -- geo_dp_ch and geo_dp_keep -> the simplified segments {c, i, s, X1, Y1, X2, Y2} (s: the first vertex), X1 <= X2
 op geo_dp_segments: (
   fork
-    ( from geo_dp_ch | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
+    ( from geo_dp_ch@main | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
       | unnest p:=ps with c | values {c, k:p.k, X:p.X, Y:p.Y} )
-    ( from geo_dp_keep )
+    ( from geo_dp_keep@main )
   | join as {P, K} on P.c = K.c and P.k = K.k
   | values {c:P.c, k:P.k, X:P.X, Y:P.Y}
   | aggregate vs:=collect({k, X, Y}) by c
@@ -222,8 +222,8 @@ op geo_dp_cells OFFS: (
 )
 -- geo_dp_cel (geo_dp_cells loaded in the database: a self join of two from's builds one side only) -> the segments {c, s}
 op geo_dp_conflicts: (
-  from geo_dp_cel
-  | join (from geo_dp_cel) as {P, Q} on P.key = Q.key
+  from geo_dp_cel@main
+  | join (from geo_dp_cel@main) as {P, Q} on P.key = Q.key
   | where P.c < Q.c or (P.c == Q.c and P.i < Q.i)
   | where not _geo_dp_share(P, Q) and _geo_dp_meet(P, Q)
   | unnest [{c:P.c, s:P.s}, {c:Q.c, s:Q.s}]
@@ -241,7 +241,7 @@ const GEO_DP_BIG = 1048576
 
 -- the dropped vertices (geo_dp_drop) -> loops {c, s, x0, y0, x1, y1, loop: closed [[u, v], ...]}
 op geo_dp_loops: (
-  from geo_dp_drop
+  from geo_dp_drop@main
   | aggregate vs:=collect({k, u, v}), su:=any(su), sv:=any(sv), eu:=any(eu), ev:=any(ev),
               x0:=min(u), y0:=min(v), x1:=max(u), y1:=max(v) by c, s
   | values {c, s, x0:least(x0, su, eu), y0:least(y0, sv, ev), x1:greatest(x1, su, eu), y1:greatest(y1, sv, ev),
@@ -251,7 +251,7 @@ op geo_dp_loops: (
 -- loops (geo_dp_lp) and chains (geo_dp_ch) -> the segments {c, s} that swallow a tested point
 op geo_dp_swallow OFFS: (
   fork
-    ( from geo_dp_lp
+    ( from geo_dp_lp@main
       | values {c, s, loop, x0, y0, x1, y1, gx0:floor(x0 * 10000000.0 / GEO_DP_BIG)::int64,
                 gx1:floor(x1 * 10000000.0 / GEO_DP_BIG)::int64, gy0:floor(y0 * 10000000.0 / GEO_DP_BIG)::int64,
                 gy1:floor(y1 * 10000000.0 / GEO_DP_BIG)::int64}
@@ -259,7 +259,7 @@ op geo_dp_swallow OFFS: (
       | values {c, s, loop, x0, y0, x1, y1, gx:gx0 + d, gy0, gy1}
       | unnest d:=OFFS[0:gy1 - gy0 + 1] with c, s, loop, x0, y0, x1, y1, gx, gy0
       | values {key:gx * 1048576 + gy0 + d, c, s, loop, x0, y0, x1, y1} )
-    ( from geo_dp_ch
+    ( from geo_dp_ch@main
       | values {pc:c, px:ch[0].x, py:ch[0].y,
                 key:floor(ch[0].x * 10000000.0 / GEO_DP_BIG)::int64 * 1048576
                     + floor(ch[0].y * 10000000.0 / GEO_DP_BIG)::int64} )

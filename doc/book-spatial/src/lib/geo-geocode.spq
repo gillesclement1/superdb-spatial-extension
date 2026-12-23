@@ -256,11 +256,11 @@ op geo_geocode: (
   -- municipalities: the text, the last words of the street, the postal code
   | fork
     ( unnest o:=_gc_opts(parsed) with id, address, parsed
-      | join (from gc_muni) as {Q, M} on Q.o.muni_key = M.key
+      | join (from gc_muni@main) as {Q, M} on Q.o.muni_key = M.key
       | values {id:Q.id, address:Q.address, parsed:Q.parsed, muni:M.muni, street:Q.o.street, dir:Q.o.dir, how:f"{Q.o.how} {M.kind}",
                 rank:Q.o.how == "given" ? 0 : 1} )
     ( where parsed.fsa is not null
-      | join (from gc_fsa) as {Q, F} on Q.parsed.fsa = F.fsa
+      | join (from gc_fsa@main) as {Q, F} on Q.parsed.fsa = F.fsa
       | values {id:Q.id, address:Q.address, parsed:Q.parsed, muni:F.muni, street:Q.parsed.street, dir:Q.parsed.direction,
                 how:"postal code", rank:Q.parsed.municipality is null ? 2 : 5} )
   | values {...this, core:_gc_in_core(street), generic:_gc_in_generic(street)}
@@ -269,9 +269,9 @@ op geo_geocode: (
   | values {id, address, parsed, muni, street, dir, how, rank, core, generic, w, c:w[0:1]}
   -- a word matches when it is within one letter (two from 6 letters) of a word of the street, same first letter;
 -- numbers only when equal
-  | join (from gc_word) as {Q, W} on Q.muni = W.muni and Q.c = W.c
+  | join (from gc_word@main) as {Q, W} on Q.muni = W.muni and Q.c = W.c
   | where Q.w == W.w or _gc_re("[0-9]", Q.w) is null and levenshtein(Q.w, W.w) <= (len(Q.w) >= 6 ? 2 : 1)
-  | join (from gc_street) as {Q, T} on Q.Q.muni = T.muni and Q.W.seqodo = T.seqodo
+  | join (from gc_street@main) as {Q, T} on Q.Q.muni = T.muni and Q.W.seqodo = T.seqodo
   | values {id:Q.Q.id, address:Q.Q.address, parsed:Q.Q.parsed, muni:T.muni, seqodo:T.seqodo, key:T.key, tdir:T.direction,
             tlon:T.lon, tlat:T.lat, how:Q.Q.how, rank:Q.Q.rank, qcore:Q.Q.core, tcore:T.core,
             score:_gc_best(Q.Q.core, Q.Q.dir, T.core) + (Q.Q.generic == T.generic ? 0.1 : Q.Q.generic == "" ? 0.0 : -0.1)
@@ -284,13 +284,13 @@ op geo_geocode: (
   | drop qcore, tcore
   -- the postal code of the text on the street: +0.15 for the full code, +0.05 for the FSA
   | values {...this, pc:parsed.postal is null ? "" : replace(parsed.postal, " ", ""), fsa:coalesce(parsed.fsa, "")}
-  | left join (from gc_post) as {Q, P} on Q.muni = P.muni and Q.seqodo = P.seqodo and Q.pc = P.pc
+  | left join (from gc_post@main) as {Q, P} on Q.muni = P.muni and Q.seqodo = P.seqodo and Q.pc = P.pc
   | values {...Q, score:Q.score + (coalesce(ok(P), null) is null ? 0.0 : 0.15)}
-  | left join (from gc_post) as {Q, P} on Q.muni = P.muni and Q.seqodo = P.seqodo and Q.fsa = P.pc
+  | left join (from gc_post@main) as {Q, P} on Q.muni = P.muni and Q.seqodo = P.seqodo and Q.fsa = P.pc
   | values {...Q, score:Q.score + (coalesce(ok(P), null) is null ? 0.0 : 0.05)}
   | drop pc, fsa
   -- the addresses of the civic number on each candidate street
-  | left join (from gc_addr) as {Q, A} on Q.muni = A.muni and Q.seqodo = A.seqodo and Q.parsed.civic = A.civic
+  | left join (from gc_addr@main) as {Q, A} on Q.muni = A.muni and Q.seqodo = A.seqodo and Q.parsed.civic = A.civic
   | values {...Q, a:coalesce(ok(A), null)}
   | aggregate pts:=collect(a) by id, address, parsed, muni, seqodo, key, tdir, tlon, tlat, score, how, rank
   | values {...this, pts:[unnest [{p:pts, sx:parsed.suffix, u:parsed.unit}] | unnest a:=p with sx, u | where a is not null
@@ -316,7 +316,7 @@ op geo_geocode: (
       | values {id, address, muni, seqodo, street, score, how, level:"address", lon:pts[0].lon, lat:pts[0].lat, quality:pts[0].quality,
                 unit:pts[0].unit, suffix:pts[0].suffix, pr:0} )
     ( where len(others) == 0 and len(pts) == 0 and parsed.civic is not null
-      | join (from gc_addr | values {muni, seqodo, civic, lon, lat}) as {Q, A} on Q.muni = A.muni and Q.seqodo = A.seqodo
+      | join (from gc_addr@main | values {muni, seqodo, civic, lon, lat}) as {Q, A} on Q.muni = A.muni and Q.seqodo = A.seqodo
       | where A.civic % 2 == Q.parsed.civic % 2
       | values {...Q, below:A.civic < Q.parsed.civic ? A : null, above:A.civic > Q.parsed.civic ? A : null}
       | aggregate lo:=max(below.civic), hi:=min(above.civic), b:=collect(below), a:=collect(above)
@@ -331,7 +331,7 @@ op geo_geocode: (
                 quality:len(P) > 0 and len(N) > 0 ? f"between {P[0].civic} and {N[0].civic}" : f"nearest {len(P) > 0 ? P[0].civic : N[0].civic}",
                 unit:null, suffix:null, pr:len(P) > 0 and len(N) > 0 ? 1 : 3} )
     ( where len(others) == 0 and len(pts) == 0 and parsed.civic is not null
-      | join (from gc_seg) as {Q, G} on Q.muni = G.muni and Q.seqodo = G.seqodo
+      | join (from gc_seg@main) as {Q, G} on Q.muni = G.muni and Q.seqodo = G.seqodo
       | where G.amin <= Q.parsed.civic and Q.parsed.civic <= G.amax
           and (G.parity == "M" or G.parity == "P" and Q.parsed.civic % 2 == 0 or G.parity == "I" and Q.parsed.civic % 2 == 1)
       | values {...Q, pt:_gc_along(G.coords, G.amax == G.amin ? 0.5 : (Q.parsed.civic - G.amin)::float64 / (G.amax - G.amin)::float64),

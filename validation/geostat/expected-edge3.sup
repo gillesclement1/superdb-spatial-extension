@@ -1,0 +1,101 @@
+krige: EPSG 4326 (degrees, one error)	error({message:"geo_krige_points: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+krige: EPSG 3857 (one error)	error({message:"geo_krige_points: EPSG 3857 (Web Mercator) does not measure distances or areas: use a projection such as 32198",on:3857})
+krige: EPSG 900913 (Web Mercator too, one error)	error({message:"geo_krige_points: EPSG 900913 (Web Mercator) does not measure distances or areas: use a projection such as 32198",on:900913})
+krige: MODEL null	error({message:"geo_krige_points: MODEL is a record of model, nugget, psill and range, as geo_variogram_fit gives it",on:null})
+krige: MODEL without range	error({message:"geo_krige_points: MODEL is a record of model, nugget, psill and range, as geo_variogram_fit gives it",on:{model:"Sph",nugget:0.1,psill:2.}})
+krige: model Lin	error({message:"geo_krige_points: the model is \"Sph\", \"Exp\" or \"Gau\"",on:"Lin"})
+krige: nugget -1	error({message:"geo_krige_points: nugget and psill must be finite numbers >= 0 (not both 0, within 1e150), range a finite number > 0",on:{model:"Sph",nugget:-1.,psill:2.,range:3000.}})
+krige: range 0	error({message:"geo_krige_points: nugget and psill must be finite numbers >= 0 (not both 0, within 1e150), range a finite number > 0",on:{model:"Sph",nugget:0.1,psill:2.,range:0.}})
+krige: nugget and psill 0	error({message:"geo_krige_points: nugget and psill must be finite numbers >= 0 (not both 0, within 1e150), range a finite number > 0",on:{model:"Exp",nugget:0.,psill:0.,range:3000.}})
+krige: psill NaN	error({message:"geo_krige_points: nugget and psill must be finite numbers >= 0 (not both 0, within 1e150), range a finite number > 0",on:{model:"Exp",nugget:0.,psill:NaN,range:3000.}})
+krige: NMAX 0	error({message:"geo_krige_points: NMAX must be an integer from 1 to 300, or null",on:0})
+krige: NMAX 1.5	error({message:"geo_krige_points: NMAX must be an integer from 1 to 300, or null",on:1.5})
+krige: NMAX 301	error({message:"geo_krige_points: NMAX must be an integer from 1 to 300, or null",on:301})
+krige: MAXDIST 0	error({message:"geo_krige_points: MAXDIST must be a finite number > 0 (metres), or null",on:0.})
+krige: a null, a NaN and a string value, a row of neither kind (errors), the rest computed	{cid:1,n:5} {cid:2,n:5} error({message:"geo_krige_points: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90])",on:{x:1}}) error({message:"geo_krige_points: the value v must be a finite number (within ±1e150)",on:{tid:7,lon:-71.2,lat:46.8,v:NaN}}) error({message:"geo_krige_points: the value v must be a finite number (within ±1e150)",on:{tid:8,lon:-71.2,lat:46.8,v:"a"}}) error({message:"geo_krige_points: the value v must be a finite number (within ±1e150)",on:{tid:6,lon:-71.2,lat:46.8,v:null}})
+krige: no point within MAXDIST of target 2 (n 0, nulls)	{cid:1,n:5,pred:1.668221599} {cid:2,n:0,pred:null}
+krige: a target at a point (its value, var 0)	{cid:9,n:5,pred:2.,var:0.}
+krige: one point (its value; var = 2 (C0 - c0))	{n:1,pred:0.9999999999999999,var:0.737135943}
+krige: a pure nugget (psill 0: the mean, var = nugget (1 + 1/n))	{n:5,pred:3.2,var:0.6}
+krige: two points at the same place (singular, an error for the target)	{cid:2,n:0,pred:null,var:null} error({message:"geo_krige_points: the kriging system is singular (two points at the same place, or a model without nugget on points too close)",on:{n:6,points:[1,2,6,3,4,5]}})
+krige: no point (n 0)	{cid:1,n:0,pred:null,var:null} {cid:2,n:0,pred:null,var:null}
+krige: 301 points within reach of a target (one error, no prediction)	error({message:"geo_krige_points: more than 300 points for a target (the kriging system grows as n³): give NMAX, or a smaller MAXDIST",on:{targets:2,most:301}})
+krige: more than 20,000,000 pairs to examine (one error)	error({message:"geo_krige_points: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it",on:20250000})
+krige: a Gaussian model without nugget on points 1 cm apart (singular)	error({message:"geo_krige_points: the kriging system is singular (two points at the same place, or a model without nugget on points too close)",on:{n:3,points:[3,1,2]}})
+krige_cv: a target row (error), the rest computed	{tid:1,n:4} {tid:2,n:4} {tid:3,n:4} {tid:4,n:4} {tid:5,n:4} error({message:"geo_krige_cv: a point has the fields tid, lon, lat and v",on:{cid:1,lon:-71.2,lat:46.8}})
+krige_cv: a single point (n 0, nulls)	{tid:1,n:0,observed:1.,pred:null,var:null,residual:null,zscore:null}
+krige_cv: two points at the same place (var 0: an error for each, the others computed)	error({message:"geo_krige_cv: the kriging system is singular (two points at the same place, or a model without nugget on points too close)",on:{n:5,points:[1,2,6,4,5]}}) error({message:"geo_krige_cv: the kriging system is singular (two points at the same place, or a model without nugget on points too close)",on:{n:5,points:[1,5,2,6,3]}}) error({message:"geo_krige_cv: the kriging system is singular (two points at the same place, or a model without nugget on points too close)",on:{n:5,points:[2,6,1,4,3]}}) error({message:"geo_krige_cv: the kriging system is singular (two points at the same place, or a model without nugget on points too close)",on:{n:5,points:[2,6,4,3,5]}}) error({message:"geo_krige_cv: the kriging variance is 0 (another point at the same place, without nugget): no zscore",on:{tid:2,n:5,observed:2.,pred:2.5}}) error({message:"geo_krige_cv: the kriging variance is 0 (another point at the same place, without nugget): no zscore",on:{tid:6,n:5,observed:2.5,pred:2.}})
+krige_cv: zscore = residual / sqrt(var), residual = observed - pred	true
+idw_cv: two points at the same place (the other's value)	{tid:2,n:5,pred:2.5} {tid:6,n:5,pred:2.}
+idw_cv: P -1, NMAX 0, MAXDIST 0	error({message:"geo_idw_cv: P must be a finite number >= 0",on:-1.})
+idw_cv: NMAX 0	error({message:"geo_idw_cv: NMAX must be an integer >= 1, or null",on:0})
+idw_cv: MAXDIST 0	error({message:"geo_idw_cv: MAXDIST must be a finite number > 0 (metres), or null",on:0.})
+idw_cv: EPSG 4326 (one error)	error({message:"geo_idw_cv: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+idw_cv: no other point within MAXDIST (n 0, nulls)	{tid:9,n:0,observed:1.,pred:null,residual:null}
+idw_cv: P 0 is the mean of the others	{n:4,pred:3.75}
+relrisk: SIGMA 0	error({message:"geo_relrisk: SIGMA must be a finite number > 0 (metres)",on:0.})
+relrisk: SIGMA NaN	error({message:"geo_relrisk: SIGMA must be a finite number > 0 (metres)",on:NaN})
+relrisk: SIGMA '1'	error({message:"geo_relrisk: SIGMA must be a finite number > 0 (metres)",on:"1"})
+relrisk: EPSG 4326 (one error)	error({message:"geo_relrisk: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+relrisk: cases only	error({message:"geo_relrisk: the points must hold cases and controls",on:{n:3,n_case:3}})
+relrisk: one point	error({message:"geo_relrisk: fewer than 2 points",on:1})
+relrisk: case 'yes' and null (errors), the rest computed	{pid:1} {pid:2} {pid:3} {pid:4} {pid:5} error({message:"geo_relrisk: case must be true (a case) or false (a control)",on:{pid:6,lon:-71.2,lat:46.8,case:"yes"}}) error({message:"geo_relrisk: case must be true (a case) or false (a control)",on:{pid:7,lon:-71.2,lat:46.8,case:null}})
+relrisk: a target beyond 8 SIGMA of every point (an error)	{pid:1} {pid:2} {pid:3} {pid:4} {pid:5} error({message:"geo_relrisk: no point within 8 SIGMA of this target: p undefined",on:{cid:1}})
+relrisk: p in [0, 1], rr = p / (1 - p), the norms	{ok:true}
+relrisk: two clusters 20 km apart, the second without a control (its points: errors)	{pid:1} {pid:2} {pid:3} {pid:4} {pid:5} error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:11,case:true}}) error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:12,case:true}})
+relrisk: a SIGMA so small that spatstat underflows (p from the scaled sums)	{pid:1,p:0.} {pid:5,p:0.499999805} error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:2,case:false}}) error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:3,case:true}}) error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:4,case:false}})
+relrisk: no row	
+relrisk_bw: METHOD 'cv' (one error)	error({message:"geo_relrisk_bw: METHOD is \"likelihood\" or \"leastsquares\"",on:"cv"})
+relrisk_bw: a window not a window (one error)	error({message:"geo_relrisk_bw: the window is a rectangle (a record of xmin, ymin, xmax, ymax) or a Polygon or MultiPolygon",on:"w"})
+relrisk_bw: EPSG 3857 (one error)	error({message:"geo_relrisk_bw: EPSG 3857 (Web Mercator) does not measure distances or areas: use a projection such as 32198",on:3857})
+relrisk_bw: a target row and a point outside the window (errors), the rest computed	error({message:"geo_relrisk_bw: a point has the fields pid, lon, lat and case",on:{cid:1,lon:-71.2,lat:46.8}}) error({message:"geo_relrisk_bw: a point outside the window (left out, as ppp)",on:{pid:99,lon:-70.,lat:46.8,case:true}}) {n:40,n_case:14}
+relrisk_bw: one type only	error({message:"geo_relrisk_bw: the points must hold cases and controls",on:{n:40,n_case:40}})
+relrisk_bw: a single case (likelihood: no finite cv)	error({message:"geo_relrisk_bw: no bandwidth gives a finite cv (a type with a single point?)",on:{method:"likelihood",n:40,n_case:1}})
+relrisk_bw: a single case (least squares: computed)	{iopt:32,len:32}
+relrisk_bw: 32 bandwidths, increasing, from hmin to hmax	{n:32,up:true,first:true,last:true,s:true}
+relrisk_bw: two points at the same place, of the same type (hmin from the others: the same)	1
+relrisk_bw: two points at the same place, of two types (hmin from the stoyan bound)	{hmin:20.,stoyan:20.}
+relrisk: more than 20,000,000 pairs (one error)	error({message:"geo_relrisk: more than 20,000,000 pairs (the points times the points and the targets)",on:20250000})
+tps: EPSG 4326 (degrees, one error)	error({message:"geo_tps_points: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
+tps: EPSG 3857 (one error)	error({message:"geo_tps_points: EPSG 3857 (Web Mercator) does not measure distances or areas: use a projection such as 32198",on:3857})
+tps: LAMBDA -1	error({message:"geo_tps_points: LAMBDA must be a finite number from 0 to 1e300",on:-1.})
+tps: LAMBDA null	error({message:"geo_tps_points: LAMBDA must be a finite number from 0 to 1e300",on:null})
+tps: LAMBDA NaN	error({message:"geo_tps_points: LAMBDA must be a finite number from 0 to 1e300",on:NaN})
+tps: a null value and a row of neither kind (errors), the rest computed	{cid:1} {cid:2} error({message:"geo_tps_points: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90])",on:{x:1}}) error({message:"geo_tps_points: the value v must be a finite number (within ±1e150)",on:{tid:6,lon:-71.2,lat:46.8,v:null}})
+tps: LAMBDA 0 passes through the points	1. 2. 4. 3. 6.
+tps: 2 points	error({message:"geo_tps_points: at least 3 points",on:2})
+tps: 3 points (the plane through them, whatever LAMBDA)	2.999919315
+tps: 4 points	1. 2. 4. 3.
+tps: points on a meridian (a straight line in Quebec Lambert: one error)	error({message:"geo_tps_points: the points are on a line (or at one place): the plane of the spline is undetermined",on:{n:6}})
+tps: all the points at one place (one error)	error({message:"geo_tps_points: the points are on a line (or at one place): the plane of the spline is undetermined",on:{n:3}})
+tps: two points at the same place, LAMBDA 0 (singular, one error)	error({message:"geo_tps_points: the system is singular (two points at the same place, with LAMBDA 0)",on:{n:6,lambda:0.}})
+tps: two points at the same place, LAMBDA 1000 (computed)	{cid:1,ok:true} {cid:2,ok:true}
+tps: no target	
+tps: no point	error({message:"geo_tps_points: at least 3 points",on:0})
+tps: a very large LAMBDA (near the least squares plane: 2.959694 in R)	2.959698
+tps: 501 points (one error)	error({message:"geo_tps_points: more than 500 points (the system grows as n³)",on:501})
+tps: more than 20,000,000 pairs (one error)	error({message:"geo_tps_points: more than 20,000,000 pairs of a target and a point",on:20000400})
+idw_points (lot 2): P 110 on points 1 km apart (the weights relative to the nearest: the nearest dominates)	{cid:1,n:5,pred:1.} {cid:2,n:5,pred:3.048092941}
+idw_cv: P 110 (the nearest dominates)	{tid:1,pred:2.} {tid:2,pred:1.} {tid:3,pred:1.000000001} {tid:4,pred:1.} {tid:5,pred:1.500115656}
+relrisk: SIGMA 1e-200 at the points (p the type of the nearest point; rr infinite where it is a case: an error)	{pid:1,case:true,p:0.} {pid:5,case:true,p:0.} {pid:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:2,case:false}}),case:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:2,case:false}}),p:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:2,case:false}})} {pid:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:3,case:true}}),case:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:3,case:true}}),p:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:3,case:true}})} {pid:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:4,case:false}}),case:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:4,case:false}}),p:error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:4,case:false}})}
+relrisk: SIGMA 1e-200, a target at a case (no control weighs: an error), one farther (an error)	error({message:"geo_relrisk: no point within 8 SIGMA of this target: p undefined",on:{cid:2}}) error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{cid:1}}) error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:2,case:false}}) error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:3,case:true}}) error({message:"geo_relrisk: the controls weigh nothing at this place (none within the cutoff, or all too far for SIGMA): the risk is infinite",on:{pid:4,case:false}})
+krige: psill 1e-200, nugget 0 (pred as psill 1, var 1e-200 times)	{cid:1,pred:true,var:true} {cid:2,pred:true,var:true}
+krige: psill 1e-310 (subnormal), nugget 0	{cid:1,n:5,pred:1.577094656,var0:false} {cid:2,n:5,pred:4.153754391,var0:false}
+krige: nugget 1e140, psill 1e140	{cid:1,pred:2.633930435,var:1.491723826} {cid:2,pred:3.503091345,var:2.693354577}
+krige_cv: psill 1e-200 (zscores 1e100 times those of psill 1)	true
+tps: LAMBDA 1e200 (the least squares plane: 2.959694 in R)	2.959698
+tps: LAMBDA 1e301 (refused)	error({message:"geo_tps_points: LAMBDA must be a finite number from 0 to 1e300",on:1e+301})
+no NaN or infinite number in the outputs of these cases	0
+krige: a tid given twice (an error naming it, the rest computed)	{cid:1,n:4} {cid:2,n:4} error({message:"geo_krige_points: the tid 1 is given 2 times (its rows are left out)",on:1})
+krige: a cid given twice	{cid:2,n:5} error({message:"geo_krige_points: the cid 1 is given 2 times (its rows are left out)",on:1})
+krige_cv: a tid given twice	{tid:2,n:3} {tid:3,n:3} {tid:4,n:3} {tid:5,n:3} error({message:"geo_krige_cv: the tid 1 is given 2 times (its rows are left out)",on:1})
+idw_cv: a tid given twice	{tid:1,n:4} {tid:2,n:4} {tid:3,n:4} {tid:4,n:4} {tid:5,n:4} error({message:"geo_idw_cv: the tid a is given 2 times (its rows are left out)",on:"a"})
+relrisk: a pid given twice	{pid:2} {pid:3} {pid:4} {pid:5} error({message:"geo_relrisk: the pid 1 is given 2 times (its rows are left out)",on:1})
+relrisk_bw: a pid given twice	error({message:"geo_relrisk_bw: the pid 3 is given 2 times (its rows are left out)",on:3}) {n:39}
+tps: a tid and a cid given twice	{cid:1} error({message:"geo_tps_points: the cid 2 is given 2 times (its rows are left out)",on:2}) error({message:"geo_tps_points: the tid 2 is given 2 times (its rows are left out)",on:2})
+krige: lat 95 and lon 200 (errors), the rest computed	{cid:1,n:5} {cid:2,n:5} error({message:"geo_krige_points: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90])",on:{cid:3,lon:200.,lat:46.}}) error({message:"geo_krige_points: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90])",on:{tid:6,lon:-71.,lat:95.,v:1.}})
+relrisk: lat -91 (an error)	{pid:1} {pid:2} {pid:3} {pid:4} {pid:5} error({message:"geo_relrisk: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90])",on:{pid:6,lon:-71.2,lat:-91.,case:true}})
+tps: lon -180.5 (an error)	{cid:1} {cid:2} error({message:"geo_tps_points: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90])",on:{tid:6,lon:-180.5,lat:46.,v:1.}})
+krige: lon 180 and lat 90 accepted (the bounds)	{cid:3,n:1}
+krige: 30 points and 660,000 targets, without MAXDIST (the cost of each target counts: one error, at once)	error({message:"geo_krige_points: the systems would take more than about 8 minutes (the sum over the targets of n³ + 120,000 is above 20,000,000,000): give NMAX, a smaller MAXDIST, or fewer targets",on:97020000000})
+krige: a sum of n³ + 120,000 over the targets above 20,000,000,000 (one error)	error({message:"geo_krige_points: the systems would take more than about 8 minutes (the sum over the targets of n³ + 120,000 is above 20,000,000,000): give NMAX, a smaller MAXDIST, or fewer targets",on:21696000000})

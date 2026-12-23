@@ -3,6 +3,17 @@
 How large, how long and how far.  Measures are in metres and square metres on the WGS 84 ellipsoid unless a
 page says otherwise.
 
+**Under `super db` only, on the branch `main`.**  [geo_intersection_area, geo_area_shares, geo_length_in](../operators/geo_intersection_area.md) (and geo_crossings) read tables of the database (geo_acells, geo_aedges, geo_across, geo_bands, geo_boxes), always
+on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
+before it reads anything, and the first line of the error is
+
+```
+unknown argument "commit" in <file>.spq at line <n>, column <c>:
+```
+
+(the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
+current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
+
 | Entry | Kind | What it answers |
 |---|---|---|
 | [geo_area](../operators/geo_area.md) | operator | the geodesic area of each polygon |

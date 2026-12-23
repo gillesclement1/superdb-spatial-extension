@@ -1,15 +1,15 @@
 #!/bin/sh
 # The table operators and their drivers (scripts/*.sh) on a layer given in four forms (GeoJSON, GeoJSON fused,
-# typed, typed fused, each stored in BSUP), compared with the drivers of the base (ffb1b89) on the GeoJSON layer: the same rows,
+# typed, typed fused, each stored in BSUP), compared with the drivers of the base (c2586ef) on the GeoJSON layer: the same rows,
 # geometries compared in the GeoJSON form.  usage: sh validation/types/drivers.sh [BASE_TREE]
-#   BASE_TREE  lib/ and scripts/ of the base (ffb1b89) (git archive ffb1b89 lib scripts | tar -x -C DIR); without it, made in
+#   BASE_TREE  lib/ and scripts/ of the base (c2586ef) (git archive c2586ef lib scripts | tar -x -C DIR); without it, made in
 #                 a temporary directory
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
 X=$(mktemp -d); trap 'rm -rf "$X"' EXIT
 OLD=${1:-}
-if [ -z "$OLD" ]; then OLD=$X/old; mkdir -p "$OLD"; git archive ffb1b89 lib scripts | tar -x -C "$OLD"; fi
+if [ -z "$OLD" ]; then OLD=$X/old; mkdir -p "$OLD"; git archive c2586ef lib scripts | tar -x -C "$OLD"; fi
 NEW=${NEW_TREE:-$PWD}  # NEW_TREE: another tree of lib/ and scripts/ (the drivers with a patch of the atlas)
 # the layers: polygons (overlay a and b, buffer's), lines and points (buffer's), points for voronoi and hex
 $S -j -c 'values {fid, geometry}' validation/overlay/sample/a.json > "$X/a.json"
@@ -45,7 +45,7 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
     cmp -s "$X/o.json" "$X/n.json" || { echo "drivers: $o differs ($v)"; diff "$X/o.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
   done
 done
-echo "drivers: overlay, buffer, makevalid, subdivide, build give the rows of the base (ffb1b89) in 4 forms"
+echo "drivers: overlay, buffer, makevalid, subdivide, build give the rows of the base (c2586ef) in 4 forms"
 # the operators in one process: area, point on surface, inscribed circle, simplification's vertices, hex, square grid,
 # contiguity weights, standard deviational ellipse (voronoi: the book)
 L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-rel.spq -I lib/st.spq -I lib/st-extra.spq -I lib/geo-hull.spq -I lib/geo-simplify.spq -I lib/geo-voronoi.spq -I lib/geo-hex.spq -I lib/geo-knn.spq -I lib/geo-stats.spq -I lib/geo-points.spq"
@@ -86,4 +86,4 @@ for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' '
   $S $L -s -c "$Qc" "$X/a.bsup" > "$X/n.sup"
   cmp -s "$X/o.sup" "$X/n.sup" || { echo "geo_weights_contig differs ($v)"; diff "$X/o.sup" "$X/n.sup" | head -6; exit 1; }
 done
-echo "operators: area, point on surface, inscribed circle, simplification, hex, square grid, contiguity, ellipse give the rows of the base (ffb1b89) in 4 forms"
+echo "operators: area, point on surface, inscribed circle, simplification, hex, square grid, contiguity, ellipse give the rows of the base (c2586ef) in 4 forms"

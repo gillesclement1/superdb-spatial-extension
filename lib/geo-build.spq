@@ -53,8 +53,8 @@ op geo_build_segments: (
 
 -- 1. geo_bseg -> nodes {sid, g, x, y, nxt, lab:sid, p, d}: the successor of each segment
 op geo_build_succ: (
-  from geo_bseg
-  | join (from geo_bseg) as {A, B} on A.x2 = B.x1 and A.y2 = B.y1
+  from geo_bseg@main
+  | join (from geo_bseg@main) as {A, B} on A.x2 = B.x1 and A.y2 = B.y1
   | where A.g == B.g
   | values {sid:A.sid, g:A.g, x:A.x1, y:A.y1, nxt:B.sid,
             t:atan2(((A.x2 - A.x1) * (B.y2 - B.y1) - (A.y2 - A.y1) * (B.x2 - B.x1))::float64,
@@ -70,8 +70,8 @@ op geo_build_succ: (
 
 -- 2. one round of labels: lab := min(lab, lab of p), p := p of p; ch counts the changes (0: done)
 op geo_build_lab_round: (
-  from geo_bnode
-  | join (from geo_bnode | values {sid, lab, p}) as {N, M} on N.p = M.sid
+  from geo_bnode@main
+  | join (from geo_bnode@main | values {sid, lab, p}) as {N, M} on N.p = M.sid
   | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:N.nxt, lab:least(N.lab, M.lab), p:M.p, d:1, ch:M.lab < N.lab}
 )
 
@@ -85,8 +85,8 @@ op geo_build_lab_round: (
 --     geo_bnode (labelled) -> the nodes {sid, g, x, y, nxt (new), lab:sid, p:nxt, d:1, old (old label), ch (changed)},
 --     to be labelled again when some ch
 op _geo_build_edges: (
-  from geo_bnode
-  | join (from geo_bseg | values {sid, x2, y2}) as {N, S} on N.sid = S.sid
+  from geo_bnode@main
+  | join (from geo_bseg@main | values {sid, x2, y2}) as {N, S} on N.sid = S.sid
   | values {sid:N.sid, g:N.g, lab:N.lab, x:N.x, y:N.y, nxt:N.nxt, x2:S.x2, y2:S.y2}
 )
 op _geo_build_split_nxt: (
@@ -104,7 +104,7 @@ op _geo_build_split_nxt: (
   | unnest rs
 )
 op geo_build_split: (
-  from geo_bnode
+  from geo_bnode@main
   | left join (_geo_build_split_nxt) as {N, R} on N.sid = R.sid
   | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:coalesce(R?.nxt, N.nxt), old:N.lab, ch:coalesce(R?.nxt, N.nxt) != N.nxt}
   | values {sid, g, x, y, nxt, lab:sid, p:nxt, d:1, old, ch}
@@ -112,13 +112,13 @@ op geo_build_split: (
 
 -- 3a. cut each ring before its label: p := nxt, except for the segment whose successor is the label (p := -1)
 op geo_build_cut: (
-  from geo_bnode
+  from geo_bnode@main
   | values {sid, g, x, y, nxt, lab, p:nxt == lab ? -1 : nxt, d:nxt == lab ? 0 : 1}
 )
 -- 3b. one round of list ranking: d := d + d of p, p := p of p (p = -1: at the end); ch counts the moves
 op geo_build_rank_round: (
-  from geo_bnode
-  | left join (from geo_bnode | values {sid, p, d}) as {N, M} on N.p = M.sid
+  from geo_bnode@main
+  | left join (from geo_bnode@main | values {sid, p, d}) as {N, M} on N.p = M.sid
   | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:N.nxt, lab:N.lab,
             p:N.p == -1 ? -1 : coalesce(M?.p, -1), d:N.p == -1 ? N.d : N.d + coalesce(M?.d, 0), ch:N.p != -1}
 )
@@ -132,10 +132,10 @@ fn _gb_sumr(gbra, gbrl, gbrh): (
 
 -- 4. rings {g, lab, ring (int64 points, closed), a2}: the starts by decreasing distance to the cut
 op geo_build_rings: (
-  from geo_bnode
-  | join (from geo_bseg | values {sid, x2, y2}) as {N, S} on N.sid = S.sid
+  from geo_bnode@main
+  | join (from geo_bseg@main | values {sid, x2, y2}) as {N, S} on N.sid = S.sid
   | values {lab:N.lab, g:N.g, d:N.d, x1:N.x, y1:N.y, x2:S.x2, y2:S.y2}
-  | join (from geo_bnode | where sid == lab | values {lab, ax:x, ay:y}) as {E, A} on E.lab = A.lab
+  | join (from geo_bnode@main | where sid == lab | values {lab, ax:x, ay:y}) as {E, A} on E.lab = A.lab
   -- a2 collected, sorted, then summed pairwise (_gb_fsum): it orders the holes, the same on every run
   | values {g:E.g, lab:E.lab, v:((E.x1 - A.ax) * (E.y2 - A.ay) - (E.x2 - A.ax) * (E.y1 - A.ay))::float64, d:E.d, x:E.x1, y:E.y1}
   | aggregate _a:=collect(v), pts:=collect({d, x, y}) by g, lab
@@ -147,9 +147,9 @@ op geo_build_rings: (
 --    {hole (lab), shell (lab)} (scripts/geo-build.sh: geo_locate of a point of each hole in the shells of its g)
 op geo_build_polygons: (
   fork
-    ( from geo_brings | where a2 > 0.0 | values {g, shell:lab, ring, a2} )
-    ( from geo_brings | where a2 < 0.0
-      | join (from geo_bholes) as {R, H} on R.lab = H.hole
+    ( from geo_brings@main | where a2 > 0.0 | values {g, shell:lab, ring, a2} )
+    ( from geo_brings@main | where a2 < 0.0
+      | join (from geo_bholes@main) as {R, H} on R.lab = H.hole
       | values {g:R.g, shell:H.shell, ring:R.ring, a2:R.a2} )
   | aggregate rs:=collect({a2, ring}) by g, shell
   | values {g, shell, rings:[unnest rs | sort -r a2 | values [unnest ring | values [this[0]::float64 / GEO_SCALE, this[1]::float64 / GEO_SCALE]]]}

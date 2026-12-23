@@ -49,7 +49,7 @@ op geo_idw P, NMAX, MAXDIST: (
         ( where is_error(this) | head 1 )
         ( where not is_error(this)
           | sort this | aggregate c:=collect({d, tid, v}) filter (MAXDIST is null or d <= MAXDIST) by cid
-          | values {cid, c:[unnest c | sort d, tid | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
+          | values {cid, c:[unnest c | sort d, tid, v | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
           | values {cid, n:len(c), pred:_gi_idw(c, P * 1.0)} )
       | sort this | aggregate a:=collect(this), ne:=count() filter (is_error(this)) by g:=0
       | fork
@@ -57,21 +57,25 @@ op geo_idw P, NMAX, MAXDIST: (
         ( where ne == 0 | unnest a ) )
   | sort cid
 )
+-- (the sums in the order of the points, pairwise, with _gs_sum)
 fn _gi_idw(gic, gip): (
   len(gic) == 0 ? null
     : gic[0].d == 0.0 ? gic[0].v
-    : [unnest [{c:gic, p:gip}] | unnest e:=c with p | values {w:1.0 / pow(e.d, p), v:e.v}
-       | aggregate s:=sum(w * v), t:=sum(w) | values s / t][0]
+    -- the weights relative to the nearest point (c is in order of d): (d_min / d)^P, at most 1 and 1 for the
+    -- nearest, so that their sum neither underflows nor overflows whatever P and the unit
+    : _gi_idw2([unnest [{c:gic, p:gip, d0:gic[0].d}] | unnest e:=c with p, d0 | values {w:pow(d0 / e.d, p), v:e.v}])
 )
+fn _gi_idw2(gi2w): ( _gs_sum([unnest gi2w | values w * v]) / _gs_sum([unnest gi2w | values w]) )
 
 -- ---------------------------------------------------------------- the pairs of geo_idw, built from points
 
 op geo_idw_points EPSG, P, NMAX, MAXDIST: (
-  values lon is null or lat is null or not _gp_num(lon) or not _gp_num(lat)
-      ? error({message:"geo_idw_points: lon and lat must be numbers", on:this})
+  values lon is null or lat is null or not _gp_ll(lon, lat)
+      ? error({message:"geo_idw_points: lon and lat must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : has(this, "tid") and has(this, "v") and not has(this, "cid") ? {s:1, id:tid, lon, lat, v}
     : has(this, "cid") and not has(this, "tid") and not has(this, "v") ? {s:0, id:cid, lon, lat, v:null}
     : error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}", on:this})
+  | _gp_ids "geo_idw_points", "tid", "cid"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this) | _gi_pts EPSG, P, NMAX, MAXDIST )
@@ -101,8 +105,8 @@ op _gi_pts EPSG, P, NMAX, MAXDIST: (
             ( where not g | values {cx, cy, nt:0, np} )
             ( where g | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, np
               | values {cx:cx + o[0], cy:cy + o[1], nt:0, np} )
-          | sort this | aggregate _a1:=collect(nt), _a2:=collect(np) by cx, cy | values {cx, cy, nt:_gs_sum(_a1), np:_gs_sum(_a2)}
-          | sort this | aggregate _a1:=collect(nt * np) by c:=0 | values {c, tt:_gs_sum(_a1)} )
+          | sort this | aggregate _a1:=collect(nt), _a2:=collect(np) by cx, cy | values {cx, cy, nt:_gs_fsum(_a1), np:_gs_fsum(_a2)}
+          | sort this | aggregate _a1:=collect(nt * np) by c:=0 | values {c, tt:_gs_fsum(_a1)} )
       | join as {R, G} on R.c = G.c
       | where not (G.tt > 20000000 and R.p.k > 1)
       | values G.tt > 20000000
@@ -139,8 +143,8 @@ fn _gi_pchk(pcwin, pcmax): (
 
 op geo_variogram EPSG, CUTOFF, WIDTH: (
   values lon is null or lat is null or v is null ? error({message:"geo_variogram: null coordinate or value", on:this})
-    : not _gp_num(lon) or not _gp_num(lat) or not _gp_num(v) or not _gs_val(v)
-      ? error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150", on:this})
+    : not _gp_ll(lon, lat) or not _gp_num(v) or not _gs_val(v)
+      ? error({message:"geo_variogram: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90]), v a finite number within ±1e150", on:this})
     : this
   | fork
     ( where is_error(this) )
@@ -172,7 +176,7 @@ op _gi_vario EPSG, CUTOFF, WIDTH: (
             ( unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with cx, cy, m
               | values {cx:cx + o[0], cy:cy + o[1], m} )
           | join as {A, B} on A.cx = B.cx and A.cy = B.cy
-          | sort this | aggregate _a1:=collect(A.m * B.m) by c:=0 | values {c, np:_gs_sum(_a1)} )
+          | sort this | aggregate _a1:=collect(A.m * B.m) by c:=0 | values {c, np:_gs_fsum(_a1)} )
       | join as {P, G} on P.c = G.c
       | where not (G.np > 40000000 and P.p.k > 1)
       | values G.np > 40000000
@@ -192,7 +196,7 @@ op _gi_vario EPSG, CUTOFF, WIDTH: (
           | where d <= CUTOFF
           | values {bin:d == 0.0 ? 0 : ceil(d / WIDTH)::int64 - 1, d, dv}
           | values {bin:bin < 0 ? 0 : bin, d, dv}
-          | sort this | aggregate np:=count(), _a1:=collect(d), _a2:=collect(dv * dv) by bin | values {bin, np, sd:_gs_sum(_a1), sg:_gs_sum(_a2)}
+          | sort this | aggregate np:=count(), _a1:=collect(d), _a2:=collect(dv * dv) by bin | values {bin, np, sd:_gs_fsum(_a1), sg:_gs_fsum(_a2)}
           | values {bin, np, dist:sd / np, gamma:sg / (2.0 * np)} ) )
 )
 fn _gi_vchk(vcwin, vccut, vcw): (
@@ -217,9 +221,9 @@ op geo_variogram_fit MODEL: (
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
-      | sort this | aggregate b:=collect(this), hmax:=max(h) by c:=0
+      | aggregate b:=collect(this), hmax:=max(h) by c:=0
       | values len(b) < 3 ? error({message:"geo_variogram_fit: fewer than 3 bins", on:len(b)})
-          : _gi_fit(MODEL, b, hmax) )
+          : _gi_fit(MODEL, [unnest b | sort this], hmax) )
   | sort this
 )
 -- the shape of the model at t = h / range
