@@ -46,9 +46,12 @@ geo_chisq_sf(x float64, df float64) -> float64      P(X > x)
 Equivalent in R: `pchisq(x, df)` and `pchisq(x, df, lower.tail = FALSE)`.  The regularised incomplete gamma
 function `P(df / 2, x / 2)`: its series below `df / 2 + 1`, Lentz's continued fraction above (Numerical Recipes,
 3rd ed., 6.2), ln Γ by Lanczos (6.1); the smaller tail is computed directly, so a tiny p-value keeps its digits.
-Against R on a grid of quantiles from 1e-6 to 1 - 1e-9: a relative error below 4e-15 up to 24 degrees of freedom,
-1e-12 at 1,000, 8e-12 at 9,999 (the error of ln Γ grows with its argument).  null for a null argument or `df` not
-above 0; 1 (sf) or 0 (cdf) for x at or below 0.  [geo_quadrat_test](../operators/geo_quadrat_test.md) uses them.
+Above 400 degrees of freedom, near the mean (`x` within 40 % of `df`), where the series and the fraction would need
+tens of thousands of terms, Temme's uniform asymptotic expansion (DiDonato and Morris 1986, with Boost.Math's
+coefficients).  Against R on 377 points, 29 values of `df` from 0.5 to 10,000,000 and tails from 1e-100 to 1 -
+1e-10 (`validation/geostat/chisq-grid.R`): a relative error of the smaller tail below 1.2e-12, an absolute one
+below 3e-15.  null for a null argument, or a `df` not above 0 or infinite; 1 (sf) or 0 (cdf) for x at or below
+0.  [geo_quadrat_test](../operators/geo_quadrat_test.md) uses them.
 
 ```mdtest-command dir=lib
 super -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values geo_chisq_sf(3.841458820694124, 1), geo_chisq_cdf(0.6, 2), geo_chisq_sf(50.0, 3)"

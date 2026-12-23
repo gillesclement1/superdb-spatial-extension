@@ -245,5 +245,7 @@ c "nonfinite: gwss, x +Inf" "values {cid:1,tid:1,d:0.,x:1.},{cid:1,tid:2,d:1.,x:
 c "nonfinite: gwss, BW +Inf" "values {cid:1,tid:1,d:0.,x:1.},{cid:1,tid:2,d:1.,x:2.},{cid:1,tid:3,d:2.,x:3.} | geo_gwss 'gaussian', 1.0 / 0.0"
 c "nonfinite: gwr, y +Inf" "$G | values {...this, y:tid == 2 ? 1.0 / 0.0 : y} | geo_gwr 'gaussian', 10.0"
 c "nonfinite: gwr, BW +Inf" "$G | geo_gwr 'gaussian', 1.0 / 0.0 | values is_error(this) ? this : {cid}"
-c "nonfinite: chisq_sf, df +Inf, x +Inf" "values [geo_chisq_sf(1.0, 1.0 / 0.0), geo_chisq_sf(1.0 / 0.0, 3.0)]"
+c "nonfinite: chisq_sf, df +Inf (null), x +Inf (0)" "values [geo_chisq_sf(1.0, 1.0 / 0.0), geo_chisq_cdf(1.0, 1.0 / 0.0), geo_chisq_sf(1.0 / 0.0, 3.0)]"
+c "chisq: df 1e6 at its mean (R 0.4998119368033945), df 1e7 (R 0.4999405291960622)" "values [geo_chisq_sf(1e6, 1e6), geo_chisq_sf(1e7, 1e7)]"
+c "chisq: on each side of Temme's zone at df 1e4 (0.4 df from the mean; R 2.2353486705475e-243, 4.3560379063563e-243, 1.8279323499268e-140, 1.372965045998e-140)" "values [geo_chisq_cdf(5999.0, 1e4), geo_chisq_cdf(6001.0, 1e4), geo_chisq_sf(13999.0, 1e4), geo_chisq_sf(14001.0, 1e4)]"
 

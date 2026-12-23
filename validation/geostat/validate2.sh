@@ -208,7 +208,11 @@ $S -f line -c "
   | aggregate n:=count(), bad:=count() filter (not null_ok or dp > 4.0 or de > 4.5), dp:=max(dp), de:=max(de) by t
   | sort t
   | values f'{bad == 0 ? \"ok     \" : \"FAILED \"} {t} (Monte Carlo): {n} p-values, {bad} beyond the error, largest gap {round(dp * 100) / 100} sd (p), {round(de * 100) / 100} sd (E)'" >> "$T/cmp2.txt"
-cat "$T/cmp2a.txt" "$T/cmp2i.txt" >> "$T/cmp2.txt"
+# the chi-squared distribution against pchisq up to df 1e7 (the smaller tail, relative; Temme's expansion above df 400)
+$S $L -f line -c "values {e:sf <= cdf ? abs(geo_chisq_sf(x, df) - sf) / sf : abs(geo_chisq_cdf(x, df) - cdf) / cdf}
+  | aggregate n:=count(), bad:=count() filter (not (e <= 1e-11)), m:=max(e)
+  | values f'{n == 377 and bad == 0 ? \"ok     \" : \"FAILED \"} chisq (pchisq, df 0.5 to 1e7, tails to 1e-100): {n} points, {bad} beyond 1e-11, largest relative gap {m}'" $V/chisq-grid.jsonl > "$T/cmp2c.txt"
+cat "$T/cmp2a.txt" "$T/cmp2i.txt" "$T/cmp2c.txt" >> "$T/cmp2.txt"
 cat "$T/cmp2.txt"
 grep -q FAILED "$T/cmp2.txt" && failed=1
 # edge cases

@@ -95,23 +95,63 @@ fn _gs_qdel2(qdel2_dy, qdel2_dt, xsq): ( exp(0.0 - xsq * xsq / 2.0) * exp(0.0 - 
 -- geo_chisq_sf(x, df) = P(X > x) and geo_chisq_cdf(x, df) = P(X <= x) for X chi-squared with df > 0 degrees of
 -- freedom: the regularised incomplete gamma function P(df / 2, x / 2), by its series below a + 1 and Lentz's
 -- continued fraction above (Numerical Recipes, 3rd ed., 6.2), ln Γ by Lanczos's approximation (6.1, 14 terms); the
--- smaller tail is computed, the other is 1 less it.  Relative error near 1e-14 against R's pchisq.  null for null
--- or bad arguments, NaN for NaN.
+-- smaller tail is computed, the other is 1 less it; for df / 2 > 200 near the mean (|x - df| < 0.4 df), where the
+-- series and the fraction would need tens of thousands of terms, Temme's uniform asymptotic expansion (DiDonato and
+-- Morris 1986, with the 53-bit coefficients of Boost.Math's igamma_temme_large).  Checked against R's pchisq from
+-- df 0.5 to 1e7.  null for null or bad arguments (df <= 0 or infinite), NaN for NaN.
 fn geo_chisq_sf(csx, csdf): ( _gs_chi(csx, csdf, true) )
 fn geo_chisq_cdf(ccx, ccdf): ( _gs_chi(ccx, ccdf, false) )
 fn _gs_chi(chx, chdf, chup): (
   chx is null or chdf is null ? null
     : _gs_nan(chx * 1.0) or _gs_nan(chdf * 1.0) ? 0.0 / 0.0
-    : not (chdf > 0.0) ? null
+    : not (chdf > 0.0) or chdf == 1.0 / 0.0 ? null
     : chx <= 0.0 ? (chup ? 1.0 : 0.0)
     : chx == 1.0 / 0.0 ? (chup ? 0.0 : 1.0)
     : _gs_chi2(chdf / 2.0, chx / 2.0, chup)
 )
--- x < a + 1: the series gives P, else the continued fraction gives Q
+-- near the mean of a large a: Temme; x < a + 1: the series gives P, else the continued fraction gives Q
 fn _gs_chi2(ch2a, ch2x, ch2up): (
-  ch2x < ch2a + 1.0
+  ch2a > 200.0 and abs(ch2x - ch2a) < 0.4 * ch2a
+    ? (ch2x < ch2a ? (ch2up ? 1.0 - _gs_temme(ch2a, ch2x) : _gs_temme(ch2a, ch2x))
+       : (ch2up ? _gs_temme(ch2a, ch2x) : 1.0 - _gs_temme(ch2a, ch2x)))
+  : ch2x < ch2a + 1.0
     ? (ch2up ? 1.0 - _gs_gser(ch2a, ch2x) : _gs_gser(ch2a, ch2x))
     : (ch2up ? _gs_gcf(ch2a, ch2x) : 1.0 - _gs_gcf(ch2a, ch2x))
+)
+-- the smaller tail by Temme's expansion (P(a, x) below a, Q(a, x) above): erfc(sqrt(y)) / 2 ± exp(-y) / sqrt(2 π a) Σ_k C_k(z) a^-k, sigma = (x - a) / a,
+-- phi = sigma - ln(1 + sigma) (by its series: ln(1 + sigma) loses digits for a small sigma), y = a phi,
+-- z = ±sqrt(2 phi) (the sign of x - a)
+fn _gs_temme(tma, tmx): ( _gs_temme2(tma, tmx, _gs_l1pmx((tmx - tma) / tma)) )
+fn _gs_temme2(tm2a, tm2x, tm2phi): (
+  _gs_temme3(tm2a, tm2x, tm2a * tm2phi, tm2x < tm2a ? 0.0 - sqrt(2.0 * tm2phi) : sqrt(2.0 * tm2phi))
+)
+fn _gs_temme3(tm3a, tm3x, tm3y, tm3z): (
+  _gs_q(sqrt(2.0 * tm3y))
+    + (tm3x < tm3a ? -1.0 : 1.0) * exp(0.0 - tm3y) / sqrt(2.0 * 3.141592653589793 * tm3a)
+      * _gs_tsum(_gs_temme_c(), tm3z, 1.0 / tm3a, 9, 0.0)
+)
+-- Σ_k C_k(z) ia^k by Horner in ia, k from 9 down to 0
+fn _gs_tsum(tsc, tsz, tsia, tsk, tsacc): (
+  tsk < 0 ? tsacc : _gs_tsum(tsc, tsz, tsia, tsk - 1, tsacc * tsia + _gs_horner(tsc[tsk], tsz, len(tsc[tsk]) - 1, 0.0))
+)
+-- c[0] + c[1] z + c[2] z² + ... by Horner, i from len(c) - 1 down to 0
+fn _gs_horner(hoc, hoz, hoi, hoacc): ( hoi < 0 ? hoacc : _gs_horner(hoc, hoz, hoi - 1, hoacc * hoz + hoc[hoi]) )
+-- sigma - ln(1 + sigma), |sigma| < 0.4: Σ_{k >= 2} (-sigma)^k / k, from k = 50 down (|sigma|^k / k below 1e-21)
+fn _gs_l1pmx(lps): ( _gs_l1pmx2(0.0 - lps, 50, 0.0) )
+fn _gs_l1pmx2(lp2m, lp2k, lp2acc): ( lp2k < 2 ? lp2acc : _gs_l1pmx2(lp2m, lp2k - 1, lp2acc + pow(lp2m, lp2k * 1.0) / lp2k) )
+-- the coefficients C_0 .. C_9 of the expansion (Boost.Math, igamma_large.hpp, 53 bits; DiDonato and Morris 1986)
+fn _gs_temme_c(): (
+  [
+    [-0.33333333333333333, 0.083333333333333333, -0.014814814814814815, 0.0011574074074074074, 0.0003527336860670194, -0.00017875514403292181, 0.39192631785224378e-4, -0.21854485106799922e-5, -0.185406221071516e-5, 0.8296711340953086e-6, -0.17665952736826079e-6, 0.67078535434014986e-8, 0.10261809784240308e-7, -0.43820360184533532e-8, 0.91476995822367902e-9],
+    [-0.0018518518518518519, -0.0034722222222222222, 0.0026455026455026455, -0.00099022633744855967, 0.00020576131687242798, -0.40187757201646091e-6, -0.18098550334489978e-4, 0.76491609160811101e-5, -0.16120900894563446e-5, 0.46471278028074343e-8, 0.1378633446915721e-6, -0.5752545603517705e-7, 0.11951628599778147e-7],
+    [0.0041335978835978836, -0.0026813271604938272, 0.00077160493827160494, 0.20093878600823045e-5, -0.00010736653226365161, 0.52923448829120125e-4, -0.12760635188618728e-4, 0.34235787340961381e-7, 0.13721957309062933e-5, -0.6298992138380055e-6, 0.14280614206064242e-6],
+    [0.00064943415637860082, 0.00022947209362139918, -0.00046918949439525571, 0.00026772063206283885, -0.75618016718839764e-4, -0.23965051138672967e-6, 0.11082654115347302e-4, -0.56749528269915966e-5, 0.14230900732435884e-5],
+    [-0.0008618882909167117, 0.00078403922172006663, -0.00029907248030319018, -0.14638452578843418e-5, 0.66414982154651222e-4, -0.39683650471794347e-4, 0.11375726970678419e-4],
+    [-0.00033679855336635815, -0.69728137583658578e-4, 0.00027727532449593921, -0.00019932570516188848, 0.67977804779372078e-4, 0.1419062920643967e-6, -0.13594048189768693e-4, 0.80184702563342015e-5, -0.22914811765080952e-5],
+    [0.00053130793646399222, -0.00059216643735369388, 0.00027087820967180448, 0.79023532326603279e-6, -0.81539693675619688e-4, 0.56116827531062497e-4, -0.18329116582843376e-4],
+    [0.00034436760689237767, 0.51717909082605922e-4, -0.00033493161081142236, 0.0002812695154763237, -0.00010976582244684731],
+    [-0.00065262391859530942, 0.00083949872067208728, -0.00043829709854172101],
+    [-0.00059676129019274625]]
 )
 -- ln Γ(x), x > 0
 fn _gs_lgamma(lgx): (
