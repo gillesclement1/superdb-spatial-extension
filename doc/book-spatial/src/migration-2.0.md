@@ -28,9 +28,9 @@ missing types and functions:
 
 ```text
 $ super -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_area(st_makeenvelope(0, 0, 1, 1))"
-no such type name: "Polygon" in st.spq at line 240, column 87:
+no such type name: "Polygon" in st.spq at line …, column …:
 ...
-no such function in st.spq at line 433, column 42:
+no such function in st.spq at line …, column …:
 fn st_area(garea2): ( _st_area_t(garea2, _gt_in(garea2)) )
                                          ~~~~~~~~~~~~~~
 ```
@@ -102,7 +102,8 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   (`{"type":"Point","bbox":[...],"coordinates":[...]}` comes back with
   `bbox` after `coordinates`).  JSON readers do not depend on it.
 * **The drivers of `scripts/`** give the form of their input: GeoJSON in,
-  GeoJSON out, byte for byte as 1.x; typed in, typed out; never a mix in
+  GeoJSON out, byte for byte as 1.x in JSON (in BSUP, `geo-subdivide.sh`
+  keeps float64 coordinates); typed in, typed out; never a mix in
   one output (a layer with any GeoJSON geometry gives GeoJSON).
   `geo-makevalid.sh`, `geo-buffer.sh` and `geo-subdivide.sh` give a
   geometry that is not valid as its row, `{fid, geometry: the error}`,
@@ -173,3 +174,10 @@ Every constructor goes through one of these two, so the replacement
 gives back the GeoJSON form, byte for byte; the book's examples pass
 with it, unchanged from 1.x.  Functions that take a geometry still
 return the form of their argument.
+
+## Limits kept from 1.x
+
+* `st_srid` and `st_setsrid` do not check their argument: a value that is
+  not a geometry gives a result, not an error, as in 1.x.
+* `geo-subdivide.sh` fails after 30 cuts on a square with a hole, as in
+  1.x.

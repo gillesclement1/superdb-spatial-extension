@@ -12,7 +12,8 @@ and about ninety scalar functions named after their PostGIS counterparts (`st_ar
 
 It is a library of SuperSQL functions and operators (`.spq` files): no native function, no external geometry
 library, nothing to compile. It runs on SuperDB built from `superdb/super-rs` at `4d8853b` or later (see below).
-Geometries are GeoJSON values, longitude then latitude in degrees (WGS 84).
+Geometries are GeoJSON values or, since 2.0, their typed form (named types, `geo-types.spq`), longitude then latitude in
+degrees (WGS 84).
 
 > The extension is a working prototype. It is not part of SuperDB, and its names and signatures may still change.
 
@@ -69,7 +70,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 |---|---|---|
 | `geo-types.spq` | Named types for the kinds of geometry (`Point`, …, `GeometryCollection`, as proposed by the SuperDB team); `geo_typed`, `geo_untyped` and their Feature and FeatureCollection forms. Every function takes either form since 2.0 (`docs/plan-types.md`) | |
 | `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | `geo-types.spq` |
-| `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | | |
+| `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | |
 | `geo-area.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo-rel.spq`, `geo.spq` |
 | `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo-rel.spq` |
 | `geo-valid.spq` | OGC validity (`ST_IsValid`, with the reason), simplicity | `geo-rel.spq` |
@@ -117,7 +118,8 @@ the work directory (`$GEO_WORK`, else a temporary one), the `-I` options of a fi
 The drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../lib` next to the script (or
 `$GEO_LIB`). `GEO_WORK=DIR` keeps the work files; `GEO_TIMES=1` (overlay) prints the time of each step.
 Output is BSUP, with geometries as MultiPolygons in degrees, on the 1e-7 degree grid, in the form of the input:
-GeoJSON in, GeoJSON out (the rows of 1.x, byte for byte), typed in, typed out, never a mix (a layer with any GeoJSON
+GeoJSON in, GeoJSON out (the rows of 1.x, byte for byte in JSON; in BSUP, `geo-subdivide.sh` keeps float64
+coordinates), typed in, typed out, never a mix (a layer with any GeoJSON
 geometry gives GeoJSON).  `a.json` and `b.json` below are GeoJSON, so `-j` prints GeoJSON geometries.
 
 ```sh
