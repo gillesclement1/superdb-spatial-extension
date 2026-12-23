@@ -218,5 +218,11 @@ echo "{fix:\"T9 simplify recipe with an invalid row\",r:\"$r9\"}"
 $S $L -I $B/geo-simplify.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}}, {fid:2, geometry:geo_typed({type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]})}
   | geo_maximum_inscribed_circle | sort fid | values {fid, c:is(center, <Point>) ? 'typed' : center.type, n:is(nearest, <Point>) ? 'typed' : nearest.type}
   | aggregate r:=collect(this) | values {fix:'T10 inscribed circle in the form of its argument', r}" 2>&1 | grep -v '^type '
+# T11 (2.0): a typed layer with a value that is not a geometry (a string) stays typed through a driver: geo_form
+# reads GeoJSON only from a record with a "type" field (before: the string made the whole output GeoJSON)
+$S $L -o "$T/ts.bsup" -c "values {fid, geometry:fid == 5 ? geometry : geo_typed(geometry)} | where fid == 1 or fid == 5" "$T/bd.json"
+SUPER=$S sh "$B/../scripts/geo-buffer.sh" 100 4 "$T/ts.bsup" "$T/ts.out.bsup" > /dev/null 2>&1 || echo '{fix:"T11 form of a typed layer",r:"script failed"}'
+$S $L -s -c "values {fid, r:is_error(geometry) ? 'error' : is(geometry, <Geometry>) ? 'typed' : 'GeoJSON'}
+  | aggregate r:=collect(this) | values {fix:'T11 form of a typed layer', r}" "$T/ts.out.bsup"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

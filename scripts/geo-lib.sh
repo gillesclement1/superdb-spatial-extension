@@ -14,7 +14,8 @@
 #   geo_sub [VAR=VALUE...] SCRIPT ARGS...
 #                          another script of scripts/, with the same binary and library, in a work directory of its own
 #   geo_form FILE...       GF, the form of the geometries of the files (their field geometry): geojson when one of
-#                          them is in the GeoJSON form (a record with a "type" field), else typed (also with none)
+#                          them is in the GeoJSON form (a record with a "type" field), else typed (also with none,
+#                          and whatever the values that are not geometries: a string, a number)
 #   geo_emit QUERY OUTPUT FILE...
 #                          QUERY on the files, every geometry then in the form GF (geo_untyped or geo_typed), to
 #                          OUTPUT: a driver gives the form of its input, GeoJSON or typed, never a mix (needs
@@ -67,8 +68,8 @@ geo_sub() {
   env $_gs_e SUPER="$S" GEO_LIB="$P" GEO_WORK="$T/${_gs_s%.sh}.$_gs_k" sh "$H/$_gs_s" "$@"
 }
 geo_form() {
-  _gf_n=$(run -f line -c "where not is_error(geometry) and geometry is not null and not is(geometry, <Geometry>)
-                          | head 1 | count()" "$@")
+  _gf_n=$(run -f line -c "where not is_error(geometry) and kind(geometry) == 'record' and has(geometry, 'type')
+                          | head 1 | count()" "$@") || { echo "geo_form: the query failed" >&2; exit 1; }
   case ${_gf_n:-0} in 0) GF=typed ;; *) GF=geojson ;; esac
 }
 geo_emit() {
