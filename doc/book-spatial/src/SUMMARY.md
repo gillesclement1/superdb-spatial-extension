@@ -97,4 +97,5 @@
     - [Median, Square Grid, Random Points](super-sql/functions/st_points.md)
 - [Benchmarks](benchmarks.md)
 - [Changes](changes.md)
+    - [Migrating to 2.0](migration-2.0.md)
 - [Glossary](glossary.md)

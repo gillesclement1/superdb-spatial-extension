@@ -237,7 +237,7 @@ GeoJSON carries the kind in a `type` field, as a string: the same
 convention as the `"type"` field of the ADM chapter's shapes, and one of
 the conventions an application uses to write a sum type's tag into JSON
 ([The Algebraic Boomerang](https://superdb.org/adm.html#the-algebraic-boomerang)).
-The extension reads that field today, as GeoJSON readers do.
+The extension reads that field on GeoJSON input, as GeoJSON readers do.
 
 The ADM has a better place for that information: the type itself.  A
 [named type](https://superdb.org/super-sql/types/named.html) per kind of
@@ -302,8 +302,11 @@ chapter's terms, the Rust `enum` of geometries, with one variant per kind
 ([Unions](https://superdb.org/super-sql/types/union.html),
 [union dispatch](https://superdb.org/super-sql/types/union.html#union-dispatch),
 [sum_type](https://superdb.org/super-sql/functions/types/sum_type.html)).
-The extension does not use named types today: it reads the `type` tag
-(see [Future Directions](intro.md#future-directions)).
+Since version 2.0 the extension uses named types, declared in
+`geo-types.spq`, without a `type` field; it still reads the `type` tag of
+GeoJSON input, once, to type it (see
+[Queries on Typed Geometries](super-sql/typed-geometries.md) and
+[Migrating to 2.0](migration-2.0.md)).
 
 ## Comparison: The Spatial Frankentype
 

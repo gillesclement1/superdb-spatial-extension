@@ -66,7 +66,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 
 | File | Role | Needs |
 |---|---|---|
-| `geo-types.spq` | Named types for the kinds of geometry (`Point`, …, `GeometryCollection`, as proposed by the SuperDB team); `geo_typed`, `geo_untyped` and their Feature and FeatureCollection forms. Being adopted function by function (`docs/plan-types.md`) | |
+| `geo-types.spq` | Named types for the kinds of geometry (`Point`, …, `GeometryCollection`, as proposed by the SuperDB team); `geo_typed`, `geo_untyped` and their Feature and FeatureCollection forms. Every function takes either form since 2.0 (`docs/plan-types.md`) | |
 | `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | `geo-types.spq` |
 | `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | |
 | `geo-area.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo.spq`, `geo-rel.spq` |

@@ -1,8 +1,9 @@
 # Types
 
-The extension declares no type of its own: everything it reads and writes
-is an ordinary SuperDB value, whose type SuperDB infers and checks (see
-[Spatial Data in the Algebraic Data Model](../adm.md)).  This page gives the
+Everything the extension reads and writes is an ordinary SuperDB value,
+whose type SuperDB infers and checks (see
+[Spatial Data in the Algebraic Data Model](../adm.md)); its only declared
+types are the named types of the geometries (see [Named Types](#named-types)).  This page gives the
 types that the synopses of the operator and function pages refer to.
 
 ## Geometries
@@ -95,10 +96,11 @@ give (the bounding box, the distance, the geohash), it gives
 
 ## Named Types
 
-The kind of a geometry is the string in its `type` field.  In the ADM, a
-sum of named types, one per kind (`type Polygon = {…}`), would make the
-kind part of the value's type, so that SuperSQL could dispatch on it
-instead of comparing strings (see
-[The Tag and the Type](../adm.md#the-tag-and-the-type)).  The extension
-does not use named types; this is one of its
-[possible directions](../intro.md#future-directions).
+Since version 2.0, `geo-types.spq` declares a named type per kind
+(`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`,
+`MultiPolygon`, `GeometryCollection`, and their union `Geometry`), so that
+the kind is part of the value's type (see
+[The Tag and the Type](../adm.md#the-tag-and-the-type)).  Every function
+takes a geometry in the GeoJSON form described above or in the typed form;
+[Queries on Typed Geometries](typed-geometries.md) shows the typed form,
+and [Migrating to 2.0](../migration-2.0.md) what changes.

@@ -65,10 +65,10 @@ compares with PostGIS, function by function, is in
 
 These are possible directions, not commitments; none of them is available
 today:
-* **named types for the kinds of geometry.**  The extension reads the kind
-  of a geometry from its `type` field.  A sum of named types, one per kind,
-  would put the kind in the value's type (see
-  [The Tag and the Type](adm.md#the-tag-and-the-type));
+* **typed outputs for the constructors.**  Since version 2.0 the kinds of
+  geometry have named types and every function takes either form (see
+  [Migrating to 2.0](migration-2.0.md)); the constructors and readers
+  (`st_point`, `st_geomfromtext`, …) still return the GeoJSON form;
 * **a playground** that runs the examples in a browser, which would need a
   WebAssembly build of SuperDB that includes the library;
 * **more projections** in `st_transform`, added progressively in order of priority; to ask for one, open an issue

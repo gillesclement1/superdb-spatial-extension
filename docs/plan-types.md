@@ -434,6 +434,20 @@ each with its test written first:
    are exactly those whose input has an integer coordinate (32 of 32).  The new value is the better one: it no
    longer depends on how a number was written.
 
+## Step 7: the book (2026-12-22, 23:19 to 23:35)
+
+A page "Migrating to 2.0" (`migration-2.0.md`, under Changes): what changes, the line `-I geo-types.spq` and the
+error without it, the round trip (executable), storing a layer typed, the accessors on either form (executable).
+The Changes page of 2.0 (the malformed bbox refused, more strictly than PostGIS, among the rest); `types.md`,
+`adm.md` ("The Tag and the Type"), `intro.md` ("Future Directions": what is left is the constructors' typed
+outputs), the README.  Every executable example passes.
+
+**Not done: the constructors' switch.**  `st_point`, `st_makeenvelope`, the readers still return the GeoJSON form.
+Flipping `_gt_build` and `_gt_emit` alone (tried on a copy of the book) breaks 12 examples in 10 pages, not the 239
+outputs counted: most constructors build their GeoJSON directly (`st_point` writes `{type:"Point", ...}`), so the
+switch is a step of its own (every constructor through `_gt_emit` or `_gt_build`, then the outputs of the book,
+then the atlas, whose map takes GeoJSON).  For the architect: in 2.0, or in a 2.1.
+
 ## Risks, and what changes for a user
 
 During the transition (both forms accepted) nothing changes in JSON output.  What changes:

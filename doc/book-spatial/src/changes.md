@@ -1,5 +1,29 @@
 # Changes
 
+## Version 2.0: named types for the kinds of geometry
+
+The kinds of geometry have their own named types, in a new file, `geo-types.spq`, which almost every file now needs:
+add `-I geo-types.spq` to a command that lists its files (see [Migrating to 2.0](migration-2.0.md)).  Every function
+and operator takes a geometry in either form, GeoJSON or typed, and a geometry computed from an argument has the
+form of that argument: a query on GeoJSON layers gives the same JSON as before.  `geo_typed` and `geo_untyped` (and
+their Feature and FeatureCollection forms) go from one form to the other and back, foreign members included;
+`geo_typed_as` types a column read back from Parquet or Arrow; `geo_kind`, `geo_coords`, `geo_parts` and
+`geo_foreign` read a geometry in either form (see [Queries on Typed Geometries](super-sql/typed-geometries.md)).
+A layer stored typed takes half the memory for polygons; the functions take the same time on either form.
+
+**Stricter on input.**  A value that is not a valid geometry gives the error of `geo_typed`, `{message, on}`, in
+every function, where 1.x computed something or failed further on: coordinates of the wrong depth, strings, booleans
+or nulls.  A malformed bbox (not an array of numbers) makes the geometry refused, more strictly than PostGIS, which
+ignores it; a `null` bbox is read as none.  A member `coordinates` in a GeometryCollection, or `geometries` in another
+kind, is refused (RFC 7946, section 7.1) instead of being dropped.
+
+**Other changes.**  In SUP output, a geometry computed from a GeoJSON argument has float64 coordinates (`[0.,0.]`
+where 1.x printed `[0,0]`).  The writers give null for null, as PostGIS.  `st_node` and `st_split` refuse a geometry
+that is not linear; `st_makeline` takes two points; `st_geometryn` out of range gives null; an empty geometry has its
+WKB, and an empty polygon contains, intersects and is within nothing (false); `st_asewkt` writes a nested
+GeometryCollection.  The constructors and readers (`st_point`, `st_makeenvelope`, `st_geomfromtext`, …) still return
+the GeoJSON form.
+
 ## Spatial statistics, lot 2
 
 New operators, each checked against R: [geo_moran_mc, geo_lisa_perm](super-sql/operators/geo_moran_mc.md) (spdep),
