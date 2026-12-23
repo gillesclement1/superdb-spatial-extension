@@ -21,6 +21,12 @@ done > "$T/w.sup"
 # the chain with each unit its own neighbour
 for k in 1 2 3 4 5 6; do echo "{wid:\"cs\",i:$k,j:$k,w:1.}"; done >> "$T/w.sup"
 grep '"c"' "$T/w.sup" | sed 's/"c"/"cs"/' >> "$T/w.sup"
+# weights summing to 0: all 0 ("z0"), +1 and -1 ("pm")
+for p in "1 2" "2 3" "3 4" "4 5" "5 6"; do
+  set -- $p
+  echo "{wid:\"z0\",i:$1,j:$2,w:0.}"; echo "{wid:\"z0\",i:$2,j:$1,w:0.}"
+  echo "{wid:\"pm\",i:$1,j:$2,w:1.}"; echo "{wid:\"pm\",i:$2,j:$1,w:-1.}"
+done >> "$T/w.sup"
 $S db $A load -q -use geo_weights "$T/w.sup"
 c() { printf '%s\t' "$1"; shift; $S db $A $L -s -c "$@" 2>&1 | tr '\n' ' ' | sed 's/ *$//'; echo; }
 V='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:5.},{id:7,v:9.},{id:8,v:2.}'
@@ -209,3 +215,33 @@ A "hot on and off, not at the end: no pattern (sfdep: sporadic)" "[2.1,0.2,2.1,0
 A "cold at the end, hot before: oscillating cold" "[2.1,0.2,0.1,0.3,0.2,0.1,0.2,0.3,-2.1,-2.5]" "[true,false,false,false,false,false,false,false,true,true]" -0.4 0.1
 A "nothing significant: no pattern" "[0.1,0.2,0.1,0.3,0.2,0.1,0.2,0.3,0.1,0.5]" "[false,false,false,false,false,false,false,false,false,false]" 0.2 0.5
 c "ehs: RULES unknown (one error)" "values 1,2,3,4,5,6 | values {id:this} | $E | geo_emerging_hotspots_rules 'c', 1, 9, 3, 0.05, 'esri'"
+# ---------------------------------------------------------------- non-finite inputs and degenerate denominators
+INF='values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:1.0 / 0.0}'
+c "nonfinite: moran_mc, a value +Inf (an error, the rest tested)" "$INF | geo_moran_mc 'c', 9, 1 | values is_error(this) ? this : {n, nsim}"
+c "nonfinite: moran_mc, a value -Inf" "values {id:1,v:1.},{id:2,v:2.},{id:3,v:4.},{id:4,v:3.},{id:5,v:6.},{id:6,v:-1.0 / 0.0} | geo_moran_mc 'c', 9, 1 | values is_error(this) ? this : {n, nsim}"
+c "nonfinite: moran_mc, weights all 0 (S0 = 0)" "$V | geo_moran_mc 'z0', 9, 1"
+c "nonfinite: moran_mc, weights summing to 0 (+1, -1)" "$V | geo_moran_mc 'pm', 9, 1"
+c "nonfinite: moran_mc, values near the float64 limit (statistic NaN: an error)" "values {id:1,v:1e200},{id:2,v:-1e200},{id:3,v:1e200},{id:4,v:-1e200},{id:5,v:1e200},{id:6,v:-1e200} | geo_moran_mc 'c', 9, 1"
+c "nonfinite: lisa_perm, a value +Inf (an error, the rest tested)" "$INF | geo_lisa_perm 'c', 9, 1 | values is_error(this) ? this : {id}"
+c "nonfinite: lisa_perm, weights all 0" "$V | geo_lisa_perm 'z0', 9, 1 | values is_error(this) ? this : {id, p_sim}"
+c "nonfinite: lisa_perm, values near the float64 limit" "values {id:1,v:1e200},{id:2,v:-1e200},{id:3,v:1e200},{id:4,v:-1e200},{id:5,v:1e200},{id:6,v:-1e200} | geo_lisa_perm 'c', 9, 1 | values is_error(this) ? this : {id, ii, p_sim}"
+c "nonfinite: geary, a value +Inf" "$INF | geo_geary 'c' | values is_error(this) ? this : {n}"
+c "nonfinite: geary, weights all 0" "$V | geo_geary 'z0'"
+c "nonfinite: joincount, weights all 0" "values {id:1,v:'a'},{id:2,v:'b'},{id:3,v:'a'},{id:4,v:'b'},{id:5,v:'a'},{id:6,v:'b'} | geo_joincount 'z0'"
+c "nonfinite: lee, x +Inf" "values {id:1,x:1.,y:1.},{id:2,x:2.,y:3.},{id:3,x:4.,y:2.},{id:4,x:3.,y:5.},{id:5,x:6.,y:4.},{id:6,x:1.0 / 0.0,y:1.} | geo_lee 'c' | values is_error(this) ? this : {n}"
+EH6="values 1,2,3,4,5,6 | values {id:this} | unnest t:=[2001,2002,2003,2004] with id | values {id, t, v:id * 1.0 + t * 0.1 + (id % 2) * 0.5}"
+c "nonfinite: ehs, a value +Inf" "$EH6 | values {id, t, v:id == 3 and t == 2002 ? 1.0 / 0.0 : v} | geo_emerging_hotspots 'c', 1, 9, 3, 0.05 | values is_error(this) ? this : {id, classification}"
+c "nonfinite: ehs, weights all 0" "$EH6 | geo_emerging_hotspots 'z0', 1, 9, 3, 0.05 | values is_error(this) ? this : {id, classification}"
+c "nonfinite: idw, a distance +Inf, a value -Inf (errors)" "values {cid:1,tid:1,d:1.,v:2.},{cid:1,tid:2,d:1.0 / 0.0,v:1.},{cid:1,tid:3,d:2.,v:-1.0 / 0.0} | geo_idw 2.0, null, null"
+c "nonfinite: idw, P +Inf, MAXDIST +Inf" "values {cid:1,tid:1,d:1.,v:2.} | geo_idw 1.0 / 0.0, null, null"
+c "nonfinite: idw, MAXDIST +Inf" "values {cid:1,tid:1,d:1.,v:2.} | geo_idw 2.0, null, 1.0 / 0.0"
+c "nonfinite: variogram, a value +Inf" "values {lon:-71.2,lat:46.8,v:1.},{lon:-71.21,lat:46.8,v:1.0 / 0.0},{lon:-71.22,lat:46.8,v:3.} | geo_variogram 32198, 5000.0, 1000.0"
+c "nonfinite: variogram, CUTOFF +Inf" "values {lon:-71.2,lat:46.8,v:1.},{lon:-71.21,lat:46.8,v:2.},{lon:-71.22,lat:46.8,v:3.} | geo_variogram 32198, 1.0 / 0.0, 1000.0"
+c "nonfinite: variogram_fit, a gamma +Inf, a dist +Inf" "values {np:10,dist:100.,gamma:1.},{np:10,dist:200.,gamma:1.0 / 0.0},{np:10,dist:1.0 / 0.0,gamma:2.},{np:10,dist:300.,gamma:2.} | geo_variogram_fit 'Sph'"
+c "nonfinite: kest, RMAX +Inf" "$P3 | geo_kest 32198, $R, 1.0 / 0.0, 4"
+c "nonfinite: gwss, x +Inf" "values {cid:1,tid:1,d:0.,x:1.},{cid:1,tid:2,d:1.,x:1.0 / 0.0},{cid:1,tid:3,d:2.,x:3.} | geo_gwss 'gaussian', 10.0"
+c "nonfinite: gwss, BW +Inf" "values {cid:1,tid:1,d:0.,x:1.},{cid:1,tid:2,d:1.,x:2.},{cid:1,tid:3,d:2.,x:3.} | geo_gwss 'gaussian', 1.0 / 0.0"
+c "nonfinite: gwr, y +Inf" "$G | values {...this, y:tid == 2 ? 1.0 / 0.0 : y} | geo_gwr 'gaussian', 10.0"
+c "nonfinite: gwr, BW +Inf" "$G | geo_gwr 'gaussian', 1.0 / 0.0 | values is_error(this) ? this : {cid}"
+c "nonfinite: chisq_sf, df +Inf, x +Inf" "values [geo_chisq_sf(1.0, 1.0 / 0.0), geo_chisq_sf(1.0 / 0.0, 3.0)]"
+

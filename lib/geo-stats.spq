@@ -50,6 +50,9 @@ fn geo_norm_p2(npz): ( npz is null ? null : _gs_nan(npz) ? npz : 2.0 * _gs_q(abs
 -- alone misses NaN on current builds, and `x > 0` lets it through: test with _gs_nan, and write guards as
 -- `x > 0.0 and not _gs_nan(x)`.
 fn _gs_nan(nanx): ( nanx != nanx or (nanx > 1.7976931348623157e308 and nanx != 1.0 / 0.0) )
+-- a value that enters sums of squares: a number, not NaN, within ±1e150 (beyond, a square overflows float64 to +Inf
+-- and the statistic becomes NaN with no warning; +Inf and -Inf are beyond)
+fn _gs_val(gvx): ( gvx is not null and not _gs_nan(gvx::float64) and abs(gvx::float64) <= 1e150 )
 -- a variance that can be used: above 0, not NaN
 fn _gs_pos(posv): ( posv > 0.0 and not _gs_nan(posv) )
 -- P(Z > y) for y >= 0
@@ -226,6 +229,7 @@ op _gs_values NAME: (
                                 and typeof(v) != <int32> and typeof(v) != <uint64> and typeof(v) != <uint32>)
       ? error({message:f"{NAME}: a number is expected", on:{id, v}})
     : _gs_nan(v::float64) ? error({message:f"{NAME}: a number is expected (NaN)", on:{id, v}})
+    : not _gs_val(v) ? error({message:f"{NAME}: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)", on:{id, v}})
     : {id, v:v::float64}
 )
 

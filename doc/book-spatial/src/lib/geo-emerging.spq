@@ -27,7 +27,7 @@ op geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: ( _ge_run W, K, NSIM, SEED
 op geo_emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES: ( _ge_run W, K, NSIM, SEED, THRESHOLD, RULES )
 op _ge_run W, K, NSIM, SEED, THRESHOLD, RULES: (
   values id is null or t is null ? error({message:"geo_emerging_hotspots: null id or t", on:this})
-    : not _gp_num(v) ? error({message:"geo_emerging_hotspots: v must be a number (not NaN)", on:this})
+    : not _gp_num(v) or not _gs_val(v) ? error({message:"geo_emerging_hotspots: v must be a finite number within ±1e150", on:this})
     : {id, t, x:v * 1.0}
   | fork
     ( where is_error(this) )
@@ -166,7 +166,7 @@ op _ge_class THRESHOLD, RULES: (
 -- Kendall::MannKendall on a series g (no null): S, tau-b, varS corrected for ties, sl two-sided with continuity
 -- correction (1 when S is 0)
 fn _ge_mk(gmg): (
-  len([unnest gmg | where this is null]) > 0 ? {tau:null, sl:null}
+  len([unnest gmg | where this is null or _gs_nan(this)]) > 0 ? {tau:null, sl:null}
     : _ge_mk2(len(gmg) * 1.0,
               [unnest [{g:gmg}] | unnest i:=_st_range(len(g)) with g | unnest j:=_st_range(len(g)) with g, i | where i < j
                | values g[j] > g[i] ? 1 : g[j] < g[i] ? -1 : 0 | aggregate s:=sum(this) | values s][0],

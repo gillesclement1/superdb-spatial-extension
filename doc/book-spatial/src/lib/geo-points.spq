@@ -40,13 +40,13 @@
 fn _gp_fwd(fwsrid, fwlon, fwlat): ( _st_from_ll([fwlon * 1.0, fwlat * 1.0], _st_crs(fwsrid)) )
 fn _gp_inv(ivsrid, ivx, ivy): ( _st_to_ll([ivx, ivy], _st_crs(ivsrid)) )
 
--- a number (an integer or a float, not NaN), and an integer
+-- a finite number (an integer or a float, not NaN, not +Inf or -Inf), and an integer
 fn _gp_num(gnumv): (
   kind(gnumv) == "primitive"
     and (typeof(gnumv) == <float64> or typeof(gnumv) == <int64> or typeof(gnumv) == <float32> or typeof(gnumv) == <int32>
          or typeof(gnumv) == <uint64> or typeof(gnumv) == <uint32> or typeof(gnumv) == <int16> or typeof(gnumv) == <uint16>
          or typeof(gnumv) == <int8> or typeof(gnumv) == <uint8>)
-    and not _gs_nan(gnumv::float64)
+    and not _gs_nan(gnumv::float64) and abs(gnumv::float64) <= 1.7976931348623157e308
 )
 fn _gp_int(gintv): (
   kind(gintv) == "primitive"

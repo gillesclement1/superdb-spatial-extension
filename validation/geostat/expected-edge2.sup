@@ -6,8 +6,8 @@ moran_mc: seed 1.5	error({message:"geo_moran_mc: the seed must be an integer >= 
 moran_mc: seed '1'	error({message:"geo_moran_mc: the seed must be an integer >= 1",on:"1"})
 moran_mc: a null and a NaN value (errors), the rest tested	{n:6,nsim:9} error({message:"geo_moran_mc: null value",on:9}) error({message:"geo_moran_mc: a number is expected (NaN)",on:{id:10,v:NaN}})
 moran_mc: six times 0.1 (variance 0)	error({message:"geo_moran_mc: all the values are equal (variance 0)",on:6})
-moran_mc: no unit with a neighbour	error({message:"geo_moran_mc: no unit has a neighbour",on:2})
-moran_mc: unknown weights	error({message:"geo_moran_mc: no unit has a neighbour",on:8})
+moran_mc: no unit with a neighbour	error({message:"geo_moran_mc: no pair of the weights c joins two units with a value (unknown weights, or weights on other ids)",on:2})
+moran_mc: unknown weights	error({message:"geo_moran_mc: no pair of the weights nothing joins two units with a value (unknown weights, or weights on other ids)",on:8})
 moran_mc: no value	error({message:"geo_moran_mc: no value",on:null})
 moran_mc: NSIM 1 (p_greater 0.5 or 1)	{nsim:1,rank:1.5,p_greater:0.75,var:null}
 moran_mc: the same seed twice, another seed	same other
@@ -65,7 +65,7 @@ joincount: a category of one unit (jc 0, as spdep)	{v:"a",n_v:1,jc:0.,E:0.} {v:"
 joincount: numbers and bools as categories	{v:false,n_v:2,jc:1.} {v:true,n_v:4,jc:2.}
 joincount: no pair among the rows	error({message:"geo_joincount: fewer than 4 ids with a neighbour",on:0})
 lee: x constant (variance 0)	error({message:"geo_lee: x or y has all its values equal (variance 0)",on:4})
-lee: a null, a string and a NaN (errors), the rest tested	{n:6,L:0.285714286} error({message:"geo_lee: null value",on:7}) error({message:"geo_lee: x and y must be numbers (not NaN)",on:{id:9,x:1.,y:NaN}}) error({message:"geo_lee: x and y must be numbers (not NaN)",on:{id:8,x:"a",y:1.}})
+lee: a null, a string and a NaN (errors), the rest tested	{n:6,L:0.285714286} error({message:"geo_lee: null value",on:7}) error({message:"geo_lee: x and y must be finite numbers within ±1e150",on:{id:9,x:1.,y:NaN}}) error({message:"geo_lee: x and y must be finite numbers within ±1e150",on:{id:8,x:"a",y:1.}})
 lee: 3 units	error({message:"geo_lee: fewer than 4 units",on:3})
 lee: no unit with a neighbour	error({message:"geo_lee: no unit has a neighbour",on:4})
 lee: x = y (L is Moran-like, positive here)	{n:6,L:0.504761905}
@@ -73,21 +73,21 @@ idw: two points at distance 0 (the smaller tid); a tie at NMAX 1 (the smaller ti
 idw: MAXDIST below every distance of cid 2 (pred null)	{cid:1,n:2,pred:1.} {cid:2,n:0,pred:null}
 idw: MAXDIST equal to the distances of cid 2 (kept)	{cid:1,n:2,pred:1.} {cid:2,n:2,pred:3.0000000000000004}
 idw: P 0 (the mean, except at distance 0)	{cid:1,n:3,pred:1.} {cid:2,n:3,pred:4.666666666666667}
-idw: P negative	error({message:"geo_idw: P must be a number >= 0",on:-1.})
+idw: P negative	error({message:"geo_idw: P must be a finite number >= 0",on:-1.})
 idw: NMAX 0	error({message:"geo_idw: NMAX must be an integer >= 1, or null",on:0})
 idw: NMAX 1.5	error({message:"geo_idw: NMAX must be an integer >= 1, or null",on:1.5})
-idw: MAXDIST 0	error({message:"geo_idw: MAXDIST must be a number > 0, or null",on:0.})
-idw: a null, a negative, a NaN distance, a string value (errors)	{cid:1,n:1,pred:2.} error({message:"geo_idw: the distance d must be a number >= 0",on:{cid:1,tid:3,d:-1.,v:1.}}) error({message:"geo_idw: the distance d must be a number >= 0",on:{cid:1,tid:4,d:NaN,v:1.}}) error({message:"geo_idw: the value v must be a number",on:{cid:1,tid:5,d:1.,v:"a"}}) error({message:"geo_idw: null distance or value",on:{cid:1,tid:2,d:null,v:1.}})
+idw: MAXDIST 0	error({message:"geo_idw: MAXDIST must be a finite number > 0, or null",on:0.})
+idw: a null, a negative, a NaN distance, a string value (errors)	{cid:1,n:1,pred:2.} error({message:"geo_idw: the distance d must be a finite number >= 0",on:{cid:1,tid:3,d:-1.,v:1.}}) error({message:"geo_idw: the distance d must be a finite number >= 0",on:{cid:1,tid:4,d:NaN,v:1.}}) error({message:"geo_idw: the value v must be a finite number",on:{cid:1,tid:5,d:1.,v:"a"}}) error({message:"geo_idw: null distance or value",on:{cid:1,tid:2,d:null,v:1.}})
 idw: 1e9 + small values (to the precision of a float64 at 1e9)	1.333333
 idw_points: without MAXDIST (every target, every point)	{cid:1,n:3,pred:2.000010549} {cid:2,n:3,pred:9.99982129} {cid:3,n:3,pred:2.999771805}
 idw_points: MAXDIST 5000 (cid 3 alone: n 0, pred null)	{cid:1,n:2,pred:2.} {cid:2,n:1,pred:10.} {cid:3,n:0,pred:null}
 idw_points: a target on a point (its value)	{cid:1,n:1,pred:7.}
 idw_points: EPSG in degrees (one error)	error({message:"geo_idw_points: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
 idw_points: MAXDIST 0 (one error)	error({message:"geo_idw_points: MAXDIST must be a number > 0 (metres), or null",on:0.})
-idw_points: P negative (one error)	error({message:"geo_idw: P must be a number >= 0",on:-1.})
+idw_points: P negative (one error)	error({message:"geo_idw: P must be a finite number >= 0",on:-1.})
 idw_points: a row both point and target, a null lon (errors)	error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{tid:1,cid:1,lon:-71.2,lat:46.8,v:1.}}) error({message:"geo_idw_points: lon and lat must be numbers",on:{tid:2,lon:null,lat:46.8,v:1.}}) error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}",on:{cid:3,lon:-71.,lat:46.,v:2.}})
 idw_points: no point (each target: n 0, pred null)	{cid:1,n:0,pred:null} {cid:2,n:0,pred:null}
-idw_points: no point, P negative (one error)	error({message:"geo_idw: P must be a number >= 0",on:-2.})
+idw_points: no point, P negative (one error)	error({message:"geo_idw: P must be a finite number >= 0",on:-2.})
 idw_points: 4,500 points by 4,500 targets without MAXDIST (one error)	error({message:"geo_idw_points: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it",on:20250000})
 idw_points: the same with MAXDIST 1000 (the grid: no error)	{n:4500,nulls:0}
 variogram: two points at the same place (bin 0, d 0)	{bin:0,np:1,dist:0.,gamma:0.5} {bin:1,np:3,dist:762.,gamma:2.3333333333333335}
@@ -98,12 +98,12 @@ variogram: EPSG 4326 (degrees, refused)	error({message:"geo_variogram: EPSG must
 variogram: EPSG 1234 (unknown)	error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:1234})
 kest: EPSG 4269 (degrees, refused, once)	error({message:"geo_kest: EPSG must be a projected system in metres (such as 32198), not degrees",on:4269})
 quadrat: EPSG 4326 (degrees, refused, once)	error({message:"geo_quadrat_test: EPSG must be a projected system in metres (such as 32198), not degrees",on:4326})
-variogram: a null, a NaN and a string value (errors), the rest binned	{bin:0,np:1} {bin:1,np:3} error({message:"geo_variogram: lon, lat and v must be numbers (not NaN)",on:{lon:-71.2,lat:46.8,v:NaN}}) error({message:"geo_variogram: null coordinate or value",on:{lon:-71.2,lat:46.8,v:null}}) error({message:"geo_variogram: lon, lat and v must be numbers (not NaN)",on:{lon:-71.2,lat:"x",v:1.}})
+variogram: a null, a NaN and a string value (errors), the rest binned	{bin:0,np:1} {bin:1,np:3} error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150",on:{lon:-71.2,lat:46.8,v:NaN}}) error({message:"geo_variogram: null coordinate or value",on:{lon:-71.2,lat:46.8,v:null}}) error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150",on:{lon:-71.2,lat:"x",v:1.}})
 variogram: one point, no pair (nothing)	0
 variogram: a constant (gamma 0)	{bin:1,np:1,gamma:0.}
 fit: an unknown model	error({message:"geo_variogram_fit: MODEL is \"Sph\", \"Exp\" or \"Gau\"",on:"Mat"})
 fit: 2 bins	error({message:"geo_variogram_fit: fewer than 3 bins",on:2})
-fit: a bin at distance 0, np 0, a negative gamma, a null (errors)	{model:"Sph",nugget:0.,psill:2.6443858282975796,range:374.8782413792866,sse:3.0019113275636468e-06,at_limit:false} error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:0,dist:50.,gamma:0.5}}) error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:3,dist:50.,gamma:-1.}}) error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:10,dist:0.,gamma:0.5}}) error({message:"geo_variogram_fit: np, dist and gamma must be numbers",on:{np:3,dist:null,gamma:1.}})
+fit: a bin at distance 0, np 0, a negative gamma, a null (errors)	{model:"Sph",nugget:0.,psill:2.6443858282975796,range:374.8782413792866,sse:3.0019113275636468e-06,at_limit:false} error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:0,dist:50.,gamma:0.5}}) error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:3,dist:50.,gamma:-1.}}) error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)",on:{np:10,dist:0.,gamma:0.5}}) error({message:"geo_variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)",on:{np:3,dist:null,gamma:1.}})
 fit: a flat variogram (the range at the lower end: the sill acts as a nugget)	{nugget:0.,psill:2.,at_limit:true}
 fit: an exact spherical model (nugget 0.5, psill 2, range 250) is found	{nugget:0.5,psill:2.,range:250.,sse:true}
 fit: a straight line (no sill: at_limit)	{at_limit:true}
@@ -114,7 +114,7 @@ gwr: a bisquare of 1.5 (2 or 3 points by place for 2 parameters: an exact fit at
 gwr: x2 in some rows only	error({message:"geo_gwr: x2 must be given in every row or in none",on:4})
 gwr: a cid without its own pair	error({message:"geo_gwr: the cids are the data points: each tid a cid, with its pair to itself (d 0)",on:{cids:4,tids:4,self_pairs:3}})
 gwr: x2 = 2 x1 (collinear: singular everywhere)	4
-gwr: a NaN y and a null x1 (errors only for them, then the data is incomplete)	error({message:"geo_gwr: y and x1 must be numbers (not NaN)",on:{cid:1,tid:2,d:1.,y:NaN,x1:2.}}) error({message:"geo_gwr: y and x1 must be numbers (not NaN)",on:{cid:2,tid:3,d:1.,y:2.5,x1:null}})
+gwr: a NaN y and a null x1 (errors only for them, then the data is incomplete)	error({message:"geo_gwr: y and x1 must be finite numbers within ±1e150",on:{cid:1,tid:2,d:1.,y:NaN,x1:2.}}) error({message:"geo_gwr: y and x1 must be finite numbers within ±1e150",on:{cid:2,tid:3,d:1.,y:2.5,x1:null}})
 gwr: 3 data points	error({message:"geo_gwr: fewer than 4 data points",on:3})
 gwr_bw: BWS empty	error({message:"geo_gwr_bw: BWS must be an array of 1 to 200 bandwidths",on:[]})
 gwr_bw: a negative bandwidth	error({message:"geo_gwr_bw: every bandwidth must be a number > 0",on:[1.,-2.]})
@@ -122,7 +122,7 @@ gwr_bw: 1 (one point left without the point: singular) and 10 (the global leave-
 gwss: one point of weight > 0 (var 0: skew, cv of 0, corr null; cov null: 1 - Σw² = 0)	{cid:1,n:1,sum_w:1.,mean_x:1.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:1.,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null} {cid:2,n:1,sum_w:1.,mean_x:2.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:2.,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null} {cid:3,n:1,sum_w:1.,mean_x:3.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:2.5,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null} {cid:4,n:1,sum_w:1.,mean_x:4.5,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:4.5,sd_y:0.,var_y:0.,skew_y:null,cv_y:0.,cov:null,corr:null,spearman:null}
 gwss: x constant, y absent	{cid:1,n:2,sum_w:1.6065306597126334,mean_x:2.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null}
 gwss: ties in the ranks (averaged)	{corr:1.,spearman:1.}
-gwss: a string x, a NaN y, a null d (errors)	{cid:1,n:1,sum_w:1.,mean_x:3.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null} error({message:"geo_gwss: x must be a number (not NaN)",on:{cid:1,tid:1,d:0.,x:"a"}}) error({message:"geo_gwss: the distance d must be a number >= 0",on:{cid:1,tid:3,d:null,x:1.}}) error({message:"geo_gwss: y must be a number (not NaN), or null",on:{cid:1,tid:2,d:1.,x:1.,y:NaN}})
+gwss: a string x, a NaN y, a null d (errors)	{cid:1,n:1,sum_w:1.,mean_x:3.,sd_x:0.,var_x:0.,skew_x:null,cv_x:0.,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null} error({message:"geo_gwss: x must be a finite number within ±1e150",on:{cid:1,tid:1,d:0.,x:"a"}}) error({message:"geo_gwss: the distance d must be a number >= 0",on:{cid:1,tid:3,d:null,x:1.}}) error({message:"geo_gwss: y must be a finite number within ±1e150, or null",on:{cid:1,tid:2,d:1.,x:1.,y:NaN}})
 ehs: 6 places on a chain over 4 times, K 1 (inside the chain n / card = 2 <= L: Gi* null, as sfdep NaN)	{id:1,tau:0.,p_value:1.,classification:"persistent coldspot",g:[-2.09,-4.037,-3.647,-3.297]} {id:2,tau:null,p_value:null,classification:"no pattern detected",g:[-1.403,null,null,null]} {id:3,tau:null,p_value:null,classification:"no pattern detected",g:[-0.34,null,null,null]} {id:4,tau:null,p_value:null,classification:"no pattern detected",g:[1.148,null,null,null]} {id:5,tau:null,p_value:null,classification:"no pattern detected",g:[1.403,null,null,null]} {id:6,tau:-0.666667,p_value:0.30818,classification:"no pattern detected",g:[1.518,1.981,1.216,0.679]}
 ehs: K 0 (no time lag) and K 3 (all the earlier times)	[-2.09,-1.981,-1.793,-1.624] [-2.09,-4.037,null,null]
 ehs: a place missing at a time (incomplete cube)	error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)",on:{ids:6,times:4,rows:23}})
@@ -133,7 +133,7 @@ ehs: NSIM 0	error({message:"geo_emerging_hotspots: NSIM must be an integer betwe
 ehs: seed 0	error({message:"geo_emerging_hotspots: the seed must be an integer >= 1",on:0})
 ehs: THRESHOLD 1	error({message:"geo_emerging_hotspots: THRESHOLD must be a number between 0 and 1",on:1.})
 ehs: all the values equal at time 2	error({message:"geo_emerging_hotspots: all the values are equal at a time (variance 0)",on:2})
-ehs: a null id, a NaN value (errors), then the cube is incomplete	error({message:"geo_emerging_hotspots: v must be a number (not NaN)",on:{id:2,t:2,v:NaN}}) error({message:"geo_emerging_hotspots: null id or t",on:{id:null,t:1,v:1.6}}) error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)",on:{ids:6,times:4,rows:22}})
+ehs: a null id, a NaN value (errors), then the cube is incomplete	error({message:"geo_emerging_hotspots: v must be a finite number within ±1e150",on:{id:2,t:2,v:NaN}}) error({message:"geo_emerging_hotspots: null id or t",on:{id:null,t:1,v:1.6}}) error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)",on:{ids:6,times:4,rows:22}})
 ehs: place 7, an island (itself only), with the chain	{id:7,g:[1.458,1.82,1.4,1.049]}
 ehs: unknown weights (every place alone)	{id:1,classification:"no pattern detected"}
 ehs: the same seed, the same p_sim; another seed, others	same other
@@ -153,3 +153,29 @@ ehs rules: hot on and off, not at the end: no pattern (sfdep: sporadic)	{arcgis:
 ehs rules: cold at the end, hot before: oscillating cold	{arcgis:"oscillating coldspot",sfdep:"oscilating coldspot"}
 ehs rules: nothing significant: no pattern	{arcgis:"no pattern detected",sfdep:"no pattern detected"}
 ehs: RULES unknown (one error)	error({message:"geo_emerging_hotspots: RULES is arcgis or sfdep",on:"esri"})
+nonfinite: moran_mc, a value +Inf (an error, the rest tested)	{n:5,nsim:9} error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:6,v:+Inf}})
+nonfinite: moran_mc, a value -Inf	{n:5,nsim:9} error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:6,v:-Inf}})
+nonfinite: moran_mc, weights all 0 (S0 = 0)	error({message:"geo_moran_mc: the weights sum to S0 <= 0 (I divides by S0: not defined)",on:0.})
+nonfinite: moran_mc, weights summing to 0 (+1, -1)	error({message:"geo_moran_mc: the weights sum to S0 <= 0 (I divides by S0: not defined)",on:0.})
+nonfinite: moran_mc, values near the float64 limit (statistic NaN: an error)	error({message:"geo_moran_mc: no value",on:null}) error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:1,v:1e+200}}) error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:2,v:-1e+200}}) error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:3,v:1e+200}}) error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:4,v:-1e+200}}) error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:5,v:1e+200}}) error({message:"geo_moran_mc: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:6,v:-1e+200}})
+nonfinite: lisa_perm, a value +Inf (an error, the rest tested)	{id:1} {id:2} {id:3} {id:4} {id:5} error({message:"geo_lisa_perm: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:6,v:+Inf}})
+nonfinite: lisa_perm, weights all 0	{id:1,p_sim:null} {id:2,p_sim:null} {id:3,p_sim:null} {id:4,p_sim:null} {id:5,p_sim:null} {id:6,p_sim:null} {id:7,p_sim:null} {id:8,p_sim:null}
+nonfinite: lisa_perm, values near the float64 limit	error({message:"geo_lisa_perm: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:1,v:1e+200}}) error({message:"geo_lisa_perm: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:2,v:-1e+200}}) error({message:"geo_lisa_perm: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:3,v:1e+200}}) error({message:"geo_lisa_perm: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:4,v:-1e+200}}) error({message:"geo_lisa_perm: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:5,v:1e+200}}) error({message:"geo_lisa_perm: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:6,v:-1e+200}})
+nonfinite: geary, a value +Inf	{n:5} error({message:"geo_geary: a finite number within ±1e150 is expected (+Inf, -Inf, or a square that overflows)",on:{id:6,v:+Inf}})
+nonfinite: geary, weights all 0	error({message:"geo_geary: the weights sum to S0 <= 0 (C divides by S0: not defined)",on:0.})
+nonfinite: joincount, weights all 0	{v:"a",n_v:3,jc:0.,E:0.,V:0.,z:null,p_greater:null,p:null} {v:"b",n_v:3,jc:0.,E:0.,V:0.,z:null,p_greater:null,p:null}
+nonfinite: lee, x +Inf	{n:5} error({message:"geo_lee: x and y must be finite numbers within ±1e150",on:{id:6,x:+Inf,y:1.}})
+nonfinite: ehs, a value +Inf	error({message:"geo_emerging_hotspots: v must be a finite number within ±1e150",on:{id:3,t:2002,v:+Inf}}) error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)",on:{ids:6,times:4,rows:23}})
+nonfinite: ehs, weights all 0	{id:1,classification:"no pattern detected"} {id:2,classification:"no pattern detected"} {id:3,classification:"no pattern detected"} {id:4,classification:"no pattern detected"} {id:5,classification:"no pattern detected"} {id:6,classification:"no pattern detected"}
+nonfinite: idw, a distance +Inf, a value -Inf (errors)	{cid:1,n:1,pred:2.} error({message:"geo_idw: the value v must be a finite number",on:{cid:1,tid:3,d:2.,v:-Inf}}) error({message:"geo_idw: the distance d must be a finite number >= 0",on:{cid:1,tid:2,d:+Inf,v:1.}})
+nonfinite: idw, P +Inf, MAXDIST +Inf	error({message:"geo_idw: P must be a finite number >= 0",on:+Inf})
+nonfinite: idw, MAXDIST +Inf	error({message:"geo_idw: MAXDIST must be a finite number > 0, or null",on:+Inf})
+nonfinite: variogram, a value +Inf	{bin:1,np:1,dist:1524.4316084969705,gamma:2.} error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150",on:{lon:-71.21,lat:46.8,v:+Inf}})
+nonfinite: variogram, CUTOFF +Inf	error({message:"geo_variogram: CUTOFF must be a number > 0 (metres)",on:+Inf})
+nonfinite: variogram_fit, a gamma +Inf, a dist +Inf	error({message:"geo_variogram_fit: fewer than 3 bins",on:2}) error({message:"geo_variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)",on:{np:10,dist:200.,gamma:+Inf}}) error({message:"geo_variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)",on:{np:10,dist:+Inf,gamma:2.}})
+nonfinite: kest, RMAX +Inf	error({message:"geo_kest: RMAX must be a number > 0 (metres)",on:+Inf})
+nonfinite: gwss, x +Inf	{cid:1,n:2,sum_w:1.9801986733067554,mean_x:1.9900003333200003,sd_x:0.9999500020832486,var_x:0.9999000066662889,skew_x:0.02000033333500076,cv_x:0.5024873540674188,mean_y:null,sd_y:null,var_y:null,skew_y:null,cv_y:null,cov:null,corr:null,spearman:null} error({message:"geo_gwss: x must be a finite number within ±1e150",on:{cid:1,tid:2,d:1.,x:+Inf}})
+nonfinite: gwss, BW +Inf	error({message:"geo_gwss: BW must be a number > 0 (in the units of d)",on:+Inf})
+nonfinite: gwr, y +Inf	error({message:"geo_gwr: the cids are the data points: each tid a cid, with its pair to itself (d 0)",on:{cids:4,tids:3,self_pairs:3}}) error({message:"geo_gwr: y and x1 must be finite numbers within ±1e150",on:{cid:1,tid:2,d:1.,y:+Inf,x1:2.}}) error({message:"geo_gwr: y and x1 must be finite numbers within ±1e150",on:{cid:2,tid:2,d:0.,y:+Inf,x1:2.}}) error({message:"geo_gwr: y and x1 must be finite numbers within ±1e150",on:{cid:3,tid:2,d:1.,y:+Inf,x1:2.}}) error({message:"geo_gwr: y and x1 must be finite numbers within ±1e150",on:{cid:4,tid:2,d:2.,y:+Inf,x1:2.}})
+nonfinite: gwr, BW +Inf	error({message:"geo_gwr: BW must be a number > 0 (in the units of d)",on:+Inf})
+nonfinite: chisq_sf, df +Inf, x +Inf	[error({message:"-: error value encountered",on:error({message:"*: error value encountered",on:error({message:"exp: error value encountered",on:error({message:"-: error value encountered",on:error({message:"+: error value encountered",on:error({message:"log: illegal argument",on:0.})})})})})}),0.]

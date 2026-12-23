@@ -52,6 +52,7 @@ op geo_geary W: (
 fn _ga_geary(gm): (
   gm.zz <= 1e-20 * gm.v2 ? error({message:"geo_geary: all the values are equal (variance 0)", on:gm.nall})
     : gm.nnb < 4 ? error({message:"geo_geary: fewer than 4 ids with a neighbour", on:gm.nnb})
+    : not (gm.s0 > 0.0) or _gs_nan(gm.s0) ? error({message:"geo_geary: the weights sum to S0 <= 0 (C divides by S0: not defined)", on:gm.s0})
     : _ga_geary2(gm, gm.nnb * 1.0, gm.nall * 1.0, gm.nnb * gm.z4 / (gm.zz * gm.zz))
 )
 -- spdep's geary.test: n adjusted (the ids with a neighbour) except where geary.test writes length(neighbours)
@@ -121,7 +122,7 @@ fn _ga_jc3(j3v, j3t, jcv, je, jvar): (
 
 op geo_lee W: (
   values x is null or y is null ? error({message:"geo_lee: null value", on:id})
-    : not _ga_num(x) or not _ga_num(y) ? error({message:"geo_lee: x and y must be numbers (not NaN)", on:{id, x, y}})
+    : not _ga_num(x) or not _ga_num(y) ? error({message:"geo_lee: x and y must be finite numbers within ±1e150", on:{id, x, y}})
     : {id, x:x::float64, v:y::float64}
   | fork
     ( where is_error(this) )
@@ -132,7 +133,7 @@ fn _ga_num(gnum): (
   kind(gnum) == "primitive"
     and (typeof(gnum) == <float64> or typeof(gnum) == <int64> or typeof(gnum) == <float32> or typeof(gnum) == <int32>
          or typeof(gnum) == <uint64> or typeof(gnum) == <uint32>)
-    and not _gs_nan(gnum::float64)
+    and _gs_val(gnum)
 )
 -- rows {id, x, v (y)} -> the statistic
 op _ga_lee W: (

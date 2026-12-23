@@ -20,3 +20,11 @@ with one error.
 **Emerging hot spots: ArcGIS's rules.**  geo_emerging_hotspots classes the places by ArcGIS Pro's definitions;
 geo_emerging_hotspots_rules with `"sfdep"` keeps sfdep's rules, quirks included, to compare with R (a weakening
 cold spot is an intensifying hot spot there).
+
+**Non-finite values refused.**  A value +Inf or -Inf, or beyond ±1e150 where it enters sums of squares (a square
+overflows float64), is given back as an error and left out, as NaN already was; a statistic that is not a finite
+number gives an error, never a rank or a p-value.  Weights that sum to 0 (S0 = 0) are refused by geo_moran_mc and
+geo_geary; in geo_lisa_perm, a unit whose weights are all 0 is an island (p_sim null).
+
+**Fixed in lot 1.**  [geo_weights_row](super-sql/operators/geo_weights.md) gave w 0 for integer weights (an integer
+division); it now gives w / (sum of the row) as a float.

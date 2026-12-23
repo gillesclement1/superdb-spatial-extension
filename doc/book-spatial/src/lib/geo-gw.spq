@@ -60,8 +60,8 @@ op geo_gwss KERNEL, BW: (
 fn _gw_ss_row(gsr): (
   gsr.cid is null or gsr.tid is null ? error({message:"geo_gwss: null cid or tid", on:gsr})
     : not _gp_num(gsr.d) or gsr.d < 0.0 ? error({message:"geo_gwss: the distance d must be a number >= 0", on:gsr})
-    : not _gp_num(gsr.x) ? error({message:"geo_gwss: x must be a number (not NaN)", on:gsr})
-    : has(gsr, "y") and gsr.y is not null and not _gp_num(gsr.y) ? error({message:"geo_gwss: y must be a number (not NaN), or null", on:gsr})
+    : not _gp_num(gsr.x) or not _gs_val(gsr.x) ? error({message:"geo_gwss: x must be a finite number within ±1e150", on:gsr})
+    : has(gsr, "y") and gsr.y is not null and (not _gp_num(gsr.y) or not _gs_val(gsr.y)) ? error({message:"geo_gwss: y must be a finite number within ±1e150, or null", on:gsr})
     : {cid:gsr.cid, tid:gsr.tid, d:gsr.d * 1.0, x:gsr.x * 1.0, y:has(gsr, "y") and gsr.y is not null ? gsr.y * 1.0 : null}
 )
 fn _gw_ss_out(gso): (
@@ -138,8 +138,8 @@ op _gw_in KERNEL, BW, NAME: (
 fn _gw_row(gwr, gwname): (
   gwr.cid is null or gwr.tid is null ? error({message:f"{gwname}: null cid or tid", on:gwr})
     : not _gp_num(gwr.d) or gwr.d < 0.0 ? error({message:f"{gwname}: the distance d must be a number >= 0", on:gwr})
-    : not _gp_num(gwr.y) or not _gp_num(gwr.x1) ? error({message:f"{gwname}: y and x1 must be numbers (not NaN)", on:gwr})
-    : has(gwr, "x2") and gwr.x2 is not null and not _gp_num(gwr.x2) ? error({message:f"{gwname}: x2 must be a number (not NaN), or null", on:gwr})
+    : not _gp_num(gwr.y) or not _gp_num(gwr.x1) or not _gs_val(gwr.y) or not _gs_val(gwr.x1) ? error({message:f"{gwname}: y and x1 must be finite numbers within ±1e150", on:gwr})
+    : has(gwr, "x2") and gwr.x2 is not null and (not _gp_num(gwr.x2) or not _gs_val(gwr.x2)) ? error({message:f"{gwname}: x2 must be a finite number within ±1e150, or null", on:gwr})
     : {cid:gwr.cid, tid:gwr.tid, d:gwr.d * 1.0, y:gwr.y * 1.0, x1:gwr.x1 * 1.0,
        x2:has(gwr, "x2") and gwr.x2 is not null ? gwr.x2 * 1.0 : null}
 )

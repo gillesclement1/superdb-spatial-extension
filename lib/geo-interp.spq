@@ -30,12 +30,12 @@
 -- ---------------------------------------------------------------- inverse distance weighting
 
 op geo_idw P, NMAX, MAXDIST: (
-  values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a number >= 0", on:P})
+  values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a finite number >= 0", on:P})
     : NMAX is not null and (not _gp_int(NMAX) or NMAX < 1) ? error({message:"geo_idw: NMAX must be an integer >= 1, or null", on:NMAX})
-    : MAXDIST is not null and (not _gp_num(MAXDIST) or not (MAXDIST > 0.0)) ? error({message:"geo_idw: MAXDIST must be a number > 0, or null", on:MAXDIST})
+    : MAXDIST is not null and (not _gp_num(MAXDIST) or not (MAXDIST > 0.0)) ? error({message:"geo_idw: MAXDIST must be a finite number > 0, or null", on:MAXDIST})
     : d is null or v is null ? error({message:"geo_idw: null distance or value", on:this})
-    : not _gp_num(d) or d < 0.0 ? error({message:"geo_idw: the distance d must be a number >= 0", on:this})
-    : not _gp_num(v) ? error({message:"geo_idw: the value v must be a number", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"geo_idw: the distance d must be a finite number >= 0", on:this})
+    : not _gp_num(v) ? error({message:"geo_idw: the value v must be a finite number", on:this})
     : {cid, tid, d:d * 1.0, v:v * 1.0}
   | fork
     ( where is_error(this) | uniq )
@@ -110,7 +110,7 @@ op _gi_pts EPSG, P, NMAX, MAXDIST: (
         ( where is_error(this) )
         -- no point at all: each target gets n 0, pred null (P checked as by geo_idw)
         ( where not is_error(this) and tt == 0 and s == 0
-          | values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a number >= 0", on:P}) : {cid:id, n:0, pred:null}
+          | values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a finite number >= 0", on:P}) : {cid:id, n:0, pred:null}
           | uniq )
         ( where not is_error(this) and tt > 0
           | fork
@@ -137,8 +137,8 @@ fn _gi_pchk(pcwin, pcmax): (
 
 op geo_variogram EPSG, CUTOFF, WIDTH: (
   values lon is null or lat is null or v is null ? error({message:"geo_variogram: null coordinate or value", on:this})
-    : not _gp_num(lon) or not _gp_num(lat) or not _gp_num(v)
-      ? error({message:"geo_variogram: lon, lat and v must be numbers (not NaN)", on:this})
+    : not _gp_num(lon) or not _gp_num(lat) or not _gp_num(v) or not _gs_val(v)
+      ? error({message:"geo_variogram: lon and lat must be finite numbers, v a finite number within ±1e150", on:this})
     : this
   | fork
     ( where is_error(this) )
@@ -207,7 +207,8 @@ op geo_variogram_fit MODEL: (
   values MODEL != "Sph" and MODEL != "Exp" and MODEL != "Gau"
       ? error({message:"geo_variogram_fit: MODEL is \"Sph\", \"Exp\" or \"Gau\"", on:MODEL})
     : np is null or dist is null or gamma is null or not _gp_num(np) or not _gp_num(dist) or not _gp_num(gamma)
-      ? error({message:"geo_variogram_fit: np, dist and gamma must be numbers", on:this})
+        or not _gs_val(dist) or not _gs_val(gamma)
+      ? error({message:"geo_variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)", on:this})
     : np <= 0 or not (dist > 0.0) or gamma < 0.0
       ? error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)", on:this})
     : {w:np * 1.0 / (dist * dist), h:dist * 1.0, g:gamma * 1.0}

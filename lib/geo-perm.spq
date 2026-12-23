@@ -58,7 +58,7 @@ op geo_moran_mc W, NSIM, SEED: (
           | aggregate ps:=collect({a:ri.k, b:rj.k, w}), s0:=sum(w), nnb:=count(distinct ri.k)
           | values {c:0, ps, s0, nnb} )
       | join as {Z, P} on Z.c = P.c
-      | values _gp_mc0({...Z, ps:P.ps, s0:P.s0, nnb:P.nnb}, NSIM, SEED)
+      | values _gp_mc0({...Z, ps:P.ps, s0:P.s0, nnb:P.nnb, w:W}, NSIM, SEED)
       | fork
         ( where is_error(this) )
         ( where not is_error(this)
@@ -77,9 +77,17 @@ fn _gp_mc0(mc0r, mc0nsim, mc0seed): (
     : not _gp_int(mc0seed) or mc0seed < 1 ? error({message:"geo_moran_mc: the seed must be an integer >= 1", on:mc0seed})
     : mc0r.n is null ? error({message:"geo_moran_mc: no value", on:null})
     : mc0r.zz <= 1e-20 * mc0r.v2 ? error({message:"geo_moran_mc: all the values are equal (variance 0)", on:mc0r.n})
-    : mc0r.nnb < 1 ? error({message:"geo_moran_mc: no unit has a neighbour", on:mc0r.n})
-    : {...mc0r, nsim:mc0nsim, seed:mc0seed, st:_gn_stream(mc0seed), pw:_gp_pows(mc0r.n),
-       i:mc0r.nnb / mc0r.s0 * _gp_mc_sum(mc0r.zs, mc0r.ps) / mc0r.zz}
+    : mc0r.nnb < 1 ? error({message:f"geo_moran_mc: no pair of the weights {mc0r.w} joins two units with a value (unknown weights, or weights on other ids)", on:mc0r.n})
+    : not (mc0r.s0 > 0.0) or _gs_nan(mc0r.s0)
+      ? error({message:"geo_moran_mc: the weights sum to S0 <= 0 (I divides by S0: not defined)", on:mc0r.s0})
+    : _gp_mc0b({...mc0r, nsim:mc0nsim, seed:mc0seed, st:_gn_stream(mc0seed), pw:_gp_pows(mc0r.n),
+                i:mc0r.nnb / mc0r.s0 * _gp_mc_sum(mc0r.zs, mc0r.ps) / mc0r.zz})
+)
+-- a statistic that is not a finite number gives an error, never a rank
+fn _gp_mc0b(mc0br): (
+  _gs_nan(mc0br.i) or not (abs(mc0br.i) <= 1.7976931348623157e308)
+    ? error({message:"geo_moran_mc: I is not a finite number (sums that overflow, or degenerate weights)", on:mc0br.i})
+    : mc0br
 )
 -- the values in the order of the keys of a permutation (ties by k)
 fn _gp_mc_perm(mpb, mppw, mpzs): (
@@ -141,8 +149,9 @@ op geo_lisa_perm W, NSIM, SEED: (
         ( pass )
         -- each unit's weights, in the order of its neighbours' k
         ( _gs_pairs W
-          | aggregate ws:=collect({k:rj.k, w}), self:=count() filter (i == j) by i
-          | values {i, ws:[unnest ws | sort k | values w], self} )
+          | aggregate ws:=collect({k:rj.k, w}), self:=count() filter (i == j), aw:=sum(abs(w)) by i
+          -- a unit whose weights are all 0 has no neighbour: an island (its ii is 0 whatever the draws)
+          | values {i, ws:aw > 0.0 ? [unnest ws | sort k | values w] : [], self} )
       | left join as {X, N} on X.id = N.i
       | values {...X, ws:coalesce(ok(N.ws), []), self:coalesce(ok(N.self), 0)}
       | fork
