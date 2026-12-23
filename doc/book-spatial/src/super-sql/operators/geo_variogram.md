@@ -29,7 +29,7 @@ measures are no longer related.  It is the input of kriging, and a reading in it
 measure says something about its surroundings.
 
 **geo_variogram** projects the points to `<epsg>` (a projection in metres, such as Quebec Lambert 32198: degrees are
-refused), takes every pair within `<cutoff>` metres, and puts them in bins of `<width>`, as gstat: bin 0 holds the
+refused, as by the other planar operators since lot 2, see [Changes](../../changes.md)), takes every pair within `<cutoff>` metres, and puts them in bins of `<width>`, as gstat: bin 0 holds the
 distances from 0 to `<width>` (both included), bin k those above k × width up to (k + 1) × width.  `dist` is the
 mean distance of the pairs of the bin; empty bins are left out.  The pairs are found by a grid of cells of
 `<cutoff>`; more than 20,000,000 pairs to examine, or more than 10,000 bins, is an error.  A null, NaN or

@@ -31,7 +31,8 @@ chance: clusters), `p_regular` the lower one (too even).  `residual` is Pearson'
 sqrt(expected)`.  `i` counts the columns from the west and `j` the rows from the south (spatstat numbers its rows
 from the north).
 
-The projection, the window and the points outside it are as for [geo_kest](geo_kest.md).  The approximation by
+The projection, the window and the points outside it are as for [geo_kest](geo_kest.md): an EPSG in degrees
+(4326, 4269, 4617) is refused, once (accepted silently before lot 2, see [Changes](../../changes.md)).  The approximation by
 the chi-squared distribution needs expected counts of about 5 or more (spatstat warns below); choose fewer
 quadrats otherwise.
 

@@ -95,4 +95,5 @@
     - [The Normal and Chi-Squared Distributions](super-sql/functions/geo_norm.md)
     - [Median, Square Grid, Random Points](super-sql/functions/st_points.md)
 - [Benchmarks](benchmarks.md)
+- [Changes](changes.md)
 - [Glossary](glossary.md)
