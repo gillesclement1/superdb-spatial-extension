@@ -25,6 +25,38 @@ unknown argument "commit" in geo-stats.spq at line 280, column 30:
 The introduction of each family concerned says so.  `validation/join/check.sh` checks that every read of a table is
 pinned to `main`, that each of the 68 operators is refused under `super -c` and compiles under `super db`, and that
 each of the 47 queries of the book is refused under `super -c` (before: all of them ran or failed otherwise).
+## geo_intersection_area: invalid polygons
+
+**A wrong area is now an error.**  [geo_intersection_area and geo_area_shares](super-sql/operators/geo_intersection_area.md)
+take valid polygons.  Given a MultiPolygon whose parts share an edge (common in simplified or dissolved layers), they
+gave areas many times too large: 968,179 km² for a municipality of 57,537 km² in a region of 380,560 km², 253,189 km²
+for a rectangle of 4,266 km² across the shared edge of two squares.  The two copies of the shared edge, one in each
+direction, broke the alternation of the crossings (entering, leaving) on which the measure rests.  Parts that
+overlap gave areas too small, without a word (1,707 km² for 4,266).
+
+- **Shared edges.**  An edge and its exact reverse in one polygon are left out, in pairs (of nf copies one way and nr
+  the other, min(nf, nr) pairs go), and a ring cut that way is followed piece by piece: the polygon is measured as
+  the union of its parts (`ST_Union`).  Crossings at one point are taken leaving before entering, so parts that
+  share only part of an edge are measured as their union too, to about 1e-5.
+- **The depth, checked.**  Along each chain of a's boundary the crossings of b's boundary must alternate between
+  entering and leaving, from the depth found at one of its edge ends (and the same for b against a).  A depth of 2 or
+  -1 (parts that overlap, a part twice) gives an error value in place of the row:
+  `geo_intersection_area: depth 2 or -1 in polygon b (...)`, with the pair, the layer and the fid.  `geo_length_in`
+  checks the same.  Not seen: a part inside another part that no boundary crosses (see the reference page).
+- **The antimeridian.**  A polygon that reaches both -180 and 180 degrees is refused (it gave 1,231 km² for 3,693).
+- **The excess, a net.**  An area of a ∩ b above the smaller polygon by more than 1 % and 1 m² is an error too
+  (`... exceeds the smaller of the two areas by more than 1 %`, with the three areas).  The slack is for long edges:
+  a crossing lies on the straight line in longitude and latitude, the area is that of the geodesic, so a valid pair
+  can exceed by 0.12 % (a municipality of 4 vertices in its region; SpatiaLite gives the same ratio).  The areas of
+  a and b are summed sorted, then pairwise (`_gs_fsum`, now in `geo.spq` with `_gs_sum`).
+
+On valid layers the areas are unchanged: on eight layers of Quebec (the MRNF's municipalities, MRC, regions,
+boroughs and metropolitan communities crossed with one another, the CPTAQ agricultural zones in the municipalities,
+the federal polling divisions crossed with the provincial sections), no row is an error and every area is the same
+to 0.003 m²; the lengths of geo_length_in too.  The peak memory of the measuring query grows by 0 % to 30 %
+(2.47 to 2.91 GB on the 2025 polling sections).
+Tests: `validation/fixes`, L15 to L18 (fifteen valid and invalid inputs in `area-cases.jsonl`, each giving the area
+of its valid form or an error, but one: the known limit).
 
 ## Spatial statistics, lot 2
 

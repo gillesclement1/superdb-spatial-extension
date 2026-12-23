@@ -81,5 +81,57 @@ $S -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "va
   | aggregate n:=count(), bad:=count() filter (is_error(ok) or not ok)
   | values {fix:'L14 WKB of -0.0 and subnormals', r:{n, bad,
      neg0:st_asbinary({type:'Point',coordinates:[-0.0, 5e-324]})}}" validation/fixes/f64.jsonl 2>&1
+# L15: geo_intersection_area when the parts of one MultiPolygon share an edge (an invalid input that simplified or
+# dissolved layers often have): a 1 x 0.5 degree rectangle across the shared edge of two adjacent squares.  The
+# coincident edges, one in each direction, broke the alternation of the crossings: 253,189 km2 for a rectangle of
+# 4,266 km2.  Now the two copies cancel (the boundary of the union), and a ∩ b is the rectangle, as GEOS.
+# L16: the net, the excess check alone (the depth checks see every invalid input above): a row whose m2 exceeds the
+# smaller area by more than 1 % and 1 m² is an error, by 1 % less 1 m² is kept
+I="-attach $T/ialake"
+$S db init -q "$T/ialake" > /dev/null
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo_across" "fid ia"; do $S db create $I -q -orderby $t; done
+printf '%s\n' \
+  '{"layer":"r","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.0,46.25],[-70.0,46.25],[-70.0,46.75],[-71.0,46.75],[-71.0,46.25]]]]}}' \
+  '{"layer":"s","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.5,46.0],[-70.5,46.0],[-70.5,47.0],[-71.5,47.0],[-71.5,46.0]]],[[[-70.5,46.0],[-69.5,46.0],[-69.5,47.0],[-70.5,47.0],[-70.5,46.0]]]]}}' \
+  '{"layer":"t","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.5,46.0],[-69.5,46.0],[-69.5,47.0],[-71.5,47.0],[-71.5,46.0]]],[[[-70.8,46.4],[-70.2,46.4],[-70.2,46.6],[-70.8,46.6],[-70.8,46.4]]]]}}' \
+  | $S db $I load -q -use ia -
+GA="-I $B/geo.spq -I $B/geo-rel.spq -I $B/geo-area.spq"
+for l in r s t; do $S db $I $GA -o /dev/null -c "from ia | where layer == '$l' | geo_prepare_area"; done
+for l in s t; do $S db $I $GA -o /dev/null -c "geo_crossings 'r', '$l' | load geo_across" 2> /dev/null || true; done
+$S db $I $GA -s -c "geo_intersection_area 'r', 's' | values {fix:'L15 parts sharing an edge', r:{a, b, km2:round(m2 / 1e6)}}" 2>&1
+$S $GA -s -c "values {a:1, b:1, m2:1.01e6 + 2.0, aa:1e6, ab:5e6, da:0, db:0, ama:false, amb:false}, {a:1, b:1, m2:1.01e6, aa:1e6, ab:5e6, da:0, db:0, ama:false, amb:false}
+  | values _geo_ia_check(this, 'x', 'y', 'geo_intersection_area')
+  | values {fix:'L16 a ∩ b above the smaller area', r:is_error(this) ? under(this).message[0:48] : 'kept'}" 2>&1
+# L17: twelve inputs, valid and invalid (validation/fixes/area-cases.jsonl: for case c, layer ca the polygon a, layer
+# cb fid 1 the input, fid 2 the same region as one valid polygon).  Each input gives the area of its valid form, or
+# an error; never another number.  c1 parts sharing an edge, c2 and c2b sharing part of an edge, c3 a part inside
+# another, c3b overlapping parts, c4 a hole filled by an island, c5 a ring that runs twice along a cut, c6 parts
+# touching at a vertex (valid), c7 a spike, c8 a part twice, c9 a part twice and a neighbour, c10 a hole touching the
+# shell (valid), c11 three squares in a row, the middle one's ring cut in two pieces that cross nothing, a around
+# one of them only, c12 a part inside a part, inside a (no crossing: a known limit, documented, its area counts
+# twice, 4 % more, under the 1 % net since b's area counts it twice too), c13 parts on both
+# sides of the antimeridian (refused; before: 1,231 km2 for 3,693).  Before: c3b gave 1,707 km2 for 4,266, c9 2,133, both without an error.  The valid form has
+# other vertices than some inputs (the shared edges cut a's edges: their pieces follow other geodesics): to 1e-4.
+X="-attach $T/xlake"
+$S db init -q "$T/xlake" > /dev/null
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo_across" "fid xc"; do $S db create $X -q -orderby $t; done
+$S db $X load -q -use xc validation/fixes/area-cases.jsonl
+$S db $X $GA -o /dev/null -c "from xc | geo_prepare_area"
+for c in c1 c2 c2b c3 c3b c4 c5 c6 c7 c8 c9 c10 c11 c12 c13; do
+  $S db $X $GA -o /dev/null -c "geo_crossings '${c}a', '${c}b' | load geo_across" 2> /dev/null || true
+  $S db $X $GA -s -c "geo_intersection_area '${c}a', '${c}b' | values is_error(this) ? {b:under(this).on.b, e:under(this).message[0:48], m2:0.0} : {b, e:null, m2}
+    | aggregate r:=any(e) filter (b == 1), m2:=any(m2) filter (b == 1), u:=any(m2) filter (b == 2)
+    | values {fix:'L17 $c', r:r is not null ? r : abs(m2 - u) <= 1e-4 * u ? 'the area of its valid form' : f'{round(m2 / 1e6)} km2, not {round(u / 1e6)}'}" 2>&1
+done
+# L18: a valid pair whose a ∩ b exceeds b by 0.12 %: b has 4 vertices, its long edges are cut where a's boundary
+# runs along them (geodesic edges, crossings on the straight line in longitude and latitude; SpatiaLite gives the
+# same ratio).  No error: the excess check has a slack of 1 %
+printf '%s\n' \
+  '{"layer":"la","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-74.4454,47.15],[-73.987,47.15],[-73.9106,47.099],[-73.9,47.1086],[-73.9,46.65],[-74.5026,46.65],[-74.5145,46.6792],[-74.4881,46.7147],[-74.5,46.7598],[-74.4717,46.7898],[-74.4847,46.867],[-74.4274,46.8966],[-74.5747,46.9975],[-74.4152,47.1007],[-74.4661,47.1357],[-74.4454,47.15]]]]}}' \
+  '{"layer":"lb","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-74.5747,46.9975],[-74.4152,47.1007],[-73.9755,46.8004],[-74.1308,46.6928],[-74.5747,46.9975]]]]}}' \
+  | $S db $X load -q -use xc -
+$S db $X $GA -o /dev/null -c "from xc | where layer == 'la' or layer == 'lb' | geo_prepare_area"
+$S db $X $GA -o /dev/null -c "geo_crossings 'la', 'lb' | load geo_across" 2> /dev/null || true
+$S db $X $GA -s -c "geo_area_shares 'la', 'lb' | values {fix:'L18 long edges, valid', r:is_error(this) ? under(this).message[0:48] : f'pb {round(pb * 10000) / 10000}'}" 2>&1
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

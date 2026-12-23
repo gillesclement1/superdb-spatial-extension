@@ -40,3 +40,22 @@
 {fix:"L12 knn beyond the block",r:{pid:2,tid:2,rang:3,d:12957809.}}
 {fix:"L13 WKB of NaN and infinities",r:{nan:0x0101000000000000000000f03f000000000000f87f,inf:0x0101000000000000000000f07f000000000000f0ff,back:{type:"Point",coordinates:[1.,NaN]}}}
 {fix:"L14 WKB of -0.0 and subnormals",r:{n:400,bad:0,neg0:0x010100000000000000000000800100000000000000}}
+{fix:"L15 parts sharing an edge",r:{a:1,b:1,km2:4266.}}
+{fix:"L16 a ∩ b above the smaller area",r:"geo_intersection_area: the area of a ∩ b exceeds"}
+{fix:"L16 a ∩ b above the smaller area",r:"kept"}
+{fix:"L17 c1",r:"the area of its valid form"}
+{fix:"L17 c2",r:"the area of its valid form"}
+{fix:"L17 c2b",r:"the area of its valid form"}
+{fix:"L17 c3",r:"geo_intersection_area: the area of a ∩ b exceeds"}
+{fix:"L17 c3b",r:"geo_intersection_area: depth 2 or -1 in polygon "}
+{fix:"L17 c4",r:"the area of its valid form"}
+{fix:"L17 c5",r:"the area of its valid form"}
+{fix:"L17 c6",r:"the area of its valid form"}
+{fix:"L17 c7",r:"the area of its valid form"}
+{fix:"L17 c8",r:"geo_intersection_area: depth 2 or -1 in polygon "}
+{fix:"L17 c9",r:"geo_intersection_area: depth 2 or -1 in polygon "}
+{fix:"L17 c10",r:"the area of its valid form"}
+{fix:"L17 c11",r:"the area of its valid form"}
+{fix:"L17 c12",r:"8874 km2, not 8533"}
+{fix:"L17 c13",r:"geo_intersection_area: polygon b reaches both -1"}
+{fix:"L18 long edges, valid",r:"pb 1.0012"}
