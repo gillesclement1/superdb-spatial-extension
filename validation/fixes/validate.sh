@@ -42,6 +42,10 @@ SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 1 "$T/cv.json" "$T/cv.bsup" > /de
 echo '{"fid":1,"geometry":{"type":"MultiPoint","coordinates":[[-71.0,46.0],[-70.99,46.02],[-71.0,46.04],[-71.0,46.08],[-70.99,46.1],[-70.98,46.0],[-70.97,46.06],[-70.98,46.08],[-70.96,46.0],[-70.95,46.02],[-70.96,46.04],[-70.95,46.06],[-70.96,46.08],[-70.95,46.1],[-70.94,46.0],[-70.93,46.02],[-70.94,46.04],[-70.93,46.06],[-70.93,46.1],[-70.92,46.0],[-70.91,46.02],[-70.91,46.06],[-70.92,46.08],[-70.91,46.1],[-70.9,46.04],[-70.89,46.06],[-70.9,46.08],[-70.89,46.1],[-70.88,46.0],[-70.88,46.04],[-70.88,46.08]]}}' > "$T/lat.json"
 SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 0.3 "$T/lat.json" "$T/lat.bsup" > /dev/null 2>&1 || echo '{fix:"L10 concavehull ties",r:"script failed"}'
 [ -s "$T/lat.bsup" ] && $S $L -s -c "values {fix:'L10 concavehull ties', r:round(st_area(geometry))}" "$T/lat.bsup"
+# T2 (2.0): the same cloud typed gives the same hull, typed (before: its convex hull, without a signal)
+$S $L -o "$T/latt.bsup" -c "values {fid, geometry:geo_typed(geometry)}" "$T/lat.json"
+SUPER=$S sh "$B/../scripts/geo-concavehull.sh" 0.3 "$T/latt.bsup" "$T/latt.out.bsup" > /dev/null 2>&1 || echo '{fix:"T2 concavehull typed",r:"script failed"}'
+[ -s "$T/latt.out.bsup" ] && $S $L -s -c "values {fix:'T2 concavehull typed', r:{typed:is(geometry, <Geometry>), m2:round(st_area(geometry))}}" "$T/latt.out.bsup"
 # L11: holes touching in a chain (each hole touches the next at one point).  fid 1: 20 holes, apart from the shell:
 # valid, as GEOS; fid 2: the same chain touching the shell at both ends: the interior is disconnected; fid 3 and 4:
 # the same with 40 holes, in random order.  The 12 propagation steps followed chains of 6 rings only, and declared

@@ -52,7 +52,7 @@ fn _cv_corner(cvnb): (
 -- rows {fid, geometry} -> rows {fid, n, pts} (pts the positions on the grid, without repeats) and
 -- {fid, tri: {v: [i, j, k], c: [x, y], r2, sure}} (the triangles, sorted ids, once per corner)
 op _cv_corners K: (
-  values {fid, pts:_hl_ints(geometry)}
+  values {fid, pts:_hl_ints_t(geometry)}
   | values {fid, pts, n:len(pts)}
   | fork
     ( values {fid, n, pts, tri:null} )

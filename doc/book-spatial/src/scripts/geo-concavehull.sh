@@ -17,7 +17,9 @@ geo_work
 geo_libs geo-concave
 run -o "$T/in.bsup" -c "values {fid, geometry}" "$A"
 # the triangulations; the gaps of those not proven filled
-run -o "$T/t0.bsup" -c "where not is_error(_st_chk(geometry, false)) | geo_concave_start $K, ($R)::float64" "$T/in.bsup"
+# (either form: the geometry typed, _gt_in; null, invalid or a GeometryCollection: no triangulation, the error below)
+run -o "$T/t0.bsup" -c "values {fid, geometry:_gt_in(geometry)}
+  | where not is_error(_st_tbad(geometry, geometry, false)) | geo_concave_start $K, ($R)::float64" "$T/in.bsup"
 run -o "$T/t.bsup" -c "fork ( where ok or n < 3 ) ( where not ok and n >= 3 | geo_concave_fill ($R)::float64 )" "$T/t0.bsup"
 # erosion, eight rounds a pass, until nothing changes
 geo_repeat geo-concavehull 1000 "not done" "$T/t.bsup" "geo_concave_rounds"

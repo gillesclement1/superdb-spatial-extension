@@ -12,10 +12,7 @@
 -- of the argument; the internals build typed geometries.
 
 -- the distinct positions of a geometry on the grid, [x, y] int64
-fn _hl_ints(hlg): (
-  [unnest _st_pts(hlg) | values [_geo_int(this[0]), _geo_int(this[1])] | sort this | uniq]
-)
--- the same of a typed geometry (_hl_ints stays for geo-concave.spq)
+-- (of a typed geometry: geo-concave.spq too)
 fn _hl_ints_t(hlt): (
   [unnest _gt_pts(hlt) | values [_geo_int(this[0]), _geo_int(this[1])] | sort this | uniq]
 )

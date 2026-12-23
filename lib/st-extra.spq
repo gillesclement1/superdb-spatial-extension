@@ -209,10 +209,6 @@ fn _st_range(rgn): (
 -- indexes of the edges of a line or ring: 0 .. len - 2
 fn _st_eidx(eir): ( len(eir) < 2 ? [] : _st_range(len(eir) - 1) )
 fn _st_sum(sma): ( coalesce([unnest sma | aggregate s:=sum(this) | values s][0], 0.0) )
--- every position of any geometry, GeometryCollection included
-fn _st_pts_any(gpa): (
-  gpa.type == "GeometryCollection" ? [unnest gpa.geometries | unnest _st_pts_any(this)] : _st_pts(gpa)
-)
 
 -- ---------------------------------------------------------------- constructors, collections
 
@@ -423,7 +419,6 @@ fn _st_along(ala, alb, alr, alel): (
     : _st_xy(_st_pj(ala[0]::float64, ala[1]::float64, alr,
                     _st_az(ala[0]::float64, ala[1]::float64, alb[0]::float64, alb[1]::float64)).coordinates)
 )
-fn _st_lr_ok(glr): ( glr.type == "LineString" and len(glr.coordinates) >= 2 )
 fn _st_lr_err(glr2, lrfname): ( error({message:concat(lrfname, ": a LineString of 2 positions or more expected"), on:glr2}) )
 -- the same check on g0 as given and g typed
 fn _st_lr_bad(glrb0, glrb, lrbf): (
