@@ -38,12 +38,15 @@ With `rewind` true, the clockwise outer ring is reversed (RFC 7946):
 ```
 
 ```mdtest-command dir=lib
-super -I geoarrow.spq -s -c "
+super -I geo-types.spq -I geoarrow.spq -s -c "
   SELECT code, geo_from_geoarrow(geometry, 'MultiPolygon', 7, true) AS geometry
   FROM '$HOME/ga.sup'"
 ```
 ```mdtest-output
-{code:"W",geometry:{type:"MultiPolygon",coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}
+type Position=[float64]
+type BBox=[float64]
+type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
+{code:"W",geometry:{coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}::MultiPolygon}
 ```
 
 The same five positions come back in the opposite order: only the winding changed.  The first ring of each

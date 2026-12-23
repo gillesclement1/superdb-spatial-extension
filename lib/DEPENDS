@@ -33,4 +33,4 @@ geo-stats.spq: geo-knn.spq geo-types.spq geo.spq
 geo-types.spq:
 geo-valid.spq: geo-rel.spq
 geo-voronoi.spq: geo-knn.spq geo-types.spq geo.spq st-extra.spq
-geoarrow.spq:
+geoarrow.spq: geo-types.spq

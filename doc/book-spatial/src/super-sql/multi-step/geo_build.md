@@ -106,7 +106,8 @@ sh ../scripts/geo-build.sh -dissolve ~/s.json ~/d.bsup 2> /dev/null
 super -s -c "values geometry.coordinates" ~/d.bsup
 ```
 ```mdtest-output
-[[[[0.,0.],[0.002,0.],[0.004,0.],[0.004,0.002],[0.002,0.002],[0.,0.002],[0.,0.]]]]
+type Position=[float64]
+[[[[0.,0.]::Position,[0.002,0.]::Position,[0.004,0.]::Position,[0.004,0.002]::Position,[0.002,0.002]::Position,[0.,0.002]::Position,[0.,0.]::Position]]]
 ```
 
 The output is in degrees (20,000 grid units are 0.002 degree).  The ends of the cancelled side, (0.002, 0) and

@@ -228,10 +228,10 @@ fn _st_dist_pt(gd, pd): (
 
 -- ---------------------------------------------------------------- input, constructors, SRID
 
-fn st_geomfromgeojson(json): ( parse_sup(json) )
+fn st_geomfromgeojson(json): ( json is null ? null : _gt_emit(geo_typed(parse_sup(json))) )
 -- (the GeoJSON point is written directly: on a point per row, the typed point then geo_untyped cost 0.2 s on 300 000
 -- rows; at 2.0, _gt_point(x, y))
-fn st_point(x, y): ( {type:"Point", coordinates:[x::float64, y::float64]} )
+fn st_point(x, y): ( _gt_build("Point", [x::float64, y::float64]) )
 fn st_makepoint(mx, my): ( st_point(mx, my) )
 -- as PostGIS: (xmin ymin, xmin ymax, xmax ymax, xmax ymin, xmin ymin)
 fn st_makeenvelope(xmin, ymin, xmax, ymax): ( _gt_emit(_st_tenv(xmin, ymin, xmax, ymax)) )

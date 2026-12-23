@@ -73,5 +73,8 @@ The line from `st_closestpoint(a, b)` to `st_closestpoint(b, a)`.
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_shortestline(st_point(-71.25, 46.95), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
 ```
 ```mdtest-output
-{type:"LineString",coordinates:[[-71.25,46.95],[-71.25,46.900010884325475]]}
+type Position=[float64]
+type BBox=[float64]
+type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[-71.25,46.95],[-71.25,46.900010884325475]]}::LineString
 ```

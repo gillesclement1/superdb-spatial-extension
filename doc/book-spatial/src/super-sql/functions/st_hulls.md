@@ -108,7 +108,8 @@ once.
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}} | geo_maximum_inscribed_circle | values {fid, center:center.coordinates, radius}"
 ```
 ```mdtest-output
-{fid:1,center:[3.0001220703125,1.0001220703125],radius:0.9998779296875}
+type Position=[float64]
+{fid:1,center:[3.0001220703125,1.0001220703125]::Position,radius:0.9998779296875}
 ```
 
 Any centre on the middle line between x = 1 and x = 3 would do; the radius is within the tolerance of 1.

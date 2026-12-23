@@ -91,7 +91,7 @@ Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `g
 | `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`geo_voronoi`, `geo_delaunay`) | `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-knn.spq` |
 | `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo-types.spq`, `geo.spq`, `geo-rel.spq` |
 | `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo.spq`, `geo-rel.spq`, `st.spq` |
-| `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | |
+| `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | `geo-types.spq` |
 | `geo-stats.spq` | Spatial statistics on weights kept in a table: contiguity, k-nearest and distance weights, spatial lag, Moran's I and LISA, Getis-Ord Gi and Gi*, empirical Bayes rates; the normal distribution (p-values); the same numbers as R's spdep | `geo.spq`, `geo-knn.spq` |
 | `geo-points.spq` | Point patterns: centre, standard distance and ellipse (aspace), quartic kernel density and bandwidths (spatstat), Clark-Evans; `st_geometricmedian`, `geo_square_grid` (ST_SquareGrid), `st_generatepoints` with a seed | `geo-stats.spq`, `st-extra.spq` (and their files) |
 

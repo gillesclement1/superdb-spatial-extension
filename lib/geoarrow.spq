@@ -1,4 +1,4 @@
--- GeoArrow (GeoParquet written by GDAL with -lco GEOMETRY_ENCODING=GEOARROW) to GeoJSON geometries, in SuperSQL.
+-- GeoArrow (GeoParquet written by GDAL with -lco GEOMETRY_ENCODING=GEOARROW) to geometries (typed, 2.0), in SuperSQL.
 -- super reads a GeoArrow column as nested arrays of {x, y} records: a point {x, y}, a line or multipoint [{x, y}], a
 -- polygon or multiline [[{x, y}]], a multipolygon [[[{x, y}]]].  The column holds one geometry type (the layer's, set
 -- with ogr2ogr -nlt), given here by its GeoJSON name; null stays null.
@@ -26,7 +26,7 @@ fn _ga_rfc(gcoords, gctype): (
 -- whatever POLYGON_ORIENTATION says); our libraries do not need it (geo-area.spq orients its edges itself, geo-valid
 -- takes any winding, st_area sums |ring|), only a byte-for-byte equality with GeoJSONSeq does.
 fn geo_from_geoarrow(gav, gatype, gadig, grfc): ( _ga_fix(_ga_raw(gav, gatype, gadig), gatype, grfc) )
-fn _ga_fix(gfr, gft, gfo): ( gfr is null ? null : {type:gft, coordinates:gfo ? _ga_rfc(gfr, gft) : gfr} )
+fn _ga_fix(gfr, gft, gfo): ( gfr is null ? null : _gt_build(gft, gfo ? _ga_rfc(gfr, gft) : gfr) )
 fn _ga_raw(gav, gatype, gadig): (
   gav is null ? null
     : gatype == "Point" ? _ga_xy(gav, gadig)

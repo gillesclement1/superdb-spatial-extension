@@ -245,9 +245,15 @@ fn _gt_parts(gpa): (
     : is(gpa, <MultiPolygon>) ? [unnest gpa.coordinates | values cast({coordinates:this}, <Polygon>)]
     : [gpa]
 )
--- a constructor's geometry from its kind and coordinates (not a GeometryCollection): the GeoJSON form until version
--- 2.0 of the extension, built directly (no cost); _gt_build_t is the typed form it will give then
-fn _gt_build(gbk, gbc): ( {type:gbk, coordinates:gbc} )
+-- a constructor's geometry from its kind and coordinates (not a GeometryCollection): the typed form since version 2.0
+-- of the extension (_gt_build_t).  _gt_build and _gt_emit are the only places that choose the form of what the
+-- constructors, the readers and the operators that build geometries give: an application that must keep the GeoJSON
+-- form at its boundary (a site, a public search) replaces these two definitions by
+--   fn _gt_build(gbk, gbc): ( _gt_build_j(gbk, gbc) )
+--   fn _gt_emit(gem): ( _gt_emit_j(gem) )
+-- and gets the outputs of 1.x, byte for byte.
+fn _gt_build(gbk, gbc): ( _gt_build_t(gbk, gbc) )
+fn _gt_build_j(gbjk, gbjc): ( {type:gbjk, coordinates:gbjc} )
 fn _gt_build_t(gbtk, gbtc): (
   gbtk == "Point" ? cast({coordinates:gbtc}, <Point>) : gbtk == "LineString" ? cast({coordinates:gbtc}, <LineString>)
     : gbtk == "Polygon" ? cast({coordinates:gbtc}, <Polygon>) : gbtk == "MultiPoint" ? cast({coordinates:gbtc}, <MultiPoint>)
@@ -256,9 +262,9 @@ fn _gt_build_t(gbtk, gbtc): (
     : error({message:"geo_typed: unknown geometry type", on:gbtk})
 )
 -- what a constructor gives (a geometry built from numbers, text or bytes, with no geometry argument to take the
--- form of): the GeoJSON form until version 2.0 of the extension, then the typed form (this function returns its
--- argument)
-fn _gt_emit(gem): ( gem is null or is_error(gem) ? gem : geo_untyped(gem) )
+-- form of), from a typed geometry: the typed form since version 2.0 (_gt_emit_j: the GeoJSON form, see _gt_build)
+fn _gt_emit(gem): ( gem )
+fn _gt_emit_j(gemj): ( gemj is null or is_error(gemj) ? gemj : geo_untyped(gemj) )
 
 -- ---------------------------------------------------------------- accessors for queries on geometries
 --

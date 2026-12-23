@@ -55,7 +55,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_project(st_point(-73, 45), 135869.091, 34.7604069643 * pi() / 180.0)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-72.00000000185008,45.99999999819076]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-72.00000000185008,45.99999999819076]}::Point
 ```
 
 ## See also

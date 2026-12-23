@@ -41,15 +41,28 @@ GeoParquet ([geo_from_geoarrow](geo_from_geoarrow.md)) instead of WKT.
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('MULTIPOINT((-71.2 46.8),(-71.3 46.9))'), st_geomfromtext('GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9))')"
 ```
 ```mdtest-output
-{type:"MultiPoint",coordinates:[[-71.2,46.8],[-71.3,46.9]]}
-{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]}]}
+type Position=[float64]
+type BBox=[float64]
+type MultiPoint={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[-71.2,46.8],[-71.3,46.9]]}::MultiPoint
+type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+type MultiLineString={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
+type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
+type Geometry=GeometryCollection|LineString|MultiLineString|MultiPoint|MultiPolygon|Point|Polygon
+type GeometryCollection={geometries:[Geometry],bbox?:BBox,foreign?:super(all)}
+{geometries:[{coordinates:[-71.2,46.8]}::Point,{coordinates:[[-71.2,46.8],[-71.3,46.9]]}::LineString]::[Geometry]}::GeometryCollection
 ```
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('SRID=32198;POINT(-205749.442 315495.610)')"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.19999999471099,46.80000000167801]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.19999999471099,46.80000000167801]}::Point
 ```
 
 ## st_asewkt
@@ -170,6 +183,9 @@ Performance: as for `st_geohash`, the bits are taken apart with integer arithmet
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_pointfromgeohash('f2m673k'), st_pointfromgeohash_n('f2m673k', 3)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.21818542480469,46.80931091308594]}
-{type:"Point",coordinates:[-71.015625,47.109375]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.21818542480469,46.80931091308594]}::Point
+{coordinates:[-71.015625,47.109375]}::Point
 ```

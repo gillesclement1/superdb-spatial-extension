@@ -127,8 +127,12 @@ exterior rings with a positive area in tile coordinates (the winding of the spec
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256), st_asmvtgeom(st_geomfromtext('LINESTRING(-71.3 46.75,-71.1 46.85)'), st_tileenvelope(10, 309, 361), 4096, 64)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[1948,1]}
-{type:"LineString",coordinates:[[783,852],[2036,-64]]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[1948.,1.]}::Point
+type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[783.,852.],[2036.,-64.]]}::LineString
 ```
 
 Against GDAL's MVT writer on 240 features (points, lines, polygons) in the tile `8/77/90`: the same points, the same

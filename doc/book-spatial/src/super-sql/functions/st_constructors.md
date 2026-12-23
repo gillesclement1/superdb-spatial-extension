@@ -40,7 +40,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geomfromgeojson('{\"type\":\"Point\",\"coordinates\":[-71.2,46.8]}')"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.2,46.8]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.2,46.8]}::Point
 ```
 
 ## st_point
@@ -59,7 +62,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.2,46.8]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.2,46.8]}::Point
 ```
 
 ## st_makepoint
@@ -78,7 +84,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepoint(-71, 46)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.,46.]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.,46.]}::Point
 ```
 
 ## st_makeenvelope
@@ -97,7 +106,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeenvelope(-71.3, 46.8, -71.2, 46.9)"
 ```
 ```mdtest-output
-{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}
+type Position=[float64]
+type BBox=[float64]
+type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}::Polygon
 ```
 
 ## st_makeline
@@ -118,7 +130,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makeline(st_point(-71.3, 46.8), st_point(-71.2, 46.9))"
 ```
 ```mdtest-output
-{type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.9]]}
+type Position=[float64]
+type BBox=[float64]
+type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[-71.3,46.8],[-71.2,46.9]]}::LineString
 ```
 
 ## st_makepolygon
@@ -156,7 +171,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_multi(st_point(-71.2, 46.8))"
 ```
 ```mdtest-output
-{type:"MultiPoint",coordinates:[[-71.2,46.8]]}
+type Position=[float64]
+type BBox=[float64]
+type MultiPoint={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[-71.2,46.8]]}::MultiPoint
 ```
 
 ## st_setsrid
@@ -177,7 +195,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_setsrid(st_point(-71.2, 46.8), 4326)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.2,46.8]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.2,46.8]}::Point
 ```
 
 ## st_srid

@@ -55,7 +55,7 @@ Q='fork
   ( values {pid:fid, geometry} | geo_point_on_surface | values {op:"surface", r:this} )
   ( values {fid, geometry} | geo_maximum_inscribed_circle | values {op:"mic", fid, c:geo_untyped(geo_typed(center)), r:radius} )
   ( values {geometry} | geo_polygons | geo_dp_vertices | values {op:"dp", r:this} )
-  ( values {lon:st_x(st_centroid(geometry)), lat:st_y(st_centroid(geometry))} | geo_hex_bin 2000.0 | values {op:"hex", id, n, geometry} )
+  ( values {lon:st_x(st_centroid(geometry)), lat:st_y(st_centroid(geometry))} | geo_hex_bin 2000.0 | values {op:"hex", id, n, geometry:geo_untyped(geo_typed(geometry))} )
   ( values {geometry} | geo_square_grid 0.005 | values {op:"grid", i, j, c:geo_untyped(geo_typed(cell))} )
   ( values {g:0, lon:st_x(st_centroid(geometry)), lat:st_y(st_centroid(geometry)), w:1.0} | geo_std_ellipse 32198
     | values {op:"sde", a:area, e:geo_untyped(geo_typed(geometry))} )
@@ -64,7 +64,7 @@ $S $LO -j -c "$(echo "$Q" | sed 's/geo_untyped(geo_typed(\([a-z]*\)))/\1/g')" "$
 for op in area surface mic dp hex grid sde; do grep -q "\"op\":\"$op\"" "$X/o.json" || { echo "operators: no row of $op before"; exit 1; }; done
 for v in 'values this' 'fuse' 'values {...this, geometry:geo_typed(geometry)}' 'values {...this, geometry:geo_typed(geometry)} | fuse'; do
   $S -I lib/geo-types.spq -o "$X/p.bsup" -c "$v" "$X/p.json"
-  $S $L -j -c "$Q" "$X/p.bsup" | $S -I lib/geo-types.spq -j -c 'values op == "hex" ? {...this, geometry:geo_untyped(geo_typed(geometry))} : this | sort this' - > "$X/n.json"
+  $S $L -j -c "$Q" "$X/p.bsup" | $S -j -c 'sort this' - > "$X/n.json"
   $S -j -c 'sort this' "$X/o.json" > "$X/o2.json"
   # geo_area sums its edges pairwise in a fixed order (the same bytes on every run): to 1e-9 relative of the base's sum
   python3 -I -c '
@@ -75,7 +75,7 @@ def same(a, b):
         return abs(a["a"] - b["a"]) <= 1e-9 * abs(a["a"])
     return a == b
 sys.exit(0 if len(o) == len(n) and all(same(a, b) for a, b in zip(o, n)) else 1)' "$X/o2.json" "$X/n.json" ||
-    { echo "operators differ ($v)"; diff "$X/o2.json" "$X/n.json" | cut -c1-200 | head -6; exit 1; }
+    { echo "operators differ ($v)"; diff "$X/o2.json" "$X/n.json" | grep -v '"op":"area"' | cut -c1-200 | head -8; exit 1; }
 done
 # the contiguity weights, on the overlay's polygons (they touch)
 Qc='values {id:fid, geometry} | geo_weights_contig "reine", true | sort this'

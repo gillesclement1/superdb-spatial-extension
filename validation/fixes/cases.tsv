@@ -24,6 +24,6 @@ L8 split of a polygon	st_split(sq, ln)
 L13 predicate of an empty point	st_intersects({type:"Point",coordinates:[]}, sq)
 L14 predicate of null	st_contains(sq, null)
 L15 WKB read of null	st_geomfromwkb(null)
-L16 WKB of empty geometries	{p:st_asbinary({type:"Polygon",coordinates:[]}),m:st_asbinary({type:"MultiPolygon",coordinates:[]}),gc:st_asbinary({type:"GeometryCollection",geometries:[]}),back:st_geomfromwkb(st_asbinary({type:"LineString",coordinates:[]}))}
+L16 WKB of empty geometries	{p:st_asbinary({type:"Polygon",coordinates:[]}),m:st_asbinary({type:"MultiPolygon",coordinates:[]}),gc:st_asbinary({type:"GeometryCollection",geometries:[]}),back:geo_untyped(st_geomfromwkb(st_asbinary({type:"LineString",coordinates:[]})))}
 L17 predicate of an empty polygon	{c:st_contains({type:"Polygon",coordinates:[]}, st_point(0.5, 0.5)),i:st_intersects(st_point(0.5, 0.5), {type:"MultiPolygon",coordinates:[]})}
 L18 empty polygon as a MultiPolygon	geo_to_multipolygon({type:"Polygon",coordinates:[]})

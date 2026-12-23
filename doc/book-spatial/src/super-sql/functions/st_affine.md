@@ -57,7 +57,10 @@ Every position moved by (dx, dy) degrees.
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_translate(st_point(-71.2, 46.8), 0.5, -0.25)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-70.7,46.55]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-70.7,46.55]}::Point
 ```
 
 ## st_scale
@@ -92,7 +95,10 @@ A counter-clockwise rotation by `angle` radians about (0, 0), or about (x0, y0).
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_rotate_origin(st_point(-71.2, 46.8), pi() / 2.0, -71.3, 46.8)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.30000000000001,46.89999999999999]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.30000000000001,46.89999999999999]}::Point
 ```
 
 The exact answer is (-71.3, 46.9); the last digits come from floating point (cos(π/2) is 6e-17, not 0, and
@@ -112,7 +118,10 @@ x' = a x + b y + xoff, y' = d x + e y + yoff for every position (the 2D form; an
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_affine(st_point(1, 2), 2.0, 0.0, 0.0, 3.0, 10.0, 20.0)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[12.,26.]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[12.,26.]}::Point
 ```
 
 ## st_clipbybox2d

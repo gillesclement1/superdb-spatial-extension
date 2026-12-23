@@ -98,7 +98,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 ```mdtest-output
 "GEOMETRYCOLLECTION(LINESTRING(0 0,5 0),LINESTRING(5 0,10 0,10 5),LINESTRING(10 5,10 10))"
 "GEOMETRYCOLLECTION(LINESTRING(0 0,2 0),LINESTRING(2 0,4 0),LINESTRING(4 0,10 0))"
-error({message:"st_split: the blade runs along the input (a linear intersection)",on:{type:"LineString",coordinates:[[2.,0.],[4.,0.]]}})
+type Position=[float64]
+type BBox=[float64]
+type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+error({message:"st_split: the blade runs along the input (a linear intersection)",on:{coordinates:[[2.,0.],[4.,0.]]}::LineString})
 ```
 
 ## st_linemerge

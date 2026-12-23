@@ -67,8 +67,11 @@ the same features.
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', pop:549459, geometry:st_point(-71.2, 46.8)}, {name:'Lévis', pop:149683, geometry:st_point(-71.18, 46.75)} | geo_asflatgeobuf 'places', 'geometry' | geo_fromflatgeobuf 'fgb'"
 ```
 ```mdtest-output
-{name:"Québec",pop:549459,geometry:{type:"Point",coordinates:[-71.2,46.8]}}
-{name:"Lévis",pop:149683,geometry:{type:"Point",coordinates:[-71.18,46.75]}}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{name:"Québec",pop:549459,geometry:{coordinates:[-71.2,46.8]}::Point}
+{name:"Lévis",pop:149683,geometry:{coordinates:[-71.18,46.75]}::Point}
 ```
 
 The round trip gives the rows back with the same values and types (`pop` stays int64, the accents survive): the

@@ -25,9 +25,10 @@ for op in $OPS; do
   mem=$(awk '/maximum resident set size/ {printf "%d", $1 / 1048576}' "$D/$op.log")
   cp "$D/in.geojsonl" "$D/cmp.geojsonl"
   case $op in
-    intersection) "$S" -j -c "values {type:'Feature', properties:{k:'c', num:a, b}, geometry}" "$D/$op.bsup" >> "$D/cmp.geojsonl" ;;
-    difference) "$S" -j -c "values {type:'Feature', properties:{k:'c', num:a, b:0}, geometry}" "$D/$op.bsup" >> "$D/cmp.geojsonl" ;;
-    *) "$S" -j -c "values {type:'Feature', properties:{k:'c', num:0, b:0}, geometry}" "$D/$op.bsup" >> "$D/cmp.geojsonl" ;;
+    # (2.0: geo-overlay.sh gives typed geometries; GDAL reads GeoJSON: geo_untyped at this boundary)
+    intersection) "$S" -I "$R/lib/geo-types.spq" -j -c "values {type:'Feature', properties:{k:'c', num:a, b}, geometry:geo_untyped(geometry)}" "$D/$op.bsup" >> "$D/cmp.geojsonl" ;;
+    difference) "$S" -I "$R/lib/geo-types.spq" -j -c "values {type:'Feature', properties:{k:'c', num:a, b:0}, geometry:geo_untyped(geometry)}" "$D/$op.bsup" >> "$D/cmp.geojsonl" ;;
+    *) "$S" -I "$R/lib/geo-types.spq" -j -c "values {type:'Feature', properties:{k:'c', num:0, b:0}, geometry:geo_untyped(geometry)}" "$D/$op.bsup" >> "$D/cmp.geojsonl" ;;
   esac
   UA="(SELECT ST_Union(geometry) FROM c WHERE k='a')" UB="(SELECT ST_Union(geometry) FROM c WHERE k='b')"
   case $op in

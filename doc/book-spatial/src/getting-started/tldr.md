@@ -36,5 +36,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -c "values st_astext(
 ```
 ## Read a GeoParquet file written by GDAL
 ```
-super -I geoarrow.spq -c "geo_geoarrow_rows 'MultiPolygon', 7, false" layer.parquet
+super -I geo-types.spq -I geoarrow.spq -c "geo_geoarrow_rows 'MultiPolygon', 7, false" layer.parquet
 ```

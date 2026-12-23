@@ -134,7 +134,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_expand(st_point(-71.2, 46.8), 0.01)"
 ```
 ```mdtest-output
-{type:"Polygon",coordinates:[[[-71.21000000000001,46.79],[-71.21000000000001,46.809999999999995],[-71.19,46.809999999999995],[-71.19,46.79],[-71.21000000000001,46.79]]]}
+type Position=[float64]
+type BBox=[float64]
+type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[[-71.21000000000001,46.79],[-71.21000000000001,46.809999999999995],[-71.19,46.809999999999995],[-71.19,46.79],[-71.21000000000001,46.79]]]}::Polygon
 ```
 
 ## In SQL

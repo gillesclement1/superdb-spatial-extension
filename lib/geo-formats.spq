@@ -184,7 +184,7 @@ fn _wr_hex(wxh): ( typeof(wxh) == <bytes> ? hex(wxh) : lower(wxh) )
 -- PostGIS: ST_GeomFromWKB(bytes), ST_GeomFromEWKB(bytes) (or a string of hex digits)
 fn st_geomfromwkb(gwb): ( gwb is null ? null : _wr_out(_wr_top(_wr_hex(gwb))) )
 fn st_geomfromewkb(gew): ( gew is null ? null : _wr_out(_wr_top(_wr_hex(gew))) )
-fn _wr_out(wog): ( wog is null or is_error(wog) ? wog : geo_untyped(wog) )
+fn _wr_out(wog): ( _gt_emit(wog) )
 fn _wr_top(wth): ( _wr_top2(wth, _wr_head(wth, 0)) )
 -- a simple geometry is one part; a Multi type or a collection, n parts
 fn _wr_top2(wt2h, wt2t): (
@@ -573,8 +573,8 @@ fn _fr_gs2(fg2h, fg2g, fg2t, fg2z): (
 )
 fn _fr_geom(fgh, fgg, fgt, fgz): (
   fgg < 0 ? null
-    : _fr_scalar(fgh, fgg, 6, fgt) == 7 ? {type:"GeometryCollection", geometries:[unnest [{h:fgh, z:fgz, ps:_fr_vref(fgh, _fr_get(fgh, fgg, 7))}] | unnest q:=ps with h, z
-                                                                         | values _fr_gsimple(h, q, 0, z)]}
+    : _fr_scalar(fgh, fgg, 6, fgt) == 7 ? _gt_emit(_gt_gc([unnest [{h:fgh, z:fgz, ps:_fr_vref(fgh, _fr_get(fgh, fgg, 7))}] | unnest q:=ps with h, z
+                                                                         | values _gt_in(_fr_gsimple(h, q, 0, z))]))
     : _fr_gsimple(fgh, fgg, fgt, fgz)
 )
 -- property values by ColumnType; the size read, then the value

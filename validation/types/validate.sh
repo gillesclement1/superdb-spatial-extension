@@ -137,8 +137,12 @@ $S -I lib/geo-types.spq -j -c 'where g is not null
   | where geo_kind(g) != "GeometryCollection" or len([unnest geo_parts(g) | where geo_kind(this) == "GeometryCollection"]) == 0' \
   "$X/gv.json" > "$X/ops.json"
 for q in 'values {i, g}' 'values {i, g} | fuse' 'values {i, g:geo_typed(g)}' 'values {i, g:geo_typed(g)} | fuse'; do
-  $S $L -I validation/types/ops.spq -s -c "$q | sort i | ops_results" "$X/ops.json" > "$X/o.sup"
-  cmp -s "$X/o.sup" validation/types/ops-base.sup || { echo "formats: $q differs from the base (ffb1b89)"; diff "$X/o.sup" validation/types/ops-base.sup | cut -c1-200 | head -6; exit 1; }
+  # (2.0: geo_fromflatgeobuf gives the typed form; its GeoJSON is what 1.x read)
+  $S $L -I validation/types/ops.spq -s -c "$q | sort i | ops_results
+    | values has(this, 'back') ? {...this, back:[unnest back | values {...this, geometry:geo_untyped(geometry)}]} : this" "$X/ops.json" > "$X/o.sup"
+  # (compared as JSON: the typed reader's empty arrays print with their type in SUP, [] ::[[float64]])
+  $S -j -c 'values this' "$X/o.sup" > "$X/o.json"; $S -j -c 'values this' validation/types/ops-base.sup > "$X/ob.json"
+  cmp -s "$X/o.json" "$X/ob.json" || { echo "formats: $q differs from the base (ffb1b89)"; diff "$X/o.sup" validation/types/ops-base.sup | cut -c1-200 | head -6; exit 1; }
 done
 echo "formats: FlatGeobuf and MVT bytes of $(wc -l < "$X/ops.json" | tr -d ' ') geometries equal to those of the base (ffb1b89), in 4 forms"
 # what the constructors give at 2.0 (_gt_build_t) is what geo_typed makes of what they give now (_gt_build)
@@ -149,4 +153,31 @@ $S -I lib/geo-types.spq -f line -c '
   | values geo_typed(_gt_build(k, c)) == _gt_build_t(k, c)
   | aggregate a:=and(this) | values a ? "constructors: _gt_build_t is geo_typed of _gt_build" : "constructors: DIFFER"' | tee "$X/n"
 grep -q DIFFER "$X/n" && exit 1
+
+# 7. 2.0: the constructors and readers, which have no geometry argument to take the form of, give the typed form; its
+#    GeoJSON (geo_untyped) is what 1.x gave
+$S $L -I lib/geoarrow.spq -I lib/geo-hex.spq -j -c '
+  values {f:"st_point", g:st_point(1, 2), j:{type:"Point",coordinates:[1,2]}},
+         {f:"st_makepoint", g:st_makepoint(1, 2), j:{type:"Point",coordinates:[1,2]}},
+         {f:"st_makeenvelope", g:st_makeenvelope(0, 0, 1, 1), j:{type:"Polygon",coordinates:[[[0,0],[0,1],[1,1],[1,0],[0,0]]]}},
+         {f:"st_geomfromtext", g:st_geomfromtext("LINESTRING(0 0, 1 1)"), j:{type:"LineString",coordinates:[[0,0],[1,1]]}},
+         {f:"st_geomfromtext collection", g:st_geomfromtext("GEOMETRYCOLLECTION(POINT(1 2))"),
+          j:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[1,2]}]}},
+         {f:"st_geomfromewkt", g:st_geomfromewkt("SRID=4326;POINT(1 2)"), j:{type:"Point",coordinates:[1,2]}},
+         {f:"st_geomfromwkb", g:st_geomfromwkb(st_asbinary(st_point(1, 2))), j:{type:"Point",coordinates:[1,2]}},
+         {f:"st_geomfromewkb", g:st_geomfromewkb(st_asewkb(st_point(1, 2))), j:{type:"Point",coordinates:[1,2]}},
+         {f:"st_geomfromgeojson", g:st_geomfromgeojson("{\"type\":\"Point\",\"coordinates\":[1,2]}"), j:{type:"Point",coordinates:[1,2]}},
+         {f:"st_linefromencodedpolyline", g:st_linefromencodedpolyline("_p~iF~ps|U"), j:{type:"LineString",coordinates:[[-120.2,38.5]]}},
+         {f:"st_pointfromgeohash", g:st_pointfromgeohash("s"), j:null},
+         {f:"geo_from_geoarrow", g:geo_from_geoarrow({x:1.,y:2.}, "Point", -1, false), j:{type:"Point",coordinates:[1,2]}}
+  | values {f, typed:is(g, <Geometry>), same:j is null or geo_untyped(geo_typed(g)) == geo_untyped(geo_typed(j))}
+  | where not (typed and same)' > "$X/c7"
+[ -s "$X/c7" ] && { echo "constructors: not typed, or not the GeoJSON of 1.x:"; cat "$X/c7"; exit 1; }
+$S $L -I lib/geo-hex.spq -I lib/geo-knn.spq -j -c '
+  fork
+    ( values {lon:-71.2, lat:46.8} | geo_hex_bin 2000.0 | values {f:"geo_hex_bin", t:is(geometry, <Geometry>)} )
+    ( values {geometry:{type:"Point",coordinates:[0.001,0.001]}} | geo_square_grid 0.01 | values {f:"geo_square_grid", t:is(cell, <Geometry>)} )
+  | where not t' > "$X/c8"
+[ -s "$X/c8" ] && { echo "table operators: not typed:"; cat "$X/c8"; exit 1; }
+echo "constructors, readers and the operators that build geometries: the typed form (2.0)"
 exit 0

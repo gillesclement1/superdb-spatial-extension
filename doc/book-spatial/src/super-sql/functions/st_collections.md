@@ -57,8 +57,18 @@ Two single geometries of the same type make the Multi type; anything else makes 
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_collect(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
-{type:"MultiPoint",coordinates:[[-71.2,46.8],[-71.3,46.9]]}
-{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}]}
+type Position=[float64]
+type BBox=[float64]
+type MultiPoint={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{coordinates:[[-71.2,46.8],[-71.3,46.9]]}::MultiPoint
+type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+type MultiLineString={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
+type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
+type Geometry=GeometryCollection|LineString|MultiLineString|MultiPoint|MultiPolygon|Point|Polygon
+type GeometryCollection={geometries:[Geometry],bbox?:BBox,foreign?:super(all)}
+{geometries:[{coordinates:[-71.2,46.8]}::Point,{coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}::LineString]::[Geometry]}::GeometryCollection
 ```
 
 ## st_collect_array
@@ -77,8 +87,11 @@ As an aggregate, by group:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {k:'a', g:st_point(1, 2)}, {k:'a', g:st_point(3, 4)}, {k:'b', g:st_point(5, 6)} | aggregate gs:=collect(g) by k | sort k | values {k, g:st_collect_array(gs)}"
 ```
 ```mdtest-output
-{k:"a",g:{type:"MultiPoint",coordinates:[[1.,2.],[3.,4.]]}}
-{k:"b",g:{type:"MultiPoint",coordinates:[[5.,6.]]}}
+type Position=[float64]
+type BBox=[float64]
+type MultiPoint={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{k:"a",g:{coordinates:[[1.,2.],[3.,4.]]}::MultiPoint}
+{k:"b",g:{coordinates:[[5.,6.]]}::MultiPoint}
 ```
 
 Group `b`, with a single point, still gives a `MultiPoint`: the Multi type comes from all the geometries having the

@@ -3,6 +3,10 @@
 usage: python3 -I compare.py base.json new.json label
 Floats are equal to 1e-9 relative (float64 coordinates change the last digits, about 2e-12, see docs/plan-types.md).
 CHANGES lists the differences wanted, each with its reason and the test that recognises it.  Exit 1 on any other.
+The form of a result is not compared: since 2.0 the constructors and readers (st_point, st_geomfromtext, st_geomfromwkb,
+...) return the typed form where the base returned GeoJSON, a change wanted for all of them; compat.spq writes every
+geometry it gets back through geo_untyped (_cu, lossless: validate.sh, round trip), so what is compared here is the
+kind and the coordinates, as GeoJSON.  validate.sh checks the form itself (part 7: typed, and the GeoJSON of 1.x).
 """
 import json
 import math

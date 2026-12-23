@@ -68,8 +68,11 @@ To Québec Lambert and back:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 32198), st_transform(st_transform(st_point(-71.2, 46.8), 4326, 32198), 32198, 4326)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-205749.44240987583,315495.6098290887]}
-{type:"Point",coordinates:[-71.2,46.79999999999998]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-205749.44240987583,315495.6098290887]}::Point
+{coordinates:[-71.2,46.79999999999998]}::Point
 ```
 
 The round trip returns 46.79999999999998: 2e-14 degree, a few nanometres, the rounding of float64 arithmetic, far
@@ -82,8 +85,11 @@ To UTM zone 19N (Québec City) and 19S (Santiago, Chile):
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 32619), st_transform(st_point(-70.5, -33.4), 4326, 32719)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[332123.17033558304,5.185289256364311e+06]}
-{type:"Point",coordinates:[360505.6198961836,6.303362288226267e+06]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[332123.17033558304,5.185289256364311e+06]}::Point
+{coordinates:[360505.6198961836,6.303362288226267e+06]}::Point
 ```
 
 Both points lie west of the central meridian of zone 19 (69°W), so their eastings are below 500 000 m.  The
@@ -96,8 +102,11 @@ To MTM zone 7 (NAD83(CSRS)) and Web Mercator:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_transform(st_point(-71.2, 46.8), 4326, 2949), st_transform(st_point(-71.2, 46.8), 4326, 3857)"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[251367.88759310008,5.184732669197864e+06]}
-{type:"Point",coordinates:[-7.925947744481078e+06,5.909489863677088e+06]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[251367.88759310008,5.184732669197864e+06]}::Point
+{coordinates:[-7.925947744481078e+06,5.909489863677088e+06]}::Point
 ```
 
 Web Mercator metres are not ground metres: at 46.8°N they stretch distances about 1.46 times (0.1° of longitude

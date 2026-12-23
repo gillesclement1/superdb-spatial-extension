@@ -181,8 +181,11 @@ super db -attach ~/lakep $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pt
 super db -attach ~/lakep $I -s -c "geo_dp_rebuild | sort fid"
 ```
 ```mdtest-output
-{fid:1,geometry:{type:"MultiPolygon",coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}}
-{fid:2,geometry:{type:"MultiPolygon",coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}}
+type Position=[float64]
+type BBox=[float64]
+type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
+{fid:1,geometry:{coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}::MultiPolygon}
+{fid:2,geometry:{coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}::MultiPolygon}
 ```
 
 Both polygons keep the same vertex (1, 0.02) on their shared boundary: no gap, no overlap.  It is kept by a

@@ -94,6 +94,50 @@ super -I geo-types.spq -s -c "values geo_typed({type:'LineString',coordinates:[[
 {kind:"Point",n:2}
 ```
 
-The constructors and the readers (`st_point`, `st_makeenvelope`,
-`st_geomfromtext`, `st_geomfromwkb`, …) still return the GeoJSON form in
-2.0.  The book's other pages are unchanged: their examples run on GeoJSON.
+## What the constructors return
+
+A function that builds a geometry from numbers, text or bytes has no
+geometry argument whose form it could follow.  In 2.0 the constructors
+and the readers (`st_point`, `st_makepoint`, `st_makeenvelope`,
+`st_geomfromtext`, `st_geomfromewkt`, `st_geomfromwkb`,
+`st_geomfromewkb`, `st_geomfromgeojson`, `st_pointfromgeohash`,
+`st_linefromencodedpolyline`, `geo_fromflatgeobuf`,
+`geo_from_geoarrow`), and the operators that build geometries from
+numbers (`geo_hex_bin`, `geo_square_grid`, `geo_build_polygons`, …),
+return the typed form; 1.x returned the GeoJSON form.  The coordinates
+are the same; the kind is in the type instead of the field:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
+```
+```mdtest-output
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.2,46.8]}::Point
+```
+
+Every function takes this result as it is.  Where GeoJSON must leave
+SuperDB (a map, a web page, a `.geojson` file), call `geo_untyped` at
+that boundary, or write it with `st_asgeojson`:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -j -c "values geo_untyped(st_point(-71.2, 46.8))"
+```
+```mdtest-output
+{"type":"Point","coordinates":[-71.2,46.8]}
+```
+
+An application that needs the 1.x outputs everywhere, for example a
+public service whose clients read GeoJSON, can keep them by replacing two
+definitions of `geo-types.spq` in its own copy of the library:
+
+```
+fn _gt_build(gbk, gbc): ( _gt_build_j(gbk, gbc) )
+fn _gt_emit(gem): ( _gt_emit_j(gem) )
+```
+
+Every constructor goes through one of these two, so the replacement
+gives back the GeoJSON form, byte for byte; the book's examples pass
+with it, unchanged from 1.x.  Functions that take a geometry still
+return the form of their argument.

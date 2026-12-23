@@ -97,7 +97,7 @@ c "median: max_iter beyond 1,000; a negative tolerance" "values st_geometricmedi
 c "square_grid: size 0 (no row)" "values {geometry:{type:'Point',coordinates:[0.5,0.5]}} | geo_square_grid 0.0 | count()"
 c "square_grid: size NaN (no row)" "values {geometry:{type:'Point',coordinates:[0.5,0.5]}} | geo_square_grid 0.0 / 0.0 | count()"
 c "square_grid: an empty geometry (no row)" "values {geometry:{type:'MultiPoint',coordinates:[]}} | geo_square_grid 1.0 | count()"
-c "square_grid: a point on a grid line, negative coordinates" "values {geometry:{type:'Point',coordinates:[-1.0,-0.5]}} | geo_square_grid 1.0 | values {i, j, cell}"
+c "square_grid: a point on a grid line, negative coordinates" "values {geometry:{type:'Point',coordinates:[-1.0,-0.5]}} | geo_square_grid 1.0 | values {i, j, cell:geo_untyped(cell)}"  # (2.0: the cell is typed; its GeoJSON, as 1.x gave it)
 G="{type:'Polygon',coordinates:[[[-71.,46.],[-70.,46.],[-71.,47.],[-71.,46.]]]}"
 c "generatepoints: seed 0, npoints 0, a line" "values st_generatepoints($G, 3, 0), st_generatepoints($G, 0, 1), st_generatepoints({type:'LineString',coordinates:[[0.,0.],[1.,1.]]}, 3, 1)"
 c "generatepoints: the same seed twice, another seed" "values st_generatepoints($G, 50, 7) == st_generatepoints($G, 50, 7), st_generatepoints($G, 50, 7) == st_generatepoints($G, 50, 8)"

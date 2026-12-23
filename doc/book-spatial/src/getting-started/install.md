@@ -36,7 +36,7 @@ The main files:
 | `geo-simplify.spq` | Douglas-Peucker simplification of lines and polygon layers | `geo-rel.spq` | |
 | `st.spq` | scalar functions with PostGIS names (`st_area`, `st_contains`, …) | `geo-types.spq`, `geo.spq`, `geo-rel.spq` | |
 | `st-extra.spq` | more scalar functions with PostGIS names: projections (Québec systems and UTM zones, `st_transform`), WKT input, SVG, KML, GML, geohash, affine transformations, linear referencing, … | `geo.spq`, `st.spq` (and so `geo-rel.spq`) | |
-| `geoarrow.spq` | GeoParquet (GeoArrow) input | | |
+| `geoarrow.spq` | GeoParquet (GeoArrow) input | `geo-types.spq` | |
 
 The other files (overlay, buffer, neighbours, formats, hulls, …) are listed
 with their needs in `lib/DEPENDS`, and each reference page names the files

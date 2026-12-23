@@ -51,7 +51,10 @@ Example:
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_flipcoordinates(st_point(46.8, -71.2))"
 ```
 ```mdtest-output
-{type:"Point",coordinates:[-71.2,46.8]}
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{coordinates:[-71.2,46.8]}::Point
 ```
 
 ## st_reverse

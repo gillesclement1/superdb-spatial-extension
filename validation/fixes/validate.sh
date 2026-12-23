@@ -15,6 +15,8 @@ L="-I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -I $B/st-ext
 C='const gc = {type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]}]}
 const sq = {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}
 const ln = {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.9]]}'
+# (2.0: the readers return the typed form; the cases that read a geometry back compare its GeoJSON, geo_untyped, as
+# 1.x gave it: these cases check values, the form is checked by validation/types/validate.sh)
 # L1: PostGIS ST_ContainsProperly is T**FF*FF*: b strictly inside a ("212FF1FF2") is true, a = b ("2FFF1FFF2") false
 tab=$(printf '\t')
 while IFS="$tab" read -r label expr; do
@@ -73,7 +75,7 @@ $S db $K -I $B/geo-types.spq -I $B/geo.spq -I $B/geo-knn.spq -s -c "values {pid:
 # super #7687; older builds follow IEEE 754)
 $S -I $B/geo-types.spq -I $B/geo.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq -s -c "values {fix:'L13 WKB of NaN and infinities',
   r:{nan:st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}), inf:st_asbinary({type:'Point',coordinates:[1e308 * 10.0, -1e308 * 10.0]}),
-     back:st_geomfromwkb(st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]}))}}" 2>&1
+     back:geo_untyped(st_geomfromwkb(st_asbinary({type:'Point',coordinates:[1.0, 0.0 / 0.0]})))}}" 2>&1
 # L14: WKB of -0.0 (sign kept), of the smallest numbers and the subnormals (2^1074 was +Inf: "cannot cast to int64"):
 # _wb_hf64 against Python's struct.pack('<d') on 400 doubles (validation/fixes/f64.jsonl: powers of 2 and their
 # neighbours from 2^-1074 to 2^1023, random bit patterns, coordinates; before: 18 different or errors)

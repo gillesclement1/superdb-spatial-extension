@@ -21,8 +21,18 @@ kind, is refused (RFC 7946, section 7.1) instead of being dropped.
 where 1.x printed `[0,0]`).  The writers give null for null, as PostGIS.  `st_node` and `st_split` refuse a geometry
 that is not linear; `st_makeline` takes two points; `st_geometryn` out of range gives null; an empty geometry has its
 WKB, and an empty polygon contains, intersects and is within nothing (false); `st_asewkt` writes a nested
-GeometryCollection.  The constructors and readers (`st_point`, `st_makeenvelope`, `st_geomfromtext`, …) still return
-the GeoJSON form.
+GeometryCollection.
+
+**Constructors return the typed form.**  The constructors and readers (`st_point`, `st_makepoint`, `st_makeenvelope`,
+`st_geomfromtext`, `st_geomfromwkb`, `st_geomfromgeojson`, `geo_fromflatgeobuf`, `geo_from_geoarrow`, …) and the
+operators that build geometries from numbers (`geo_hex_bin`, `geo_square_grid`, …) return the typed form, with the
+same coordinates; GeoJSON for the outside goes through `geo_untyped` or `st_asgeojson` (see
+[What the constructors return](migration-2.0.md#what-the-constructors-return)).  `geoarrow.spq` now needs
+`geo-types.spq`.
+
+**Areas give the same bytes on every run.**  `geo_intersection_area`, `geo_area_shares`, `geo_length_in` and
+`geo_area` sum their pieces sorted, then pairwise: before, the order of the rows after a join could change the last
+digits from one run to the next (about 1e-12 relative).  Their rows come in the order of `a, b`.
 
 ## Spatial statistics, lot 2
 

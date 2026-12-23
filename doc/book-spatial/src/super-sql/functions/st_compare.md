@@ -52,7 +52,10 @@ those two points, from `a` to `b`.  Against GEOS on the same 39 pairs: within 7e
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {d:st_maxdistance(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75)), l:st_longestline(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75))}"
 ```
 ```mdtest-output
-{d:0.14142135623730148,l:{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.7]]}}
+type Position=[float64]
+type BBox=[float64]
+type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
+{d:0.14142135623730148,l:{coordinates:[[-71.2,46.8],[-71.3,46.7]]}::LineString}
 ```
 
 ## geo-frechet.sh

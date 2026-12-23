@@ -40,7 +40,7 @@ geometry, and SuperDB turns it into a BSUP file `{...attributes, geometry}`:
 
 ```
 ogr2ogr -f Parquet -t_srs EPSG:4326 -nlt MULTIPOLYGON -lco GEOMETRY_ENCODING=GEOARROW regions.parquet regions.shp
-super -I geoarrow.spq -o regions.bsup -c "geo_geoarrow_rows 'MultiPolygon', 7, false" regions.parquet
+super -I geo-types.spq -I geoarrow.spq -o regions.bsup -c "geo_geoarrow_rows 'MultiPolygon', 7, false" regions.parquet
 ```
 
 With `digits` 7, the coordinates are those of GeoJSONSeq: with GDAL 3.13, 8,000 positions reprojected from EPSG:32198
@@ -61,11 +61,14 @@ Two rows as SuperDB reads them from a GeoParquet file (written here in SUP, the 
 ```
 
 ```mdtest-command dir=lib
-super -I geoarrow.spq -s -c "geo_geoarrow_rows 'MultiPolygon', 7, false" ~/ga.sup
+super -I geo-types.spq -I geoarrow.spq -s -c "geo_geoarrow_rows 'MultiPolygon', 7, false" ~/ga.sup
 ```
 ```mdtest-output
-{code:"W",geometry:{type:"MultiPolygon",coordinates:[[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]]}}
-{code:"E",geometry:{type:"MultiPolygon",coordinates:[[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.8]]]]}}
+type Position=[float64]
+type BBox=[float64]
+type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
+{code:"W",geometry:{coordinates:[[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]]}::MultiPolygon}
+{code:"E",geometry:{coordinates:[[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.8]]]]}::MultiPolygon}
 ```
 
 In row E, -71.2000000123 comes out as -71.2: 7 decimals put it on the 1e-7 degree grid, on the vertex of W, and
