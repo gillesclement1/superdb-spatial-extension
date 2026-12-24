@@ -251,10 +251,9 @@ PostGIS: `ST_AddBBox(geometry)`.
 
 `g` with its member `bbox` (RFC 7946, section 5: `[west, south, east, north]`, with the least and greatest z
 when a position has one), computed from its positions; a bbox it had is replaced.  An empty geometry and a Point
-come back without one.  Computed once, when a layer is loaded, the bbox lets `st_contains`, `st_within`,
-`st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` and `st_dwithin` rule out a point outside the box
-without the exact computation, and `st_xmin` to `st_envelope` read it; their results do not change.  They trust
-it, as PostGIS trusts the box it caches: a bbox that does not hold the geometry gives wrong answers.
+come back without one: a point is its own box.
+
+Add the bbox once, when a layer is loaded (see [The Stored Bounding Box](#the-stored-bounding-box)).
 
 Example:
 
@@ -302,6 +301,87 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_hasb
 ```mdtest-output
 false
 true
+```
+
+## The Stored Bounding Box
+
+A geometry may carry its bounding box in the member `bbox` that GeoJSON defines (RFC 7946, section 5), the field
+`bbox?:BBox` of the named types (`type BBox = [float64]`, in `geo-types.spq`).  `st_addbbox` computes it; nothing
+else in the library writes it.  Once a layer is loaded with its boxes, these functions read them:
+
+| Functions | Pairs | What the box saves |
+|---|---|---|
+| `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` | a point and a polygon | a point outside the box is outside the polygon: no ring is read |
+| `st_dwithin` | a point and a line or a polygon | a point farther than the distance from the box is farther from the geometry: no distance is computed |
+| `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` | one geometry | the bounds are read from the box, not from the positions |
+
+For `st_dwithin`, the box is grown by the distance, with margins on the safe side: 1 degree of latitude counted as
+110 000 m (it is never less than 110 574 m), and the margin in longitude computed on a sphere 1 % smaller than the
+mean radius, at the latitude of the box farthest from the equator; above 89° of latitude, longitude is not tested.
+A box whose west is greater than its east crosses the antimeridian (RFC 7946, section 5.2) and is read so.
+
+The answers do not change, errors included: `validation/bbox/validate.sh` compares 16 200 pairs on the predicates,
+with and without the box, in both forms (GeoJSON and typed), boundaries, holes, lines, empty geometries,
+collections, a polygon at 180° and a point near a pole included.  Only the time changes: from 2.15 s to 0.03 s for
+50 000 points outside the box of Montréal (see [Benchmarks](../../benchmarks.md#bbox)).
+
+A layer of municipalities (simplified outlines, for the example), loaded with its boxes, then the schools in each:
+
+```mdtest-input municipalities.json
+{"code":"A","name":"Lakeside","g":{"type":"Polygon","coordinates":[[[-71.30,46.80],[-71.20,46.80],[-71.20,46.90],[-71.30,46.90],[-71.30,46.80]]]}}
+{"code":"B","name":"Riverbend","g":{"type":"Polygon","coordinates":[[[-71.20,46.80],[-71.05,46.80],[-71.10,46.95],[-71.20,46.90],[-71.20,46.80]]]}}
+```
+```mdtest-input schools.json
+{"sid":1,"p":{"type":"Point","coordinates":[-71.25,46.85]}}
+{"sid":2,"p":{"type":"Point","coordinates":[-71.12,46.86]}}
+{"sid":3,"p":{"type":"Point","coordinates":[-70.50,46.50]}}
+```
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -o $HOME/municipalities.bsup -c "
+  from '$HOME/municipalities.json' | values {code, name, g:st_addbbox(g)}" &&
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from '$HOME/schools.json' | values {...this, k:0}
+  | join (from '$HOME/municipalities.bsup' | values {...this, k:0}) as {S, M} on S.k = M.k
+  | where st_contains(M.g, S.p)
+  | values {sid:S.sid, code:M.code}
+  | sort sid"
+```
+```mdtest-output
+{sid:1,code:"A"}
+{sid:2,code:"B"}
+```
+
+The join pairs every school with every municipality (a nested loop: see [Joining on a Spatial Predicate](../../joins.md)).
+School 3 is outside both boxes, so both of its pairs are rejected by four comparisons, without the point-in-polygon
+test; schools 1 and 2 are tested only against the municipalities whose box holds them.
+
+### The Box Is Trusted
+
+The functions read the box as PostGIS reads the box it caches: they do not check it.  A box that does not hold the
+geometry gives wrong answers.  Here the box says the polygon is near Montréal, and the point in the middle of the
+square is reported outside:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_contains({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]}, st_point(-71.25, 46.85)), st_xmin({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]})"
+```
+```mdtest-output
+false
+-74.
+```
+
+A box goes wrong when it is written by hand, when it comes from a file whose `bbox` does not match its coordinates,
+or when a query changes the coordinates of a geometry and keeps the rest (`{...g, coordinates:…}`).  After such a
+change, compute the box again with `st_addbbox`, or remove it with `st_dropbbox`.  The functions of the library that
+build a geometry (`st_translate`, `st_affine`, `st_snaptogrid`, `st_multi`, …) return it without a box: their
+results are right, but the predicates read every ring again until `st_addbbox` is run on them.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {g:st_translate(st_addbbox(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)), 0.5, 0.0)} | values [st_hasbbox(g), st_hasbbox(st_addbbox(g))], st_xmin(st_addbbox(g))"
+```
+```mdtest-output
+[false,true]
+-70.8
 ```
 
 ## In SQL

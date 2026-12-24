@@ -17,6 +17,26 @@ with Homebrew, a pre-built binary or `go install`.
 > reading FlatGeobuf is very slow there.  `get()`, used by the optional
 > `lib/geo-build-rec.spq`, needs the Go build `e887166fd` or later.
 
+>[!WARNING]
+> Since 2026-12-25 the library on `main` needs an experimental SuperDB engine: the Rust engine of `superdb/super`
+> at `4d8853bce` with the patches of the branch
+> [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) of our fork.  They add the
+> functions `pack`, `unpack`, `range`, `map` with arguments, `map_at`, `reverse`, `pairs` and `reduce`, which
+> the measures, the predicates, WKB input and output and the transformations use.  They are proposed to SuperDB
+> ([superdb/super#7879](https://github.com/superdb/super/issues/7879)) and are not in an official release yet:
+> on an official build, a query that calls one of those functions stops at compilation with a `no such function`
+> error, and gives no wrong result.  The last library that runs on an official build is the release
+> [2.0.0](https://github.com/gillesclement1/superdb-spatial-extension/commit/ece70fc).
+
+## Threads
+
+The experimental engine can run `values` and `where` on several threads.  It is off by default: the environment
+variable `SUPER_THREADS` turns it on and gives the number of threads (`0` for one per processor core, at most 16).
+Even then, a query stays on one thread when its first 2 048 rows took less than 2 ms, so small queries pay nothing.
+The results are the same as on one thread, and so is their order wherever one thread gives a defined order.  The
+rows that come out of a `fork` or a join have no defined order, even on one thread: sort them when the order
+matters.  `geo_knn`, `geo_knn_others` and `geo_dbscan` sort their own output.
+
 ## The Library
 
 The library is a set of `.spq` files, kept in the `lib/` directory next to

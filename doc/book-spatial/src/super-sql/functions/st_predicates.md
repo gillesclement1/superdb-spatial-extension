@@ -22,12 +22,16 @@ reported as such.  Two points closer than the grid step are the same point: `st_
 degree apart is true.  They
 are planar in longitude and latitude, as PostGIS on `geometry`.
 
-They are scalars for one point against one polygon: each call reads every edge of the polygon.  A pair of polygons gives an error that points to the operators
+They are scalars for one point against one polygon: each call reads every edge of the polygon, unless the polygon
+carries its bounding box (the member `bbox`, added once by [st_addbbox](st_bbox.md#st_addbbox)) and the point is
+outside it.  Then `st_intersects`, `st_disjoint`, `st_contains`, `st_within`, `st_covers` and `st_coveredby` answer
+from four comparisons, with the same result (see [The Stored Bounding Box](st_bbox.md#the-stored-bounding-box)).  A pair of polygons gives an error that points to the operators
 ([geo_de9im_staged](../operators/geo_de9im.md)).  For whole layers use [geo_locate](../operators/geo_locate.md).
 
 In a native `join`, `on st_within(P.p, M.g)` works but is a nested loop: every point is tested against every
 polygon.  Putting a test on the bounding boxes in the `on` condition first (see [geo_bbox](../functions/geo_geometry.md#geo_bbox))
-leaves only the candidate pairs for the exact test.
+leaves only the candidate pairs for the exact test.  A stored bbox does the same inside the predicate, without
+writing the boxes in the condition; the join still visits every pair, four comparisons each.
 
 | Function | Returns |
 |---|---|

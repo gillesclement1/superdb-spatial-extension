@@ -8,7 +8,9 @@ Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (in
 `lib/` directory.
 
 These functions work in the plane of longitude and latitude, in degrees (as PostGIS on `geometry` 4326).  Each
-rewrites every position (measures in [Benchmarks](../../benchmarks.md#transformations)).
+rewrites every position (measures in [Benchmarks](../../benchmarks.md#transformations)), and returns the geometry without
+a bounding box: run [st_addbbox](st_bbox.md#st_addbbox) on the result to store a new one (see
+[The Box Is Trusted](st_bbox.md#the-box-is-trusted)).
 
 | Function | Returns |
 |---|---|

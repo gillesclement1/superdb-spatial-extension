@@ -226,7 +226,10 @@ see [geo_prepare](super-sql/operators/geo_prepare.md)) are ordinary database
 coordinates, which any query can read, and the predicates are joins on
 their keys ([join](https://superdb.org/super-sql/operators/join.html),
 [JOIN in SQL](https://superdb.org/super-sql/sql/join.html)).  There is no
-access method to learn, and nothing a query cannot see.
+access method to learn, and nothing a query cannot see.  The coarse index
+that a filter by box needs is made the same way, of a box stored in each
+geometry, a sort order and the storage's zone maps (see
+[Spatial Indexing the ADM Way](spatial-indexing.md)).
 
 ## The Tag and the Type
 

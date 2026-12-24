@@ -237,6 +237,11 @@ PostGIS: `ST_DWithin(geog, geog, d)`.
 
 True when `st_distance(a, b) <= d` metres.
 
+When one argument is a point and the other a line or a polygon that carries its bounding box (the member `bbox`,
+added by [st_addbbox](st_bbox.md#st_addbbox)), a point farther than `d` from the box, grown by margins on the safe
+side, is answered false without computing the distance; the result is the same (see
+[The Stored Bounding Box](st_bbox.md#the-stored-bounding-box)).
+
 Example:
 
 ```mdtest-command dir=lib

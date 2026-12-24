@@ -3,6 +3,36 @@
 What each version brings, in short.  For each change, the measures, the edge cases and how it was checked are in
 the [changelog on GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/CHANGELOG.md).
 
+## 2026-12-25: stored bounding box, threads, generic array primitives (needs the experimental engine)
+
+Not a release: this branch needs the experimental engine `4d8853bce+20patches` (see
+[Installation](getting-started/install.md)).
+
+**New**
+- [st_addbbox, st_dropbbox and st_hasbbox](super-sql/functions/st_bbox.md#st_addbbox) store, remove and test the
+  member `bbox` of GeoJSON (RFC 7946, section 5).
+- With a stored bbox, `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` and
+  `st_dwithin` rule out a point outside the box without the exact computation, and `st_xmin` to `st_expand` read the
+  box (see [The Stored Bounding Box](super-sql/functions/st_bbox.md#the-stored-bounding-box)).
+- [Spatial Indexing the ADM Way](spatial-indexing.md): what the stored box, a sorted layer and the zone maps give
+  today, and what is left to do.
+
+**What changes for existing queries**
+- **The same answers, errors included**, with and without a stored bbox (`validation/bbox/validate.sh`).
+- **The box is trusted**: a bbox that does not hold its geometry gives wrong answers.  Recompute it with `st_addbbox`
+  after changing the coordinates, or remove it with `st_dropbbox`.
+- **geo_knn, geo_knn_others and geo_dbscan give their rows sorted** (by `pid`, then `rang`), whatever the number
+  of threads.
+- **The measures, the point-in-polygon predicates, WKB and the affine transformations need the experimental
+  engine**: on an official build, a query that calls them stops with `no such function`.
+
+**Performance**: with `SUPER_THREADS=2`, the point-in-polygon tests, areas, lengths and `st_dwithin` run 1.4 to 1.7
+times faster, for about the same CPU time; with a stored bbox, 50 000 points against the box of Montréal take 0.03 s
+instead of 2.15 s (see [Benchmarks](benchmarks.md#summary-by-family)).
+
+**Limits**: the zone maps do not prune on the elements of an array, so a filter on `bbox` reads every frame; layers
+are not sorted by a spatial key at load.
+
 ## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 
 **New**

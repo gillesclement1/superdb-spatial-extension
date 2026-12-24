@@ -4,6 +4,7 @@
 - [Spatial Data in the Algebraic Data Model](adm.md)
     - [Differences with PostGIS](postgis.md)
     - [Joining on a Spatial Predicate](joins.md)
+    - [Spatial Indexing the ADM Way](spatial-indexing.md)
 - [Getting Started](getting-started/intro.md)
     - [TL;DR](getting-started/tldr.md)
     - [Installation](getting-started/install.md)

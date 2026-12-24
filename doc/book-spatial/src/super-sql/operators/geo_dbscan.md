@@ -29,6 +29,8 @@ smallest `pid` among the cluster's cores, so the numbers do not depend on the or
 `geo_cluster_within <layer>, <eps>` is DBSCAN with `<minpts>` 1: every point is a core, and the clusters are the
 groups of points linked by neighbours within `<eps>`.
 
+The rows come sorted by `pid`, whatever the number of threads (`SUPER_THREADS`).
+
 Only the points given count: a point of the layer left out of the input is not a neighbour, so a filter (one
 category of places, one region) gives the clusters of that part alone.
 

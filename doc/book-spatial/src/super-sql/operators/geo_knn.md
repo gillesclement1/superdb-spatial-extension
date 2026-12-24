@@ -32,6 +32,9 @@ its layer); create them once, sorted by `key`.
 of fewer than N points gives them all.  `geo_knn_others` is for the points of the layer itself (`pid` = `tid`):
 a point is not its own neighbour.
 
+The rows come sorted by `pid`, then `rang`, whatever the number of threads (`SUPER_THREADS`): the operator works
+through forks and aggregates, whose order of output depends on the timing of the threads, so it sorts its result.
+
 Two passes, no loop:
 1. for each point, the finest level whose block of 3 × 3 cells around it holds at least N points (from the counts);
    the N-th distance among them bounds the distance of the true N-th neighbour;
