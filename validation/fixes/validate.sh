@@ -332,5 +332,18 @@ printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","bbox":[0,0,4,4],"coordinat
   '{"fid":3,"name":"absent"}' > "$T/s25.json"
 SUPER=$S sh "$B/../scripts/geo-subdivide.sh" 256 "$T/s25.json" "$T/s25.bsup" > /dev/null 2>&1 || echo '{fix:"T25 a row without geometry",r:"script failed"}'
 $S -s -c "where fid == 1 | values {fix:'T25 a row without geometry', r:f'{geometry}'}" "$T/s25.bsup"
+# T26: the two diagonals of one grid cell (1e-7 degree), one in each layer: snap rounding with closed hot pixels sent
+# each diagonal through the four pixels of the cell, two of them at the same position along it, and the zigzags still
+# crossed (geo-build: segments without a successor; the mining constraints of the Atlas, 7,191 polygons by 1,342).
+# Half-open pixels: each operation builds, and the intersection is the triangle the crossing snaps to
+printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-70,45],[-69.9999999,45.0000001],[-70.000005,45.00001],[-70,45]]]}}' > "$T/d26a.json"
+printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-70,45.0000001],[-69.9999999,45],[-69.999994,45.00001],[-70,45.0000001]]]}}' > "$T/d26b.json"
+for op in intersection difference union symdifference; do
+  if SUPER=$S sh "$B/../scripts/geo-overlay.sh" $op "$T/d26a.json" "$T/d26b.json" "$T/d26.bsup" > /dev/null 2>&1; then
+    $S $L -s -c "aggregate n:=count(), m2:=sum(round(st_area(geometry) * 1000.0) / 1000.0) | values {fix:'T26 diagonals of one cell: $op', r:this}" "$T/d26.bsup"
+  else echo "{fix:\"T26 diagonals of one cell: $op\",r:\"script failed\"}"; fi
+done
+SUPER=$S sh "$B/../scripts/geo-overlay.sh" intersection "$T/d26a.json" "$T/d26b.json" "$T/d26i.bsup" > /dev/null 2>&1 && \
+  $S $L -s -c "values {fix:'T26 intersection', r:geo_untyped(geometry).coordinates}" "$T/d26i.bsup"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

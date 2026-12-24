@@ -40,7 +40,10 @@ wrong.  On real layers, rounding alone gives empty pairs and invalid polygons.
 
 **Snap rounding** (Hobby 1999, what GEOS does).  Every vertex and every rounded crossing is a *hot pixel*, the unit
 square around a grid point.  Every segment that goes through a hot pixel is bent through its centre.  After that, two
-segments meet only at shared ends, or coincide exactly.
+segments meet only at shared ends, or coincide exactly.  The square is half-open (its left and bottom edges only,
+Guibas and Marimont 1995), so that each point is in exactly one pixel: with closed squares, a diagonal of a grid cell
+went through the four pixels of the cell, two of them at the same place along it, and the two diagonals of one cell
+still crossed after snapping.
 
 **Classification by sides.**  For each distinct snapped segment and each polygon X near it:
 - *right*: the winding number of X on the segment's right, found by moving the midpoint an infinitely small step to
