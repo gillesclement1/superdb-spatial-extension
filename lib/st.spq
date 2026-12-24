@@ -67,8 +67,12 @@ fn _st_lr_geom(lgg, lgX, lgY): (
 fn _st_lr_res(lrq): ( lrq.m == 2 ? 2 : lrq.n % 2 )
 -- location of point pt relative to geometry gt (point or polygonal)
 -- (typed)
+-- (a point outside the polygon's bbox, when it has one, is outside without walking the rings: st_addbbox)
 fn _st_loc(gt, pt): (
-  _gt_is_area(gt) ? (len(gt.coordinates) == 0 ? 0 : _st_locate_r(gt, pt.coordinates[0], pt.coordinates[1]))
+  _gt_is_area(gt)
+    ? (len(gt.coordinates) == 0 ? 0
+        : _st_bb_out(gt, pt.coordinates[0], pt.coordinates[1]) ? 0
+        : _st_locate_r(gt, pt.coordinates[0], pt.coordinates[1]))
     : is(gt, <Point>) ? (_geo_int(gt.coordinates[0]) == _geo_int(pt.coordinates[0])
                           and _geo_int(gt.coordinates[1]) == _geo_int(pt.coordinates[1]) ? 1 : 0)
     : _st_pair_err()
@@ -393,6 +397,7 @@ fn _st_reverse1(grv): (
 fn _st_box(gb): ( _st_box_t(gb, _gt_in(gb)) )
 fn _st_box_t(gbt0, gbt): (
   is_error(_st_tbad(gbt0, gbt, true)) ? _st_tbad(gbt0, gbt, true)
+    : _st_bbox_of(gbt) is not null ? _st_bbox_rec(_st_bbox_of(gbt))
     : len(_gt_pts(gbt)) == 0 ? _st_empty_err(gbt0)
     : _st_box1(_gt_pts(gbt))
 )
@@ -416,6 +421,85 @@ fn _st_envelope_t(gev0, gevt): (
 fn st_expand(gexp, d): ( _st_expand_t(gexp, _st_box(gexp), d) )
 fn _st_expand_t(gexp0, gexb, gexd): ( is_error(gexb) ? gexb : _gt_out(gexp0, _st_expand(gexb, gexd)) )
 fn _st_expand(bb, dd): ( _st_tenv(bb.xmin - dd, bb.ymin - dd, bb.xmax + dd, bb.ymax + dd) )
+
+-- ---------------------------------------------------------------- stored bbox (RFC 7946, section 5)
+--
+-- A geometry may carry its bounding box in its member bbox (the field bbox of the named types, geo-types.spq):
+-- [west, south, east, north], or [west, south, zmin, east, north, zmax] when its positions have a third coordinate.
+-- st_addbbox computes it once (when a layer is loaded); then st_contains, st_within, st_covers, st_coveredby,
+-- st_intersects, st_disjoint (a point and a polygon), st_dwithin (a point and a line or a polygon) and st_xmin ...
+-- st_envelope read it: a point outside the box is outside the polygon (or farther than the distance) without the
+-- exact computation, whose result it does not change.  The box is trusted as PostGIS trusts the box it caches: a
+-- bbox that does not hold the geometry gives wrong answers (st_addbbox recomputes it; st_dropbbox removes it).
+-- west > east is a box across the antimeridian (RFC 7946, section 5.2).
+
+-- g with its bbox computed from its positions (any bbox it had replaced); an empty geometry and a Point come back
+-- without one (a point is its own box), as PostGIS's ST_AddBBox
+fn st_addbbox(gab): ( _gt_out(gab, _st_addbbox_t(_gt_in(gab))) )
+fn _st_addbbox_t(gabt): (
+  gabt is null or is_error(gabt) ? gabt
+    : is(gabt, <Point>) or len(_gt_pts(gabt)) == 0 ? _st_set_bbox(gabt, null)
+    : _st_set_bbox(gabt, _st_bbox_calc(_gt_pts(gabt)))
+)
+-- g without its bbox
+fn st_dropbbox(gdb): ( _gt_out(gdb, _st_dropbbox_t(_gt_in(gdb))) )
+fn _st_dropbbox_t(gdbt): ( gdbt is null or is_error(gdbt) ? gdbt : _st_set_bbox(gdbt, null) )
+-- whether g carries a bbox
+fn st_hasbbox(ghb): ( _st_hasbbox_t(_gt_in(ghb)) )
+fn _st_hasbbox_t(ghbt): ( ghbt is null or is_error(ghbt) ? ghbt : _st_bbox_of(ghbt) is not null )
+-- the bbox of positions: [west, south, east, north], with zmin and zmax when a position has a z
+fn _st_bbox_calc(gbc): ( _st_bbox_arr([unnest gbc
+    | aggregate x0:=min(this[0]), y0:=min(this[1]), x1:=max(this[0]), y1:=max(this[1]),
+                z0:=min(len(this) > 2 ? this[2] : null), z1:=max(len(this) > 2 ? this[2] : null)][0]) )
+fn _st_bbox_arr(gba): (
+  gba.z0 is null ? [gba.x0, gba.y0, gba.x1, gba.y1] : [gba.x0, gba.y0, gba.z0, gba.x1, gba.y1, gba.z1]
+)
+-- the stored bbox of a typed geometry, or null
+fn _st_bbox_of(gbo): ( gbo.bbox ?? null )
+-- as _st_box gives it
+fn _st_bbox_rec(gbr): ( {xmin:gbr[0], ymin:gbr[1], xmax:gbr[len(gbr) / 2], ymax:gbr[len(gbr) / 2 + 1]} )
+-- g typed, of the same kind, with the bbox bb (none for null), its coordinates and foreign members kept
+fn _st_set_bbox(gsb, gsbb): (
+  is(gsb, <Point>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <Point>)
+    : is(gsb, <MultiPoint>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <MultiPoint>)
+    : is(gsb, <LineString>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <LineString>)
+    : is(gsb, <MultiLineString>)
+      ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <MultiLineString>)
+    : is(gsb, <Polygon>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <Polygon>)
+    : is(gsb, <MultiPolygon>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <MultiPolygon>)
+    : cast(_st_bb_rec({geometries:gsb.geometries}, gsbb, gsb.foreign ?? null), <GeometryCollection>)
+)
+fn _st_bb_rec(gbrr, gbrb, gbrf): ( {...gbrr, ...(gbrb is null ? {} : {bbox:gbrb}), ...(gbrf is null ? {} : {foreign:gbrf})} )
+-- whether longitude x is in [w, e], across the antimeridian when w > e
+fn _st_lon_in(lix, liw, lie): ( liw <= lie ? lix >= liw and lix <= lie : lix >= liw or lix <= lie )
+-- whether (x, y) is outside the stored bbox of g (false when g has none)
+fn _st_bb_out(bog, box, boy): ( _st_bb_out2(_st_bbox_of(bog), box, boy) )
+fn _st_bb_out2(bob, bobx, boby): (
+  bob is null ? false
+    : boby < bob[1] or boby > bob[len(bob) / 2 + 1] or not _st_lon_in(bobx, bob[0], bob[len(bob) / 2])
+)
+-- whether (x, y) is farther than d metres from every point of the bbox bb (false when there is none): bb grown by
+-- d / 110 000 degrees of latitude (a degree of meridian is at least 110 574 m) and, in longitude, by the angle of
+-- d on a sphere 1 % smaller than the mean (R = 6 371 008.8 m; the geodesic differs from it by less than 0.6 %) at
+-- the latitude farthest from the equator, sin(dlon / 2) = sin(d / 2R') / cos(lat) (the haversine); no longitude
+-- test near a pole
+fn _st_bb_far(bfb, bfx, bfy, bfd): (
+  bfb is null ? false : _st_bb_far2(bfb, bfx, bfy, bfd / 110000.0, bfb[len(bfb) / 2])
+)
+fn _st_bb_far2(bf2b, bf2x, bf2y, bf2dl, bf2e): (
+  bf2y < bf2b[1] - bf2dl or bf2y > bf2b[len(bf2b) / 2 + 1] + bf2dl ? true
+    : _st_bb_far3(bf2b[0], bf2e, bf2x, greatest(abs(bf2b[1] - bf2dl), abs(bf2b[len(bf2b) / 2 + 1] + bf2dl)), bf2dl * 110000.0)
+)
+fn _st_bb_far3(bf3w, bf3e, bf3x, bf3m, bf3d): (
+  bf3m >= 89.0 ? false
+    : sin(bf3d / 12614000.0) / cos(bf3m * pi() / 180.0) >= 1.0 ? false
+    : not _st_lon_near(bf3x, bf3w, bf3e, 2.0 * asin(sin(bf3d / 12614000.0) / cos(bf3m * pi() / 180.0)) * 180.0 / pi())
+)
+-- whether longitude x is within dl degrees of [w, e] (across the antimeridian when w > e)
+fn _st_lon_near(lnx, lnw, lne, lnd): (
+  (lnw <= lne ? lne - lnw : lne + 360.0 - lnw) + 2.0 * lnd >= 360.0 ? true
+    : _st_lon_in(lnx, lnw - lnd < -180.0 ? lnw - lnd + 360.0 : lnw - lnd, lne + lnd > 180.0 ? lne + lnd - 360.0 : lne + lnd)
+)
 
 -- ---------------------------------------------------------------- measures (metres, WGS 84: geography semantics)
 
@@ -474,7 +558,17 @@ fn _st_distance_t(dta0, dtb0, dta, dtb): (
     : is(dtb, <Point>) ? _st_dist_pt(dta, dtb) : is(dta, <Point>) ? _st_dist_pt(dtb, dta) : _st_pair_err()
 )
 fn st_distancespheroid(dsa, dsb): ( st_distance(dsa, dsb) )
-fn st_dwithin(dwa, dwb, dist): ( st_distance(dwa, dwb) <= dist )
+fn st_dwithin(dwa, dwb, dist): ( _st_dwithin_t(dwa, dwb, dist, _gt_in(dwa), _gt_in(dwb)) )
+-- (a point farther than dist from the stored bbox of a line or a polygon is farther from it: false at once)
+fn _st_dwithin_t(dwt0, dwu0, dwd, dwt, dwu): ( _st_dw_far(dwt, dwu, dwd) ? false : _st_distance_t(dwt0, dwu0, dwt, dwu) <= dwd )
+fn _st_dw_far(dfa, dfb, dfd): (
+  is_error(dfa) or is_error(dfb) or dfa is null or dfb is null or is_error(dfd >= 0.0) or not coalesce(dfd >= 0.0, false) ? false
+    : is(dfb, <Point>) and len(dfb.coordinates) > 0 and (_gt_is_area(dfa) or _gt_is_line(dfa)) and len(dfa.coordinates) > 0
+      ? _st_bb_far(_st_bbox_of(dfa), dfb.coordinates[0], dfb.coordinates[1], dfd * 1.0)
+    : is(dfa, <Point>) and len(dfa.coordinates) > 0 and (_gt_is_area(dfb) or _gt_is_line(dfb)) and len(dfb.coordinates) > 0
+      ? _st_bb_far(_st_bbox_of(dfb), dfa.coordinates[0], dfa.coordinates[1], dfd * 1.0)
+    : false
+)
 
 -- radians clockwise from north, in [0, 2 pi), of the geodesic from point aza to point azb at aza (PostGIS on geography;
 -- on geometry PostGIS is planar); null for the same point.  Vincenty's inverse, ten steps, as geo_geodesic.

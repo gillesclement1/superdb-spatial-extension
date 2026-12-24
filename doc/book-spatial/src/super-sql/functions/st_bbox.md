@@ -19,6 +19,9 @@ The bounding box is the smallest rectangle, in longitude and latitude, that hold
 | [`st_ymax`](#st_ymax) | float64 |
 | [`st_envelope`](#st_envelope) | Polygon \| Point |
 | [`st_expand`](#st_expand) | Polygon |
+| [`st_addbbox`](#st_addbbox) | geometry |
+| [`st_dropbbox`](#st_dropbbox) | geometry |
+| [`st_hasbbox`](#st_hasbbox) | bool |
 
 ## st_xmin
 
@@ -139,6 +142,69 @@ type Position=[float64]
 type BBox=[float64]
 type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 {coordinates:[[[-71.21000000000001,46.79],[-71.21000000000001,46.809999999999995],[-71.19,46.809999999999995],[-71.19,46.79],[-71.21000000000001,46.79]]]}::Polygon
+```
+
+## st_addbbox
+
+```
+st_addbbox(g geometry) -> geometry
+```
+
+PostGIS: `ST_AddBBox(geometry)`.
+
+`g` with its member `bbox` (RFC 7946, section 5: `[west, south, east, north]`, with the least and greatest z
+when a position has one), computed from its positions; a bbox it had is replaced.  An empty geometry and a Point
+come back without one.  Computed once, when a layer is loaded, the bbox lets `st_contains`, `st_within`,
+`st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` and `st_dwithin` rule out a point outside the box
+without the exact computation, and `st_xmin` to `st_envelope` read it; their results do not change.  They trust
+it, as PostGIS trusts the box it caches: a bbox that does not hold the geometry gives wrong answers.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_addbbox({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]]})"
+```
+```mdtest-output
+{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]],bbox:[-71.3,46.8,-71.2,46.9]}
+```
+
+## st_dropbbox
+
+```
+st_dropbbox(g geometry) -> geometry
+```
+
+PostGIS: `ST_DropBBox(geometry)`.
+
+`g` without its bbox.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dropbbox({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]],bbox:[-71.3,46.8,-71.2,46.9]})"
+```
+```mdtest-output
+{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]]}
+```
+
+## st_hasbbox
+
+```
+st_hasbbox(g geometry) -> bool
+```
+
+PostGIS: `ST_HasBBox(geometry)`.
+
+Whether `g` carries a bbox.
+
+Example:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_hasbbox(st_addbbox(st_point(-71.2, 46.8))), st_hasbbox(st_addbbox(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+```
+```mdtest-output
+false
+true
 ```
 
 ## In SQL

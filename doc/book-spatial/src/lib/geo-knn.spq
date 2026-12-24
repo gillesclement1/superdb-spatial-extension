@@ -7,7 +7,7 @@
 --   geo_knn_counts {layer, key, n}               the number of points of each cell
 -- geo_knn L, N turns points {pid, lon, lat} into {pid, tid, rang, d}: the N points of layer L nearest to each point
 -- (1 <= N <= 100), rang 1 to N, d the geodesic distance in metres (geo_geodesic), ties broken by tid. A layer of
--- fewer than N points gives them all.
+-- fewer than N points gives them all. The rows are sorted by pid, then rang, whatever the number of threads.
 -- geo_knn_others L, N is the same for points of layer L itself (pid the layer's tid): a point is not its own
 -- neighbour.
 --
@@ -96,6 +96,8 @@ op _geo_knn L, N, X: (
   | unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99] with pid, best
   | where i < len(best)
   | values {pid, tid:best[i].tid, rang:i + 1, d:best[i].d, tlon:best[i].tlon, tlat:best[i].tlat}
+  -- in a defined order: the rows come out of forks and aggregates, whose order depends on the threads' timing
+  | sort pid, rang
 )
 
 -- the neighbours with their position {pid, tid, rang, d, tlon, tlat} (geo-voronoi.spq)
@@ -108,7 +110,7 @@ op geo_knn_others L, N: ( _geo_knn L, N, true | values {pid, tid, rang, d} )
 -- ST_ClusterDBSCAN. Two points are neighbours within eps meters (geodesic); a point is a core if it has at least minpts
 -- points within eps, itself included; the cores linked by neighbours make a cluster; a point that is not a core joins
 -- the cluster of a core neighbour (the smallest cluster number when it has several), and a point near no core is
--- noise (cluster null). cluster is the smallest pid of the cluster's cores. Only the points given count: a point of
+-- noise (cluster null). cluster is the smallest pid of the cluster's cores. The rows are sorted by pid. Only the points given count: a point of
 -- the layer left out of the input is not a neighbour.
 -- geo_cluster_within L, eps: the groups of points linked by neighbours within eps (DBSCAN with minpts 1, as
 -- ST_ClusterWithin): every point has a cluster.
@@ -182,6 +184,7 @@ op geo_dbscan L, eps, minpts: (
   | values core and label != before
       ? error({message:"geo_dbscan: not converged after 10 rounds", on:pid})
       : {pid, cluster:label, core}
+  | sort pid
 )
 
 op geo_cluster_within L, eps: ( geo_dbscan L, eps, 1 )
