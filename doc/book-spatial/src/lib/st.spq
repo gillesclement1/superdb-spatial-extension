@@ -472,19 +472,22 @@ fn _st_set_bbox(gsb, gsbb): (
 fn _st_bb_rec(gbrr, gbrb, gbrf): ( {...gbrr, ...(gbrb is null ? {} : {bbox:gbrb}), ...(gbrf is null ? {} : {foreign:gbrf})} )
 -- whether longitude x is in [w, e], across the antimeridian when w > e
 fn _st_lon_in(lix, liw, lie): ( liw <= lie ? lix >= liw and lix <= lie : lix >= liw or lix <= lie )
--- whether (x, y) is outside the stored bbox of g (false when g has none)
+-- whether (x, y) is outside the stored bbox of g (false when g has none).  On the 1e-7 degree grid, as _st_locate_r
+-- (_geo_int): a point a few millimetres outside the raw box may round onto its edge, where the exact test finds it
 fn _st_bb_out(bog, box, boy): ( _st_bb_out2(_st_bbox_of(bog), box, boy) )
 fn _st_bb_out2(bob, bobx, boby): (
   bob is null ? false
-    : boby < bob[1] or boby > bob[len(bob) / 2 + 1] or not _st_lon_in(bobx, bob[0], bob[len(bob) / 2])
+    : _geo_int(boby) < _geo_int(bob[1]) or _geo_int(boby) > _geo_int(bob[len(bob) / 2 + 1])
+      or not _st_lon_in(_geo_int(bobx), _geo_int(bob[0]), _geo_int(bob[len(bob) / 2]))
 )
 -- whether (x, y) is farther than d metres from every point of the bbox bb (false when there is none): bb grown by
 -- d / 110 000 degrees of latitude (a degree of meridian is at least 110 574 m) and, in longitude, by the angle of
 -- d on a sphere 1 % smaller than the mean (R = 6 371 008.8 m; the geodesic differs from it by less than 0.6 %) at
 -- the latitude farthest from the equator, sin(dlon / 2) = sin(d / 2R') / cos(lat) (the haversine); no longitude
--- test near a pole
+-- test near a pole.  Two grid steps (2e-7 degree) more on every side: the exact distance is 0 for a point that
+-- _st_locate_r finds inside once rounded to the grid, up to a step outside the raw box
 fn _st_bb_far(bfb, bfx, bfy, bfd): (
-  bfb is null ? false : _st_bb_far2(bfb, bfx, bfy, bfd / 110000.0, bfb[len(bfb) / 2])
+  bfb is null ? false : _st_bb_far2(bfb, bfx, bfy, bfd / 110000.0 + 2e-7, bfb[len(bfb) / 2])
 )
 fn _st_bb_far2(bf2b, bf2x, bf2y, bf2dl, bf2e): (
   bf2y < bf2b[1] - bf2dl or bf2y > bf2b[len(bf2b) / 2 + 1] + bf2dl ? true

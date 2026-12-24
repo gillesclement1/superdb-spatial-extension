@@ -81,11 +81,29 @@ echo "pairs: $n, differences: $bad; point x polygon pairs ruled out by the box: 
   {c:12, got:_st_bb_far([0.0, 89.5, 1.0, 89.9], 180.0, 89.905, 1000.0), want:false},
   {c:17, got:_st_bb_far([0.0, 88.0, 1.0, 88.5], 180.0, 88.0, 1000.0), want:true},
   {c:13, got:_st_bb_far([0.0, 0.0, 1.0, 1.0], 100.0, 0.5, 20000000.0), want:false},
-  {c:14, got:_st_bb_far([0.0, 0.0, 1.0, 1.0], 0.5, 1.0 + 1000.0 / 110000.0 + 1e-9, 1000.0), want:true},
+  {c:14, got:_st_bb_far([0.0, 0.0, 1.0, 1.0], 0.5, 1.0 + 1000.0 / 110000.0 + 2e-7 + 1e-9, 1000.0), want:true},
   {c:15, got:_st_bb_far([0.0, 0.0, 1.0, 1.0], 0.5, 1.0089, 1000.0), want:false},
   {c:16, got:_st_bb_far(null, 50.0, 50.0, 1.0), want:false}
   | where got != want" > "$T/u.sup"
 [ ! -s "$T/u.sup" ] || { echo "box tests:"; cat "$T/u.sup"; exit 1; }
+# the grid: the exact tests round to 1e-7 degree (_geo_int), so a point within half a step outside the raw box is on
+# the boundary (west edge x = -73.1234567, point x = -73.12345674: about 3 mm west, rounded onto the edge); the box
+# must not rule it out: the same answers with and without it, on each edge, at a corner and across the antimeridian
+"$S" $L -s -c "values
+  {c:1, g:{type:'Polygon',coordinates:[[[-73.1234567,45.0],[-73.0,45.0],[-73.0,45.5],[-73.1234567,45.5],[-73.1234567,45.0]]]}, x:-73.12345674, y:45.2},
+  {c:2, g:{type:'Polygon',coordinates:[[[-73.1234567,45.0],[-73.0,45.0],[-73.0,45.5],[-73.1234567,45.5],[-73.1234567,45.0]]]}, x:-72.99999996, y:45.2},
+  {c:3, g:{type:'Polygon',coordinates:[[[-73.1234567,45.0],[-73.0,45.0],[-73.0,45.5],[-73.1234567,45.5],[-73.1234567,45.0]]]}, x:-73.05, y:44.99999996},
+  {c:4, g:{type:'Polygon',coordinates:[[[-73.1234567,45.0],[-73.0,45.0],[-73.0,45.5],[-73.1234567,45.5],[-73.1234567,45.0]]]}, x:-73.05, y:45.50000004},
+  {c:5, g:{type:'Polygon',coordinates:[[[-73.1234567,45.0],[-73.0,45.0],[-73.0,45.5],[-73.1234567,45.5],[-73.1234567,45.0]]]}, x:-73.12345674, y:44.99999996},
+  {c:6, g:{type:'Polygon',coordinates:[[[-73.1234567,45.0],[-73.0,45.0],[-73.0,45.5],[-73.1234567,45.5],[-73.1234567,45.0]]]}, x:-73.12345676, y:45.2},
+  {c:7, g:{type:'Polygon',coordinates:[[[179.5,-1.0],[180.0,-1.0],[180.0,1.0],[179.5,1.0],[179.5,-1.0]]]}, x:180.00000004, y:0.0},
+  {c:8, g:{type:'Polygon',coordinates:[[[179.5,-1.0],[180.0,-1.0],[180.0,1.0],[179.5,1.0],[179.5,-1.0]]]}, x:179.49999996, y:0.0}
+  | values {c, g, b:st_addbbox(geo_typed(g)), t:geo_typed(g), p:_gt_point(x, y)}
+  | values {c, r:[unnest [[t, p], [b, p]] | values f'{[st_intersects(this[0], this[1]), st_covers(this[0], this[1]),
+      st_contains(this[0], this[1]), st_coveredby(this[1], this[0]), st_disjoint(this[0], this[1]),
+      st_dwithin(this[0], this[1], 0.0), st_dwithin(this[1], this[0], 0.001)]}']}
+  | where r[0] != r[1]" > "$T/grid.sup"
+[ ! -s "$T/grid.sup" ] || { echo "grid:"; cat "$T/grid.sup"; exit 1; }
 # the margins: the distance (st_distance, as st_dwithin computes it) from a point to the box is never d or less when
 # the test rules the point out (boxes of 0.1 to 5 degrees, latitudes 0 to 85, distances 100 m to 500 km)
 "$S" $L -s -c "values {s:0.1}, {s:1.0}, {s:5.0} | unnest y:=[0.0, 30.0, 45.0, 60.0, 75.0, 85.0] with s
