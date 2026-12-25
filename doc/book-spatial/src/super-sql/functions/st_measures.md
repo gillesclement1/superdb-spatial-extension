@@ -250,7 +250,7 @@ true
 
 *Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
-**Which contaminated sites are less than 100 m from a watercourse?**  The test the Atlas asks of every site:
+**Which contaminated sites are less than 100 m from a watercourse?**  A test to run for every site:
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
