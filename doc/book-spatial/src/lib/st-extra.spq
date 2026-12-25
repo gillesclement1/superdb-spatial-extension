@@ -165,8 +165,8 @@ fn _st_mpos(mpp, mpo): (
     : [mpo.a * mpp[0] + mpo.b * mpp[1] + mpo.xoff, mpo.d * mpp[0] + mpo.e * mpp[1] + mpo.yoff, ...mpp[2:]]
 )
 fn _st_m1(m1a, m1o): ( map(m1a, &_st_mpos, m1o) )
-fn _st_m2(m2a, m2o): ( map(m2a, &_st_m1, m2o) )
-fn _st_m3(m3a, m3o): ( map(m3a, &_st_m2, m3o) )
+fn _st_m2(m2a, m2o): ( map_at(m2a, 2, &_st_mpos, m2o) )
+fn _st_m3(m3a, m3o): ( map_at(m3a, 3, &_st_mpos, m3o) )
 -- typed g with every position mapped; a collection is refused by the callers (_st_tbad)
 fn _st_map_t(gmt, gmo): (
   is(gmt, <Point>) ? (len(gmt.coordinates) == 0 ? _gt_with(gmt, []) : _gt_with(gmt, _st_mpos(gmt.coordinates, gmo)))
@@ -208,7 +208,7 @@ fn _st_range(rgn): (
 )
 -- indexes of the edges of a line or ring: 0 .. len - 2
 fn _st_eidx(eir): ( len(eir) < 2 ? [] : _st_range(len(eir) - 1) )
-fn _st_sum(sma): ( coalesce([unnest sma | aggregate s:=sum(this) | values s][0], 0.0) )
+fn _st_sum(sma): ( coalesce(reduce(sma, &sum), 0.0) )
 
 -- ---------------------------------------------------------------- constructors, collections
 
@@ -269,9 +269,13 @@ fn st_extent(gxarr): ( _st_extent_t([unnest gxarr | where this is not null | val
 fn _st_extent_t(gxt): ( _st_extent_t2(gxt, [unnest gxt | where is_error(this)]) )
 fn _st_extent_t2(gxt2, gxe2): (
   len(gxe2) > 0 ? gxe2[0]
-    : [unnest gxt2 | unnest _gt_pts(this)
-       | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64), xmax:=max(this[0]::float64), ymax:=max(this[1]::float64)][0]
+    : _st_extent_t3(reduce(map(gxt2, &_gt_pts), &collect, 2))
 )
+fn _st_extent_t3(gxp): (
+  gxp is null ? null
+    : _st_extent_t4(map(gxp, lambda gxx: gxx[0]::float64), map(gxp, lambda gxy: gxy[1]::float64))
+)
+fn _st_extent_t4(gxxs, gxys): ( {xmin:reduce(gxxs, &min), ymin:reduce(gxys, &min), xmax:reduce(gxxs, &max), ymax:reduce(gxys, &max)} )
 -- PostGIS: ST_NumPoints(g): the positions of a LineString, null for any other type (st_npoints counts them all)
 fn st_numpoints(gnpt): ( _st_numpoints_t(gnpt, _gt_in(gnpt)) )
 fn _st_numpoints_t(gnpt0, gnptt): (
@@ -411,10 +415,7 @@ fn _st_sl_t2(sl20, sl20b, sl2p, sl2q): (
 -- inside an edge lies on the geodesic between its ends (st_azimuth, then st_project).  LineString only.
 
 -- geodesic lengths of the edges of a line
-fn _st_lens(lnc): (
-  [unnest [{r:lnc, idx:_st_eidx(lnc)}] | unnest i:=idx with r
-   | values geo_geodesic(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])::float64]
-)
+fn _st_lens(lnc): ( map(pairs(lnc), &_st_len_edge) )
 -- the edge where the distance t falls, by bisection on partial sums: {i, r (metres into edge i)}
 fn _st_bs(bsa, bst, blo, bhi): ( bhi - blo <= 1 ? {i:blo, r:bst} : _st_bs2(bsa, bst, blo, bhi, (blo + bhi) / 2) )
 fn _st_bs2(b2a, b2t, b2lo, b2hi, b2m): ( _st_bs3(b2a, b2t, b2lo, b2hi, b2m, _st_sum(b2a[b2lo:b2m])) )

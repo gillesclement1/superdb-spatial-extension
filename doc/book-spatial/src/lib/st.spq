@@ -352,11 +352,9 @@ fn _st_force2d_t(gft0, gft): (
 )
 fn _st_force2d1(gf): (
   is(gf, <Point>) ? (len(gf.coordinates) == 0 ? gf : _gt_with(gf, _st_xy(gf.coordinates)))
-    : is(gf, <MultiPoint>) or is(gf, <LineString>) ? _gt_with(gf, [unnest gf.coordinates | values [this[0], this[1]]])
-    : is(gf, <MultiLineString>) or is(gf, <Polygon>)
-      ? _gt_with(gf, [unnest gf.coordinates | values [unnest this | values [this[0], this[1]]]])
-    : is(gf, <MultiPolygon>)
-      ? _gt_with(gf, [unnest gf.coordinates | values [unnest this | values [unnest this | values [this[0], this[1]]]]])
+    : is(gf, <MultiPoint>) or is(gf, <LineString>) ? _gt_with(gf, map(gf.coordinates, &_st_xy))
+    : is(gf, <MultiLineString>) or is(gf, <Polygon>) ? _gt_with(gf, map_at(gf.coordinates, 2, &_st_xy))
+    : is(gf, <MultiPolygon>) ? _gt_with(gf, map_at(gf.coordinates, 3, &_st_xy))
     : error({message:"st: unsupported geometry type", on:gf})
 )
 fn st_flipcoordinates(gfc2): ( _st_flip_t(gfc2, _gt_in(gfc2)) )
@@ -367,14 +365,12 @@ fn _st_flip_t(gflt0, gflt): (
 )
 fn _st_flip1(gfc): (
   is(gfc, <Point>) ? (len(gfc.coordinates) == 0 ? gfc : _gt_with(gfc, _st_yx(gfc.coordinates)))
-    : is(gfc, <MultiPoint>) or is(gfc, <LineString>) ? _gt_with(gfc, [unnest gfc.coordinates | values _st_yx(this)])
-    : is(gfc, <MultiLineString>) or is(gfc, <Polygon>)
-      ? _gt_with(gfc, [unnest gfc.coordinates | values [unnest this | values _st_yx(this)]])
-    : is(gfc, <MultiPolygon>)
-      ? _gt_with(gfc, [unnest gfc.coordinates | values [unnest this | values [unnest this | values _st_yx(this)]]])
+    : is(gfc, <MultiPoint>) or is(gfc, <LineString>) ? _gt_with(gfc, map(gfc.coordinates, &_st_yx))
+    : is(gfc, <MultiLineString>) or is(gfc, <Polygon>) ? _gt_with(gfc, map_at(gfc.coordinates, 2, &_st_yx))
+    : is(gfc, <MultiPolygon>) ? _gt_with(gfc, map_at(gfc.coordinates, 3, &_st_yx))
     : error({message:"st: unsupported geometry type", on:gfc})
 )
-fn _st_rev(arr): ( [unnest arr | count {p:this, i} | sort -r i | values p] )
+fn _st_rev(arr): ( reverse(arr) )
 fn st_reverse(grv2): ( _st_reverse_t(grv2, _gt_in(grv2)) )
 fn _st_reverse_t(grvt0, grvt): (
   is_error(_st_tbad(grvt0, grvt, true)) ? _st_tbad(grvt0, grvt, true)
@@ -382,12 +378,9 @@ fn _st_reverse_t(grvt0, grvt): (
                      : _st_reverse1(grvt))
 )
 fn _st_reverse1(grv): (
-  is(grv, <LineString>) ? _gt_with(grv, _st_rev(grv.coordinates))
-    : is(grv, <MultiLineString>) or is(grv, <Polygon>)
-      ? _gt_with(grv, [unnest grv.coordinates | values [unnest this | count {p:this, i} | sort -r i | values p]])
-    : is(grv, <MultiPolygon>)
-      ? _gt_with(grv, [unnest grv.coordinates
-           | values [unnest this | values [unnest this | count {p:this, i} | sort -r i | values p]]])
+  is(grv, <LineString>) ? _gt_with(grv, reverse(grv.coordinates))
+    : is(grv, <MultiLineString>) or is(grv, <Polygon>) ? _gt_with(grv, reverse(grv.coordinates, 2))
+    : is(grv, <MultiPolygon>) ? _gt_with(grv, reverse(grv.coordinates, 3))
     : grv
 )
 
@@ -516,24 +509,23 @@ fn _st_area_t(gar0, gart): (
 -- (typed)
 fn _st_area1(garea): (
   _gt_is_area(garea)
-    ? coalesce(reduce(map([unnest _gt_polys(garea) | unnest [unnest this | count {r:this, j}] | values {s:j == 1 ? 1.0 : -1.0, r}],
-                          lambda arq: arq.s * abs(_st_ar_ring(arq.r))), &sum), 0.0)
+    ? coalesce(reduce(map(_gt_polys(garea), &_st_ar_poly), &sum, 2), 0.0)
     : 0.0
 )
+-- a polygon's rings, outer first, signed: [|outer|, -|hole|, ...] (summed in this order)
+fn _st_ar_poly(arp): ( [abs(_st_ar_ring(arp[0])), ...map(arp[1:], lambda arh: -1.0 * abs(_st_ar_ring(arh)))] )
 -- the sum of the edge areas of a ring (Karney; the authalic sphere for edges under 0.01 degree)
-fn _st_ar_ring(arr): ( coalesce(reduce(map(range(len(arr) - 1), &_st_ar_edge, arr), &sum), 0.0) )
-fn _st_ar_edge(aei, aer): ( _st_ar_e2(aer[aei][0]::float64, aer[aei][1]::float64, aer[aei + 1][0]::float64, aer[aei + 1][1]::float64) )
+fn _st_ar_ring(arr): ( coalesce(reduce(map(pairs(arr), &_st_ar_edge), &sum), 0.0) )
+fn _st_ar_edge(aee): ( _st_ar_e2(aee[0][0]::float64, aee[0][1]::float64, aee[1][0]::float64, aee[1][1]::float64) )
 fn _st_ar_e2(a2x1, a2y1, a2x2, a2y2): (
   abs(a2x2 - a2x1) < 0.01 and abs(a2y2 - a2y1) < 0.01 ? geo_edge_area_short(a2x1, a2y1, a2x2, a2y2)
     : geo_edge_area(a2x1, a2y1, a2x2, a2y2)::float64
 )
 -- m along the geodesics between consecutive positions of the lines (or rings)
-fn _st_len(ls): (
-  coalesce(reduce(len(ls) == 1 ? _st_len_edges(ls[0]) : [unnest map(ls, &_st_len_edges) | unnest this], &sum), 0.0)
-)
+fn _st_len(ls): ( coalesce(reduce(map(ls, &_st_len_edges), &sum, 2), 0.0) )
 -- the geodesic length of each edge of a line
-fn _st_len_edges(lnr): ( map(range(len(lnr) - 1), &_st_len_edge, lnr) )
-fn _st_len_edge(lni, lnq): ( geo_geodesic(lnq[lni][0], lnq[lni][1], lnq[lni + 1][0], lnq[lni + 1][1])::float64 )
+fn _st_len_edges(lnr): ( map(pairs(lnr), &_st_len_edge) )
+fn _st_len_edge(lne): ( geo_geodesic(lne[0][0], lne[0][1], lne[1][0], lne[1][1])::float64 )
 -- as PostGIS on geography: 0 for points and polygons
 fn st_length(glen2): ( _st_length_t(glen2, _gt_in(glen2)) )
 fn _st_length_t(gle0, glet): (
@@ -647,33 +639,44 @@ fn _st_centroid_t(gce0, gcet): (
                     : _st_cen_p(gcet))
 )
 -- (typed)
-fn _st_cen_area(gca): (
-  [unnest [unnest _gt_polys(gca) | unnest [unnest this | count {r:this, j}]]
-   | count {sh:this.j == 1, r:this.r, rid}
-   | values {sh, rid, r, x0:r[0][0]::float64, y0:r[0][1]::float64, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with sh, rid, r, x0, y0
-   | values {sh, rid, x0, y0, px:r[i][0]::float64 - x0, py:r[i][1]::float64 - y0,
-             qx:r[i + 1][0]::float64 - x0, qy:r[i + 1][1]::float64 - y0}
-   | values {sh, rid, x0, y0, c:px * qy - qx * py, sx:px + qx, sy:py + qy}
-   | aggregate a2:=sum(c), mx:=sum(sx * c), my:=sum(sy * c) by rid, sh, x0, y0
-   | values {w:(sh ? 1.0 : -1.0) * (a2 > 0.0 ? 1.0 : a2 < 0.0 ? -1.0 : 0.0), a:a2 / 2.0,
-             mx:mx / 6.0 + x0 * a2 / 2.0, my:my / 6.0 + y0 * a2 / 2.0}
-   | aggregate A:=sum(w * a), MX:=sum(w * mx), MY:=sum(w * my)][0]
+-- each ring's terms from its first position; the rings in order, outer first (pairs, then reduce at depth 2)
+fn _st_cen_area(gca): ( _st_cen_area2(map(_gt_polys(gca), &_st_cen_poly)) )
+fn _st_cen_area2(cpr): (
+  {A:reduce(map_at(cpr, 2, lambda cpa: cpa.wa), &sum, 2), MX:reduce(map_at(cpr, 2, lambda cpb: cpb.wmx), &sum, 2),
+   MY:reduce(map_at(cpr, 2, lambda cpc: cpc.wmy), &sum, 2)}
 )
+fn _st_cen_poly(cpp): ( [_st_cen_ring(cpp[0], 1.0), ...map(cpp[1:], &_st_cen_ring, -1.0)] )
+fn _st_cen_ring(crr, crs): (
+  _st_cen_ring2(map(pairs(crr), &_st_cen_edge, crr[0][0]::float64, crr[0][1]::float64), crs, crr[0][0]::float64, crr[0][1]::float64)
+)
+fn _st_cen_edge(cee, cex0, cey0): (
+  _st_cen_edge2(cee[0][0]::float64 - cex0, cee[0][1]::float64 - cey0, cee[1][0]::float64 - cex0, cee[1][1]::float64 - cey0)
+)
+fn _st_cen_edge2(cpx, cpy, cqx, cqy): ( {c:cpx * cqy - cqx * cpy, sx:cpx + cqx, sy:cpy + cqy} )
+fn _st_cen_ring2(cre, cr2s, crx0, cry0): (
+  _st_cen_ring3(reduce(map(cre, lambda cra: cra.c), &sum), reduce(map(cre, lambda crb: crb.sx * crb.c), &sum),
+                reduce(map(cre, lambda crc: crc.sy * crc.c), &sum), cr2s, crx0, cry0)
+)
+fn _st_cen_ring3(c3a2, c3mx, c3my, c3s, c3x0, c3y0): (
+  _st_cen_ring4(c3s * (c3a2 > 0.0 ? 1.0 : c3a2 < 0.0 ? -1.0 : 0.0), c3a2, c3mx / 6.0 + c3x0 * c3a2 / 2.0, c3my / 6.0 + c3y0 * c3a2 / 2.0)
+)
+fn _st_cen_ring4(c4w, c4a2, c4mx, c4my): ( {wa:c4w * (c4a2 / 2.0), wmx:c4w * c4mx, wmy:c4w * c4my} )
 fn _st_cen_a(rca, gca2): (
   coalesce(rca.A, 0.0) != 0.0 ? _gt_point(rca.MX / rca.A, rca.MY / rca.A) : _st_cen_l(_st_cen_line(_gt_lines(gca2)), gca2)
 )
-fn _st_cen_line(lsc): (
-  [unnest lsc
-   | values {r:this, idx:[unnest this[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with r
-   | values {x1:r[i][0]::float64, y1:r[i][1]::float64, x2:r[i + 1][0]::float64, y2:r[i + 1][1]::float64}
-   | values {l:sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)), mx:(x1 + x2) / 2.0, my:(y1 + y2) / 2.0}
-   | aggregate L:=sum(l), MX:=sum(l * mx), MY:=sum(l * my)][0]
+fn _st_cen_line(lsc): ( _st_cen_line2(map(lsc, lambda clr: map(pairs(clr), &_st_cen_seg))) )
+fn _st_cen_seg(cse): ( _st_cen_seg2(cse[0][0]::float64, cse[0][1]::float64, cse[1][0]::float64, cse[1][1]::float64) )
+fn _st_cen_seg2(x1, y1, x2, y2): (
+  {l:sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)), mx:(x1 + x2) / 2.0, my:(y1 + y2) / 2.0}
+)
+fn _st_cen_line2(csl): (
+  {L:reduce(map_at(csl, 2, lambda csa: csa.l), &sum, 2), MX:reduce(map_at(csl, 2, lambda csb: csb.l * csb.mx), &sum, 2),
+   MY:reduce(map_at(csl, 2, lambda csc: csc.l * csc.my), &sum, 2)}
 )
 fn _st_cen_l(rcl, gcl2): ( coalesce(rcl.L, 0.0) > 0.0 ? _gt_point(rcl.MX / rcl.L, rcl.MY / rcl.L) : _st_cen_p(gcl2) )
-fn _st_cen_p(gcp): (
-  _st_cen_p2([unnest _gt_pts(gcp) | aggregate n:=count(), X:=sum(this[0]::float64), Y:=sum(this[1]::float64)][0])
+fn _st_cen_p(gcp): ( _st_cen_p3(_gt_pts(gcp)) )
+fn _st_cen_p3(cp3): (
+  _st_cen_p2({n:len(cp3), X:reduce(map(cp3, lambda cpx: cpx[0]::float64), &sum), Y:reduce(map(cp3, lambda cpy: cpy[1]::float64), &sum)})
 )
 fn _st_cen_p2(rcp): ( _gt_point(rcp.X / rcp.n::float64, rcp.Y / rcp.n::float64) )
 
