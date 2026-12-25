@@ -1,0 +1,55 @@
+-- The maps of the Common uses pages: SVG pieces, in SuperSQL.  Read after st.spq and st-extra.spq.
+-- A map is a card of width 760: a title, the map, a legend, the sources.  Geometries are in Québec Lambert
+-- (EPSG:32198, metres); st_assvg writes them with y down, and one transform puts them in the card.
+
+-- the frame of a map: the extent {xmin, ymin, xmax, ymax} in metres, drawn mw pixels wide from the top mtop
+fn msvg_frame(mfe, mfw, mftop): (
+  {k:mfw / (mfe.xmax - mfe.xmin), x0:mfe.xmin, y1:mfe.ymax, top:mftop, mw:mfw,
+   mh:round(mfw * (mfe.ymax - mfe.ymin) / (mfe.xmax - mfe.xmin))}
+)
+fn msvg_num(mnv): ( f'{round(mnv * 1e6) / 1e6}' )
+-- the opening of the group of the map: metres to pixels, the strokes in pixels, clipped to the frame
+fn msvg_open(mof): ( msvg_open_bg(mof, 'water') )
+fn msvg_open_bg(mof, mobg): (
+  concat('<clipPath id="frame"><rect x="16" y="', msvg_num(mof.top), '" width="', msvg_num(mof.mw), '" height="',
+         msvg_num(mof.mh), '"/></clipPath><g clip-path="url(#frame)"><rect class="', mobg, '" x="16" y="',
+         msvg_num(mof.top), '" width="', msvg_num(mof.mw), '" height="', msvg_num(mof.mh), '"/><g transform="translate(',
+         msvg_num(16.0 - mof.k * mof.x0), ' ', msvg_num(mof.top + mof.k * mof.y1), ') scale(', msvg_num(mof.k), ')">')
+)
+fn msvg_close(): ( '</g></g>' )
+-- several geometries as one path: d the st_assvg strings joined
+fn msvg_path(mpcls, mpfill, mpd): (
+  concat('<path', mpcls == '' ? '' : concat(' class="', mpcls, '"'), mpfill == '' ? '' : concat(' fill="', mpfill, '"'),
+         ' d="', mpd, '"/>')
+)
+fn msvg_d(mdg): ( st_assvg_opts(mdg, 1, 0) )
+fn msvg_esc(mes): ( replace(replace(replace(mes, '&', '&amp;'), '<', '&lt;'), '>', '&gt;') )
+-- the card: its size, the title and the subtitle
+fn msvg_head(mhw, mhh, mht, mhs): (
+  concat('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ', f'{mhw} {mhh}', '" width="', f'{mhw}', '" height="',
+         f'{mhh}', '" role="img" aria-label="', msvg_esc(mht), '"><title>', msvg_esc(mht), '</title><style>',
+         '.bg{fill:#ffffff;stroke:#d0d7de}',
+         'text{fill:#1f2328;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px}',
+         '.t{font-size:15px;font-weight:600}.s{fill:#57606a}.f{font-size:10px;fill:#57606a}',
+         '.water{fill:#dde8f0}.out{fill:#eeeeee}.land{fill:#f7f7f4;stroke:none}',
+         '.lim{fill:none;stroke:#9aa1a9;stroke-width:0.7;vector-effect:non-scaling-stroke}',
+         '.shore{fill:none;stroke:#8fa9bd;stroke-width:0.7;vector-effect:non-scaling-stroke}',
+         '.cell{stroke:#ffffff;stroke-width:0.4;vector-effect:non-scaling-stroke}',
+         '.key{stroke:#8c959f;stroke-width:0.5}',
+         '</style><rect class="bg" x="0.5" y="0.5" width="', f'{mhw - 1}', '" height="', f'{mhh - 1}', '" rx="6"/>',
+         '<text class="t" x="16" y="26">', msvg_esc(mht), '</text><text class="s" x="16" y="44">', msvg_esc(mhs), '</text>')
+)
+fn msvg_text(mtx, mty, mtc, mts): (
+  concat('<text', mtc == '' ? '' : concat(' class="', mtc, '"'), ' x="', msvg_num(mtx), '" y="', msvg_num(mty), '">',
+         msvg_esc(mts), '</text>')
+)
+-- a key of the legend: a swatch, then its label
+fn msvg_key(mkx, mky, mkcol, mklab): (
+  concat('<rect class="key" x="', msvg_num(mkx), '" y="', msvg_num(mky - 10.0), '" width="14" height="12" rx="2" fill="',
+         mkcol, '"/>', msvg_text(mkx + 19.0, mky, '', mklab))
+)
+-- a scale bar of mslen metres at (msx, msy), in the frame msf
+fn msvg_scalebar(msf, msx, msy, mslen, mslab): (
+  concat('<path fill="none" stroke="#57606a" stroke-width="1" d="M ', msvg_num(msx), ' ', msvg_num(msy - 4.0), ' v 4 h ',
+         msvg_num(mslen * msf.k), ' v -4"/>', msvg_text(msx + mslen * msf.k + 6.0, msy, 'f', mslab))
+)

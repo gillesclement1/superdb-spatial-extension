@@ -204,6 +204,88 @@ Kriging errs less than IDW here (14.2 against 15.5), and its variances are a lit
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of southern Québec in hexagons of 100 km²: the mean temperature of July 2026 is above 21 °C in the plain of Montréal and up the St. Lawrence valley, 19 to 21 °C on most of the south, and below 17 °C on the estuary and in the highlands north of Québec City; areas far from every station are left blank](../../images/map-krige-july-temperature.svg)
+
+> Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licensed
+> under the Environment and Climate Change Canada Data Servers End-use Licence
+> (<https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md>). Accessed 2026-12-25. Changes:
+> monthly mean temperatures of July 2026, stations at the same place averaged; surface interpolated by ordinary
+> kriging and binned into hexagons of 100 km². Not endorsed by Environment and Climate Change Canada.<br>
+> Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of
+> Québec), via Données Québec, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25.
+
+July 2026 was warmest, above 21 °C on average, in the plain of Montréal and up the St. Lawrence valley, and coolest,
+below 17 °C, on the islands and shores of the estuary and in the highlands north of Québec City.  The interpolated surface is a model, not an
+observation: hexagons whose standard error exceeds 1.5 °C are left blank.
+
+**How the map is made.**  The monthly means of the stations of ECCC south of 50° N with at least 20 valid days
+([data/eccc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/eccc): station, coordinates,
+mean); an exponential variogram fitted on bins of 40 km up to 400 km with [geo_variogram](geo_variogram.md); the 30
+nearest stations for each centre of the hexagons of 100 km² of the regions of Québec.  [geo_idw](geo_idw.md) and
+[geo_tps](geo_tps.md) give other surfaces from the same points.  The script [krige.sh](../../scripts/maps/krige.sh)
+draws the map from the data.
+
+The 25 stations within 160 km of Montréal, the variogram of the map, the temperature at three places, then the
+cross-validation of kriging and IDW on these stations:
+
+```mdtest-input july.json
+{"sid":"7014160","lon":-73.4347,"lat":45.8094,"t":21.49}
+{"sid":"7018001","lon":-72.7333,"lat":46.5633,"t":20.91}
+{"sid":"7018561","lon":-72.6806,"lat":46.3517,"t":20.85}
+{"sid":"7018562","lon":-72.5161,"lat":46.3536,"t":22.15}
+{"sid":"7018563","lon":-72.6833,"lat":46.3667,"t":20.73}
+{"sid":"701LP0N","lon":-72.9167,"lat":46.1833,"t":22.36}
+{"sid":"701Q009","lon":-72.0608,"lat":46.3036,"t":20}
+{"sid":"7022579","lon":-72.85,"lat":45.0333,"t":21.08}
+{"sid":"7022802","lon":-72.7739,"lat":45.3728,"t":21.32}
+{"sid":"7024280","lon":-71.8236,"lat":45.3689,"t":20.17}
+{"sid":"7024745","lon":-73.5792,"lat":45.5047,"t":22.99}
+{"sid":"7025251","lon":-73.7408,"lat":45.4706,"t":22.86}
+{"sid":"7025442","lon":-72.6572,"lat":46.2258,"t":21.38}
+{"sid":"7027039","lon":-73.6789,"lat":45.1672,"t":21.17}
+{"sid":"7027329","lon":-73.4169,"lat":45.5181,"t":22.26}
+{"sid":"7027470","lon":-72.537,"lat":45.8254,"t":20.26}
+{"sid":"7028123","lon":-71.6914,"lat":45.4386,"t":19.45}
+{"sid":"702CFGG","lon":-72.1667,"lat":45.2667,"t":20.92}
+{"sid":"702FHL8","lon":-73.9292,"lat":45.4272,"t":21.92}
+{"sid":"702FQLF","lon":-74.2894,"lat":45.1208,"t":21.55}
+{"sid":"702LED4","lon":-73.3494,"lat":45.2939,"t":21.8}
+{"sid":"702S006","lon":-73.7417,"lat":45.4678,"t":22.75}
+{"sid":"7032685","lon":-75.5636,"lat":45.5217,"t":21.12}
+{"sid":"7034900","lon":-74.0386,"lat":45.6806,"t":21.07}
+{"sid":"7077571","lon":-74.0939,"lat":46.8156,"t":18.33}
+```
+
+```mdtest-input places.json
+{"cid":"Montréal, Place des Arts","lon":-73.567,"lat":45.508}
+{"cid":"Saint-Jérôme","lon":-74.004,"lat":45.78}
+{"cid":"Granby","lon":-72.732,"lat":45.4}
+```
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "
+  values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat}
+  | geo_krige_points 32198, {model:'Exp', nugget:0.78, psill:3.87, range:162878.0}, 30, null
+  | values {cid, n, t:round(pred * 10) / 10, sd:round(sqrt(var) * 100) / 100} | sort cid" ~/july.json ~/places.json
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "
+  values {tid:sid, lon, lat, v:t}
+  | fork (geo_krige_cv 32198, {model:'Exp', nugget:0.78, psill:3.87, range:162878.0}, 30, null | values {m:'kriging', r:residual})
+         (geo_idw_cv 32198, 2.0, 30, null | values {m:'idw', r:residual})
+  | aggregate s:=avg(r * r) by m | values {method:m, rmse:round(sqrt(s) * 100) / 100} | sort method" ~/july.json
+```
+```mdtest-output
+{cid:"Granby",n:25,t:21.2,sd:1.15}
+{cid:"Montréal, Place des Arts",n:25,t:22.5,sd:1.05}
+{cid:"Saint-Jérôme",n:25,t:21.3,sd:1.24}
+{method:"idw",rmse:0.89}
+{method:"kriging",rmse:0.84}
+```
+
+Kriging fits these stations a little better than IDW (0.84 °C against 0.89 °C).  With a nugget of 0.78, its standard
+error stays near 1 °C even close to the stations: local effects (a shore, a hill) that no station nearby repeats.
+
+---
+
 Use kriging to estimate a measure between stations with a standard error: `pred` is the estimate, `sqrt(var)`
 its standard error, larger far from the stations.  Use the cross-validations to compare methods: each station is
 left out in turn and estimated from the others; the smaller the residuals, the better.

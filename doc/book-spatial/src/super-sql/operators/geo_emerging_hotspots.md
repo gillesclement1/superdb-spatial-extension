@@ -170,6 +170,75 @@ From cold (-1.8, significant) to hot (0.9, significant at 0.05): tau 1, a steady
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of Montréal in hexagons of 1 km²: consecutive hot spots of motor vehicle thefts cover the centre and the north of the island, with persistent hot spots in Saint-Michel and Villeray and fading ones in Montréal-Nord; the West Island and Rivière-des-Prairies are persistent cold spots](../../images/map-emerging-vehicle-thefts.svg)
+
+> Data: *Actes criminels*, Service de police de la Ville de Montréal (SPVM), Ville de Montréal open data, licensed
+> under CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25. Changes: events binned into
+> hexagons of 1 km² and aggregated by year; emerging hot spot analysis. The source already generalizes each event to a
+> street intersection. These data are not official SPVM crime statistics. This map is not endorsed by the Ville de
+> Montréal or the SPVM.<br>
+> Boundaries and land: *Limites administratives de l'agglomération de Montréal* and *Limites terrestres*, Ville de
+> Montréal open data, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25.
+<!-- TODO-LICENCE-FOND: the background comes from the Ville de Montréal, not from the SDA or the GRHQ; to confirm. -->
+
+Motor vehicle thefts have been hot several years in a row up to 2025 (consecutive hot spots) across the centre and
+the north of the island; the hot spot is old and steady in Saint-Michel and Villeray, fading in Montréal-Nord, while
+the West Island and Rivière-des-Prairies stay cold.
+
+**How the map is made.**  The thefts of motor vehicles (category *Vol de véhicule à moteur*) of 2015 to 2025 are
+counted per hexagon of 1 km² and per year
+([data/spvm](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/spvm)); the cube holds every
+hexagon on land at every year, 0 where nothing was reported.  The weights are the six neighbours of each hexagon,
+`<k>` = 1 adds the previous year, 199 permutations, threshold 0.05.  The script
+[ehs.sh](../../scripts/maps/ehs.sh) draws the map from the data.
+
+The same steps on 20 hexagons of the north of the centre, one row per hexagon with its counts of 2015 to 2025
+(`<k>` = 0: with 20 places, the previous year would leave too few places per neighbourhood, see the Description).  The
+example also reads `geo-hex.spq`:
+
+```mdtest-input thefts.json
+{"id":1,"c":-375,"r":195,"n":[9,14,21,7,21,14,27,22,20,38,18]}
+{"id":2,"c":-375,"r":196,"n":[0,0,0,1,0,2,5,6,3,4,3]}
+{"id":3,"c":-375,"r":197,"n":[0,0,1,2,4,3,5,10,8,5,5]}
+{"id":4,"c":-375,"r":198,"n":[14,2,9,6,2,7,20,12,10,11,8]}
+{"id":5,"c":-374,"r":195,"n":[10,8,17,14,16,26,30,33,35,39,35]}
+{"id":6,"c":-374,"r":196,"n":[11,2,6,4,13,9,12,13,12,8,9]}
+{"id":7,"c":-374,"r":197,"n":[1,4,2,1,10,6,10,10,18,7,9]}
+{"id":8,"c":-374,"r":198,"n":[1,3,1,1,2,4,13,17,13,7,7]}
+{"id":9,"c":-373,"r":195,"n":[3,8,7,6,4,4,14,30,12,20,21]}
+{"id":10,"c":-373,"r":196,"n":[11,10,11,9,14,11,10,33,44,29,23]}
+{"id":11,"c":-373,"r":197,"n":[8,2,9,11,16,11,17,28,30,16,14]}
+{"id":12,"c":-373,"r":198,"n":[14,8,8,11,20,24,27,37,38,27,23]}
+{"id":13,"c":-372,"r":195,"n":[1,1,0,0,1,1,0,1,1,1,0]}
+{"id":14,"c":-372,"r":196,"n":[7,5,3,2,4,2,8,6,12,12,7]}
+{"id":15,"c":-372,"r":197,"n":[6,7,14,12,17,21,12,33,22,13,10]}
+{"id":16,"c":-372,"r":198,"n":[7,9,8,4,13,13,15,24,26,14,23]}
+{"id":17,"c":-371,"r":195,"n":[2,0,0,0,1,1,2,2,5,2,9]}
+{"id":18,"c":-371,"r":196,"n":[0,0,1,0,0,1,0,2,2,6,0]}
+{"id":19,"c":-371,"r":197,"n":[7,9,10,10,10,10,18,48,46,29,34]}
+{"id":20,"c":-371,"r":198,"n":[12,9,9,11,18,22,18,43,52,38,34]}
+```
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby c thefts
+super db -attach ~/lake load -q -use thefts ~/thefts.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-hex.spq -o /dev/null -c "from thefts | values {id, geometry:geo_hex_polygon(c, r, 1.0)} | geo_weights_contig 'thefts', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -I geo-emerging.spq -s -c "
+  from thefts | values {id, n}
+  | unnest i:=[0,1,2,3,4,5,6,7,8,9,10] with id, n | values {id, t:2015 + i, v:n[i]}
+  | geo_emerging_hotspots 'thefts', 0, 199, 1, 0.05
+  | aggregate places:=count() by classification | sort -r places, classification"
+```
+```mdtest-output
+{classification:"no pattern detected",places:17}
+{classification:"consecutive hotspot",places:3}
+```
+
+Against these 20 hexagons only, three stand out as consecutive hot spots; against the whole island (the map), most
+of them do.
+
+---
+
 Use it with a value per place and per period (years of declared contaminated sites, of collisions, of
 fires): it says whether a hot spot is new, growing, steady or fading.  Read `classification` with `tau`, the trend
 of Gi* over time (Mann-Kendall), and `p_value`, its significance.

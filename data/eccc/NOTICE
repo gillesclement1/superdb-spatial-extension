@@ -1,0 +1,11 @@
+stations-2026-07.jsonl: mean temperature of July 2026 per climate station of Québec: {sid (climate identifier), lon,
+lat (rounded to 1e-4 degree), t (°C, rounded to 0.01), days (days with a valid mean)}.
+
+Source: Environment and Climate Change Canada, MSC GeoMet API, collection climate-monthly
+(https://api.weather.gc.ca/collections/climate-monthly).
+Licence: Environment and Climate Change Canada Data Servers End-use Licence,
+https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md
+Extracted: 2026-12-25.
+Changes: the stations of Québec with a mean temperature for July 2026; fields selected and rounded as above.  Not
+endorsed by Environment and Climate Change Canada.
+Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.

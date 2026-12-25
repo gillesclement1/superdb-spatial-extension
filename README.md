@@ -201,4 +201,5 @@ sh validation/concave/validate.sh /tmp/clouds.jsonl /tmp/concave-check 0.2
 ## Licence
 
 © Gilles Clément, Conseil Stratégique, Inc. BSD 3-Clause, see [LICENSE](LICENSE). This extension is an independent project; it is not part of SuperDB, which
-has its own licence (SuperDB Source Available License).
+has its own licence (SuperDB Source Available License).  The BSD licence does not cover the folders of `data/`: each one carries its own licence (CC BY 4.0, ODbL 1.0 or the end-use licence of ECCC) in its
+`NOTICE` file.

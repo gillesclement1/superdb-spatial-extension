@@ -99,6 +99,93 @@ District 9 and its neighbours hold the high values: a hot spot; district 1 a col
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of Montréal in hexagons of 1 km²: a band of hot spots of contaminated sites at 99 % runs from the Sud-Ouest through the city centre to Rosemont and Hochelaga, with a few smaller hot spots elsewhere; cold spots at 90 to 95 % cover the West Island](../../images/map-gi-contaminated-sites.svg)
+
+> Data: *Répertoire des terrains contaminés (GTC)*, Ministère de l'Environnement, de la Lutte contre les changements
+> climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via Données Québec,
+> licensed under CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25. Changes: site
+> locations binned into 1 km hexagons; Getis-Ord Gi* statistic computed. The registry compiles cases brought to the
+> Ministry's attention and is not an exhaustive inventory. This map is not endorsed by the Government of Québec.<br>
+> Boundaries and land: *Limites administratives de l'agglomération de Montréal* and *Limites terrestres*, Ville de
+> Montréal open data, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25.
+<!-- TODO-LICENCE-FOND: the background comes from the Ville de Montréal, not from the SDA or the GRHQ; to confirm. -->
+
+The contaminated sites gather in a band of old industrial districts, from the Sud-Ouest and the Lachine Canal through
+the city centre to Rosemont and Hochelaga; the West Island, mostly residential, is a cold spot.
+
+**How the map is made.**  Only the coordinates of the registry are read, and binned into hexagons of 1 km² with
+[geo_hex_cell](geo_hex.md); the counts are in
+[data/gtc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc) of the repository.  The
+hexagons are those whose centre is on land ([geo_scan](geo_scan.md) of the land of Montréal on the grid of geo_hex),
+with 0 where no site falls; the weights are the six neighbours of each hexagon
+([geo_weights_contig](geo_weights.md)), and Gi* includes the hexagon.  The script
+[gi.sh](../../scripts/maps/gi.sh) draws the map from the data, in SuperSQL only: the geometries go to SVG with
+`st_assvg` ([fetch.sh](../../scripts/maps/fetch.sh) downloads the sources and rebuilds the data).
+
+The same steps on 30 hexagons of the map, around its strongest hot spot (`id` numbers them, `c` and `r` are
+the column and row of geo_hex_cell, `n` the number of sites).  The example also reads `geo-rel.spq`, `st.spq`, `st-extra.spq` and
+`geo-hex.spq`:
+
+```mdtest-input hexmtl.json
+{"id":1,"c":-373,"r":191,"n":7}
+{"id":2,"c":-373,"r":192,"n":6}
+{"id":3,"c":-373,"r":193,"n":4}
+{"id":4,"c":-373,"r":194,"n":1}
+{"id":5,"c":-373,"r":195,"n":8}
+{"id":6,"c":-372,"r":191,"n":5}
+{"id":7,"c":-372,"r":192,"n":2}
+{"id":8,"c":-372,"r":193,"n":1}
+{"id":9,"c":-372,"r":194,"n":2}
+{"id":10,"c":-372,"r":195,"n":0}
+{"id":11,"c":-371,"r":191,"n":21}
+{"id":12,"c":-371,"r":192,"n":8}
+{"id":13,"c":-371,"r":193,"n":7}
+{"id":14,"c":-371,"r":194,"n":0}
+{"id":15,"c":-371,"r":195,"n":1}
+{"id":16,"c":-370,"r":191,"n":5}
+{"id":17,"c":-370,"r":192,"n":21}
+{"id":18,"c":-370,"r":193,"n":12}
+{"id":19,"c":-370,"r":194,"n":7}
+{"id":20,"c":-370,"r":195,"n":11}
+{"id":21,"c":-369,"r":191,"n":10}
+{"id":22,"c":-369,"r":192,"n":24}
+{"id":23,"c":-369,"r":193,"n":26}
+{"id":24,"c":-369,"r":194,"n":23}
+{"id":25,"c":-369,"r":195,"n":11}
+{"id":26,"c":-368,"r":192,"n":12}
+{"id":27,"c":-368,"r":193,"n":5}
+{"id":28,"c":-368,"r":194,"n":34}
+{"id":29,"c":-367,"r":192,"n":3}
+{"id":30,"c":-367,"r":194,"n":0}
+```
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby c hexmtl
+super db -attach ~/lake load -q -use hexmtl ~/hexmtl.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o /dev/null -c "from hexmtl | values {id, geometry:geo_hex_polygon(c, r, 1.0)} | geo_weights_contig 'hexmtl', true | load geo_weights"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from hexmtl | values {id, v:n} | geo_gi_star 'hexmtl'
+  | values {id, v, z:round(z * 100) / 100, spot:z >= 1.96 ? 'hot' : z <= -1.96 ? 'cold' : 'none'}
+  | where spot != 'none' | sort -r z"
+```
+```mdtest-output
+{id:23,v:26.,z:3.45,spot:"hot"}
+{id:24,v:23.,z:2.87,spot:"hot"}
+{id:18,v:12.,z:2.68,spot:"hot"}
+{id:25,v:11.,z:2.53,spot:"hot"}
+{id:28,v:34.,z:2.23,spot:"hot"}
+{id:22,v:24.,z:2.19,spot:"hot"}
+{id:8,v:1.,z:-1.96,spot:"cold"}
+{id:3,v:4.,z:-2.01,spot:"cold"}
+{id:14,v:0.,z:-2.25,spot:"cold"}
+{id:9,v:2.,z:-2.35,spot:"cold"}
+```
+
+On 30 hexagons, Gi* compares each one with the mean of these 30 only: the hexagons of the hot spot stand out, and
+those of its western edge, which are cold here, are average for the whole island.
+
+---
+
 Use Gi* to map hot and cold spots: a unit whose neighbourhood, itself included, holds more than its share of the
 total.  Read `z`: above 1.96 a hot spot at the 5 % level, below -1.96 a cold spot.  Gi (without the unit) asks
 instead whether the surroundings of a unit are high, whatever the unit itself.

@@ -130,6 +130,86 @@ The places near the Parliament weigh 2 or 3: the weighted density, 0.76 per km²
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of Montréal in hexagons of 0.25 km²: the density of shops is highest, over 200 per km², around Plaza Saint-Hubert and on the Plateau, high in the city centre, along the main streets of the east and in the shopping centres of the West Island](../../images/map-kde-shops.svg)
+
+> Map data from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0 —
+> <https://www.openstreetmap.org/copyright>. Extracted 2026-12-25. Shop (`shop=*`) locations aggregated (binned into
+> hexagons of 0.01 km²) for kernel density estimation and clustering. The derived dataset in `data/osm/` is licensed
+> under the ODbL 1.0 (<https://opendatacommons.org/licenses/odbl/1-0/>).<br>
+> Boundaries and land: *Limites administratives de l'agglomération de Montréal* and *Limites terrestres*, Ville de
+> Montréal open data, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25.
+<!-- TODO-LICENCE-FOND: the background comes from the Ville de Montréal, not from the SDA or the GRHQ; to confirm. -->
+
+The shops follow the commercial streets: the densest area is Plaza Saint-Hubert and the Plateau, ahead of the city
+centre; elsewhere, islands of density mark the shopping centres.  To outline these groups as clusters rather than a
+surface, see [geo_dbscan](geo_dbscan.md).
+
+**How the map is made.**  The shops of OpenStreetMap (`shop=*`, nodes and ways) are counted per hexagon of 0.01 km²,
+about 60 m a side ([data/osm](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/osm), no
+name, no identifier); each count goes back as that many points at the centre of its hexagon, a shift of at most 62 m
+beside a bandwidth of 1 km.  The densities are computed at the centres of the hexagons of 0.25 km² on land.  The
+script [kde.sh](../../scripts/maps/kde.sh) draws the map from the data.
+
+The density at Plaza Saint-Hubert with h = 500 m, from the 37 small hexagons within 520 m of it (288 shops): every
+shop within 500 m is in the extract, so the value is the one of the whole data.  The example also reads `geo-hex.spq`:
+
+```mdtest-input shops01.json
+{"id":1,"c":-3717,"r":1996,"n":1}
+{"id":2,"c":-3717,"r":1997,"n":2}
+{"id":3,"c":-3716,"r":1992,"n":1}
+{"id":4,"c":-3716,"r":1994,"n":9}
+{"id":5,"c":-3716,"r":1995,"n":2}
+{"id":6,"c":-3716,"r":1997,"n":22}
+{"id":7,"c":-3716,"r":1998,"n":20}
+{"id":8,"c":-3715,"r":1990,"n":5}
+{"id":9,"c":-3715,"r":1991,"n":1}
+{"id":10,"c":-3715,"r":1996,"n":4}
+{"id":11,"c":-3715,"r":1997,"n":15}
+{"id":12,"c":-3714,"r":1993,"n":3}
+{"id":13,"c":-3714,"r":1995,"n":24}
+{"id":14,"c":-3714,"r":1996,"n":20}
+{"id":15,"c":-3714,"r":1999,"n":1}
+{"id":16,"c":-3713,"r":1991,"n":1}
+{"id":17,"c":-3713,"r":1993,"n":1}
+{"id":18,"c":-3713,"r":1995,"n":20}
+{"id":19,"c":-3713,"r":1999,"n":9}
+{"id":20,"c":-3713,"r":2000,"n":1}
+{"id":21,"c":-3712,"r":1993,"n":4}
+{"id":22,"c":-3712,"r":1994,"n":24}
+{"id":23,"c":-3712,"r":1995,"n":2}
+{"id":24,"c":-3712,"r":2000,"n":2}
+{"id":25,"c":-3711,"r":1990,"n":2}
+{"id":26,"c":-3711,"r":1991,"n":5}
+{"id":27,"c":-3711,"r":1993,"n":25}
+{"id":28,"c":-3711,"r":1994,"n":9}
+{"id":29,"c":-3711,"r":1996,"n":4}
+{"id":30,"c":-3711,"r":1997,"n":2}
+{"id":31,"c":-3710,"r":1992,"n":14}
+{"id":32,"c":-3710,"r":1993,"n":6}
+{"id":33,"c":-3710,"r":1998,"n":2}
+{"id":34,"c":-3710,"r":1999,"n":1}
+{"id":35,"c":-3709,"r":1992,"n":16}
+{"id":36,"c":-3709,"r":1994,"n":3}
+{"id":37,"c":-3709,"r":1995,"n":5}
+```
+
+```mdtest-command dir=lib
+super db -attach ~/lake create -q -orderby c shops01
+super db -attach ~/lake load -q -use shops01 ~/shops01.json
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o /dev/null -c "from shops01 | unnest k:=GEO_SEQ[0:n] with id, c, r | values {p:geo_hex_center(c, r, 0.01), tid:id * 1000 + k} | values {layer:'shops', tid, lon:p[0], lat:p[1]} | geo_prepare_knn"
+super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  values {cid:'Plaza Saint-Hubert', lon:-73.607, lat:45.538}
+  | geo_kde 'shops', 500.0 | values {cid, n, density:round(density)}"
+```
+```mdtest-output
+{cid:"Plaza Saint-Hubert",n:278,density:501.}
+```
+
+278 shops lie within 500 m; with h = 500 m the density is 501 per km², against 290 with the 1 km of the map: a
+smaller bandwidth gives a sharper, higher peak.
+
+---
+
 Use a kernel density to turn points into a smooth surface: where contaminated sites are dense, in sites per km².
 Read `density` as a count per km² smoothed over `h` metres; a larger `h` gives a smoother, flatter map.
 
