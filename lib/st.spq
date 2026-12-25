@@ -57,7 +57,14 @@ fn _st_lr_e3(l3ax, l3ay, l3bx, l3by, l3X, l3Y, l3o): (
     : (l3ay > l3Y) != (l3by > l3Y) and ((l3o > 0) == (l3by > l3ay)) ? 1 : 0
 )
 -- {m: 2 when an edge holds the point, n: the crossings}, of a ring, of rings, of polygons
-fn _st_lr_ring(lrr, lrX, lrY): ( _st_lr_codes(map(range(len(lrr) - 1), &_st_lr_edge, lrr, lrX, lrY)) )
+fn _st_lr_ring(lrr, lrX, lrY): ( _st_lr_codes(map(pairs(lrr), &_st_lr_pe, lrX, lrY)) )
+-- an edge whose ends are both above (or both below) the point's row by more than one unit of the grid, in floats,
+-- gives 0 without its exact test (both ends then round above, or below: no crossing, not on it)
+fn _st_lr_pe(pe, peX, peY): ( _st_lr_pe2(pe, peX, peY, pe[0][1] * GEO_SCALE, pe[1][1] * GEO_SCALE, peY::float64) )
+fn _st_lr_pe2(p2e, p2X, p2Y, p2a, p2b, p2f): (
+  (p2a > p2f + 1.0 and p2b > p2f + 1.0) or (p2a < p2f - 1.0 and p2b < p2f - 1.0) ? 0
+    : _st_lr_e2(_geo_int(p2e[0][0]), _geo_int(p2e[0][1]), _geo_int(p2e[1][0]), _geo_int(p2e[1][1]), p2X, p2Y)
+)
 fn _st_lr_codes(lcc): ( {m:coalesce(reduce(lcc, &max), 0), n:coalesce(reduce(map(lcc, lambda lck: lck == 1 ? 1 : 0), &sum), 0)} )
 fn _st_lr_rings(lrs, lsX, lsY): ( _st_lr_sum(map(lrs, &_st_lr_ring, lsX, lsY)) )
 fn _st_lr_sum(lsq): ( {m:coalesce(reduce(map(lsq, lambda lse: lse.m), &max), 0), n:coalesce(reduce(map(lsq, lambda lsf: lsf.n), &sum), 0)} )
@@ -92,6 +99,9 @@ fn _st_cross(cu, cv): ( {x:cu.y * cv.z - cu.z * cv.y, y:cu.z * cv.x - cu.x * cv.
 fn _st_norm(nu): ( sqrt(_st_dot(nu, nu)) )
 fn _st_ang(au, av): ( atan2(_st_norm(_st_cross(au, av)), _st_dot(au, av)) )
 fn _st_arc_unit(aun): ( {x:aun.x / _st_norm(aun), y:aun.y / _st_norm(aun), z:aun.z / _st_norm(aun)} )
+-- the unit vectors of the positions of a line
+fn _st_v3s(vsr): ( map(vsr, &_st_v3p) )
+fn _st_v3p(v3pq): ( _st_v3(v3pq[0], v3pq[1]) )
 
 -- Distance in metres from a point to the edges of a linear or polygonal geometry, an edge being the straight segment
 -- between its ends in longitude and latitude.  Two steps:
@@ -156,14 +166,13 @@ fn _st_dq(dqx, dqy, dqq, dqt): ( geo_geodesic(dqx, dqy, dqq.ax + dqt * (dqq.bx -
 -- {d, g} at fraction t: d the geodesic distance, g the correction of t (0 at the point itself or on a null edge)
 fn _st_dg(gx, gy, gq, gt): ( _st_dg2(gx, gy, gq, gq.ax + gt * (gq.bx - gq.ax), gq.ay + gt * (gq.by - gq.ay)) )
 fn _st_dg2(g2x, g2y, g2q, g2qx, g2qy): (
-  g2qx == g2x and g2qy == g2y ? {d:0.0, g:0.0}
-    : _st_dg3(g2q, g2qy,
-              _geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
-                _geo_v_step(_geo_v_step(_geo_v_start(g2qx, g2qy, g2x, g2y))))))))))))
+  g2qx == g2x and g2qy == g2y ? {d:0.0, g:0.0} : _st_dg3(g2q, g2qy, _geo_g_state(g2qx, g2qy, g2x, g2y))
 )
-fn _st_dg3(g3q, g3qy, g3s): (
-  _st_dg4(g3q, _geo_v_len(g3s), atan2(g3s.cU2 * sin(g3s.lam), g3s.cU1 * g3s.sU2 - g3s.sU1 * g3s.cU2 * cos(g3s.lam)),
-          1.0 - _GEO_E2 * sin(g3qy * pi() / 180.0) * sin(g3qy * pi() / 180.0), g3qy)
+-- (Vincenty to its fixed point, as geo_geodesic: the distance, and the azimuth from the lambda after the tenth step)
+fn _st_dg3(g3q, g3qy, g3s): ( _st_dg3b(g3q, g3qy, g3s, _geo_g_first(g3s)) )
+fn _st_dg3b(g3bq, g3by, g3bs, g3bf): (
+  _st_dg4(g3bq, _geo_v_len(g3bf), _geo_g_az(g3bs, _geo_g_lam(g3bs.L, g3bf)),
+          1.0 - _GEO_E2 * sin(g3by * pi() / 180.0) * sin(g3by * pi() / 180.0), g3by)
 )
 -- the edge in metres in the frame at the foot (radii of curvature at its latitude); the point at distance d and
 -- azimuth az from the foot
@@ -176,21 +185,22 @@ fn _st_dg5(g5d, g5px, g5py, g5ex, g5ey): (
   {d:g5d, g:g5ex * g5ex + g5ey * g5ey == 0.0 ? 0.0 : (g5px * g5ex + g5py * g5ey) / (g5ex * g5ex + g5ey * g5ey)}
 )
 -- ge: the lines or rings, each an array of positions
+-- (map and reduce over the lines and their edges: no subquery per row)
 fn _st_dist_edges(ge, ex, ey): (
-  _st_dist_cands(ex, ey,
-    [unnest [{P:_st_v3(ex, ey), rs:ge}]
-     | unnest r:=rs with P
-     | values {P, r, V:[unnest r | values _st_v3(this[0], this[1])], idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-     | unnest i:=idx with P, r, V
-     | values {ax:r[i][0]::float64, ay:r[i][1]::float64, bx:r[i + 1][0]::float64, by:r[i + 1][1]::float64,
-               f:_st_ef(P, V[i], V[i + 1])}
-     | values {ax, ay, bx, by, t:f.t, lb:f.lb, ub:f.ub}])
+  _st_dist_cands(ex, ey, coalesce(reduce(map(ge, &_st_de_line, _st_v3(ex, ey)), &collect, 2), []))
 )
-fn _st_dist_cands(cx, cy, ce): ( _st_dist_cands2(cx, cy, ce, [unnest ce | aggregate m:=min(ub) | values m][0]) )
-fn _st_dist_cands2(c2x, c2y, c2e, c2m): (
-  [unnest [{x:c2x, y:c2y, m:c2m, e:c2e}] | unnest q:=e with x, y, m | where q.lb <= m | values _st_dn(x, y, q)
-   | aggregate d:=min(this) | values d][0]
+fn _st_de_line(delr, delP): ( map(range(greatest(len(delr) - 1, 0)), &_st_de_edge, delr, _st_v3s(delr), delP) )
+fn _st_de_edge(dei, der, deV, deP): (
+  _st_de_rec(der[dei][0]::float64, der[dei][1]::float64, der[dei + 1][0]::float64, der[dei + 1][1]::float64,
+             _st_ef(deP, deV[dei], deV[dei + 1]))
 )
+fn _st_de_rec(drax, dray, drbx, drby, drf): ( {ax:drax, ay:dray, bx:drbx, by:drby, t:drf.t, lb:drf.lb, ub:drf.ub} )
+-- the least geodesic distance over the edges whose lower bound is under the least upper bound (the conditional
+-- computes step 2 on those edges only)
+fn _st_dist_cands(cx, cy, ce): ( _st_dist_cands2(cx, cy, ce, reduce(map(ce, &_st_dc_ub), &min)) )
+fn _st_dc_ub(dcu): ( dcu.ub )
+fn _st_dist_cands2(c2x, c2y, c2e, c2m): ( reduce(map(c2e, &_st_dc_one, c2x, c2y, c2m), &min) )
+fn _st_dc_one(dcoq, dcox, dcoy, dcom): ( dcoq.lb <= dcom ? _st_dn(dcox, dcoy, dcoq) : 1e308 )
 -- (typed)
 fn _st_dist_pt(gd, pd): (
   is(gd, <MultiPoint>)
@@ -566,7 +576,7 @@ fn _st_dw_far(dfa, dfb, dfd): (
 )
 
 -- radians clockwise from north, in [0, 2 pi), of the geodesic from point aza to point azb at aza (PostGIS on geography;
--- on geometry PostGIS is planar); null for the same point.  Vincenty's inverse, ten steps, as geo_geodesic.
+-- on geometry PostGIS is planar); null for the same point.  Vincenty's inverse, ten steps at most, as geo_geodesic.
 fn st_azimuth(aza, azb): ( _st_azimuth_t(aza, azb, _gt_in(aza), _gt_in(azb)) )
 fn _st_azimuth_t(azt0, azu0, azt, azu): (
   is(azt, <Point>) and is(azu, <Point>) and len(azt.coordinates) > 0 and len(azu.coordinates) > 0
@@ -574,15 +584,14 @@ fn _st_azimuth_t(azt0, azu0, azt, azu): (
     : error({message:"st_azimuth: two points expected", on:{a:azt0, b:azu0}})
 )
 fn _st_az(azx1, azy1, azx2, azy2): (
-  azx1 == azx2 and azy1 == azy2 ? null
-    : _st_az2(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
-        _geo_v_step(_geo_v_step(_geo_v_start(azx1, azy1, azx2, azy2))))))))))))
+  azx1 == azx2 and azy1 == azy2 ? null : _st_az2(_geo_g_state(azx1, azy1, azx2, azy2))
 )
-fn _st_az2(azs): ( _st_az3(atan2(azs.cU2 * sin(azs.lam), azs.cU1 * azs.sU2 - azs.sU1 * azs.cU2 * cos(azs.lam))) )
+-- (Vincenty to its fixed point, as geo_geodesic: the lambda after the tenth step)
+fn _st_az2(azs): ( _st_az3(_geo_g_az(azs, _geo_g_lam(azs.L, _geo_g_first(azs)))) )
 fn _st_az3(azr): ( azr < 0.0 ? azr + 2.0 * pi() : azr )
 
 -- the point at pdist metres from point gpr along the geodesic that leaves it at azimuth paz (radians clockwise from
--- north), as PostGIS on geography.  Vincenty's direct formula, ten steps unrolled; longitude brought into [-180, 180].
+-- north), as PostGIS on geography.  Vincenty's direct formula, ten steps at most; longitude brought into [-180, 180].
 fn st_project(gpr, pdist, paz): ( _st_project_t(gpr, _gt_in(gpr), pdist, paz) )
 fn _st_project_t(gprt0, gprt, pdt, pat): (
   is(gprt, <Point>) and len(gprt.coordinates) > 0
@@ -601,9 +610,12 @@ fn _st_pj6(pjo, psc, pc3, pu2): (
           pu2 / 1024.0 * (256.0 + pu2 * (-128.0 + pu2 * (74.0 - 47.0 * pu2))))
 )
 fn _st_pj7(pjn, psd, pc4, pA, pB): (
-  _st_pj_end(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(
-    {...pjn, sinA:psd, cos2a:pc4, A:pA, B:pB, s0:pjn.s / (GEO_B * pA), sig:pjn.s / (GEO_B * pA)})))))))))))
+  _st_pj_end(_st_pj_fix({...pjn, sinA:psd, cos2a:pc4, A:pA, B:pB, s0:pjn.s / (GEO_B * pA), sig:pjn.s / (GEO_B * pA)}, 10))
 )
+-- up to k iterations, stopping when sigma is left as it was, bit for bit (a fixed point: the further ones would
+-- give the same bytes); the conditional evaluates the next one only where sigma still moves
+fn _st_pj_fix(pfx, pfk): ( pfk <= 0 ? pfx : _st_pj_fix2(pfx, _st_pj_it(pfx), pfk) )
+fn _st_pj_fix2(pf2o, pf2n, pf2k): ( pf2n.sig == pf2o.sig ? pf2n : _st_pj_fix(pf2n, pf2k - 1) )
 fn _st_pj_it(pjt): ( _st_pj_it2(pjt, cos(2.0 * pjt.s1 + pjt.sig), sin(pjt.sig), cos(pjt.sig)) )
 fn _st_pj_it2(pju, pcm, pss, pcs): (
   {...pju, sig:pju.s0 + pju.B * pss * (pcm + pju.B / 4.0 * (pcs * (-1.0 + 2.0 * pcm * pcm)

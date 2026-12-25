@@ -309,9 +309,6 @@ fn _st_sph_edges(gsers, sex, sey): ( _ST_RSPH * reduce(map(gsers, &_st_se_line, 
 -- the angles from unit vector P to the edges of a line, without a subquery (the unit vectors of its positions once)
 fn _st_se_line(selr, selP): ( map(pairs(_st_v3s(selr)), &_st_se_edge, selP) )
 fn _st_se_edge(see, seP): ( _st_arc(seP, see[0], see[1]) )
--- the unit vectors of the positions of a line
-fn _st_v3s(vsr): ( map(vsr, &_st_v3p) )
-fn _st_v3p(v3pq): ( _st_v3(v3pq[0], v3pq[1]) )
 -- typed geometry g, typed point p
 fn _st_sph_pt(gsph, psp): (
   is(gsph, <Point>) ? _st_sph_pp(psp.coordinates[0], psp.coordinates[1], gsph.coordinates[0], gsph.coordinates[1])

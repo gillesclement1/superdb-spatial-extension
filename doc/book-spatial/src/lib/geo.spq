@@ -94,17 +94,19 @@ const GEO_F = 1.0 / 298.257223563
 const GEO_B = 6356752.314245179
 
 fn geo_geodesic(lon1, lat1, lon2, lat2): (
-  lon1 == lon2 and lat1 == lat2 ? 0.0 : _geo_v_len(_geo_g_start(lon1, lat1, lon2, lat2))
+  lon1 == lon2 and lat1 == lat2 ? 0.0 : _geo_v_len(_geo_g_first(_geo_g_state(lon1, lat1, lon2, lat2)))
 )
-fn _geo_g_start(lon1, lat1, lon2, lat2): (
+-- the state of the iteration: {L, ss, cc, cs, sc, cU2, lam} (s for sin, c for cos of U1 then U2)
+fn _geo_g_state(lon1, lat1, lon2, lat2): (
   _geo_g_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - GEO_F) * tan(lat1 * pi() / 180.0)),
            atan((1.0 - GEO_F) * tan(lat2 * pi() / 180.0)))
 )
 fn _geo_g_u(L, U1, U2): ( _geo_g_u2(L, sin(U1), cos(U1), sin(U2), cos(U2)) )
-fn _geo_g_u2(L, sU1, cU1, sU2, cU2): (
-  _geo_g_first({L, ss:sU1 * sU2, cc:cU1 * cU2, cs:cU1 * sU2, sc:sU1 * cU2, cU2, lam:L})
-)
+fn _geo_g_u2(L, sU1, cU1, sU2, cU2): ( {L, ss:sU1 * sU2, cc:cU1 * cU2, cs:cU1 * sU2, sc:sU1 * cU2, cU2, lam:L} )
+-- the quantities of the last of ten iterations (or of the fixed point); _geo_g_lam of them is the lambda after the
+-- tenth, and the azimuth at the start is _geo_g_az
 fn _geo_g_first(gfs): ( _geo_g_it(gfs, _geo_g_q(gfs), 10) )
+fn _geo_g_az(gas, galam): ( atan2(gas.cU2 * sin(galam), gas.cs - gas.sc * cos(galam)) )
 -- the quantities of an iteration from s.lam: {sinS, cosS, sinA, cos2a, c2sm}
 fn _geo_g_q(s): ( _geo_g_q2(s, sin(s.lam), cos(s.lam)) )
 fn _geo_g_q2(s, sl, cl): ( _geo_g_q2b(s, s.cU2 * sl, s.cs - s.sc * cl, s.ss + s.cc * cl, sl) )
