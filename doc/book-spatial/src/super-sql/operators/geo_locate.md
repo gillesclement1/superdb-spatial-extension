@@ -131,6 +131,8 @@ Point 2 drops out because it lies on the boundary of both squares, as `ST_Contai
 
 ## Common uses
 
+*Speed at scale: [Joins and relations](../../benchmarks.md#joins-and-relations) in Benchmarks.*
+
 ---
 
 **Which MRC is each school in?**  Two regional county municipalities (MRC) north of Québec City, drawn as rough

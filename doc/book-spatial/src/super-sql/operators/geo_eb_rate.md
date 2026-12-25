@@ -98,6 +98,8 @@ reference rate.
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use the empirical Bayes rate to rank or map rates of small municipalities: a village of 600 people with one
 contaminated site has a raw rate that says little.  Read `eb` as the rate drawn toward the regional rate, more so
 when the population is small; `eb_local` draws it toward the rate of the neighbours instead.

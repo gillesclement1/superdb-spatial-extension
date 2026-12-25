@@ -151,6 +151,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use inverse distance weighting for a quick estimate between measuring points: the value at a place is a mean
 of the nearby stations, the nearer the heavier.  It never goes beyond the range of the values measured, so it
 flattens trends and cannot extrapolate.

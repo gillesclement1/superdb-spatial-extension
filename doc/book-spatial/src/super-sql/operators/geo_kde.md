@@ -128,6 +128,8 @@ The places near the Parliament weigh 2 or 3: the weighted density, 0.76 per km²
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use a kernel density to turn points into a smooth surface: where contaminated sites are dense, in sites per km².
 Read `density` as a count per km² smoothed over `h` metres; a larger `h` gives a smoother, flatter map.
 

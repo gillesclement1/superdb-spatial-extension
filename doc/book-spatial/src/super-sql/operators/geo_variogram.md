@@ -138,6 +138,8 @@ to 0.0071014.  Both put the nugget at 0: the stations close to each other measur
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use the variogram to see how fast a measure changes with distance, before kriging.  `gamma` is half the mean
 squared difference of pairs about `dist` apart: low at short distances means nearby stations agree.  A fitted
 model gives the `nugget` (the difference at distance 0: measurement noise), the `psill` and the `range` (the

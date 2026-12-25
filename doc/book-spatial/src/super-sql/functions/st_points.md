@@ -48,6 +48,8 @@ PostGIS's documentation gives `POINT(25.01778421249728 25.01778421249728)` for t
 
 ### Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 **Where to put a service for four schools?**  The geometric median is the point with the smallest total distance to them (planar, in degrees, close enough over a few km):
 
 ```mdtest-command dir=lib
@@ -106,6 +108,8 @@ The corners are `i × size` and `j × size` as computed in floating point, as in
 46.800000000000004.
 
 ### Common uses
+
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
 **Count contaminated sites in a grid of squares** of 0.05° over a municipality, for a map of counts: the squares, then the sites in each by their indices.
 
@@ -167,6 +171,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 ```
 
 ### Common uses
+
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
 **Random points in a park**, for a field sample or to compare a pattern with chance (the seed makes them repeatable):
 

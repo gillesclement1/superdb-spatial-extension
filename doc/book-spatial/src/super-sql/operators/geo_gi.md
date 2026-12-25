@@ -97,6 +97,8 @@ District 9 and its neighbours hold the high values: a hot spot; district 1 a col
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use Gi* to map hot and cold spots: a unit whose neighbourhood, itself included, holds more than its share of the
 total.  Read `z`: above 1.96 a hot spot at the 5 % level, below -1.96 a cold spot.  Gi (without the unit) asks
 instead whether the surroundings of a unit are high, whatever the unit itself.

@@ -148,6 +148,8 @@ error({message:"geo_moran_mc: NSIM must be an integer between 1 and 9999",on:100
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use the permutation tests when the normal approximation is doubtful: few units, skewed rates.  `p_greater`
 is the share of the random placements that give an I at least as high as the one observed; with 999 permutations
 its smallest value is 0.001.  The seed makes the result repeatable.

@@ -170,6 +170,8 @@ spatstat: `relrisk(X, sigma = 2000, at = "points")`, 0.1549, 0, 0.9334, 0.0788, 
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use the relative risk when the points of interest (cases) must be compared with a background (controls): sites
 cluster where buildings cluster, so the question is where they are over-represented.  Read `p` as the probability that a point there is a case (0 to 1), and `rr` as the density of
 cases over that of controls; `rr_norm` is 1 where cases are as frequent as everywhere, above 1 where they are more

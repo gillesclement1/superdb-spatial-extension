@@ -76,6 +76,8 @@ difference is well within chance (p 0.52): the test cannot tell this pattern fro
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use the Clark-Evans ratio for a first answer to "are these points grouped?": `r` below 1 means points closer to
 each other than at random (clustered), near 1 random, above 1 regularly spaced.  `p` says whether the difference
 could be chance.

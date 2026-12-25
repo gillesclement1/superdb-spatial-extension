@@ -99,6 +99,8 @@ two and a half times more along it than across it.
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use these operators to summarise where a set of points is and how spread out: the centre of the charging
 stations of a city, and whether it moves from year to year.  The mean centre is a point; the standard distance a
 radius (about two thirds of the points within it when they are spread evenly); the ellipse also gives the

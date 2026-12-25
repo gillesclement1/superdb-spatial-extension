@@ -79,6 +79,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_int
 
 ### Common uses
 
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
+
 Which charging stations are in the park, its boundary included?
 
 ```mdtest-command dir=lib
@@ -113,6 +115,8 @@ true
 
 ### Common uses
 
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
+
 Which weather stations are outside the agricultural zone?
 
 ```mdtest-command dir=lib
@@ -145,6 +149,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_con
 
 ### Common uses
 
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
+
 Which places lie strictly inside the park?  Station 4 sits on its eastern limit (-71.25), so it is left out.
 
 ```mdtest-command dir=lib
@@ -176,6 +182,8 @@ true
 ```
 
 ### Common uses
+
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
 Tag each school with whether it is within the agricultural zone (pipe syntax, the zone read once with a join):
 
@@ -211,6 +219,8 @@ true
 
 ### Common uses
 
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
+
 Count the places in the park, boundary included: station 4 on the limit now counts, as against `st_contains`.
 
 ```mdtest-command dir=lib
@@ -244,6 +254,8 @@ true
 ```
 
 ### Common uses
+
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
 Add a field `in_park` to every place, true on the boundary as well:
 
@@ -282,6 +294,8 @@ true
 
 ### Common uses
 
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
+
 For a point the same answer as `st_contains`; a quick check that no school is in the park:
 
 ```mdtest-command dir=lib
@@ -313,6 +327,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_rel
 ```
 
 ### Common uses
+
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
 Name the relation of pairs of areas from their DE-9IM matrices (as [geo_de9im_staged](../operators/geo_de9im.md) gives them): a protected area that overlaps the agricultural zone, one that only touches it, one inside it.
 

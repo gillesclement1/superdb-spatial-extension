@@ -38,6 +38,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **How far does a simplified river stray from the detailed one?**  A trace of 8 positions (as at 1:20 000) against one of 3 (degrees, so ×~111 km for metres in latitude):
 
 ```mdtest-command dir=lib
@@ -72,6 +74,8 @@ type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **The greatest extent of a lake**: the longest line between two points of its outline (Lac Saint-Charles, drawn roughly):
 
@@ -127,6 +131,8 @@ whose Hausdorff distance is 0.  The distance is discrete, so it depends on the v
 without the vertex (1 0), which does not change line a, pair 1 gives √5 ≈ 2.236, as GEOS does.
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **Are two GPS traces the same route?**  A bike path recorded twice, the second time in the other direction: Hausdorff sees the same line, Fréchet the reversed walk.
 

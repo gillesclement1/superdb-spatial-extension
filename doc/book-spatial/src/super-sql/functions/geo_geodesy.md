@@ -72,6 +72,8 @@ super -I geo-types.spq -I geo.spq -s -c "
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **How far is each point from the Parliament Building of Québec?**  `geo_geodesic` takes plain coordinates, no geometry to build:
 
 ```mdtest-command dir=lib

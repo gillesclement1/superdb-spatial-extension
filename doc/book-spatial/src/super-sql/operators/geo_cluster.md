@@ -127,6 +127,8 @@ compare two runs by their members, not their numbers.
 
 ## Common uses
 
+*Speed at scale: [Neighbours and clusters](../../benchmarks.md#neighbours-and-clusters) in Benchmarks.*
+
 Group things that touch or are linked: wetlands that form one complex, lakes joined by rivers, stations
 grouped into service areas.
 

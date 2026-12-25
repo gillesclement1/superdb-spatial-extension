@@ -51,6 +51,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_aste
 
 ### Common uses
 
+*Speed at scale: [Writing formats](../../benchmarks.md#writing-formats) in Benchmarks.*
+
 **Show a shape in a report**, in WKT, readable and short for a point:
 
 ```mdtest-command dir=lib
@@ -80,6 +82,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 ```
 
 ### Common uses
+
+*Speed at scale: [Writing formats](../../benchmarks.md#writing-formats) in Benchmarks.*
 
 **Write a layer for a web map**: the geometry of each row as a GeoJSON string, to put in a Feature with its
 properties:
@@ -113,6 +117,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 ```
 
 ### Common uses
+
+*Speed at scale: [Writing formats](../../benchmarks.md#writing-formats) in Benchmarks.*
 
 **Lighter files for the web**: 5 decimals (about 1 m) are enough for a map of rivers.  A line as digitised, with all
 its digits and with 5:

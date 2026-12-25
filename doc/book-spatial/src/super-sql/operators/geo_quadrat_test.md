@@ -119,6 +119,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use the quadrat test to ask whether points are spread evenly over an area: it counts them in a grid of tiles
 and compares with the count expected at random.  A small `p_clustered` means some tiles hold far more than their
 share.

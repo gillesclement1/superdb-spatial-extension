@@ -184,6 +184,8 @@ slope of x1 rises from 1.40 in the west to 2.67 in the east, as the data were ma
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use a geographically weighted regression when a relation may change from place to place: one regression per
 municipality, on its neighbours weighted by distance.  Read `beta[1]` as the local slope, `local_r2` as how well
 the local model fits.  Choose the bandwidth first with `geo_gwr_bw`: the smallest `aicc` wins.

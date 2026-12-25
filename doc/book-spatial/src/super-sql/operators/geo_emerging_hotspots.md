@@ -168,6 +168,8 @@ From cold (-1.8, significant) to hot (0.9, significant at 0.05): tau 1, a steady
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use it with a value per place and per period (years of declared contaminated sites, of collisions, of
 fires): it says whether a hot spot is new, growing, steady or fading.  Read `classification` with `tau`, the trend
 of Gi* over time (Mann-Kendall), and `p_value`, its significance.

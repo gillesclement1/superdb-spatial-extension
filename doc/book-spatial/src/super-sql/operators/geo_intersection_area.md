@@ -168,6 +168,8 @@ rows add up to 17.0 km of a 26.4 km road.
 
 ## Common uses
 
+*Speed at scale: [Joins and relations](../../benchmarks.md#joins-and-relations) in Benchmarks.*
+
 Two regional county municipalities (MRC) north of Québec City and five protected or recreation areas, all drawn
 as rough rectangles: the national park straddles the two MRC, Mont-Sainte-Anne lies inside La Côte-de-Beaupré,
 Duchesnay crosses the western limit of La Jacques-Cartier, the Montmorency falls are outside both, and the

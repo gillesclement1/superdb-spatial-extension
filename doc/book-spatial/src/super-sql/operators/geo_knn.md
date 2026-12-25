@@ -116,6 +116,8 @@ Château (1).  Being the nearest says nothing about being near: the airport's ne
 
 ## Common uses
 
+*Speed at scale: [Neighbours and clusters](../../benchmarks.md#neighbours-and-clusters) in Benchmarks.*
+
 Eight charging stations and three schools in Québec City (made-up positions):
 
 ```mdtest-input bornes.json

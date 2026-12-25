@@ -43,6 +43,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.sp
 
 ## Common uses
 
+*Speed at scale: [Joins and relations](../../benchmarks.md#joins-and-relations) in Benchmarks.*
+
 The matrices below are those that [geo_de9im_staged](../operators/geo_de9im.md#common-uses) gives for protected
 areas and MRC north of Québec City (the last one, for two areas far apart, is the matrix of pairs that it does not
 output).

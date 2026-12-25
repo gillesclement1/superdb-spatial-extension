@@ -38,6 +38,8 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 
 ### Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 **The p-value of a hot spot.**  Gi* gave Sainte-Marie a z of 3.65 ([geo_gi](../operators/geo_gi.md#common-uses)): its two-sided p-value, and the one-sided one for "hotter than chance":
 
 ```mdtest-command dir=lib
@@ -89,6 +91,8 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 `3.84` is the 95 % quantile of one degree of freedom; with two, `P(X <= x) = 1 - exp(-x / 2)`.
 
 ### Common uses
+
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
 **The p-value of a quadrat count.**  20 contaminated sites in 6 tiles gave X² = 27.1 with 5 degrees of freedom ([geo_quadrat_test](../operators/geo_quadrat_test.md#common-uses)):
 

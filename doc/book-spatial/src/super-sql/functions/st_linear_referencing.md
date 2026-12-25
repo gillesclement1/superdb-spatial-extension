@@ -39,6 +39,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 ### Common uses
 
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
+
 **Markers every quarter of a bike path** (drawn roughly along the river front), for the map:
 
 ```mdtest-command dir=lib
@@ -75,6 +77,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 ```
 
 ### Common uses
+
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
 
 **The reach of the path between 20 % and 40 % of its length**, for instance a stretch closed for works, and its length:
 

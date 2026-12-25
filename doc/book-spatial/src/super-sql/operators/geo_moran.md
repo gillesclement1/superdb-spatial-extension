@@ -132,6 +132,8 @@ variance is 0, so its z is null.
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use `geo_moran` to ask whether a map has a pattern at all; use `geo_lisa` to find where.  A positive I (above
 `EI`) means that neighbours have similar values (clusters); near `EI`, no pattern; negative, neighbours differ (a
 checkerboard).  Read `p_rand` as the chance of an I at least this far from `EI` if the values were placed at random.

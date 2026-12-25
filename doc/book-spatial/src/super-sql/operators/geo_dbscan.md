@@ -120,6 +120,8 @@ cluster is not bounded by `<eps>`.  The airport, alone, gets its own `pid` as it
 
 ## Common uses
 
+*Speed at scale: [Neighbours and clusters](../../benchmarks.md#neighbours-and-clusters) in Benchmarks.*
+
 Use DBSCAN to find groups of points without choosing their number: a point with at least `minpts` points
 within `eps` metres is a core point, and the points within reach of a core point join its cluster; the others are
 noise (`cluster` null).  `geo_cluster_within` is the simpler rule: points chained by gaps of at most `eps`.

@@ -154,6 +154,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use Ripley's K (or its L form) to see at which distances points cluster: Clark-Evans looks at the nearest
 neighbour only, K at every distance up to `rmax`.  Read `l_border` against `l_theo` (= r): above, more neighbours
 within r than at random (clustering at that scale); below, fewer (regular spacing).

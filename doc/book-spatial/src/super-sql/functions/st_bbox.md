@@ -51,6 +51,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmin
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **The western limit of each shape**, to sort a layer from west to east:
 
 ```mdtest-command dir=lib
@@ -83,6 +85,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymin
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **Shapes that reach south of 46.85°**, a quick filter on the box before an exact test:
 
@@ -117,6 +121,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmax
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **The width in degrees of longitude** of each area:
 
 ```mdtest-command dir=lib
@@ -147,6 +153,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymax
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **The extent of the whole layer**, south to north, to frame a map:
 
@@ -179,6 +187,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_enve
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **The box of the lake**, as a polygon to draw or to cut a raster with:
 
@@ -214,6 +224,8 @@ type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 ```
 
 ### Common uses
+
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
 
 **A search box 0.01° around the station** (about 1.1 km north–south, 0.75 km east–west), for a first selection of nearby shapes:
 

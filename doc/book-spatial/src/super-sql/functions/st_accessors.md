@@ -60,6 +60,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_x(st
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **Longitude of a station**, for a table or a CSV export:
 
 ```mdtest-command dir=lib
@@ -90,6 +92,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_y(st
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **Stations north of the 47th parallel**, a filter on the latitude:
 
 ```mdtest-command dir=lib
@@ -119,6 +123,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 ```
 
 ### Common uses
+
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
 
 **What kind of shape is each row?**  Useful before choosing a function (a predicate takes a point and a polygon):
 
@@ -153,6 +159,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_dim
 
 ### Common uses
 
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
+
 **Separate areas, lines and points** of a mixed layer: 2, 1, 0.
 
 ```mdtest-command dir=lib
@@ -186,6 +194,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_ise
 
 ### Common uses
 
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
+
 **Find rows without a shape** before a computation (a geometry with no coordinates):
 
 ```mdtest-command dir=lib
@@ -216,6 +226,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoi
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **How detailed is each shape?**  The number of positions, for instance to compare a layer at 1:20 000 with a simplified one:
 
@@ -250,6 +262,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numg
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **How many parts does a municipality have?**  Islands count as parts:
 
 ```mdtest-command dir=lib
@@ -281,6 +295,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 
 ### Common uses
 
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
+
 **The main island alone**, the first part (numbered from 1), and its area:
 
 ```mdtest-command dir=lib
@@ -310,6 +326,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_exte
 ```
 
 ### Common uses
+
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
 
 **The shoreline of a lake without its islands**, as a line, and its length:
 
@@ -341,6 +359,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numi
 
 ### Common uses
 
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
+
 **Lakes with islands**: the number of holes of each polygon:
 
 ```mdtest-command dir=lib
@@ -370,6 +390,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_inte
 ```
 
 ### Common uses
+
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
 
 **The shore of the island** (the first hole) and its length in metres:
 
@@ -401,6 +423,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_poi
 
 ### Common uses
 
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
+
 **The third position of the river**, for instance a known landmark on it:
 
 ```mdtest-command dir=lib
@@ -430,6 +454,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_star
 ```
 
 ### Common uses
+
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
 
 **Where does the river start** (its first position, upstream as drawn)?
 
@@ -461,6 +487,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_endp
 
 ### Common uses
 
+*Speed at scale: [Constructors and accessors](../../benchmarks.md#constructors-and-accessors) in Benchmarks.*
+
 **Where does it end?**  The mouth, for a line drawn from upstream:
 
 ```mdtest-command dir=lib
@@ -490,6 +518,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_isc
 ```
 
 ### Common uses
+
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
 **Is a line a loop?**  A shoreline traced as a line is closed, a river is not:
 

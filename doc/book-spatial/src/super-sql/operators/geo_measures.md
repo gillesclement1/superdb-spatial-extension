@@ -91,6 +91,8 @@ along its parallel, as `geod` gives it (3 813.4 m).
 
 ## Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 Five protected areas north of Québec City, drawn as rough rectangles, and four schools:
 
 ```mdtest-input aires.json

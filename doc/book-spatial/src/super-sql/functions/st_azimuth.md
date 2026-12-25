@@ -42,6 +42,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azim
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **In which direction is Lévis from the Château Frontenac?**  The azimuth in degrees from north, clockwise:
 
 ```mdtest-command dir=lib
@@ -87,6 +89,8 @@ type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **A point 500 m downstream**, in the direction of the river at a station (azimuth 110°): for instance to place a second sample.
 

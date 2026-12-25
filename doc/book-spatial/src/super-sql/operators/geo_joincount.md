@@ -77,6 +77,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use join counts for categories rather than numbers: is a category next to itself more often than chance would
 have it?  `jc` counts the pairs of neighbours that share the category, `E` its expectation; a large `z` (small
 `p_greater`) means the category clusters.

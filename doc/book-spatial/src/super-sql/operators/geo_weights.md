@@ -142,6 +142,8 @@ The centres are 763 m apart east-west and 1 112 m north-south at this latitude; 
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Sixteen municipalities of the Beauce, drawn as squares of 0.1° in a 4 × 4 grid (numbered from the south-west), with
 a made-up population and number of contaminated sites.  The rate of sites per 1,000 people is high in the north-west
 corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric):

@@ -127,6 +127,8 @@ the general trend, the interpolating one the nearest stations.
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use a thin plate spline for a smooth surface through the stations, without choosing a variogram.  `lambda` 0
 passes exactly through every station; a larger `lambda` smooths, for noisy measures.
 

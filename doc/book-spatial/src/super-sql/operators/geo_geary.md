@@ -86,6 +86,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Geary's C looks at differences between neighbours rather than products of deviations: it is more sensitive to
 local contrasts.  C below 1 (`EC`) means similar neighbours, above 1 dissimilar ones: the opposite direction of
 Moran's I.

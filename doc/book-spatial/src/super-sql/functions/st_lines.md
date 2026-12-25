@@ -39,6 +39,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 ### Common uses
 
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
+
 **Order sampling stations from upstream to downstream** along the Saint-Charles river (drawn roughly): the fraction of the river's length at the point nearest each station.
 
 ```mdtest-command dir=lib
@@ -73,6 +75,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 ### Common uses
 
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
+
 **Densify a long straight limit before projecting it**: the 45th parallel between Québec and Vermont, drawn with two ends only, gets a position every 10 km so that its projection follows the parallel.
 
 ```mdtest-command dir=lib
@@ -105,6 +109,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 ```
 
 ### Common uses
+
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
 
 **Cut two roads where they cross**, to build a network whose segments meet at the crossings:
 
@@ -142,6 +148,8 @@ error({message:"st_split: the blade runs along the input (a linear intersection)
 ```
 
 ### Common uses
+
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
 
 **Split a river at a bridge**, to measure the reaches upstream and downstream of it:
 
@@ -181,6 +189,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 ```
 
 ### Common uses
+
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
 
 **Join the pieces of a river** cut by the tiles of a source (three pieces that meet end to end):
 
@@ -230,6 +240,8 @@ cuts at 2.5 and 7.5 add new positions, (2.5 0.5) and (7.5 0.5), repeated at the 
 next; the cut at x = 5 fell on the vertex (5 1).
 
 ### Common uses
+
+*Speed at scale: [Transformations](../../benchmarks.md#transformations) in Benchmarks.*
 
 **Cut a river of 8 positions into pieces of at most 5**, so that the box of each piece is small and a test "within 100 m" reads few edges:
 

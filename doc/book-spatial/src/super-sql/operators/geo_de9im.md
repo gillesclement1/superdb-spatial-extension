@@ -188,6 +188,8 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 
 ## Common uses
 
+*Speed at scale: [Joins and relations](../../benchmarks.md#joins-and-relations) in Benchmarks.*
+
 Two regional county municipalities (MRC) north of Québec City and five protected or recreation areas, all drawn
 as rough rectangles: the national park straddles the two MRC, Mont-Sainte-Anne lies inside La Côte-de-Beaupré,
 Duchesnay crosses the western limit of La Jacques-Cartier, the Montmorency falls are outside both, and the

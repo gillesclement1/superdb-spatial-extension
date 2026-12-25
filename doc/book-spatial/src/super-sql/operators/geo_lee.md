@@ -79,6 +79,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Lee's L asks whether two variables are related across space: high values of one next to high values of the
 other.  L near `EL`: no spatial association; positive: the two maps go together; negative: they go opposite ways.
 

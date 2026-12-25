@@ -55,6 +55,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **A quick ranking of the points by distance to the river**, on the sphere (within about 0.3 % of the ellipsoid, enough to rank):
 
 ```mdtest-command dir=lib
@@ -87,6 +89,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 **Where on the river is a contaminated site closest?**  The place to sample the water downstream of site 3:
 
 ```mdtest-command dir=lib
@@ -117,6 +121,8 @@ type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 **Draw the line from each school to the river** on the map, with its length:
 

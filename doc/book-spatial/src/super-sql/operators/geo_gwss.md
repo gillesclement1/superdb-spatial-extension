@@ -117,6 +117,8 @@ GWmodel's gwss gives the same: x1_LM 3.75713, x1_LSD 1.68055, Corr 0.935061, Spe
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use geographically weighted statistics to see whether a mean or a correlation is the same everywhere: each
 municipality gets the statistics of its surroundings, weighted by distance (`bisquare`: weight 0 beyond `bw`).
 

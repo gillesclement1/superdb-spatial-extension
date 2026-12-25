@@ -108,6 +108,8 @@ out of this `JOIN`; a `LEFT JOIN` keeps it with a null.
 
 ## Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 ---
 
 **Which lakes are the largest?**  Three lakes north of Québec City, drawn as rough polygons, ranked by area in

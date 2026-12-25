@@ -66,6 +66,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_are
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 The area of the park in km²:
 
 ```mdtest-command dir=lib
@@ -96,6 +98,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_leng
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 The length of the stretch of river, in km:
 
 ```mdtest-command dir=lib
@@ -125,6 +129,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_peri
 ```
 
 ### Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
 The shoreline of the lake, in km, and its ratio to the area (a long shore for its size means an irregular lake):
 
@@ -172,6 +178,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 How far is each school from the river?  Nearest first:
 
 ```mdtest-command dir=lib
@@ -206,6 +214,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 
 ### Common uses
 
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
 The distance between the two weather stations, in km:
 
 ```mdtest-command dir=lib
@@ -237,6 +247,8 @@ true
 ```
 
 ### Common uses
+
+*Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
 **Which contaminated sites are less than 100 m from a watercourse?**  The test the Atlas asks of every site:
 

@@ -202,6 +202,8 @@ Kriging errs less than IDW here (14.2 against 15.5), and its variances are a lit
 
 ## Common uses
 
+*Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
+
 Use kriging to estimate a measure between stations with a standard error: `pred` is the estimate, `sqrt(var)`
 its standard error, larger far from the stations.  Use the cross-validations to compare methods: each station is
 left out in turn and estimated from the others; the smaller the residuals, the better.
