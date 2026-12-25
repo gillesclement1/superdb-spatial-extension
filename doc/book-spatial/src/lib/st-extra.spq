@@ -331,7 +331,7 @@ fn st_distancesphere(dpa, dpb): ( _st_dsph_t(dpa, dpb, _gt_in(dpa), _gt_in(dpb))
 -- the checks of the two arguments a0, b0 (a, b typed): null when both are usable
 fn _st_two_bad(tw0a, tw0b, twa, twb): (
   is_error(_st_tbad(tw0a, twa, false)) ? _st_tbad(tw0a, twa, false) : is_error(_st_tbad(tw0b, twb, false)) ? _st_tbad(tw0b, twb, false)
-    : len(_gt_pts(twa)) == 0 ? _st_empty_err(tw0a) : len(_gt_pts(twb)) == 0 ? _st_empty_err(tw0b)
+    : _gt_npts(twa) == 0 ? _st_empty_err(tw0a) : _gt_npts(twb) == 0 ? _st_empty_err(tw0b)
     : null
 )
 fn _st_dsph_t(dst0a, dst0b, dsta, dstb): (
@@ -473,7 +473,7 @@ fn _st_aff(gaf, aa, ab, ad, ae, axo, ayo): (
 )
 fn _st_aff_t(gaft0, gaft, gafo): (
   is_error(_st_tbad(gaft0, gaft, false)) ? _st_tbad(gaft0, gaft, false)
-    : len(_gt_pts(gaft)) == 0 ? _gt_out(gaft0, gaft)
+    : _gt_npts(gaft) == 0 ? _gt_out(gaft0, gaft)
     : _gt_out(gaft0, _st_map_t(gaft, gafo))
 )
 -- PostGIS: ST_Affine(g, a, b, d, e, xoff, yoff): x' = a x + b y + xoff, y' = d x + e y + yoff (the 2D form; an
@@ -518,7 +518,7 @@ fn st_snaptogrid_origin(gso, sox, soy, sosx, sosy): (
 )
 fn _st_snap_t(gsnt0, gsnt, gsno): (
   is_error(_st_tbad(gsnt0, gsnt, false)) ? _st_tbad(gsnt0, gsnt, false)
-    : len(_gt_pts(gsnt)) == 0 ? _gt_out(gsnt0, gsnt)
+    : _gt_npts(gsnt) == 0 ? _gt_out(gsnt0, gsnt)
     : _gt_out(gsnt0, _st_gclean(_st_map_t(gsnt, gsno)))
 )
 -- typed: lines and rings left too short dropped
@@ -616,7 +616,7 @@ fn _st_clip_seg(csg): ( csg.ok and (csg.p[0] != csg.q[0] or csg.p[1] != csg.q[1]
 fn st_clipbybox2d(gcb, cbx): ( _st_clip_t(gcb, _gt_in(gcb), cbx) )
 fn _st_clip_t(gclt0, gclt, gclb): (
   is_error(_st_tbad(gclt0, gclt, false)) ? _st_tbad(gclt0, gclt, false)
-    : len(_gt_pts(gclt)) == 0 ? _gt_out(gclt0, gclt)
+    : _gt_npts(gclt) == 0 ? _gt_out(gclt0, gclt)
     : _gt_out(gclt0, _st_clipg(gclt, _st_cbox(gclb)))
 )
 -- typed g clipped by box b

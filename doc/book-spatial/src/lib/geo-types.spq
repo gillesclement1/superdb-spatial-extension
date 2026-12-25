@@ -236,6 +236,14 @@ fn _gt_lines(gln): (
     : is(gln, <MultiPolygon>) ? coalesce(reduce(gln.coordinates, &collect, 2), [])
     : []
 )
+-- the number of positions of _gt_pts(g), without building the array
+fn _gt_npts(gnp): (
+  is(gnp, <Point>) ? len(gnp.coordinates) == 0 ? 0 : 1
+    : is(gnp, <MultiPoint>) or is(gnp, <LineString>) ? len(gnp.coordinates)
+    : is(gnp, <MultiLineString>) or is(gnp, <Polygon>) ? coalesce(reduce(gnp.coordinates, &count, 2), 0)
+    : is(gnp, <MultiPolygon>) ? coalesce(reduce(gnp.coordinates, &count, 3), 0)
+    : len(_gt_pts(gnp))
+)
 -- the polygons of a polygonal geometry, each an array of rings (outer first)
 fn _gt_polys(gpo): ( is(gpo, <Polygon>) ? [gpo.coordinates] : is(gpo, <MultiPolygon>) ? gpo.coordinates : [] )
 -- the check of the geometry of a row, in a table operator that takes polygons (geo_area, geo_point_on_surface, ...):

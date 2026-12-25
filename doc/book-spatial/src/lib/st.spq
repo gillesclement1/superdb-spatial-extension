@@ -263,9 +263,9 @@ fn _st_dimension_t(gdt0, gdt): (
 )
 fn _st_dimension1(gdim): ( _gt_is_area(gdim) ? 2 : _gt_is_line(gdim) ? 1 : 0 )
 fn st_isempty(gem): ( _st_isempty_t(gem, _gt_in(gem)) )
-fn _st_isempty_t(gie0, giet): ( is_error(_st_tbad(gie0, giet, true)) ? _st_tbad(gie0, giet, true) : len(_gt_pts(giet)) == 0 )
+fn _st_isempty_t(gie0, giet): ( is_error(_st_tbad(gie0, giet, true)) ? _st_tbad(gie0, giet, true) : _gt_npts(giet) == 0 )
 fn st_npoints(gnp): ( _st_npoints_t(gnp, _gt_in(gnp)) )
-fn _st_npoints_t(gnpt0, gnpt): ( is_error(_st_tbad(gnpt0, gnpt, true)) ? _st_tbad(gnpt0, gnpt, true) : len(_gt_pts(gnpt)) )
+fn _st_npoints_t(gnpt0, gnpt): ( is_error(_st_tbad(gnpt0, gnpt, true)) ? _st_tbad(gnpt0, gnpt, true) : _gt_npts(gnpt) )
 fn st_numgeometries(gng): ( _st_numgeometries_t(gng, _gt_in(gng)) )
 fn _st_numgeometries_t(gngt0, gngt): (
   is_error(_st_tbad(gngt0, gngt, true)) ? _st_tbad(gngt0, gngt, true)
@@ -391,7 +391,7 @@ fn _st_box(gb): ( _st_box_t(gb, _gt_in(gb)) )
 fn _st_box_t(gbt0, gbt): (
   is_error(_st_tbad(gbt0, gbt, true)) ? _st_tbad(gbt0, gbt, true)
     : _st_bbox_of(gbt) is not null ? _st_bbox_rec(_st_bbox_of(gbt))
-    : len(_gt_pts(gbt)) == 0 ? _st_empty_err(gbt0)
+    : _gt_npts(gbt) == 0 ? _st_empty_err(gbt0)
     : _st_box1(_gt_pts(gbt))
 )
 -- the box of positions
@@ -431,7 +431,7 @@ fn _st_expand(bb, dd): ( _st_tenv(bb.xmin - dd, bb.ymin - dd, bb.xmax + dd, bb.y
 fn st_addbbox(gab): ( _gt_out(gab, _st_addbbox_t(_gt_in(gab))) )
 fn _st_addbbox_t(gabt): (
   gabt is null or is_error(gabt) ? gabt
-    : is(gabt, <Point>) or len(_gt_pts(gabt)) == 0 ? _st_set_bbox(gabt, null)
+    : is(gabt, <Point>) or _gt_npts(gabt) == 0 ? _st_set_bbox(gabt, null)
     : _st_set_bbox(gabt, _st_bbox_calc(_gt_pts(gabt)))
 )
 -- g without its bbox
@@ -548,8 +548,8 @@ fn st_distance(da, db): ( _st_distance_t(da, db, _gt_in(da), _gt_in(db)) )
 fn _st_distance_t(dta0, dtb0, dta, dtb): (
   is_error(_st_tbad(dta0, dta, false)) ? _st_tbad(dta0, dta, false)
     : is_error(_st_tbad(dtb0, dtb, false)) ? _st_tbad(dtb0, dtb, false)
-    : len(_gt_pts(dta)) == 0 ? _st_empty_err(dta0)
-    : len(_gt_pts(dtb)) == 0 ? _st_empty_err(dtb0)
+    : _gt_npts(dta) == 0 ? _st_empty_err(dta0)
+    : _gt_npts(dtb) == 0 ? _st_empty_err(dtb0)
     : is(dtb, <Point>) ? _st_dist_pt(dta, dtb) : is(dta, <Point>) ? _st_dist_pt(dtb, dta) : _st_pair_err()
 )
 fn st_distancespheroid(dsa, dsb): ( st_distance(dsa, dsb) )
@@ -633,7 +633,7 @@ fn _st_lon180(lonw): ( lonw > 180.0 ? lonw - 360.0 : lonw < -180.0 ? lonw + 360.
 fn st_centroid(gcen): ( _st_centroid_t(gcen, _gt_in(gcen)) )
 fn _st_centroid_t(gce0, gcet): (
   is_error(_st_tbad(gce0, gcet, false)) ? _st_tbad(gce0, gcet, false)
-    : len(_gt_pts(gcet)) == 0 ? null
+    : _gt_npts(gcet) == 0 ? null
     : _gt_out(gce0, _gt_is_area(gcet) ? _st_cen_a(_st_cen_area(gcet), gcet)
                     : _gt_is_line(gcet) ? _st_cen_l(_st_cen_line(_gt_lines(gcet)), gcet)
                     : _st_cen_p(gcet))

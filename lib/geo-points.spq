@@ -428,7 +428,7 @@ fn _gn_t(gnt0, gntt, gnn, gnseed): (
     : not _gt_is_area(gntt) ? error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected", on:gnt0})
     : gnn is null or not _gp_int(gnn) or gnn < 0 ? error({message:"st_generatepoints: npoints must be an integer >= 0", on:gnn})
     : gnseed is null or not _gp_int(gnseed) or gnseed < 1 ? error({message:"st_generatepoints: the seed must be an integer >= 1", on:gnseed})
-    : gnn == 0 or len(_gt_pts(gntt)) == 0 ? _gt_out(gnt0, cast({coordinates:[]}, <MultiPoint>))
+    : gnn == 0 or _gt_npts(gntt) == 0 ? _gt_out(gnt0, cast({coordinates:[]}, <MultiPoint>))
     : _gt_out(gnt0, _gn_go(gnt0, gnn::int64, _gn_stream(gnseed::int64), _gn_parts(gntt)))
 )
 -- the polygons of positive area: [{p (a Polygon), a (planar area), b (bounding box), c (cumulative share of the

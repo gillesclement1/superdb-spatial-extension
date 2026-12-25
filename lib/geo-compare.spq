@@ -38,7 +38,7 @@ fn _cm_two(c2a0, c2b0, c2a, c2b): (
     : is_error(_st_tbad(c2b0, c2b, false)) ? _st_tbad(c2b0, c2b, false)
     : null
 )
-fn _cm_empty2(cea, ceb): ( len(_gt_pts(cea)) == 0 or len(_gt_pts(ceb)) == 0 )
+fn _cm_empty2(cea, ceb): ( _gt_npts(cea) == 0 or _gt_npts(ceb) == 0 )
 fn _cm_hd_t(hd0a, hd0b, hdta, hdtb): (
   is_error(_cm_two(hd0a, hd0b, hdta, hdtb)) ? _cm_two(hd0a, hd0b, hdta, hdtb)
     : _cm_empty2(hdta, hdtb) ? null
