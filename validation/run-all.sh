@@ -46,6 +46,9 @@ echo ok
 step "fixed defects"
 sh validation/fixes/validate.sh > "$X/fix.log" 2>&1 || { echo; tail -20 "$X/fix.log"; exit 1; }
 echo ok
+step "stored bbox"
+sh validation/bbox/validate.sh > "$X/bbox.log" 2>&1 || { echo; tail -20 "$X/bbox.log"; exit 1; }
+echo ok
 step "knn, clusters"
 sh validation/knn/validate.sh > "$X/knn.log" 2>&1 || { echo; tail -20 "$X/knn.log"; exit 1; }
 echo ok

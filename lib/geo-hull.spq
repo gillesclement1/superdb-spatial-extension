@@ -81,7 +81,7 @@ fn _hl_deg(hdq): ( [hdq[0]::float64 / GEO_SCALE, hdq[1]::float64 / GEO_SCALE] )
 fn st_convexhull(hg): ( _hl_convex_t(hg, _gt_in(hg)) )
 fn _hl_convex_t(hgt0, hgt): (
   is_error(_hl_bad(hgt0, hgt)) ? _hl_bad(hgt0, hgt)
-    : len(_gt_pts(hgt)) == 0 ? null
+    : _gt_npts(hgt) == 0 ? null
     : _gt_out(hgt0, _hl_hull(_hl_ints_t(hgt)))
 )
 fn _hl_hull(hp): (
@@ -147,7 +147,7 @@ fn _hl_mbc5(hmall, hmk): (
 fn st_minimumboundingradius(hbg): ( _hl_mbr_t(hbg, _gt_in(hbg)) )
 fn _hl_mbr_t(hbt0, hbt): (
   is_error(_hl_bad(hbt0, hbt)) ? _hl_bad(hbt0, hbt)
-    : len(_gt_pts(hbt)) == 0 ? null
+    : _gt_npts(hbt) == 0 ? null
     : _hl_mbr_out(hbt0, _hl_mbr(_hl_ints_t(hbt)))
 )
 fn _hl_mbr_out(hbo0, hbor): ( {center:_gt_out(hbo0, hbor.center), radius:hbor.radius} )
@@ -162,7 +162,7 @@ fn _hl_mbr2(hbc): ( {center:cast({coordinates:hbc.c}, <Point>), radius:sqrt(hbc.
 fn st_minimumboundingcircle(hcg, hcq): ( _hl_circle_t(hcg, _gt_in(hcg), hcq) )
 fn _hl_circle_t(hct0, hct, hctq): (
   is_error(_hl_bad(hct0, hct)) ? _hl_bad(hct0, hct)
-    : len(_gt_pts(hct)) == 0 ? null
+    : _gt_npts(hct) == 0 ? null
     : _gt_out(hct0, _hl_circle(_hl_mbr(_hl_ints_t(hct)), hctq))
 )
 fn _hl_circle(hcr2, hcq2): ( cast({coordinates:[_hl_circle_ring(hcr2, hcq2)]}, <Polygon>) )
@@ -180,7 +180,7 @@ fn _hl_circle_ring(hcr3, hcq3): (
 fn st_orientedenvelope(heg): ( _hl_oe_t(heg, _gt_in(heg)) )
 fn _hl_oe_t(het0, het): (
   is_error(_hl_bad(het0, het)) ? _hl_bad(het0, het)
-    : len(_gt_pts(het)) == 0 ? null
+    : _gt_npts(het) == 0 ? null
     : _gt_out(het0, _hl_oe(_hl_ints_t(het)))
 )
 fn _hl_oe(hep): (

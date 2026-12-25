@@ -59,10 +59,12 @@ op geo_overlay_hot: (
 
 op _geo_snap_ends: ( fork ( values {hx:x1, hy:y1} ) ( values {hx:x2, hy:y2} ) )
 
--- pairs {A, B} of segments -> their proper crossing, rounded to the grid (orientations in float64: exact up to 2^53,
+-- pairs {A, B} of segments -> the hot pixel of their proper crossing (orientations in float64: exact up to 2^53,
 -- segments up to about 9 degrees long on this grid).  Pairs of the same polygon too: none cross in a valid polygon,
 -- but the pieces of a buffer that share a fid overlap, and a ring that crosses itself is then cut where it crosses
--- like any other
+-- like any other.  Pixels are half-open (see _geo_snap_through): the crossing belongs to pixel floor(p + 1/2), not
+-- round(p) (they differ at a half), and p is a float: when it is within 1e-5 of a pixel edge, both pixels are
+-- taken (an extra hot pixel is harmless; a missing one leaves two pieces that cross)
 op _geo_snap_crossings: (
   where greatest(least(A.x1, A.x2), least(B.x1, B.x2)) <= least(greatest(A.x1, A.x2), greatest(B.x1, B.x2))
       and greatest(least(A.y1, A.y2), least(B.y1, B.y2)) <= least(greatest(A.y1, A.y2), greatest(B.y1, B.y2))
@@ -70,8 +72,11 @@ op _geo_snap_crossings: (
                o3:_geo_snap_or(B.x1, B.y1, B.x2, B.y2, A.x1, A.y1), o4:_geo_snap_or(B.x1, B.y1, B.x2, B.y2, A.x2, A.y2)}
   | where o1 * o2 < 0.0 and o3 * o4 < 0.0
   | values {t:o1 / (o1 - o2), B}
-  | values {hx:round(B.x1::float64 + t * (B.x2 - B.x1)::float64)::int64,
-            hy:round(B.y1::float64 + t * (B.y2 - B.y1)::float64)::int64}
+  | values {px:B.x1::float64 + t * (B.x2 - B.x1)::float64 + 0.5, py:B.y1::float64 + t * (B.y2 - B.y1)::float64 + 0.5}
+  | values {xs:[floor(px - 1e-5)::int64, floor(px + 1e-5)::int64], ys:[floor(py - 1e-5)::int64, floor(py + 1e-5)::int64]}
+  | unnest hx:=xs with ys
+  | unnest hy:=ys with hx
+  | values {hx, hy}
 )
 fn _geo_snap_or(ax, ay, bx, by, cx, cy): ( (bx - ax)::float64 * (cy - ay)::float64 - (by - ay)::float64 * (cx - ax)::float64 )
 
@@ -91,8 +96,14 @@ op geo_overlay_pieces: (
 )
 
 -- pairs {S, H} -> the hot pixels the segment goes through, with t (its position along the segment).  In doubled
--- coordinates the pixel is the square [2hx - 1, 2hx + 1] x [2hy - 1, 2hy + 1]: the segment goes through it when the
--- boxes meet and the four corners are not all strictly on one side of the line.
+-- coordinates the pixel is the half-open square [2hx - 1, 2hx + 1) x [2hy - 1, 2hy + 1) (Guibas and Marimont 1995):
+-- the segment goes through it when the boxes meet and the four corners are not all strictly on one side of the
+-- line, unless it only touches one corner that is not the pixel's own (bottom left).  The ends are even, the
+-- pixel's edges odd: a segment never runs along an edge, and the only touch that is not a crossing is at a corner.
+-- With closed pixels, a segment through the centre of a grid cell (a diagonal) went through the four pixels around
+-- it, two of them at the same t: the order of its pieces was a tie, and the two diagonals of one cell, bent in
+-- zigzags, still crossed (geo-build: segments without a successor).  With half-open pixels, a point is in exactly
+-- one pixel and no two pixels of a segment have the same t.
 op _geo_snap_through: (
   where 2 * H.hx + 1 >= 2 * least(S.x1, S.x2) and 2 * H.hx - 1 <= 2 * greatest(S.x1, S.x2)
     and 2 * H.hy + 1 >= 2 * least(S.y1, S.y2) and 2 * H.hy - 1 <= 2 * greatest(S.y1, S.y2)
@@ -100,6 +111,9 @@ op _geo_snap_through: (
                      _geo_snap_side(S, 2 * H.hx - 1, 2 * H.hy + 1), _geo_snap_side(S, 2 * H.hx + 1, 2 * H.hy + 1)]}
   | where not (c[0] > 0.0 and c[1] > 0.0 and c[2] > 0.0 and c[3] > 0.0)
       and not (c[0] < 0.0 and c[1] < 0.0 and c[2] < 0.0 and c[3] < 0.0)
+      -- one corner only, and not the bottom left: c[0] on one side, the others on the same side but one on the line
+      and not (c[0] != 0.0 and c[0] * c[1] >= 0.0 and c[0] * c[2] >= 0.0 and c[0] * c[3] >= 0.0
+               and (c[1] == 0.0 ? 1 : 0) + (c[2] == 0.0 ? 1 : 0) + (c[3] == 0.0 ? 1 : 0) == 1)
   | values {S, hx:H.hx, hy:H.hy, t:((H.hx - S.x1) * (S.x2 - S.x1) + (H.hy - S.y1) * (S.y2 - S.y1))::float64}
 )
 fn _geo_snap_side(s, cx, cy): ( _geo_snap_or(2 * s.x1, 2 * s.y1, 2 * s.x2, 2 * s.y2, cx, cy) )

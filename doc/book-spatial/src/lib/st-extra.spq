@@ -164,9 +164,9 @@ fn _st_mpos(mpp, mpo): (
     : mpo.k == "grid" ? [_st_snap1(mpp[0], mpo.ox, mpo.sx), _st_snap1(mpp[1], mpo.oy, mpo.sy), ...mpp[2:]]
     : [mpo.a * mpp[0] + mpo.b * mpp[1] + mpo.xoff, mpo.d * mpp[0] + mpo.e * mpp[1] + mpo.yoff, ...mpp[2:]]
 )
-fn _st_m1(m1a, m1o): ( [unnest [{a:m1a, o:m1o}] | unnest p:=a with o | values _st_mpos(p, o)] )
-fn _st_m2(m2a, m2o): ( [unnest [{a:m2a, o:m2o}] | unnest p:=a with o | values _st_m1(p, o)] )
-fn _st_m3(m3a, m3o): ( [unnest [{a:m3a, o:m3o}] | unnest p:=a with o | values _st_m2(p, o)] )
+fn _st_m1(m1a, m1o): ( map(m1a, &_st_mpos, m1o) )
+fn _st_m2(m2a, m2o): ( map_at(m2a, 2, &_st_mpos, m2o) )
+fn _st_m3(m3a, m3o): ( map_at(m3a, 3, &_st_mpos, m3o) )
 -- typed g with every position mapped; a collection is refused by the callers (_st_tbad)
 fn _st_map_t(gmt, gmo): (
   is(gmt, <Point>) ? (len(gmt.coordinates) == 0 ? _gt_with(gmt, []) : _gt_with(gmt, _st_mpos(gmt.coordinates, gmo)))
@@ -208,7 +208,7 @@ fn _st_range(rgn): (
 )
 -- indexes of the edges of a line or ring: 0 .. len - 2
 fn _st_eidx(eir): ( len(eir) < 2 ? [] : _st_range(len(eir) - 1) )
-fn _st_sum(sma): ( coalesce([unnest sma | aggregate s:=sum(this) | values s][0], 0.0) )
+fn _st_sum(sma): ( coalesce(reduce(sma, &sum), 0.0) )
 
 -- ---------------------------------------------------------------- constructors, collections
 
@@ -269,9 +269,13 @@ fn st_extent(gxarr): ( _st_extent_t([unnest gxarr | where this is not null | val
 fn _st_extent_t(gxt): ( _st_extent_t2(gxt, [unnest gxt | where is_error(this)]) )
 fn _st_extent_t2(gxt2, gxe2): (
   len(gxe2) > 0 ? gxe2[0]
-    : [unnest gxt2 | unnest _gt_pts(this)
-       | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64), xmax:=max(this[0]::float64), ymax:=max(this[1]::float64)][0]
+    : _st_extent_t3(reduce(map(gxt2, &_gt_pts), &collect, 2))
 )
+fn _st_extent_t3(gxp): (
+  gxp is null ? null
+    : _st_extent_t4(map(gxp, lambda gxx: gxx[0]::float64), map(gxp, lambda gxy: gxy[1]::float64))
+)
+fn _st_extent_t4(gxxs, gxys): ( {xmin:reduce(gxxs, &min), ymin:reduce(gxys, &min), xmax:reduce(gxxs, &max), ymax:reduce(gxys, &max)} )
 -- PostGIS: ST_NumPoints(g): the positions of a LineString, null for any other type (st_npoints counts them all)
 fn st_numpoints(gnpt): ( _st_numpoints_t(gnpt, _gt_in(gnpt)) )
 fn _st_numpoints_t(gnpt0, gnptt): (
@@ -301,14 +305,10 @@ fn _st_arc4(a4p, a4a, a4b, a4n, a4c): (
 fn _st_sph_pp(sx1, sy1, sx2, sy2): ( _ST_RSPH * _st_ang(_st_v3(sx1, sy1), _st_v3(sx2, sy2)) )
 -- metres from point (px, py) to the edges (great-circle arcs) of a linear or polygonal geometry, on the sphere
 -- (rs: the lines or rings, each an array of positions)
-fn _st_sph_edges(gsers, sex, sey): (
-  _ST_RSPH * [unnest [{P:_st_v3(sex, sey), rs:gsers}]
-   | unnest r:=rs with P
-   | values {P, r, idx:_st_eidx(r)}
-   | unnest i:=idx with P, r
-   | values _st_arc(P, _st_v3(r[i][0], r[i][1]), _st_v3(r[i + 1][0], r[i + 1][1]))
-   | aggregate m:=min(this) | values m][0]
-)
+fn _st_sph_edges(gsers, sex, sey): ( _ST_RSPH * reduce(map(gsers, &_st_se_line, _st_v3(sex, sey)), &min, 2) )
+-- the angles from unit vector P to the edges of a line, without a subquery (the unit vectors of its positions once)
+fn _st_se_line(selr, selP): ( map(pairs(_st_v3s(selr)), &_st_se_edge, selP) )
+fn _st_se_edge(see, seP): ( _st_arc(seP, see[0], see[1]) )
 -- typed geometry g, typed point p
 fn _st_sph_pt(gsph, psp): (
   is(gsph, <Point>) ? _st_sph_pp(psp.coordinates[0], psp.coordinates[1], gsph.coordinates[0], gsph.coordinates[1])
@@ -327,7 +327,7 @@ fn st_distancesphere(dpa, dpb): ( _st_dsph_t(dpa, dpb, _gt_in(dpa), _gt_in(dpb))
 -- the checks of the two arguments a0, b0 (a, b typed): null when both are usable
 fn _st_two_bad(tw0a, tw0b, twa, twb): (
   is_error(_st_tbad(tw0a, twa, false)) ? _st_tbad(tw0a, twa, false) : is_error(_st_tbad(tw0b, twb, false)) ? _st_tbad(tw0b, twb, false)
-    : len(_gt_pts(twa)) == 0 ? _st_empty_err(tw0a) : len(_gt_pts(twb)) == 0 ? _st_empty_err(tw0b)
+    : _gt_npts(twa) == 0 ? _st_empty_err(tw0a) : _gt_npts(twb) == 0 ? _st_empty_err(tw0b)
     : null
 )
 fn _st_dsph_t(dst0a, dst0b, dsta, dstb): (
@@ -345,16 +345,18 @@ fn _st_dsph_t(dst0a, dst0b, dsta, dstb): (
 -- 100 km.
 -- (on the lines or rings rs, each an array of positions: _gt_lines)
 fn _st_near_edge_l(gnel, nelx, nely): (
-  [unnest [{P:_st_v3(nelx, nely), rs:gnel}]
-   | unnest r:=rs with P
-   | count {P, r, li}
-   | values {P, r, li:li - 1, idx:_st_eidx(r)}
-   | unnest i:=idx with P, r, li
-   | values {i, li, s:_st_foot(P, _st_v3(r[i][0], r[i][1]), _st_v3(r[i + 1][0], r[i + 1][1]), r[i], r[i + 1])}
-   | sort s.a
-   | head 1
-   | values {a:s.a, qx:s.qx, qy:s.qy, i, li}][0]
+  _st_ne_min(reduce(map(_st_range(len(gnel)), &_st_ne_line, gnel, _st_v3(nelx, nely)), &collect, 2))
 )
+-- the feet on the edges of line li, without a subquery: {a, qx, qy, i, li} for each edge, in order
+fn _st_ne_line(nli, nlrs, nlP): ( _st_ne_line2(nlrs[nli], nli, nlP) )
+fn _st_ne_line2(n2r, n2li, n2P): ( map(_st_eidx(n2r), &_st_ne_edge, n2r, _st_v3s(n2r), n2li, n2P) )
+fn _st_ne_edge(nei, ner, nev, neli, neP): ( _st_ne_rec(_st_foot(neP, nev[nei], nev[nei + 1], ner[nei], ner[nei + 1]), nei, neli) )
+fn _st_ne_rec(nrs, nri, nrli): ( {a:nrs.a, qx:nrs.qx, qy:nrs.qy, i:nri, li:nrli} )
+-- the first foot of the smallest angle (as a stable sort on the angle, then the first)
+fn _st_ne_min(nmf): ( _st_ne_min2(nmf, reduce(map(nmf, &_st_ne_a), &min)) )
+fn _st_ne_a(nma): ( nma.a )
+fn _st_ne_min2(nm2f, nm2m): ( nm2f[reduce(map(_st_range(len(nm2f)), &_st_ne_at, nm2f, nm2m), &min)] )
+fn _st_ne_at(natj, natf, natm): ( natf[natj].a == natm ? natj : len(natf) )
 fn _st_ll(llv): ( [atan2(llv.y, llv.x) * 180.0 / pi(), atan2(llv.z, sqrt(llv.x * llv.x + llv.y * llv.y)) * 180.0 / pi()] )
 -- foot of the perpendicular from unit vector p on arc (a, b) (positions pa, pb): {a (angle), qx, qy}
 fn _st_foot(ftp, fta, ftb, ftpa, ftpb): ( _st_foot2(ftp, fta, ftb, ftpa, ftpb, _st_cross(fta, ftb)) )
@@ -411,10 +413,7 @@ fn _st_sl_t2(sl20, sl20b, sl2p, sl2q): (
 -- inside an edge lies on the geodesic between its ends (st_azimuth, then st_project).  LineString only.
 
 -- geodesic lengths of the edges of a line
-fn _st_lens(lnc): (
-  [unnest [{r:lnc, idx:_st_eidx(lnc)}] | unnest i:=idx with r
-   | values geo_geodesic(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])::float64]
-)
+fn _st_lens(lnc): ( map(pairs(lnc), &_st_len_edge) )
 -- the edge where the distance t falls, by bisection on partial sums: {i, r (metres into edge i)}
 fn _st_bs(bsa, bst, blo, bhi): ( bhi - blo <= 1 ? {i:blo, r:bst} : _st_bs2(bsa, bst, blo, bhi, (blo + bhi) / 2) )
 fn _st_bs2(b2a, b2t, b2lo, b2hi, b2m): ( _st_bs3(b2a, b2t, b2lo, b2hi, b2m, _st_sum(b2a[b2lo:b2m])) )
@@ -472,7 +471,7 @@ fn _st_aff(gaf, aa, ab, ad, ae, axo, ayo): (
 )
 fn _st_aff_t(gaft0, gaft, gafo): (
   is_error(_st_tbad(gaft0, gaft, false)) ? _st_tbad(gaft0, gaft, false)
-    : len(_gt_pts(gaft)) == 0 ? _gt_out(gaft0, gaft)
+    : _gt_npts(gaft) == 0 ? _gt_out(gaft0, gaft)
     : _gt_out(gaft0, _st_map_t(gaft, gafo))
 )
 -- PostGIS: ST_Affine(g, a, b, d, e, xoff, yoff): x' = a x + b y + xoff, y' = d x + e y + yoff (the 2D form; an
@@ -517,7 +516,7 @@ fn st_snaptogrid_origin(gso, sox, soy, sosx, sosy): (
 )
 fn _st_snap_t(gsnt0, gsnt, gsno): (
   is_error(_st_tbad(gsnt0, gsnt, false)) ? _st_tbad(gsnt0, gsnt, false)
-    : len(_gt_pts(gsnt)) == 0 ? _gt_out(gsnt0, gsnt)
+    : _gt_npts(gsnt) == 0 ? _gt_out(gsnt0, gsnt)
     : _gt_out(gsnt0, _st_gclean(_st_map_t(gsnt, gsno)))
 )
 -- typed: lines and rings left too short dropped
@@ -615,7 +614,7 @@ fn _st_clip_seg(csg): ( csg.ok and (csg.p[0] != csg.q[0] or csg.p[1] != csg.q[1]
 fn st_clipbybox2d(gcb, cbx): ( _st_clip_t(gcb, _gt_in(gcb), cbx) )
 fn _st_clip_t(gclt0, gclt, gclb): (
   is_error(_st_tbad(gclt0, gclt, false)) ? _st_tbad(gclt0, gclt, false)
-    : len(_gt_pts(gclt)) == 0 ? _gt_out(gclt0, gclt)
+    : _gt_npts(gclt) == 0 ? _gt_out(gclt0, gclt)
     : _gt_out(gclt0, _st_clipg(gclt, _st_cbox(gclb)))
 )
 -- typed g clipped by box b

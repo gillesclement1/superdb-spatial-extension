@@ -2,32 +2,76 @@
 -- after geo.spq, geo-rel.spq, st.spq and st-extra.spq.  O(n m) for n and m positions: meant for geometries of up to
 -- a few thousand positions each.  Either form (geo-types.spq): the internals take typed geometries.
 
--- the segments of a geometry, [x1, y1, x2, y2] (floats); a point is a segment of no length
+-- the segments of a geometry, {x, y, dx, dy, l2}: the start, the step to the end, and the squared length (1 for a
+-- segment of no length, whose projection is then its start); a point is a segment of no length
 fn _cm_segs(cmg): (
   is(cmg, <Point>) or is(cmg, <MultiPoint>)
-    ? [unnest _gt_pts(cmg) | values [this[0]::float64, this[1]::float64, this[0]::float64, this[1]::float64]]
-    : [unnest _gt_lines(cmg) | values {r:this} | unnest i:=_st_eidx(r) with r
-       | values [r[i][0]::float64, r[i][1]::float64, r[i + 1][0]::float64, r[i + 1][1]::float64]]
+    ? map(_gt_pts(cmg), &_cm_seg0)
+    : coalesce(reduce(map(_gt_lines(cmg), &_cm_lsegs), &collect, 2), [])
 )
+fn _cm_seg0(cs0): ( {x:cs0[0]::float64, y:cs0[1]::float64, dx:0.0, dy:0.0, l2:1.0} )
+fn _cm_lsegs(clsr): ( map(pairs(clsr), &_cm_seg) )
+fn _cm_seg(cse): (
+  _cm_seg2(cse[0][0]::float64, cse[0][1]::float64, cse[1][0]::float64 - cse[0][0]::float64,
+           cse[1][1]::float64 - cse[0][1]::float64)
+)
+fn _cm_seg2(cs2x, cs2y, cs2dx, cs2dy): ( _cm_seg3(cs2x, cs2y, cs2dx, cs2dy, cs2dx * cs2dx + cs2dy * cs2dy) )
+fn _cm_seg3(cs3x, cs3y, cs3dx, cs3dy, cs3l): ( {x:cs3x, y:cs3y, dx:cs3dx, dy:cs3dy, l2:cs3l == 0.0 ? 1.0 : cs3l} )
+-- the positions of a geometry, [x, y] (floats), repeats kept (for a largest or smallest distance)
+fn _cm_pos(cmpo): ( map(_gt_pts(cmpo), &_cm_xy) )
+fn _cm_xy(cmxy): ( [cmxy[0]::float64, cmxy[1]::float64] )
 -- the positions of a geometry, [x, y] (floats), without repeats
 fn _cm_pts(cmp): ( [unnest _gt_pts(cmp) | values [this[0]::float64, this[1]::float64] | sort this | uniq] )
--- the squared distance from p to the segment s
-fn _cm_d2(cdp, cds): ( _cm_d2t(cdp, cds, _cm_t(cdp, cds)) )
-fn _cm_t(ctp, cts): (
-  _cm_t2((cts[2] - cts[0]) * (cts[2] - cts[0]) + (cts[3] - cts[1]) * (cts[3] - cts[1]),
-         (ctp[0] - cts[0]) * (cts[2] - cts[0]) + (ctp[1] - cts[1]) * (cts[3] - cts[1]))
+-- the squared distance from (x, y) to the segment s: the projection clamped to the segment (the same operations,
+-- in the same order, as the [x1, y1, x2, y2] form of 2.0, so the same bytes)
+fn _cm_sd2(csds, csdx, csdy): (
+  _cm_sd2t(csds, csdx, csdy, greatest(0.0, least(1.0, ((csdx - csds.x) * csds.dx + (csdy - csds.y) * csds.dy) / csds.l2)))
 )
-fn _cm_t2(ctl, ctd): ( ctl == 0.0 ? 0.0 : greatest(0.0, least(1.0, ctd / ctl)) )
-fn _cm_d2t(cxp, cxs, cxt): (
-  (cxs[0] + cxt * (cxs[2] - cxs[0]) - cxp[0]) * (cxs[0] + cxt * (cxs[2] - cxs[0]) - cxp[0])
-  + (cxs[1] + cxt * (cxs[3] - cxs[1]) - cxp[1]) * (cxs[1] + cxt * (cxs[3] - cxs[1]) - cxp[1])
+fn _cm_sd2t(csts, cstx, csty, cstt): (
+  (csts.x + cstt * csts.dx - cstx) * (csts.x + cstt * csts.dx - cstx)
+  + (csts.y + cstt * csts.dy - csty) * (csts.y + cstt * csts.dy - csty)
+)
+-- the smallest squared distance from (x, y) to the segments S, in one pass of map
+fn _cm_smin(csmS, csmx, csmy): ( reduce(map(csmS, &_cm_sd2, csmx, csmy), &min) )
+fn _cm_xmin(cxmq, cxmS): ( _cm_smin(cxmS, cxmq[0], cxmq[1]) )
+-- The segments in blocks of 32 consecutive ones (consecutive segments are near one another): each block's box and
+-- its first position.  For a position q, the nearest of the blocks' first positions bounds its distance from above
+-- (ub); a block whose box is farther than ub (with a margin of 1e-9, far above rounding) cannot hold the nearest
+-- segment, and only the other blocks are computed segment by segment.  The smallest distance is the same value:
+-- the minimum over the blocks that can hold it.
+const _CM_K = 32
+fn _cm_blocks(cbS): ( map(_st_range((len(cbS) + _CM_K - 1) / _CM_K), &_cm_block, cbS) )
+fn _cm_block(cbj, cbS2): ( _cm_block2(cbj * _CM_K, cbS2[cbj * _CM_K:least(len(cbS2), (cbj + 1) * _CM_K)]) )
+fn _cm_block2(cblo, cbT): (
+  {lo:cblo, hi:cblo + len(cbT),
+   xmin:least(reduce(map(cbT, &_cm_x0), &min), reduce(map(cbT, &_cm_x1), &min)),
+   xmax:greatest(reduce(map(cbT, &_cm_x0), &max), reduce(map(cbT, &_cm_x1), &max)),
+   ymin:least(reduce(map(cbT, &_cm_y0), &min), reduce(map(cbT, &_cm_y1), &min)),
+   ymax:greatest(reduce(map(cbT, &_cm_y0), &max), reduce(map(cbT, &_cm_y1), &max)), vx:cbT[0].x, vy:cbT[0].y}
+)
+fn _cm_x0(cx0): ( cx0.x )
+fn _cm_x1(cx1): ( cx1.x + cx1.dx )
+fn _cm_y0(cy0): ( cy0.y )
+fn _cm_y1(cy1): ( cy1.y + cy1.dy )
+-- squared distance from (x, y) to the block's first position, and to its box
+fn _cm_bub(cubc, cubx, cuby): ( (cubc.vx - cubx) * (cubc.vx - cubx) + (cubc.vy - cuby) * (cubc.vy - cuby) )
+fn _cm_blb(clbc, clbx, clby): (
+  _cm_blb2(greatest(clbc.xmin - clbx, clbx - clbc.xmax, 0.0), greatest(clbc.ymin - clby, clby - clbc.ymax, 0.0))
+)
+fn _cm_blb2(cl2x, cl2y): ( cl2x * cl2x + cl2y * cl2y )
+fn _cm_qmin(cqq, cqS, cqB): ( _cm_qmin2(cqq[0], cqq[1], cqS, cqB, reduce(map(cqB, &_cm_bub, cqq[0], cqq[1]), &min)) )
+fn _cm_qmin2(cq2x, cq2y, cq2S, cq2B, cq2u): (
+  reduce(map(cq2B, &_cm_bmin, cq2x, cq2y, cq2S, cq2u * (1.0 + 1e-9) + 1e-300), &min)
+)
+fn _cm_bmin(cbmc, cbmx, cbmy, cbmS, cbmt): (
+  _cm_blb(cbmc, cbmx, cbmy) > cbmt ? _CM_INF : _cm_smin(cbmS[cbmc.lo:cbmc.hi], cbmx, cbmy)
+)
+-- the largest squared distance from a position of P to the segments S (blocks past 64 segments)
+fn _cm_dir(cdP, cdS): (
+  len(cdS) <= 64 ? reduce(map(cdP, &_cm_xmin, cdS), &max) : reduce(map(cdP, &_cm_qmin, cdS, _cm_blocks(cdS)), &max)
 )
 -- the largest distance from a position of a to the linework of b (its segments; inside a polygon counts as its rings)
-fn _cm_directed(cda, cdb): (
-  sqrt([unnest [{p:_cm_pts(cda), s:_cm_segs(cdb)}] | unnest q:=p with s
-        | values [unnest [{q, s}] | unnest e:=s with q | values _cm_d2(q, e) | aggregate m:=min(this)][0].m
-        | aggregate m:=max(this)][0].m)
-)
+fn _cm_directed(cda, cdb): ( sqrt(_cm_dir(_cm_pos(cda), _cm_segs(cdb))) )
 
 -- PostGIS: ST_HausdorffDistance(a, b) (GEOS's discrete Hausdorff distance): the largest distance from a vertex of
 -- either geometry to the linework of the other.  Planar, in the units of the coordinates (degrees).
@@ -38,7 +82,7 @@ fn _cm_two(c2a0, c2b0, c2a, c2b): (
     : is_error(_st_tbad(c2b0, c2b, false)) ? _st_tbad(c2b0, c2b, false)
     : null
 )
-fn _cm_empty2(cea, ceb): ( len(_gt_pts(cea)) == 0 or len(_gt_pts(ceb)) == 0 )
+fn _cm_empty2(cea, ceb): ( _gt_npts(cea) == 0 or _gt_npts(ceb) == 0 )
 fn _cm_hd_t(hd0a, hd0b, hdta, hdtb): (
   is_error(_cm_two(hd0a, hd0b, hdta, hdtb)) ? _cm_two(hd0a, hd0b, hdta, hdtb)
     : _cm_empty2(hdta, hdtb) ? null
@@ -51,13 +95,16 @@ fn _cm_far(cfa, cfb): (
    | values {a:x, b:y, d2:(x[0] - y[0]) * (x[0] - y[0]) + (x[1] - y[1]) * (x[1] - y[1])}
    | sort -r d2, a, b | head 1][0]
 )
+-- the largest squared distance between a position of a and one of b, without a subquery
+fn _cm_far2(cf2a, cf2b): ( reduce(map(_cm_pos(cf2a), &_cm_dmax, _cm_pos(cf2b)), &max) )
+fn _cm_dmax(cdxp, cdxq): ( reduce(map(cdxq, &_cm_pd2, cdxp), &max) )
 -- PostGIS: ST_MaxDistance(a, b): the largest distance between a position of a and one of b (the farthest points of
 -- two geometries are vertices).  Planar, in the units of the coordinates.
 fn st_maxdistance(mda, mdb): ( _cm_md_t(mda, mdb, _gt_in(mda), _gt_in(mdb)) )
 fn _cm_md_t(md0a, md0b, mdta, mdtb): (
   is_error(_cm_two(md0a, md0b, mdta, mdtb)) ? _cm_two(md0a, md0b, mdta, mdtb)
     : _cm_empty2(mdta, mdtb) ? null
-    : sqrt(_cm_far(mdta, mdtb).d2)
+    : sqrt(_cm_far2(mdta, mdtb))
 )
 -- PostGIS: ST_LongestLine(a, b): the line between them, from a to b (in the form of a)
 fn st_longestline(lla, llb): ( _cm_ll_t(lla, llb, _gt_in(lla), _gt_in(llb)) )

@@ -107,3 +107,8 @@
 {fix:"T23 concave hull of empty geometries",r:[{fid:1,r:"geo-concavehull: an empty geometry"},{fid:2,r:"geo-concavehull: an empty geometry"}]}
 {fix:"T24 union: the same bytes on 8 runs",r:true}
 {fix:"T25 a row without geometry",r:"{type:\"Polygon\",bbox:[0,0,4,4],coordinates:[[[0,0],[4,0],[4,4],[0,4],[0,0]]],id:\"x\"}"}
+{fix:"T26 diagonals of one cell: intersection",r:{n:1,m2:0.}}
+{fix:"T26 diagonals of one cell: difference",r:{n:1,m2:0.007}}
+{fix:"T26 diagonals of one cell: union",r:{n:1,m2:0.009}}
+{fix:"T26 diagonals of one cell: symdifference",r:{n:1,m2:0.009}}
+{fix:"T26 intersection",r:[[[[-70.,45.0000001],[-69.9999999,45.0000001],[-69.9999999,45.0000002],[-70.,45.0000001]]]]}

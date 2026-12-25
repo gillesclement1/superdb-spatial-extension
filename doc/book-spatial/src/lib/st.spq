@@ -43,21 +43,43 @@ fn _st_tbad(tb0, tbt, tbgc): (
 -- all rings: valid polygons)
 -- (gkr typed; its rings, _gt_lines, computed inside the subquery, as 1.x did: given as an argument, the array of
 -- rings of every row of a batch stayed in memory, 4 to 5 times the memory of 1.x on point x polygon predicates)
-fn _st_locate_r(gkr, lrx, lry): (
-  [unnest [{X:_geo_int(lrx), Y:_geo_int(lry), rs:_gt_lines(gkr)}]
-   | unnest r:=rs with X, Y
-   | values {X, Y, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with X, Y, r
-   | values {X, Y, ax:_geo_int(r[i][0]), ay:_geo_int(r[i][1]), bx:_geo_int(r[i + 1][0]), by:_geo_int(r[i + 1][1])}
-   | values {X, Y, ax, ay, bx, by, o:_geo_orient(ax, ay, bx, by, X, Y)}
-   | values {on:o == 0 and _geo_inbox(X, Y, ax, ay, bx, by), cr:(ay > Y) != (by > Y) and ((o > 0) == (by > ay))}
-   | aggregate on:=or(on), n:=sum(cr ? 1 : 0)
-   | values on ? 2 : n % 2][0]
+fn _st_locate_r(gkr, lrx, lry): ( _st_lr_res(_st_lr_geom(gkr, _geo_int(lrx), _geo_int(lry))) )
+-- (the rings and their edges are walked with map and reduce, vectorized over the rows: no subquery per row)
+-- an edge i of ring r against (X, Y): 2 when the point is on it, 1 when the ray from the point crosses it, else 0
+fn _st_lr_edge(lei, ler, leX, leY): (
+  _st_lr_e2(_geo_int(ler[lei][0]), _geo_int(ler[lei][1]), _geo_int(ler[lei + 1][0]), _geo_int(ler[lei + 1][1]), leX, leY)
 )
+fn _st_lr_e2(l2ax, l2ay, l2bx, l2by, l2X, l2Y): (
+  _st_lr_e3(l2ax, l2ay, l2bx, l2by, l2X, l2Y, _geo_orient(l2ax, l2ay, l2bx, l2by, l2X, l2Y))
+)
+fn _st_lr_e3(l3ax, l3ay, l3bx, l3by, l3X, l3Y, l3o): (
+  l3o == 0 and _geo_inbox(l3X, l3Y, l3ax, l3ay, l3bx, l3by) ? 2
+    : (l3ay > l3Y) != (l3by > l3Y) and ((l3o > 0) == (l3by > l3ay)) ? 1 : 0
+)
+-- {m: 2 when an edge holds the point, n: the crossings}, of a ring, of rings, of polygons
+fn _st_lr_ring(lrr, lrX, lrY): ( _st_lr_codes(map(pairs(lrr), &_st_lr_pe, lrX, lrY)) )
+-- an edge whose ends are both above (or both below) the point's row by more than one unit of the grid, in floats,
+-- gives 0 without its exact test (both ends then round above, or below: no crossing, not on it)
+fn _st_lr_pe(pe, peX, peY): ( _st_lr_pe2(pe, peX, peY, pe[0][1] * GEO_SCALE, pe[1][1] * GEO_SCALE, peY::float64) )
+fn _st_lr_pe2(p2e, p2X, p2Y, p2a, p2b, p2f): (
+  (p2a > p2f + 1.0 and p2b > p2f + 1.0) or (p2a < p2f - 1.0 and p2b < p2f - 1.0) ? 0
+    : _st_lr_e2(_geo_int(p2e[0][0]), _geo_int(p2e[0][1]), _geo_int(p2e[1][0]), _geo_int(p2e[1][1]), p2X, p2Y)
+)
+fn _st_lr_codes(lcc): ( {m:coalesce(reduce(lcc, &max), 0), n:coalesce(reduce(map(lcc, lambda lck: lck == 1 ? 1 : 0), &sum), 0)} )
+fn _st_lr_rings(lrs, lsX, lsY): ( _st_lr_sum(map(lrs, &_st_lr_ring, lsX, lsY)) )
+fn _st_lr_sum(lsq): ( {m:coalesce(reduce(map(lsq, lambda lse: lse.m), &max), 0), n:coalesce(reduce(map(lsq, lambda lsf: lsf.n), &sum), 0)} )
+fn _st_lr_geom(lgg, lgX, lgY): (
+  is(lgg, <MultiPolygon>) ? _st_lr_sum(map(lgg.coordinates, &_st_lr_rings, lgX, lgY)) : _st_lr_rings(_gt_lines(lgg), lgX, lgY)
+)
+fn _st_lr_res(lrq): ( lrq.m == 2 ? 2 : lrq.n % 2 )
 -- location of point pt relative to geometry gt (point or polygonal)
 -- (typed)
+-- (a point outside the polygon's bbox, when it has one, is outside without walking the rings: st_addbbox)
 fn _st_loc(gt, pt): (
-  _gt_is_area(gt) ? (len(gt.coordinates) == 0 ? 0 : _st_locate_r(gt, pt.coordinates[0], pt.coordinates[1]))
+  _gt_is_area(gt)
+    ? (len(gt.coordinates) == 0 ? 0
+        : _st_bb_out(gt, pt.coordinates[0], pt.coordinates[1]) ? 0
+        : _st_locate_r(gt, pt.coordinates[0], pt.coordinates[1]))
     : is(gt, <Point>) ? (_geo_int(gt.coordinates[0]) == _geo_int(pt.coordinates[0])
                           and _geo_int(gt.coordinates[1]) == _geo_int(pt.coordinates[1]) ? 1 : 0)
     : _st_pair_err()
@@ -77,6 +99,9 @@ fn _st_cross(cu, cv): ( {x:cu.y * cv.z - cu.z * cv.y, y:cu.z * cv.x - cu.x * cv.
 fn _st_norm(nu): ( sqrt(_st_dot(nu, nu)) )
 fn _st_ang(au, av): ( atan2(_st_norm(_st_cross(au, av)), _st_dot(au, av)) )
 fn _st_arc_unit(aun): ( {x:aun.x / _st_norm(aun), y:aun.y / _st_norm(aun), z:aun.z / _st_norm(aun)} )
+-- the unit vectors of the positions of a line
+fn _st_v3s(vsr): ( map(vsr, &_st_v3p) )
+fn _st_v3p(v3pq): ( _st_v3(v3pq[0], v3pq[1]) )
 
 -- Distance in metres from a point to the edges of a linear or polygonal geometry, an edge being the straight segment
 -- between its ends in longitude and latitude.  Two steps:
@@ -141,14 +166,13 @@ fn _st_dq(dqx, dqy, dqq, dqt): ( geo_geodesic(dqx, dqy, dqq.ax + dqt * (dqq.bx -
 -- {d, g} at fraction t: d the geodesic distance, g the correction of t (0 at the point itself or on a null edge)
 fn _st_dg(gx, gy, gq, gt): ( _st_dg2(gx, gy, gq, gq.ax + gt * (gq.bx - gq.ax), gq.ay + gt * (gq.by - gq.ay)) )
 fn _st_dg2(g2x, g2y, g2q, g2qx, g2qy): (
-  g2qx == g2x and g2qy == g2y ? {d:0.0, g:0.0}
-    : _st_dg3(g2q, g2qy,
-              _geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
-                _geo_v_step(_geo_v_step(_geo_v_start(g2qx, g2qy, g2x, g2y))))))))))))
+  g2qx == g2x and g2qy == g2y ? {d:0.0, g:0.0} : _st_dg3(g2q, g2qy, _geo_g_state(g2qx, g2qy, g2x, g2y))
 )
-fn _st_dg3(g3q, g3qy, g3s): (
-  _st_dg4(g3q, _geo_v_len(g3s), atan2(g3s.cU2 * sin(g3s.lam), g3s.cU1 * g3s.sU2 - g3s.sU1 * g3s.cU2 * cos(g3s.lam)),
-          1.0 - _GEO_E2 * sin(g3qy * pi() / 180.0) * sin(g3qy * pi() / 180.0), g3qy)
+-- (Vincenty to its fixed point, as geo_geodesic: the distance, and the azimuth from the lambda after the tenth step)
+fn _st_dg3(g3q, g3qy, g3s): ( _st_dg3b(g3q, g3qy, g3s, _geo_g_first(g3s)) )
+fn _st_dg3b(g3bq, g3by, g3bs, g3bf): (
+  _st_dg4(g3bq, _geo_v_len(g3bf), _geo_g_az(g3bs, _geo_g_lam(g3bs.L, g3bf)),
+          1.0 - _GEO_E2 * sin(g3by * pi() / 180.0) * sin(g3by * pi() / 180.0), g3by)
 )
 -- the edge in metres in the frame at the foot (radii of curvature at its latitude); the point at distance d and
 -- azimuth az from the foot
@@ -161,21 +185,22 @@ fn _st_dg5(g5d, g5px, g5py, g5ex, g5ey): (
   {d:g5d, g:g5ex * g5ex + g5ey * g5ey == 0.0 ? 0.0 : (g5px * g5ex + g5py * g5ey) / (g5ex * g5ex + g5ey * g5ey)}
 )
 -- ge: the lines or rings, each an array of positions
+-- (map and reduce over the lines and their edges: no subquery per row)
 fn _st_dist_edges(ge, ex, ey): (
-  _st_dist_cands(ex, ey,
-    [unnest [{P:_st_v3(ex, ey), rs:ge}]
-     | unnest r:=rs with P
-     | values {P, r, V:[unnest r | values _st_v3(this[0], this[1])], idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-     | unnest i:=idx with P, r, V
-     | values {ax:r[i][0]::float64, ay:r[i][1]::float64, bx:r[i + 1][0]::float64, by:r[i + 1][1]::float64,
-               f:_st_ef(P, V[i], V[i + 1])}
-     | values {ax, ay, bx, by, t:f.t, lb:f.lb, ub:f.ub}])
+  _st_dist_cands(ex, ey, coalesce(reduce(map(ge, &_st_de_line, _st_v3(ex, ey)), &collect, 2), []))
 )
-fn _st_dist_cands(cx, cy, ce): ( _st_dist_cands2(cx, cy, ce, [unnest ce | aggregate m:=min(ub) | values m][0]) )
-fn _st_dist_cands2(c2x, c2y, c2e, c2m): (
-  [unnest [{x:c2x, y:c2y, m:c2m, e:c2e}] | unnest q:=e with x, y, m | where q.lb <= m | values _st_dn(x, y, q)
-   | aggregate d:=min(this) | values d][0]
+fn _st_de_line(delr, delP): ( map(range(greatest(len(delr) - 1, 0)), &_st_de_edge, delr, _st_v3s(delr), delP) )
+fn _st_de_edge(dei, der, deV, deP): (
+  _st_de_rec(der[dei][0]::float64, der[dei][1]::float64, der[dei + 1][0]::float64, der[dei + 1][1]::float64,
+             _st_ef(deP, deV[dei], deV[dei + 1]))
 )
+fn _st_de_rec(drax, dray, drbx, drby, drf): ( {ax:drax, ay:dray, bx:drbx, by:drby, t:drf.t, lb:drf.lb, ub:drf.ub} )
+-- the least geodesic distance over the edges whose lower bound is under the least upper bound (the conditional
+-- computes step 2 on those edges only)
+fn _st_dist_cands(cx, cy, ce): ( _st_dist_cands2(cx, cy, ce, reduce(map(ce, &_st_dc_ub), &min)) )
+fn _st_dc_ub(dcu): ( dcu.ub )
+fn _st_dist_cands2(c2x, c2y, c2e, c2m): ( reduce(map(c2e, &_st_dc_one, c2x, c2y, c2m), &min) )
+fn _st_dc_one(dcoq, dcox, dcoy, dcom): ( dcoq.lb <= dcom ? _st_dn(dcox, dcoy, dcoq) : 1e308 )
 -- (typed)
 fn _st_dist_pt(gd, pd): (
   is(gd, <MultiPoint>)
@@ -248,9 +273,9 @@ fn _st_dimension_t(gdt0, gdt): (
 )
 fn _st_dimension1(gdim): ( _gt_is_area(gdim) ? 2 : _gt_is_line(gdim) ? 1 : 0 )
 fn st_isempty(gem): ( _st_isempty_t(gem, _gt_in(gem)) )
-fn _st_isempty_t(gie0, giet): ( is_error(_st_tbad(gie0, giet, true)) ? _st_tbad(gie0, giet, true) : len(_gt_pts(giet)) == 0 )
+fn _st_isempty_t(gie0, giet): ( is_error(_st_tbad(gie0, giet, true)) ? _st_tbad(gie0, giet, true) : _gt_npts(giet) == 0 )
 fn st_npoints(gnp): ( _st_npoints_t(gnp, _gt_in(gnp)) )
-fn _st_npoints_t(gnpt0, gnpt): ( is_error(_st_tbad(gnpt0, gnpt, true)) ? _st_tbad(gnpt0, gnpt, true) : len(_gt_pts(gnpt)) )
+fn _st_npoints_t(gnpt0, gnpt): ( is_error(_st_tbad(gnpt0, gnpt, true)) ? _st_tbad(gnpt0, gnpt, true) : _gt_npts(gnpt) )
 fn st_numgeometries(gng): ( _st_numgeometries_t(gng, _gt_in(gng)) )
 fn _st_numgeometries_t(gngt0, gngt): (
   is_error(_st_tbad(gngt0, gngt, true)) ? _st_tbad(gngt0, gngt, true)
@@ -337,11 +362,9 @@ fn _st_force2d_t(gft0, gft): (
 )
 fn _st_force2d1(gf): (
   is(gf, <Point>) ? (len(gf.coordinates) == 0 ? gf : _gt_with(gf, _st_xy(gf.coordinates)))
-    : is(gf, <MultiPoint>) or is(gf, <LineString>) ? _gt_with(gf, [unnest gf.coordinates | values [this[0], this[1]]])
-    : is(gf, <MultiLineString>) or is(gf, <Polygon>)
-      ? _gt_with(gf, [unnest gf.coordinates | values [unnest this | values [this[0], this[1]]]])
-    : is(gf, <MultiPolygon>)
-      ? _gt_with(gf, [unnest gf.coordinates | values [unnest this | values [unnest this | values [this[0], this[1]]]]])
+    : is(gf, <MultiPoint>) or is(gf, <LineString>) ? _gt_with(gf, map(gf.coordinates, &_st_xy))
+    : is(gf, <MultiLineString>) or is(gf, <Polygon>) ? _gt_with(gf, map_at(gf.coordinates, 2, &_st_xy))
+    : is(gf, <MultiPolygon>) ? _gt_with(gf, map_at(gf.coordinates, 3, &_st_xy))
     : error({message:"st: unsupported geometry type", on:gf})
 )
 fn st_flipcoordinates(gfc2): ( _st_flip_t(gfc2, _gt_in(gfc2)) )
@@ -352,14 +375,12 @@ fn _st_flip_t(gflt0, gflt): (
 )
 fn _st_flip1(gfc): (
   is(gfc, <Point>) ? (len(gfc.coordinates) == 0 ? gfc : _gt_with(gfc, _st_yx(gfc.coordinates)))
-    : is(gfc, <MultiPoint>) or is(gfc, <LineString>) ? _gt_with(gfc, [unnest gfc.coordinates | values _st_yx(this)])
-    : is(gfc, <MultiLineString>) or is(gfc, <Polygon>)
-      ? _gt_with(gfc, [unnest gfc.coordinates | values [unnest this | values _st_yx(this)]])
-    : is(gfc, <MultiPolygon>)
-      ? _gt_with(gfc, [unnest gfc.coordinates | values [unnest this | values [unnest this | values _st_yx(this)]]])
+    : is(gfc, <MultiPoint>) or is(gfc, <LineString>) ? _gt_with(gfc, map(gfc.coordinates, &_st_yx))
+    : is(gfc, <MultiLineString>) or is(gfc, <Polygon>) ? _gt_with(gfc, map_at(gfc.coordinates, 2, &_st_yx))
+    : is(gfc, <MultiPolygon>) ? _gt_with(gfc, map_at(gfc.coordinates, 3, &_st_yx))
     : error({message:"st: unsupported geometry type", on:gfc})
 )
-fn _st_rev(arr): ( [unnest arr | count {p:this, i} | sort -r i | values p] )
+fn _st_rev(arr): ( reverse(arr) )
 fn st_reverse(grv2): ( _st_reverse_t(grv2, _gt_in(grv2)) )
 fn _st_reverse_t(grvt0, grvt): (
   is_error(_st_tbad(grvt0, grvt, true)) ? _st_tbad(grvt0, grvt, true)
@@ -367,12 +388,9 @@ fn _st_reverse_t(grvt0, grvt): (
                      : _st_reverse1(grvt))
 )
 fn _st_reverse1(grv): (
-  is(grv, <LineString>) ? _gt_with(grv, _st_rev(grv.coordinates))
-    : is(grv, <MultiLineString>) or is(grv, <Polygon>)
-      ? _gt_with(grv, [unnest grv.coordinates | values [unnest this | count {p:this, i} | sort -r i | values p]])
-    : is(grv, <MultiPolygon>)
-      ? _gt_with(grv, [unnest grv.coordinates
-           | values [unnest this | values [unnest this | count {p:this, i} | sort -r i | values p]]])
+  is(grv, <LineString>) ? _gt_with(grv, reverse(grv.coordinates))
+    : is(grv, <MultiLineString>) or is(grv, <Polygon>) ? _gt_with(grv, reverse(grv.coordinates, 2))
+    : is(grv, <MultiPolygon>) ? _gt_with(grv, reverse(grv.coordinates, 3))
     : grv
 )
 
@@ -382,7 +400,8 @@ fn _st_reverse1(grv): (
 fn _st_box(gb): ( _st_box_t(gb, _gt_in(gb)) )
 fn _st_box_t(gbt0, gbt): (
   is_error(_st_tbad(gbt0, gbt, true)) ? _st_tbad(gbt0, gbt, true)
-    : len(_gt_pts(gbt)) == 0 ? _st_empty_err(gbt0)
+    : _st_bbox_of(gbt) is not null ? _st_bbox_rec(_st_bbox_of(gbt))
+    : _gt_npts(gbt) == 0 ? _st_empty_err(gbt0)
     : _st_box1(_gt_pts(gbt))
 )
 -- the box of positions
@@ -406,6 +425,88 @@ fn st_expand(gexp, d): ( _st_expand_t(gexp, _st_box(gexp), d) )
 fn _st_expand_t(gexp0, gexb, gexd): ( is_error(gexb) ? gexb : _gt_out(gexp0, _st_expand(gexb, gexd)) )
 fn _st_expand(bb, dd): ( _st_tenv(bb.xmin - dd, bb.ymin - dd, bb.xmax + dd, bb.ymax + dd) )
 
+-- ---------------------------------------------------------------- stored bbox (RFC 7946, section 5)
+--
+-- A geometry may carry its bounding box in its member bbox (the field bbox of the named types, geo-types.spq):
+-- [west, south, east, north], or [west, south, zmin, east, north, zmax] when its positions have a third coordinate.
+-- st_addbbox computes it once (when a layer is loaded); then st_contains, st_within, st_covers, st_coveredby,
+-- st_intersects, st_disjoint (a point and a polygon), st_dwithin (a point and a line or a polygon) and st_xmin ...
+-- st_envelope read it: a point outside the box is outside the polygon (or farther than the distance) without the
+-- exact computation, whose result it does not change.  The box is trusted as PostGIS trusts the box it caches: a
+-- bbox that does not hold the geometry gives wrong answers (st_addbbox recomputes it; st_dropbbox removes it).
+-- west > east is a box across the antimeridian (RFC 7946, section 5.2).
+
+-- g with its bbox computed from its positions (any bbox it had replaced); an empty geometry and a Point come back
+-- without one (a point is its own box), as PostGIS's ST_AddBBox
+fn st_addbbox(gab): ( _gt_out(gab, _st_addbbox_t(_gt_in(gab))) )
+fn _st_addbbox_t(gabt): (
+  gabt is null or is_error(gabt) ? gabt
+    : is(gabt, <Point>) or _gt_npts(gabt) == 0 ? _st_set_bbox(gabt, null)
+    : _st_set_bbox(gabt, _st_bbox_calc(_gt_pts(gabt)))
+)
+-- g without its bbox
+fn st_dropbbox(gdb): ( _gt_out(gdb, _st_dropbbox_t(_gt_in(gdb))) )
+fn _st_dropbbox_t(gdbt): ( gdbt is null or is_error(gdbt) ? gdbt : _st_set_bbox(gdbt, null) )
+-- whether g carries a bbox
+fn st_hasbbox(ghb): ( _st_hasbbox_t(_gt_in(ghb)) )
+fn _st_hasbbox_t(ghbt): ( ghbt is null or is_error(ghbt) ? ghbt : _st_bbox_of(ghbt) is not null )
+-- the bbox of positions: [west, south, east, north], with zmin and zmax when a position has a z
+fn _st_bbox_calc(gbc): ( _st_bbox_arr([unnest gbc
+    | aggregate x0:=min(this[0]), y0:=min(this[1]), x1:=max(this[0]), y1:=max(this[1]),
+                z0:=min(len(this) > 2 ? this[2] : null), z1:=max(len(this) > 2 ? this[2] : null)][0]) )
+fn _st_bbox_arr(gba): (
+  gba.z0 is null ? [gba.x0, gba.y0, gba.x1, gba.y1] : [gba.x0, gba.y0, gba.z0, gba.x1, gba.y1, gba.z1]
+)
+-- the stored bbox of a typed geometry, or null
+fn _st_bbox_of(gbo): ( gbo.bbox ?? null )
+-- as _st_box gives it
+fn _st_bbox_rec(gbr): ( {xmin:gbr[0], ymin:gbr[1], xmax:gbr[len(gbr) / 2], ymax:gbr[len(gbr) / 2 + 1]} )
+-- g typed, of the same kind, with the bbox bb (none for null), its coordinates and foreign members kept
+fn _st_set_bbox(gsb, gsbb): (
+  is(gsb, <Point>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <Point>)
+    : is(gsb, <MultiPoint>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <MultiPoint>)
+    : is(gsb, <LineString>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <LineString>)
+    : is(gsb, <MultiLineString>)
+      ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <MultiLineString>)
+    : is(gsb, <Polygon>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <Polygon>)
+    : is(gsb, <MultiPolygon>) ? cast(_st_bb_rec({coordinates:gsb.coordinates}, gsbb, gsb.foreign ?? null), <MultiPolygon>)
+    : cast(_st_bb_rec({geometries:gsb.geometries}, gsbb, gsb.foreign ?? null), <GeometryCollection>)
+)
+fn _st_bb_rec(gbrr, gbrb, gbrf): ( {...gbrr, ...(gbrb is null ? {} : {bbox:gbrb}), ...(gbrf is null ? {} : {foreign:gbrf})} )
+-- whether longitude x is in [w, e], across the antimeridian when w > e
+fn _st_lon_in(lix, liw, lie): ( liw <= lie ? lix >= liw and lix <= lie : lix >= liw or lix <= lie )
+-- whether (x, y) is outside the stored bbox of g (false when g has none).  On the 1e-7 degree grid, as _st_locate_r
+-- (_geo_int): a point a few millimetres outside the raw box may round onto its edge, where the exact test finds it
+fn _st_bb_out(bog, box, boy): ( _st_bb_out2(_st_bbox_of(bog), box, boy) )
+fn _st_bb_out2(bob, bobx, boby): (
+  bob is null ? false
+    : _geo_int(boby) < _geo_int(bob[1]) or _geo_int(boby) > _geo_int(bob[len(bob) / 2 + 1])
+      or not _st_lon_in(_geo_int(bobx), _geo_int(bob[0]), _geo_int(bob[len(bob) / 2]))
+)
+-- whether (x, y) is farther than d metres from every point of the bbox bb (false when there is none): bb grown by
+-- d / 110 000 degrees of latitude (a degree of meridian is at least 110 574 m) and, in longitude, by the angle of
+-- d on a sphere 1 % smaller than the mean (R = 6 371 008.8 m; the geodesic differs from it by less than 0.6 %) at
+-- the latitude farthest from the equator, sin(dlon / 2) = sin(d / 2R') / cos(lat) (the haversine); no longitude
+-- test near a pole.  Two grid steps (2e-7 degree) more on every side: the exact distance is 0 for a point that
+-- _st_locate_r finds inside once rounded to the grid, up to a step outside the raw box
+fn _st_bb_far(bfb, bfx, bfy, bfd): (
+  bfb is null ? false : _st_bb_far2(bfb, bfx, bfy, bfd / 110000.0 + 2e-7, bfb[len(bfb) / 2])
+)
+fn _st_bb_far2(bf2b, bf2x, bf2y, bf2dl, bf2e): (
+  bf2y < bf2b[1] - bf2dl or bf2y > bf2b[len(bf2b) / 2 + 1] + bf2dl ? true
+    : _st_bb_far3(bf2b[0], bf2e, bf2x, greatest(abs(bf2b[1] - bf2dl), abs(bf2b[len(bf2b) / 2 + 1] + bf2dl)), bf2dl * 110000.0)
+)
+fn _st_bb_far3(bf3w, bf3e, bf3x, bf3m, bf3d): (
+  bf3m >= 89.0 ? false
+    : sin(bf3d / 12614000.0) / cos(bf3m * pi() / 180.0) >= 1.0 ? false
+    : not _st_lon_near(bf3x, bf3w, bf3e, 2.0 * asin(sin(bf3d / 12614000.0) / cos(bf3m * pi() / 180.0)) * 180.0 / pi())
+)
+-- whether longitude x is within dl degrees of [w, e] (across the antimeridian when w > e)
+fn _st_lon_near(lnx, lnw, lne, lnd): (
+  (lnw <= lne ? lne - lnw : lne + 360.0 - lnw) + 2.0 * lnd >= 360.0 ? true
+    : _st_lon_in(lnx, lnw - lnd < -180.0 ? lnw - lnd + 360.0 : lnw - lnd, lne + lnd > 180.0 ? lne + lnd - 360.0 : lne + lnd)
+)
+
 -- ---------------------------------------------------------------- measures (metres, WGS 84: geography semantics)
 
 -- m²: each ring |sum of S12| (Karney; the authalic sphere for edges under 0.01 degree), holes subtracted
@@ -418,27 +519,23 @@ fn _st_area_t(gar0, gart): (
 -- (typed)
 fn _st_area1(garea): (
   _gt_is_area(garea)
-    ? coalesce([unnest [unnest _gt_polys(garea) | unnest [unnest this | count {r:this, j}]]
-         | count {s:this.j == 1 ? 1.0 : -1.0, r:this.r, rid}
-         | values {s, rid, r, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-         | unnest i:=idx with s, rid, r
-         | values {s, rid, x1:r[i][0]::float64, y1:r[i][1]::float64, x2:r[i + 1][0]::float64, y2:r[i + 1][1]::float64}
-         | values {s, rid, a:abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01 ? geo_edge_area_short(x1, y1, x2, y2)
-                               : geo_edge_area(x1, y1, x2, y2)::float64}
-         | aggregate t:=sum(a), s:=max(s) by rid
-         | aggregate a:=sum(s * abs(t))
-         | values a][0], 0.0)
+    ? coalesce(reduce(map(_gt_polys(garea), &_st_ar_poly), &sum, 2), 0.0)
     : 0.0
 )
--- m along the geodesics between consecutive positions of the lines (or rings)
-fn _st_len(ls): (
-  coalesce([unnest ls
-   | values {r:this, idx:[unnest this[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with r
-   | values geo_geodesic(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])::float64
-   | aggregate s:=sum(this)
-   | values s][0], 0.0)
+-- a polygon's rings, outer first, signed: [|outer|, -|hole|, ...] (summed in this order)
+fn _st_ar_poly(arp): ( [abs(_st_ar_ring(arp[0])), ...map(arp[1:], lambda arh: -1.0 * abs(_st_ar_ring(arh)))] )
+-- the sum of the edge areas of a ring (Karney; the authalic sphere for edges under 0.01 degree)
+fn _st_ar_ring(arr): ( coalesce(reduce(map(pairs(arr), &_st_ar_edge), &sum), 0.0) )
+fn _st_ar_edge(aee): ( _st_ar_e2(aee[0][0]::float64, aee[0][1]::float64, aee[1][0]::float64, aee[1][1]::float64) )
+fn _st_ar_e2(a2x1, a2y1, a2x2, a2y2): (
+  abs(a2x2 - a2x1) < 0.01 and abs(a2y2 - a2y1) < 0.01 ? geo_edge_area_short(a2x1, a2y1, a2x2, a2y2)
+    : geo_edge_area(a2x1, a2y1, a2x2, a2y2)::float64
 )
+-- m along the geodesics between consecutive positions of the lines (or rings)
+fn _st_len(ls): ( coalesce(reduce(map(ls, &_st_len_edges), &sum, 2), 0.0) )
+-- the geodesic length of each edge of a line
+fn _st_len_edges(lnr): ( map(pairs(lnr), &_st_len_edge) )
+fn _st_len_edge(lne): ( geo_geodesic(lne[0][0], lne[0][1], lne[1][0], lne[1][1])::float64 )
 -- as PostGIS on geography: 0 for points and polygons
 fn st_length(glen2): ( _st_length_t(glen2, _gt_in(glen2)) )
 fn _st_length_t(gle0, glet): (
@@ -461,15 +558,25 @@ fn st_distance(da, db): ( _st_distance_t(da, db, _gt_in(da), _gt_in(db)) )
 fn _st_distance_t(dta0, dtb0, dta, dtb): (
   is_error(_st_tbad(dta0, dta, false)) ? _st_tbad(dta0, dta, false)
     : is_error(_st_tbad(dtb0, dtb, false)) ? _st_tbad(dtb0, dtb, false)
-    : len(_gt_pts(dta)) == 0 ? _st_empty_err(dta0)
-    : len(_gt_pts(dtb)) == 0 ? _st_empty_err(dtb0)
+    : _gt_npts(dta) == 0 ? _st_empty_err(dta0)
+    : _gt_npts(dtb) == 0 ? _st_empty_err(dtb0)
     : is(dtb, <Point>) ? _st_dist_pt(dta, dtb) : is(dta, <Point>) ? _st_dist_pt(dtb, dta) : _st_pair_err()
 )
 fn st_distancespheroid(dsa, dsb): ( st_distance(dsa, dsb) )
-fn st_dwithin(dwa, dwb, dist): ( st_distance(dwa, dwb) <= dist )
+fn st_dwithin(dwa, dwb, dist): ( _st_dwithin_t(dwa, dwb, dist, _gt_in(dwa), _gt_in(dwb)) )
+-- (a point farther than dist from the stored bbox of a line or a polygon is farther from it: false at once)
+fn _st_dwithin_t(dwt0, dwu0, dwd, dwt, dwu): ( _st_dw_far(dwt, dwu, dwd) ? false : _st_distance_t(dwt0, dwu0, dwt, dwu) <= dwd )
+fn _st_dw_far(dfa, dfb, dfd): (
+  is_error(dfa) or is_error(dfb) or dfa is null or dfb is null or is_error(dfd >= 0.0) or not coalesce(dfd >= 0.0, false) ? false
+    : is(dfb, <Point>) and len(dfb.coordinates) > 0 and (_gt_is_area(dfa) or _gt_is_line(dfa)) and len(dfa.coordinates) > 0
+      ? _st_bb_far(_st_bbox_of(dfa), dfb.coordinates[0], dfb.coordinates[1], dfd * 1.0)
+    : is(dfa, <Point>) and len(dfa.coordinates) > 0 and (_gt_is_area(dfb) or _gt_is_line(dfb)) and len(dfb.coordinates) > 0
+      ? _st_bb_far(_st_bbox_of(dfb), dfa.coordinates[0], dfa.coordinates[1], dfd * 1.0)
+    : false
+)
 
 -- radians clockwise from north, in [0, 2 pi), of the geodesic from point aza to point azb at aza (PostGIS on geography;
--- on geometry PostGIS is planar); null for the same point.  Vincenty's inverse, ten steps, as geo_geodesic.
+-- on geometry PostGIS is planar); null for the same point.  Vincenty's inverse, ten steps at most, as geo_geodesic.
 fn st_azimuth(aza, azb): ( _st_azimuth_t(aza, azb, _gt_in(aza), _gt_in(azb)) )
 fn _st_azimuth_t(azt0, azu0, azt, azu): (
   is(azt, <Point>) and is(azu, <Point>) and len(azt.coordinates) > 0 and len(azu.coordinates) > 0
@@ -477,15 +584,14 @@ fn _st_azimuth_t(azt0, azu0, azt, azu): (
     : error({message:"st_azimuth: two points expected", on:{a:azt0, b:azu0}})
 )
 fn _st_az(azx1, azy1, azx2, azy2): (
-  azx1 == azx2 and azy1 == azy2 ? null
-    : _st_az2(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
-        _geo_v_step(_geo_v_step(_geo_v_start(azx1, azy1, azx2, azy2))))))))))))
+  azx1 == azx2 and azy1 == azy2 ? null : _st_az2(_geo_g_state(azx1, azy1, azx2, azy2))
 )
-fn _st_az2(azs): ( _st_az3(atan2(azs.cU2 * sin(azs.lam), azs.cU1 * azs.sU2 - azs.sU1 * azs.cU2 * cos(azs.lam))) )
+-- (Vincenty to its fixed point, as geo_geodesic: the lambda after the tenth step)
+fn _st_az2(azs): ( _st_az3(_geo_g_az(azs, _geo_g_lam(azs.L, _geo_g_first(azs)))) )
 fn _st_az3(azr): ( azr < 0.0 ? azr + 2.0 * pi() : azr )
 
 -- the point at pdist metres from point gpr along the geodesic that leaves it at azimuth paz (radians clockwise from
--- north), as PostGIS on geography.  Vincenty's direct formula, ten steps unrolled; longitude brought into [-180, 180].
+-- north), as PostGIS on geography.  Vincenty's direct formula, ten steps at most; longitude brought into [-180, 180].
 fn st_project(gpr, pdist, paz): ( _st_project_t(gpr, _gt_in(gpr), pdist, paz) )
 fn _st_project_t(gprt0, gprt, pdt, pat): (
   is(gprt, <Point>) and len(gprt.coordinates) > 0
@@ -504,9 +610,12 @@ fn _st_pj6(pjo, psc, pc3, pu2): (
           pu2 / 1024.0 * (256.0 + pu2 * (-128.0 + pu2 * (74.0 - 47.0 * pu2))))
 )
 fn _st_pj7(pjn, psd, pc4, pA, pB): (
-  _st_pj_end(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(_st_pj_it(
-    {...pjn, sinA:psd, cos2a:pc4, A:pA, B:pB, s0:pjn.s / (GEO_B * pA), sig:pjn.s / (GEO_B * pA)})))))))))))
+  _st_pj_end(_st_pj_fix({...pjn, sinA:psd, cos2a:pc4, A:pA, B:pB, s0:pjn.s / (GEO_B * pA), sig:pjn.s / (GEO_B * pA)}, 10))
 )
+-- up to k iterations, stopping when sigma is left as it was, bit for bit (a fixed point: the further ones would
+-- give the same bytes); the conditional evaluates the next one only where sigma still moves
+fn _st_pj_fix(pfx, pfk): ( pfk <= 0 ? pfx : _st_pj_fix2(pfx, _st_pj_it(pfx), pfk) )
+fn _st_pj_fix2(pf2o, pf2n, pf2k): ( pf2n.sig == pf2o.sig ? pf2n : _st_pj_fix(pf2n, pf2k - 1) )
 fn _st_pj_it(pjt): ( _st_pj_it2(pjt, cos(2.0 * pjt.s1 + pjt.sig), sin(pjt.sig), cos(pjt.sig)) )
 fn _st_pj_it2(pju, pcm, pss, pcs): (
   {...pju, sig:pju.s0 + pju.B * pss * (pcm + pju.B / 4.0 * (pcs * (-1.0 + 2.0 * pcm * pcm)
@@ -536,39 +645,50 @@ fn _st_lon180(lonw): ( lonw > 180.0 ? lonw - 360.0 : lonw < -180.0 ? lonw + 360.
 fn st_centroid(gcen): ( _st_centroid_t(gcen, _gt_in(gcen)) )
 fn _st_centroid_t(gce0, gcet): (
   is_error(_st_tbad(gce0, gcet, false)) ? _st_tbad(gce0, gcet, false)
-    : len(_gt_pts(gcet)) == 0 ? null
+    : _gt_npts(gcet) == 0 ? null
     : _gt_out(gce0, _gt_is_area(gcet) ? _st_cen_a(_st_cen_area(gcet), gcet)
                     : _gt_is_line(gcet) ? _st_cen_l(_st_cen_line(_gt_lines(gcet)), gcet)
                     : _st_cen_p(gcet))
 )
 -- (typed)
-fn _st_cen_area(gca): (
-  [unnest [unnest _gt_polys(gca) | unnest [unnest this | count {r:this, j}]]
-   | count {sh:this.j == 1, r:this.r, rid}
-   | values {sh, rid, r, x0:r[0][0]::float64, y0:r[0][1]::float64, idx:[unnest r[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with sh, rid, r, x0, y0
-   | values {sh, rid, x0, y0, px:r[i][0]::float64 - x0, py:r[i][1]::float64 - y0,
-             qx:r[i + 1][0]::float64 - x0, qy:r[i + 1][1]::float64 - y0}
-   | values {sh, rid, x0, y0, c:px * qy - qx * py, sx:px + qx, sy:py + qy}
-   | aggregate a2:=sum(c), mx:=sum(sx * c), my:=sum(sy * c) by rid, sh, x0, y0
-   | values {w:(sh ? 1.0 : -1.0) * (a2 > 0.0 ? 1.0 : a2 < 0.0 ? -1.0 : 0.0), a:a2 / 2.0,
-             mx:mx / 6.0 + x0 * a2 / 2.0, my:my / 6.0 + y0 * a2 / 2.0}
-   | aggregate A:=sum(w * a), MX:=sum(w * mx), MY:=sum(w * my)][0]
+-- each ring's terms from its first position; the rings in order, outer first (pairs, then reduce at depth 2)
+fn _st_cen_area(gca): ( _st_cen_area2(map(_gt_polys(gca), &_st_cen_poly)) )
+fn _st_cen_area2(cpr): (
+  {A:reduce(map_at(cpr, 2, lambda cpa: cpa.wa), &sum, 2), MX:reduce(map_at(cpr, 2, lambda cpb: cpb.wmx), &sum, 2),
+   MY:reduce(map_at(cpr, 2, lambda cpc: cpc.wmy), &sum, 2)}
 )
+fn _st_cen_poly(cpp): ( [_st_cen_ring(cpp[0], 1.0), ...map(cpp[1:], &_st_cen_ring, -1.0)] )
+fn _st_cen_ring(crr, crs): (
+  _st_cen_ring2(map(pairs(crr), &_st_cen_edge, crr[0][0]::float64, crr[0][1]::float64), crs, crr[0][0]::float64, crr[0][1]::float64)
+)
+fn _st_cen_edge(cee, cex0, cey0): (
+  _st_cen_edge2(cee[0][0]::float64 - cex0, cee[0][1]::float64 - cey0, cee[1][0]::float64 - cex0, cee[1][1]::float64 - cey0)
+)
+fn _st_cen_edge2(cpx, cpy, cqx, cqy): ( {c:cpx * cqy - cqx * cpy, sx:cpx + cqx, sy:cpy + cqy} )
+fn _st_cen_ring2(cre, cr2s, crx0, cry0): (
+  _st_cen_ring3(reduce(map(cre, lambda cra: cra.c), &sum), reduce(map(cre, lambda crb: crb.sx * crb.c), &sum),
+                reduce(map(cre, lambda crc: crc.sy * crc.c), &sum), cr2s, crx0, cry0)
+)
+fn _st_cen_ring3(c3a2, c3mx, c3my, c3s, c3x0, c3y0): (
+  _st_cen_ring4(c3s * (c3a2 > 0.0 ? 1.0 : c3a2 < 0.0 ? -1.0 : 0.0), c3a2, c3mx / 6.0 + c3x0 * c3a2 / 2.0, c3my / 6.0 + c3y0 * c3a2 / 2.0)
+)
+fn _st_cen_ring4(c4w, c4a2, c4mx, c4my): ( {wa:c4w * (c4a2 / 2.0), wmx:c4w * c4mx, wmy:c4w * c4my} )
 fn _st_cen_a(rca, gca2): (
   coalesce(rca.A, 0.0) != 0.0 ? _gt_point(rca.MX / rca.A, rca.MY / rca.A) : _st_cen_l(_st_cen_line(_gt_lines(gca2)), gca2)
 )
-fn _st_cen_line(lsc): (
-  [unnest lsc
-   | values {r:this, idx:[unnest this[1:] | count {p:this, i} | values i - 1]}
-   | unnest i:=idx with r
-   | values {x1:r[i][0]::float64, y1:r[i][1]::float64, x2:r[i + 1][0]::float64, y2:r[i + 1][1]::float64}
-   | values {l:sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)), mx:(x1 + x2) / 2.0, my:(y1 + y2) / 2.0}
-   | aggregate L:=sum(l), MX:=sum(l * mx), MY:=sum(l * my)][0]
+fn _st_cen_line(lsc): ( _st_cen_line2(map(lsc, lambda clr: map(pairs(clr), &_st_cen_seg))) )
+fn _st_cen_seg(cse): ( _st_cen_seg2(cse[0][0]::float64, cse[0][1]::float64, cse[1][0]::float64, cse[1][1]::float64) )
+fn _st_cen_seg2(x1, y1, x2, y2): (
+  {l:sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)), mx:(x1 + x2) / 2.0, my:(y1 + y2) / 2.0}
+)
+fn _st_cen_line2(csl): (
+  {L:reduce(map_at(csl, 2, lambda csa: csa.l), &sum, 2), MX:reduce(map_at(csl, 2, lambda csb: csb.l * csb.mx), &sum, 2),
+   MY:reduce(map_at(csl, 2, lambda csc: csc.l * csc.my), &sum, 2)}
 )
 fn _st_cen_l(rcl, gcl2): ( coalesce(rcl.L, 0.0) > 0.0 ? _gt_point(rcl.MX / rcl.L, rcl.MY / rcl.L) : _st_cen_p(gcl2) )
-fn _st_cen_p(gcp): (
-  _st_cen_p2([unnest _gt_pts(gcp) | aggregate n:=count(), X:=sum(this[0]::float64), Y:=sum(this[1]::float64)][0])
+fn _st_cen_p(gcp): ( _st_cen_p3(_gt_pts(gcp)) )
+fn _st_cen_p3(cp3): (
+  _st_cen_p2({n:len(cp3), X:reduce(map(cp3, lambda cpx: cpx[0]::float64), &sum), Y:reduce(map(cp3, lambda cpy: cpy[1]::float64), &sum)})
 )
 fn _st_cen_p2(rcp): ( _gt_point(rcp.X / rcp.n::float64, rcp.Y / rcp.n::float64) )
 
