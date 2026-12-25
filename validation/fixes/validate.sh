@@ -334,7 +334,7 @@ SUPER=$S sh "$B/../scripts/geo-subdivide.sh" 256 "$T/s25.json" "$T/s25.bsup" > /
 $S -s -c "where fid == 1 | values {fix:'T25 a row without geometry', r:f'{geometry}'}" "$T/s25.bsup"
 # T26: the two diagonals of one grid cell (1e-7 degree), one in each layer: snap rounding with closed hot pixels sent
 # each diagonal through the four pixels of the cell, two of them at the same position along it, and the zigzags still
-# crossed (geo-build: segments without a successor; the mining constraints of the Atlas, 7,191 polygons by 1,342).
+# crossed (geo-build: segments without a successor; a layer of 7,191 polygons overlaid with one of 1,342).
 # Half-open pixels: each operation builds, and the intersection is the triangle the crossing snaps to
 printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-70,45],[-69.9999999,45.0000001],[-70.000005,45.00001],[-70,45]]]}}' > "$T/d26a.json"
 printf '%s\n' '{"fid":1,"geometry":{"type":"Polygon","coordinates":[[[-70,45.0000001],[-69.9999999,45],[-69.999994,45.00001],[-70,45.0000001]]]}}' > "$T/d26b.json"
