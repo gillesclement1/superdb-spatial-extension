@@ -136,9 +136,10 @@ The places near the Parliament weigh 2 or 3: the weighted density, 0.76 per km²
 > <https://www.openstreetmap.org/copyright>. Extracted 2026-12-25. Shop (`shop=*`) locations aggregated (binned into
 > hexagons of 0.01 km²) for kernel density estimation and clustering. The derived dataset in `data/osm/` is licensed
 > under the ODbL 1.0 (<https://opendatacommons.org/licenses/odbl/1-0/>).<br>
-> Boundaries and land: *Limites administratives de l'agglomération de Montréal* and *Limites terrestres*, Ville de
-> Montréal open data, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25.
-<!-- TODO-LICENCE-FOND: the background comes from the Ville de Montréal, not from the SDA or the GRHQ; to confirm. -->
+> Basemap: Ville de Montréal open data — *Limites administratives de l'agglomération de Montréal (arrondissements et
+> villes liées)* and *Limites terrestres de l'île de Montréal (archives)*, CC BY 4.0
+> (<https://creativecommons.org/licenses/by/4.0/>), accessed 2026-12-25; modified for display; not endorsed by the
+> Ville de Montréal.
 
 The shops follow the commercial streets: the densest area is Plaza Saint-Hubert and the Plateau, ahead of the city
 centre; elsewhere, islands of density mark the shopping centres.  To outline these groups as clusters rather than a

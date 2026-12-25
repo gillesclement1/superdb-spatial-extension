@@ -177,9 +177,10 @@ From cold (-1.8, significant) to hot (0.9, significant at 0.05): tau 1, a steady
 > hexagons of 1 km² and aggregated by year; emerging hot spot analysis. The source already generalizes each event to a
 > street intersection. These data are not official SPVM crime statistics. This map is not endorsed by the Ville de
 > Montréal or the SPVM.<br>
-> Boundaries and land: *Limites administratives de l'agglomération de Montréal* and *Limites terrestres*, Ville de
-> Montréal open data, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25.
-<!-- TODO-LICENCE-FOND: the background comes from the Ville de Montréal, not from the SDA or the GRHQ; to confirm. -->
+> Basemap: Ville de Montréal open data — *Limites administratives de l'agglomération de Montréal (arrondissements et
+> villes liées)* and *Limites terrestres de l'île de Montréal (archives)*, CC BY 4.0
+> (<https://creativecommons.org/licenses/by/4.0/>), accessed 2026-12-25; modified for display; not endorsed by the
+> Ville de Montréal.
 
 Motor vehicle thefts have been hot several years in a row up to 2025 (consecutive hot spots) across the centre and
 the north of the island; the hot spot is old and steady in Saint-Michel and Villeray, fading in Montréal-Nord, while

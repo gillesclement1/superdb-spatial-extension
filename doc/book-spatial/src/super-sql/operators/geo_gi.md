@@ -106,9 +106,10 @@ District 9 and its neighbours hold the high values: a hot spot; district 1 a col
 > licensed under CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25. Changes: site
 > locations binned into 1 km hexagons; Getis-Ord Gi* statistic computed. The registry compiles cases brought to the
 > Ministry's attention and is not an exhaustive inventory. This map is not endorsed by the Government of Québec.<br>
-> Boundaries and land: *Limites administratives de l'agglomération de Montréal* and *Limites terrestres*, Ville de
-> Montréal open data, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Accessed 2026-12-25.
-<!-- TODO-LICENCE-FOND: the background comes from the Ville de Montréal, not from the SDA or the GRHQ; to confirm. -->
+> Basemap: Ville de Montréal open data — *Limites administratives de l'agglomération de Montréal (arrondissements et
+> villes liées)* and *Limites terrestres de l'île de Montréal (archives)*, CC BY 4.0
+> (<https://creativecommons.org/licenses/by/4.0/>), accessed 2026-12-25; modified for display; not endorsed by the
+> Ville de Montréal.
 
 The contaminated sites gather in a band of old industrial districts, from the Sud-Ouest and the Lachine Canal through
 the city centre to Rosemont and Hochelaga; the West Island, mostly residential, is a cold spot.
