@@ -305,14 +305,13 @@ fn _st_arc4(a4p, a4a, a4b, a4n, a4c): (
 fn _st_sph_pp(sx1, sy1, sx2, sy2): ( _ST_RSPH * _st_ang(_st_v3(sx1, sy1), _st_v3(sx2, sy2)) )
 -- metres from point (px, py) to the edges (great-circle arcs) of a linear or polygonal geometry, on the sphere
 -- (rs: the lines or rings, each an array of positions)
-fn _st_sph_edges(gsers, sex, sey): (
-  _ST_RSPH * [unnest [{P:_st_v3(sex, sey), rs:gsers}]
-   | unnest r:=rs with P
-   | values {P, r, idx:_st_eidx(r)}
-   | unnest i:=idx with P, r
-   | values _st_arc(P, _st_v3(r[i][0], r[i][1]), _st_v3(r[i + 1][0], r[i + 1][1]))
-   | aggregate m:=min(this) | values m][0]
-)
+fn _st_sph_edges(gsers, sex, sey): ( _ST_RSPH * reduce(map(gsers, &_st_se_line, _st_v3(sex, sey)), &min, 2) )
+-- the angles from unit vector P to the edges of a line, without a subquery (the unit vectors of its positions once)
+fn _st_se_line(selr, selP): ( map(pairs(_st_v3s(selr)), &_st_se_edge, selP) )
+fn _st_se_edge(see, seP): ( _st_arc(seP, see[0], see[1]) )
+-- the unit vectors of the positions of a line
+fn _st_v3s(vsr): ( map(vsr, &_st_v3p) )
+fn _st_v3p(v3pq): ( _st_v3(v3pq[0], v3pq[1]) )
 -- typed geometry g, typed point p
 fn _st_sph_pt(gsph, psp): (
   is(gsph, <Point>) ? _st_sph_pp(psp.coordinates[0], psp.coordinates[1], gsph.coordinates[0], gsph.coordinates[1])
@@ -349,16 +348,18 @@ fn _st_dsph_t(dst0a, dst0b, dsta, dstb): (
 -- 100 km.
 -- (on the lines or rings rs, each an array of positions: _gt_lines)
 fn _st_near_edge_l(gnel, nelx, nely): (
-  [unnest [{P:_st_v3(nelx, nely), rs:gnel}]
-   | unnest r:=rs with P
-   | count {P, r, li}
-   | values {P, r, li:li - 1, idx:_st_eidx(r)}
-   | unnest i:=idx with P, r, li
-   | values {i, li, s:_st_foot(P, _st_v3(r[i][0], r[i][1]), _st_v3(r[i + 1][0], r[i + 1][1]), r[i], r[i + 1])}
-   | sort s.a
-   | head 1
-   | values {a:s.a, qx:s.qx, qy:s.qy, i, li}][0]
+  _st_ne_min(reduce(map(_st_range(len(gnel)), &_st_ne_line, gnel, _st_v3(nelx, nely)), &collect, 2))
 )
+-- the feet on the edges of line li, without a subquery: {a, qx, qy, i, li} for each edge, in order
+fn _st_ne_line(nli, nlrs, nlP): ( _st_ne_line2(nlrs[nli], nli, nlP) )
+fn _st_ne_line2(n2r, n2li, n2P): ( map(_st_eidx(n2r), &_st_ne_edge, n2r, _st_v3s(n2r), n2li, n2P) )
+fn _st_ne_edge(nei, ner, nev, neli, neP): ( _st_ne_rec(_st_foot(neP, nev[nei], nev[nei + 1], ner[nei], ner[nei + 1]), nei, neli) )
+fn _st_ne_rec(nrs, nri, nrli): ( {a:nrs.a, qx:nrs.qx, qy:nrs.qy, i:nri, li:nrli} )
+-- the first foot of the smallest angle (as a stable sort on the angle, then the first)
+fn _st_ne_min(nmf): ( _st_ne_min2(nmf, reduce(map(nmf, &_st_ne_a), &min)) )
+fn _st_ne_a(nma): ( nma.a )
+fn _st_ne_min2(nm2f, nm2m): ( nm2f[reduce(map(_st_range(len(nm2f)), &_st_ne_at, nm2f, nm2m), &min)] )
+fn _st_ne_at(natj, natf, natm): ( natf[natj].a == natm ? natj : len(natf) )
 fn _st_ll(llv): ( [atan2(llv.y, llv.x) * 180.0 / pi(), atan2(llv.z, sqrt(llv.x * llv.x + llv.y * llv.y)) * 180.0 / pi()] )
 -- foot of the perpendicular from unit vector p on arc (a, b) (positions pa, pb): {a (angle), qx, qy}
 fn _st_foot(ftp, fta, ftb, ftpa, ftpb): ( _st_foot2(ftp, fta, ftb, ftpa, ftpb, _st_cross(fta, ftb)) )

@@ -82,17 +82,47 @@ op geo_polygons: (
 )
 
 -- Geodesic distance in meters on the WGS 84 ellipsoid, in SuperSQL: Vincenty's
--- inverse formula, ten iterations unrolled (converged far below a millimeter for points closer than about 10 000 km;
--- GeographicLib agrees within 0.1 mm there).
+-- inverse formula, ten iterations at most (converged far below a millimeter for points closer than about 10 000 km;
+-- GeographicLib agrees within 0.1 mm there).  An edge stops as soon as an iteration leaves lambda as it was, bit for
+-- bit: the state is then a fixed point, so the further iterations would give the same bytes; the conditional
+-- evaluates the next one only on the edges still moving (4 or 5 iterations for an edge of a few hundred metres).
+-- The products of the reduced latitudes' sines and cosines are taken once, and sin(lambda), cos(lambda) once an
+-- iteration, and the squares are products (pow(x, 2) gives x * x): the same values as the ten steps of _geo_v_step,
+-- byte for byte on the bench's layers.
 const GEO_A = 6378137.0
 const GEO_F = 1.0 / 298.257223563
 const GEO_B = 6356752.314245179
 
 fn geo_geodesic(lon1, lat1, lon2, lat2): (
-  lon1 == lon2 and lat1 == lat2 ? 0.0
-    : _geo_v_len(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
-        _geo_v_step(_geo_v_step(_geo_v_start(lon1, lat1, lon2, lat2))))))))))))
+  lon1 == lon2 and lat1 == lat2 ? 0.0 : _geo_v_len(_geo_g_start(lon1, lat1, lon2, lat2))
 )
+fn _geo_g_start(lon1, lat1, lon2, lat2): (
+  _geo_g_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - GEO_F) * tan(lat1 * pi() / 180.0)),
+           atan((1.0 - GEO_F) * tan(lat2 * pi() / 180.0)))
+)
+fn _geo_g_u(L, U1, U2): ( _geo_g_u2(L, sin(U1), cos(U1), sin(U2), cos(U2)) )
+fn _geo_g_u2(L, sU1, cU1, sU2, cU2): (
+  _geo_g_first({L, ss:sU1 * sU2, cc:cU1 * cU2, cs:cU1 * sU2, sc:sU1 * cU2, cU2, lam:L})
+)
+fn _geo_g_first(gfs): ( _geo_g_it(gfs, _geo_g_q(gfs), 10) )
+-- the quantities of an iteration from s.lam: {sinS, cosS, sinA, cos2a, c2sm}
+fn _geo_g_q(s): ( _geo_g_q2(s, sin(s.lam), cos(s.lam)) )
+fn _geo_g_q2(s, sl, cl): ( _geo_g_q2b(s, s.cU2 * sl, s.cs - s.sc * cl, s.ss + s.cc * cl, sl) )
+fn _geo_g_q2b(s, a, b, cosS, sl): ( _geo_g_q3(s, sqrt(a * a + b * b), cosS, sl) )
+fn _geo_g_q3(s, sinS, cosS, sl): ( _geo_g_q4(s.ss, sinS, cosS, sinS == 0.0 ? 0.0 : s.cc * sl / sinS) )
+fn _geo_g_q4(ss, sinS, cosS, sinA): ( _geo_g_q5(ss, sinS, cosS, sinA, 1.0 - sinA * sinA) )
+fn _geo_g_q5(ss, sinS, cosS, sinA, cos2a): (
+  {sinS, cosS, sinA, cos2a, c2sm:cos2a == 0.0 ? 0.0 : cosS - 2.0 * ss / cos2a}
+)
+-- the next lambda
+fn _geo_g_lam(L, q): ( _geo_g_lam2(L, q, GEO_F / 16.0 * q.cos2a * (4.0 + GEO_F * (4.0 - 3.0 * q.cos2a))) )
+fn _geo_g_lam2(L, q, C): (
+  L + (1.0 - C) * GEO_F * q.sinA * (atan2(q.sinS, q.cosS) + C * q.sinS * (q.c2sm + C * q.cosS * (-1.0 + 2.0 * q.c2sm * q.c2sm)))
+)
+-- the quantities q of s, k iterations left: those of the last iteration, or of the fixed point
+fn _geo_g_it(s, q, k): ( k <= 1 ? q : _geo_g_it2(s, q, _geo_g_lam(s.L, q), k) )
+fn _geo_g_it2(s, q, nl, k): ( nl == s.lam ? q : _geo_g_it3({...s, lam:nl}, k) )
+fn _geo_g_it3(s, k): ( _geo_g_it(s, _geo_g_q(s), k - 1) )
 fn _geo_v_start(lon1, lat1, lon2, lat2): (
   _geo_v_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - GEO_F) * tan(lat1 * pi() / 180.0)),
            atan((1.0 - GEO_F) * tan(lat2 * pi() / 180.0)))
