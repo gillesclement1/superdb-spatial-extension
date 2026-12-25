@@ -43,7 +43,7 @@ fn _st_tbad(tb0, tbt, tbgc): (
 -- all rings: valid polygons)
 -- (gkr typed; its rings, _gt_lines, computed inside the subquery, as 1.x did: given as an argument, the array of
 -- rings of every row of a batch stayed in memory, 4 to 5 times the memory of 1.x on point x polygon predicates)
-fn _st_locate_r(gkr, lrx, lry): ( _st_lr_res(_st_lr_geom(gkr, _geo_int(lrx), _geo_int(lry))) )
+fn _st_locate_r(gkr, lrx, lry): ( _st_lr_res(_st_lb_find(_st_lb_prep(gkr), _geo_int(lrx), _geo_int(lry))) )
 -- (the rings and their edges are walked with map and reduce, vectorized over the rows: no subquery per row)
 -- an edge i of ring r against (X, Y): 2 when the point is on it, 1 when the ray from the point crosses it, else 0
 fn _st_lr_edge(lei, ler, leX, leY): (
@@ -72,6 +72,40 @@ fn _st_lr_geom(lgg, lgX, lgY): (
   is(lgg, <MultiPolygon>) ? _st_lr_sum(map(lgg.coordinates, &_st_lr_rings, lgX, lgY)) : _st_lr_rings(_gt_lines(lgg), lgX, lgY)
 )
 fn _st_lr_res(lrq): ( lrq.m == 2 ? 2 : lrq.n % 2 )
+-- the edges of a polygonal geometry indexed by bands of rows, built once per geometry (a function of one argument:
+-- the engine evaluates it once for each distinct geometry, even across the batches of a join): the edges, as
+-- integers of the grid, of all its rings, listed under each band of height h from y0 that they meet, the bands in
+-- order (keys); a point of row Y tests only the edges of its band, which hold every edge that can contain it or
+-- cross its ray (those whose rows span Y), so the result is that of all the edges
+fn _st_lb_prep(lbg): ( _st_lb_prep2(reduce(map(_st_lb_rings(lbg), &_st_lb_ring), &collect, 2)) )
+fn _st_lb_rings(lbrg): ( is(lbrg, <MultiPolygon>) ? reduce(lbrg.coordinates, &collect, 2) : _gt_lines(lbrg) )
+fn _st_lb_ring(lbr): ( map(pairs(lbr), &_st_lb_edge) )
+fn _st_lb_edge(lbe): (
+  {ax:_geo_int(lbe[0][0]), ay:_geo_int(lbe[0][1]), bx:_geo_int(lbe[1][0]), by:_geo_int(lbe[1][1])}
+)
+fn _st_lb_prep2(lbes): (
+  len(lbes) == 0 ? {y0:0, h:1, nb:0, keys:[]::[int64], es:[]::[{ax:int64,ay:int64,bx:int64,by:int64}]}
+    : _st_lb_prep3(lbes, reduce(map(lbes, lambda lbm: least(lbm.ay, lbm.by)), &min),
+                   reduce(map(lbes, lambda lbx: greatest(lbx.ay, lbx.by)), &max), greatest(1, len(lbes) / 4))
+)
+fn _st_lb_prep3(lb3e, lb3lo, lb3hi, lb3n): ( _st_lb_prep4(lb3e, lb3lo, (lb3hi - lb3lo) / lb3n + 1, lb3n) )
+fn _st_lb_prep4(lb4e, lb4y0, lb4h, lb4n): (
+  {y0:lb4y0, h:lb4h, nb:lb4n, ...(
+    [unnest [{es:lb4e, y0:lb4y0, h:lb4h}]
+     | unnest e:=es with y0, h
+     | values {e, b0:(least(e.ay, e.by) - y0) / h, b1:(greatest(e.ay, e.by) - y0) / h}
+     | unnest b:=range(b0, b1 + 1) with e
+     | sort b
+     | aggregate keys:=collect(b), es:=collect(e)][0])}
+)
+-- {m, n} of the point (X, Y) against the edges of its band
+fn _st_lb_find(lbp, lbX, lbY): (
+  lbp.nb == 0 or lbY < lbp.y0 ? {m:0, n:0} : _st_lb_band(lbp, (lbY - lbp.y0) / lbp.h, lbX, lbY)
+)
+fn _st_lb_band(lbbp, lbbk, lbbX, lbbY): (
+  _st_lr_codes(map(lbbp.es[search_sorted(lbbp.keys, lbbk):search_sorted(lbbp.keys, lbbk + 1)], &_st_lb_test, lbbX, lbbY))
+)
+fn _st_lb_test(lbt, lbtX, lbtY): ( _st_lr_e2(lbt.ax, lbt.ay, lbt.bx, lbt.by, lbtX, lbtY) )
 -- location of point pt relative to geometry gt (point or polygonal)
 -- (typed)
 -- (a point outside the polygon's bbox, when it has one, is outside without walking the rings: st_addbbox)
