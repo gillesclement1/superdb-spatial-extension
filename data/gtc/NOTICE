@@ -1,0 +1,12 @@
+hex-1km.jsonl: number of contaminated sites per hexagon of 1 km² (geo_hex_cell of lib/geo-hex.spq), around Montréal.
+
+Source: Répertoire des terrains contaminés (GTC), Ministère de l'Environnement, de la Lutte contre les changements
+climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via Données Québec
+(point layer of the public map service).
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25.
+Changes: only the latitude and longitude of each site were read (no address, no file number, no other field); the
+sites were binned into hexagons of 1 km² and counted.  No point is published.
+The registry compiles cases brought to the Ministry's attention and is not an exhaustive inventory.  Not endorsed by
+the Government of Québec.
+Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.

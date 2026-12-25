@@ -1,0 +1,11 @@
+hex-1km-year.jsonl: number of motor vehicle thefts (category "Vol de véhicule à moteur") per hexagon of 1 km²
+(geo_hex_cell of lib/geo-hex.spq) and per year, 2015 to 2025, Montréal.
+
+Source: Actes criminels, Service de police de la Ville de Montréal (SPVM), Ville de Montréal open data
+(donnees.montreal.ca).
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25.
+Changes: events binned into hexagons of 1 km² and counted by year; events without coordinates left out.  The source
+already generalizes each event to a street intersection.  These data are not official SPVM crime statistics.  Not
+endorsed by the Ville de Montréal or the SPVM.
+Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.

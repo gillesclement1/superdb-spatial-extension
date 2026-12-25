@@ -1,0 +1,10 @@
+land.jsonl: the land of the agglomeration of Montréal; admin.jsonl: its 19 boroughs and 15 related cities ({name,
+kind, geometry}).  Geometries in Québec Lambert (EPSG:32198), vertices snapped to a grid of 40 m.
+
+Source: Limites terrestres de l'île de Montréal (archives); Limites administratives de l'agglomération de Montréal, Ville de Montréal open data
+(donnees.montreal.ca).
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25.
+Changes: reprojected to EPSG:32198 and snapped to 40 m (st_transform, st_snaptogrid of lib/st-extra.spq); land
+pieces of a few hectares left out; other attributes dropped.
+Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.

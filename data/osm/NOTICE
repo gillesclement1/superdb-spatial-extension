@@ -1,3 +1,17 @@
+hex-01ha.jsonl: number of shops (OpenStreetMap features tagged shop=*, nodes and ways) per hexagon of 0.01 km²
+(geo_hex_cell of lib/geo-hex.spq, about 60 m a side), around Montréal.
+
+Source: OpenStreetMap, © OpenStreetMap contributors, https://www.openstreetmap.org/copyright (via the Overpass API).
+Licence: this derived database is made available under the Open Database License (ODbL) 1.0,
+https://opendatacommons.org/licenses/odbl/1-0/ .  Any rights in individual contents of the database are licensed
+under the Database Contents License: https://opendatacommons.org/licenses/dbcl/1-0/
+Extracted: 2026-12-25.
+Changes: only the coordinates were read (the centre of a way); the shops were binned into hexagons of 0.01 km² and
+counted.  No name, no tag other than shop=*, no OpenStreetMap identifier is kept.
+Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.
+
+---
+
 Source: OpenStreetMap, © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 Licence: this derived dataset is licensed under the Open Database License (ODbL) 1.0,
 https://opendatacommons.org/licenses/odbl/1-0/ (any rights in its individual contents under the Database Contents

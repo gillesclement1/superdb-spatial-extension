@@ -1,3 +1,15 @@
+regions.jsonl: the 17 administrative regions of Québec.  Geometries in Québec Lambert (EPSG:32198), vertices snapped
+to a grid of 500 m.
+
+Source: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via
+Données Québec (map service, generalised by the server to 0.01 degree).
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25.
+Changes: generalised, reprojected to EPSG:32198 and snapped to 500 m; attributes dropped.
+Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.
+
+---
+
 Source: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec),
 via Données Québec.
 Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
