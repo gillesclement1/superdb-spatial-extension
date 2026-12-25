@@ -83,7 +83,7 @@ without generic.  2,982 within 50 m of their true position, 3 farther on the rig
 7 ambiguous (several « 2e Avenue » in Montréal without postal code), 8 not found (typing errors that glue or cut
 words, such as « DeC ontrecoeur »).  300 more with a civic number
 that does not exist (the true one + 2): 299 placed, 195 of them interpolated, median 5 m from the neighbouring true
-address, 90 % within 22 m.  (Time in [Benchmarks](../../benchmarks.md#geo_geocode).)  The streets added from the RQRR rarely carry a range (most
+address, 90 % within 22 m.  (Time: about 1.5 s for the 3,000 addresses.)  The streets added from the RQRR rarely carry a range (most
 have none yet): of 14 numbers drawn inside the ranges of such streets, 11 placed by `range` on the right street, 2
 ambiguous, 1 on another street that has the address.
 

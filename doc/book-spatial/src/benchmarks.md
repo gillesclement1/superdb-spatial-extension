@@ -29,16 +29,19 @@ times of those same operations.  The memory ratio is the geometric mean of the p
 
 | Family | Operations measured | Compared | SuperDB, 14 threads (s) | DuckDB, 14 threads (s) | Time ratio (geo. mean) | Memory ratio (geo. mean) | Ahead / level / behind |
 |---|---:|---:|---:|---:|---:|---:|---|
-| [Joins and relations](#joins-and-relations) | 6 | 1 | 3.27 | 12.80 | 0.26 | 3.92 | 1/0/0 |
-| [Predicates](#predicates) | 7 | 6 | 0.49 | 0.61 | 0.82 | 0.76 | 4/1/1 |
+| [Joins and relations](#joins-and-relations) | 6 | 1 | <span class="bm-ahead">3.27</span> | 12.80 | 0.26 | 3.92 | 1/0/0 |
+| [Predicates](#predicates) | 7 | 6 | <span class="bm-ahead">0.49</span> | 0.61 | 0.82 | 0.76 | 4/1/1 |
 | [Neighbours and clusters](#neighbours-and-clusters) | 3 | 0 | — | — | — | — | — |
-| [Measures](#measures) | 16 | 9 | 4.38 | 3.29 | 1.56 | 2.90 | 2/2/5 |
-| [Transformations](#transformations) | 9 | 6 | 1.26 | 0.87 | 1.62 | 2.21 | 2/0/4 |
-| [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | 2.78 | 1.20 | 1.80 | 0.82 | 1/2/10 |
+| [Measures](#measures) | 16 | 9 | <span class="bm-behind">4.38</span> | 3.29 | 1.56 | 2.90 | 2/2/5 |
+| [Transformations](#transformations) | 9 | 6 | <span class="bm-behind">1.26</span> | 0.87 | 1.62 | 2.21 | 2/0/4 |
+| [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | <span class="bm-behind">2.78</span> | 1.20 | 1.80 | 0.82 | 1/2/10 |
 | [Overlay and build](#overlay-and-build) | 5 | 0 | — | — | — | — | — |
-| [Reading formats](#reading-formats) | 5 | 4 | 11.08 | 0.57 | 17.05 | 2.73 | 0/0/4 |
-| [Writing formats](#writing-formats) | 9 | 2 | 1.28 | 0.27 | 5.15 | 2.09 | 0/0/2 |
-| **All** | 74 | 41 | 24.54 | 19.61 | 1.92 | 1.51 | 10/5/26 |
+| [Reading formats](#reading-formats) | 5 | 4 | <span class="bm-behind">11.08</span> | 0.57 | 17.05 | 2.73 | 0/0/4 |
+| [Writing formats](#writing-formats) | 9 | 2 | <span class="bm-behind">1.28</span> | 0.27 | 5.15 | 2.09 | 0/0/2 |
+| **All** | 74 | 41 | <span class="bm-behind">24.54</span> | 19.61 | 1.92 | 1.51 | 10/5/26 |
+
+Colour of the SuperDB time, from the time ratio of the row: <span class="bm-ahead">faster, below 0.9</span>,
+<span class="bm-level">level, 0.9 to 1.1</span>, <span class="bm-behind">slower, above 1.1</span>.
 
 ### Against PostGIS, SuperDB on 2 Threads
 
@@ -46,16 +49,16 @@ PostgreSQL runs a query on at most 2 parallel workers by default, so SuperDB run
 
 | Family | Operations measured | Compared | SuperDB, 2 threads (s) | PostGIS, ≤ 2 workers (s) | Time ratio (geo. mean) | Memory ratio (geo. mean) | Ahead / level / behind |
 |---|---:|---:|---:|---:|---:|---:|---|
-| [Joins and relations](#joins-and-relations) | 6 | 2 | 7.96 | 62.20 | 0.17 | 6.22 | 2/0/0 |
-| [Predicates](#predicates) | 7 | 7 | 0.50 | 0.96 | 0.92 | 1.18 | 1/0/6 |
-| [Neighbours and clusters](#neighbours-and-clusters) | 3 | 2 | 7.54 | 5.50 | 1.37 | 7.26 | 0/0/2 |
-| [Measures](#measures) | 16 | 15 | 16.75 | 6.16 | 2.38 | 1.92 | 2/2/11 |
-| [Transformations](#transformations) | 9 | 8 | 6.85 | 3.05 | 2.63 | 2.26 | 0/1/7 |
-| [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | 2.75 | 1.36 | 2.04 | 2.29 | 4/0/10 |
+| [Joins and relations](#joins-and-relations) | 6 | 2 | <span class="bm-ahead">7.96</span> | 62.20 | 0.17 | 6.22 | 2/0/0 |
+| [Predicates](#predicates) | 7 | 7 | <span class="bm-level">0.50</span> | 0.96 | 0.92 | 1.18 | 1/0/6 |
+| [Neighbours and clusters](#neighbours-and-clusters) | 3 | 2 | <span class="bm-behind">7.54</span> | 5.50 | 1.37 | 7.26 | 0/0/2 |
+| [Measures](#measures) | 16 | 15 | <span class="bm-behind">16.75</span> | 6.16 | 2.38 | 1.92 | 2/2/11 |
+| [Transformations](#transformations) | 9 | 8 | <span class="bm-behind">6.85</span> | 3.05 | 2.63 | 2.26 | 0/1/7 |
+| [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-behind">2.75</span> | 1.36 | 2.04 | 2.29 | 4/0/10 |
 | [Overlay and build](#overlay-and-build) | 5 | 0 | — | — | — | — | — |
-| [Reading formats](#reading-formats) | 5 | 5 | 11.39 | 1.22 | 17.51 | 3.89 | 0/0/5 |
-| [Writing formats](#writing-formats) | 9 | 9 | 10.67 | 1.03 | 10.51 | 4.03 | 0/0/9 |
-| **All** | 74 | 62 | 64.41 | 81.50 | 2.75 | 2.47 | 9/3/50 |
+| [Reading formats](#reading-formats) | 5 | 5 | <span class="bm-behind">11.39</span> | 1.22 | 17.51 | 3.89 | 0/0/5 |
+| [Writing formats](#writing-formats) | 9 | 9 | <span class="bm-behind">10.67</span> | 1.03 | 10.51 | 4.03 | 0/0/9 |
+| **All** | 74 | 62 | <span class="bm-behind">64.41</span> | 81.50 | 2.75 | 2.47 | 9/3/50 |
 
 In short:
 
@@ -420,102 +423,17 @@ When a new campaign is measured:
 2. Replace the two summary tables and the folded table of each family; keep the same families and the same order.
 3. Update the **Result** and **Where the time goes** rows of each family; a cause is written only when it is measured.
 4. Add a line to the [log](#log).
-5. Keep the anchors: the Common uses sections of the book link to `#joins-and-relations`, `#predicates`,
-   `#neighbours-and-clusters`, `#measures`, `#transformations`, `#constructors-and-accessors`, `#writing-formats`
-   and `#statistics`.
+5. Keep the anchors: the pages of the book link to `#joins-and-relations`, `#predicates`,
+   `#neighbours-and-clusters`, `#measures`, `#transformations`, `#constructors-and-accessors`, `#reading-formats`,
+   `#writing-formats` and `#statistics`.
+6. Colour the SuperDB time of the summary tables from the ratio of the row (`bm-ahead` below 0.9, `bm-level` from
+   0.9 to 1.1, `bm-behind` above 1.1; classes in `theme/benchmarks.css`).
 
 ## Log
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Colours on the SuperDB times of the summary tables.  Earlier single measures removed: their figures are now on the pages of the functions, or replaced by the families. |
 | 2026-12-25 | Page rebuilt by family, against DuckDB and PostGIS (campaign of 2026-12-24: engine `4d8853bce` + 20 patches, library `161e1d0`). |
 | 2026-12-23 | Version 2.0 against 1.x, and a first comparison with DuckDB and PostGIS (engine `4d8853b`, library 2.0.0). |
 | 2026-12-22 | Spatial statistics against R. |
-
-<a id="earlier"></a>
-## Earlier Measures
-
-Single measures from earlier builds, kept for the pages that link to them.  Where they overlap the families above,
-the families are current.
-
-<a id="v2"></a>
-### Version 2.0 against 1.x
-
-On a layer stored typed, 2.0 runs at the speed of 1.x, in the same memory (over 115 operations, 0.98 of its time
-and 0.99 of its memory, in geometric mean, 5 rounds each); on GeoJSON layers it takes 13 % more time and 11 % more
-memory, mostly in small functions.  The method, the families, the regressions that remain and their causes are in the
-[benchmarks on GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md#extension-20-against-1x).
-
-<a id="st_affine"></a>
-### Affine, Grid and Clip
-
-From [Affine, Grid and Clip](super-sql/functions/st_affine.md).  Current figures: [Transformations](#transformations).
-
-On the 1 334 municipalities of Québec ten times (3.1 million positions), `st_translate`, `st_scale`, `st_rotate` and
-`st_affine` took about 2.3 s, `st_snaptogrid` 5.7 s and `st_clipbybox2d` 11 s (SpatiaLite: 0.2–2.5 s).
-
-<a id="st_closest"></a>
-### Sphere Distance and Closest Point
-
-From [Sphere Distance and Closest Point](super-sql/functions/st_closest.md).  Current figures: [Measures](#measures).
-
-On 50 000 points, each against a municipal boundary of about 230 edges, `st_distancesphere` took 11.5 s
-(SpatiaLite's planar `ST_Distance`: 0.4 s), `st_closestpoint` and `st_shortestline` 19 s (SpatiaLite's planar
-functions: 2.2 s).
-
-`st_distancesphere` of two points: 1 million pairs in 2 s, about 5× DuckDB's `ST_Distance_Sphere` once SuperDB's
-start-up is taken off.
-
-<a id="st_compare"></a>
-### Comparing Two Geometries
-
-From [Comparing Two Geometries](super-sql/functions/st_compare.md).
-
-`geo-frechet.sh` on two lines of 700 and 650 positions: 15 s.
-
-<a id="st_formats"></a>
-### WKT, SVG, KML, GML, Geohash
-
-From [WKT, SVG, KML, GML, Geohash](super-sql/functions/st_formats.md).  Current figures:
-[Reading formats](#reading-formats) and [Writing formats](#writing-formats).
-
-`st_geomfromtext`: 13 340 multipolygons of 3.1 million positions in 25 s (SpatiaLite's `GeomFromText`: 8.7 s);
-1.6 GB of memory at the peak for those 13 340 (SpatiaLite: 61 MB), 249 MB for the 1 334 municipalities of Québec.
-
-`st_assvg`: the absolute form, 13 340 multipolygons in 3.8 s (SpatiaLite: 0.9 s); the relative form
-(`st_assvg_opts(g, 1, n)`), 9.2 s and 860 MB at the peak for the same layer (SpatiaLite: 0.9 s, 240 MB).
-
-`st_geohash`: 1 million points in 5.4 s (SpatiaLite's `GeoHash`: 0.8 s).  `st_pointfromgeohash`: about 3.8 s for
-1 million hashes of 7 characters.
-
-<a id="st_lines"></a>
-### Lines
-
-From [Lines](super-sql/functions/st_lines.md).
-
-`geo-subdivide.sh` on 20 random star-shaped polygons of 200 to 2 000 positions, with `M` = 64 (3 165 pieces): 25 s.
-
-<a id="st_linear_referencing"></a>
-### Linear Referencing
-
-From [Linear Referencing](super-sql/functions/st_linear_referencing.md).  Current figures:
-[Transformations](#transformations).
-
-On 13 340 lines (the outer rings of the 1 334 municipalities of Québec, ten times), `st_lineinterpolatepoint` took
-8.6 s and `st_linesubstring` 9.5 s, against 0.46 s for DuckDB to compute the geodesic lengths alone
-(`ST_Length_Spheroid`) and 0.2–0.4 s for SpatiaLite's planar functions.
-
-<a id="geo_dbscan"></a>
-### geo_dbscan, geo_cluster_within
-
-From [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md).  Current figures:
-[Neighbours and clusters](#neighbours-and-clusters).
-
-Memory: about 3 KB a point a round (1.2 GB for 15 000 restaurants at 300 m).
-
-<a id="geo_geocode"></a>
-### Geocoding
-
-From [Geocoding](super-sql/operators/geo_geocode.md).
-
-About 1.5 s for the 3,000 addresses of the test against the RQA.

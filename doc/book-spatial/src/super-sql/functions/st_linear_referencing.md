@@ -12,7 +12,7 @@ point inside an edge lies on the geodesic between its ends.  `LineString` only. 
 on partial sums (a SuperSQL query has no running sum): a line of n positions costs O(n).
 
 Performance: every call measures every edge of the line with Vincenty's formula.  Fine for a few lines or a few
-thousand rows, slow on whole layers ([Benchmarks](../../benchmarks.md#st_linear_referencing)).
+thousand rows, slow on whole layers ([Benchmarks](../../benchmarks.md#transformations)).
 
 | Function | Returns |
 |---|---|

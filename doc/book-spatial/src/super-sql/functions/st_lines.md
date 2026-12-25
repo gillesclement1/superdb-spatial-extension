@@ -221,7 +221,7 @@ boxes ([st_clipbybox2d](st_editors.md)); polygons are intersected with them by t
 so the pieces are valid polygons on the 1e-7 degree grid.  A piece made of several parts gives one piece per part.
 PostGIS chooses its cuts a little differently, so the pieces differ, not their union.  On 20 random star-shaped
 polygons of 200 to 2 000 positions, with `M` = 64: 3 165 valid pieces of at most 64 positions, their areas adding
-up to each polygon's within 1e-7 (time in [Benchmarks](../../benchmarks.md#st_lines)).
+up to each polygon's within 1e-7 (25 s).
 
 ```mdtest-command dir=lib
 echo '{fid:1,geometry:{type:"LineString",coordinates:[[0,0],[1,1],[2,0],[3,1],[4,0],[5,1],[6,0],[7,1],[8,0],[9,1],[10,0]]}}' > ~/zigzag.sup

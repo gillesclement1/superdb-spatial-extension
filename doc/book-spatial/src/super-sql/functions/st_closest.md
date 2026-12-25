@@ -12,7 +12,7 @@ ellipsoid: [st_distance](st_measures.md#st_distance)).  Like `st_distance`, thes
 geometry; two lines or two polygons give an error (geometry × geometry belongs to the operators).
 
 Performance: a point against a line or a polygon reads every edge of the geometry, which is fine for a few
-geometries or a few thousand rows (measures in [Benchmarks](../../benchmarks.md#st_closest)); for every point of a
+geometries or a few thousand rows (measures in [Benchmarks](../../benchmarks.md#measures)); for every point of a
 layer against every polygon of another, use the [operators](../operators/geo_measures.md).
 
 | Function | Returns |
@@ -44,7 +44,7 @@ PostGIS: `ST_DistanceSphere(geomA, geomB)`.
 Metres on the sphere of radius (2a + b) / 3 = 6 371 008.7714 m (PostGIS's radius for SRID 4326); edges are great-circle arcs; a point inside a polygon is at 0.
 
 Performance: two points cost about as much as `st_distance`; a point against a line or a polygon is slow on many
-rows (see above and [Benchmarks](../../benchmarks.md#st_closest)).
+rows (see above and [Benchmarks](../../benchmarks.md#measures)).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values [st_distancesphere(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_distancesphere(st_point(-71.25, 46.95), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_distancesphere(st_point(-71.25, 46.85), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"

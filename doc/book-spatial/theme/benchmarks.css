@@ -1,0 +1,14 @@
+/* Benchmarks: pale colours on the SuperDB times of the summary tables.
+   Translucent backgrounds over the theme's own background, text in the theme's colour:
+   readable in light, rust, coal, navy and ayu. */
+.bm-ahead, .bm-level, .bm-behind {
+  display: inline-block;
+  padding: 0 0.35em;
+  border-radius: 3px;
+}
+.bm-ahead  { background-color: rgba(46, 160, 67, 0.20); }
+.bm-level  { background-color: rgba(212, 167, 44, 0.24); }
+.bm-behind { background-color: rgba(218, 54, 51, 0.18); }
+.coal .bm-ahead, .navy .bm-ahead, .ayu .bm-ahead    { background-color: rgba(63, 185, 80, 0.20); }
+.coal .bm-level, .navy .bm-level, .ayu .bm-level    { background-color: rgba(210, 170, 50, 0.16); }
+.coal .bm-behind, .navy .bm-behind, .ayu .bm-behind { background-color: rgba(248, 81, 73, 0.24); }

@@ -107,8 +107,8 @@ taken in order, rings and parts one after another, as GEOS does.
 each row is a prefix scan (a cell is the previous one clamped between two values, and clamps compose into clamps),
 computed in 12 doubling passes, so rows of up to 4096 positions; the driver advances 16 rows of every pair a pass
 until all are done (the geometry with fewer positions gives the rows).  Squared distances throughout, the root at
-the end.  Long lines are slow (see
-[Benchmarks](../../benchmarks.md#st_compare)).
+the end.  Long lines are slow: two lines of 700 and 650
+positions take about 15 s.
 
 Against GEOS 3.15 (`geosop frechetDistance`), on 44 pairs (39 polygons and lines, 5 walks of 40 to 700 positions):
 43 identical.  On the last one GEOS gives 1.0648 and this script 1.0473; a check of every path at that leash

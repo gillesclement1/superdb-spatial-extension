@@ -8,7 +8,7 @@ Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (in
 `lib/` directory.
 
 These functions work in the plane of longitude and latitude, in degrees (as PostGIS on `geometry` 4326).  Each
-rewrites every position (measures in [Benchmarks](../../benchmarks.md#st_affine)).
+rewrites every position (measures in [Benchmarks](../../benchmarks.md#transformations)).
 
 | Function | Returns |
 |---|---|

@@ -34,7 +34,7 @@ PostGIS: `ST_GeomFromText(text)`, `ST_GeomFromEWKT(text)`.
 Point, LineString, Polygon, the Multi types, a GeometryCollection (not nested), `EMPTY`, Z, M and ZM (the extra values stay in the positions), in any case.  An EWKT prefix `SRID=n;` other than 4326, 4269 or 4617 converts the positions to longitude/latitude with [`st_transform`](st_transform.md) (an SRID it does not know is an error; see [Supported Projections](st_transform.md#supported-projections), to which others will be added progressively).
 
 Performance: the text is parsed with regular expressions on the whole string, then read as a SUP value, which
-takes much memory on large layers ([Benchmarks](../../benchmarks.md#st_formats)).  For large layers, load GeoJSON or
+takes much memory on large layers ([Benchmarks](../../benchmarks.md#reading-formats)).  For large layers, load GeoJSON or
 GeoParquet ([geo_from_geoarrow](geo_from_geoarrow.md)) instead of WKT.
 
 ```mdtest-command dir=lib
@@ -95,7 +95,7 @@ SVG path data, y negated.  A point is `cx="x" cy="-y"` (relative: `x="x" y="-y"`
 
 Performance: the absolute form costs about as much as `st_asewkt`.  The relative form (`st_assvg_opts(g, 1, n)`)
 indexes every position to take differences, which is slower and takes more memory
-([Benchmarks](../../benchmarks.md#st_formats)).  Fine for a few geometries; prefer the absolute form for whole layers.
+([Benchmarks](../../benchmarks.md#writing-formats)).  Fine for a few geometries; prefer the absolute form for whole layers.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_assvg({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_assvg_opts({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 1, 2)"
@@ -154,7 +154,7 @@ PostGIS: `ST_GeoHash(geom, maxchars)`.
 The geohash of a point (20 characters by default), or of the centre of the box of another geometry, with as many characters as keep the box in one cell (PostGIS's rule).  Integer arithmetic and PostGIS's bisection: SuperSQL has no bitwise operator.
 
 Performance: without bitwise operators, each character takes ten integer divisions
-([Benchmarks](../../benchmarks.md#st_formats)).
+([Benchmarks](../../benchmarks.md#writing-formats)).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geohash(st_point(-126, 48)), st_geohash_n(st_point(-71.2, 46.8), 7), st_geohash({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
@@ -177,7 +177,7 @@ PostGIS: `ST_PointFromGeoHash(geohash, precision)`.
 The centre of the cell of the hash (or of its first `precision` characters).
 
 Performance: as for `st_geohash`, the bits are taken apart with integer arithmetic
-([Benchmarks](../../benchmarks.md#st_formats)).
+([Benchmarks](../../benchmarks.md#reading-formats)).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_pointfromgeohash('f2m673k'), st_pointfromgeohash_n('f2m673k', 3)"
