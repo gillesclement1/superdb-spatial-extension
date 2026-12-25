@@ -139,3 +139,48 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I 
 
 The Aéroport (6) is in no triangle: GEOS's triangulation of the six places has a fifth one, 3–5–6, whose
 circumcentre lies north of the rectangle, so it is left out (see the Differences above).
+
+## Common uses
+
+![Map of Bas-Saint-Laurent: the zone nearest to each of its 8 public general hospitals, cut by the land of the region and shaded by area, from 1 911 km² (Trois-Pistoles) to 6 819 km² (Amqui)](../../images/maps/hospitals-bas-saint-laurent.svg)
+
+<small>Data: Fichiers cartographiques M02 des installations et établissements, Ministère de la Santé, de la Prévention et des Aînés (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: names shown for public-establishment facilities only.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+The zone nearest to each public general hospital of Bas-Saint-Laurent, as the crow flies: the Matapédia valley
+around Amqui is by far the largest (6 819 km²), more than three times that of Trois-Pistoles.  The cells are cut by
+the land of the region, the region minus its part of the estuary: a difference, then an intersection with
+[geo_overlay](../multi-step/geo_overlay.md).  Distances by road would change the limits, not the method.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/h.bsup -c "sort name | values {name, lon, lat} | aggregate a:=collect(this)
+  | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, name:a[i].name, lon:a[i].lon, lat:a[i].lat}" ../../../../data/msss/bas-saint-laurent.jsonl
+super db init -q ~/hlake
+for t in "key geo_knn_points" "key geo_knn_counts" "tid hosp"; do super db -attach ~/hlake create -q -orderby $t; done
+super db -attach ~/hlake load -q -use hosp ~/h.bsup
+super db -attach ~/hlake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from hosp | values {layer:'hosp', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/hlake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -o ~/cells.bsup -c "
+  from hosp | values {pid:tid, lon, lat} | geo_voronoi 'hosp', [-71.0, 46.5, -65.0, 49.8], 0 | values {fid:pid, geometry}"
+super -o ~/reg.bsup -c "values {fid:1, geometry}" ../../../../data/sda/bas-saint-laurent-region.jsonl
+super -o ~/est.bsup -c "where region == '01' and water | values {fid, geometry}" ../../../../data/sda/bas-saint-laurent.jsonl
+sh ../scripts/geo-overlay.sh difference ~/reg.bsup ~/est.bsup ~/land.bsup 2> /dev/null
+super -o ~/land1.bsup -c "values {fid:1, geometry}" ~/land.bsup
+sh ../scripts/geo-overlay.sh intersection ~/cells.bsup ~/land1.bsup ~/zones.bsup 2> /dev/null
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from '$HOME/zones.bsup' | values {...this, side:'z'} | join (from '$HOME/h.bsup') as {z, h} on z.a == h.tid
+  | values {name:h.name, km2:round(st_area(z.geometry) / 1e6)} | sort -r km2"
+```
+```mdtest-output
+{name:"HÔPITAL D'AMQUI",km2:6819.}
+{name:"HÔPITAL DE NOTRE-DAME-DU-LAC",km2:3792.}
+{name:"HÔPITAL DE MATANE",km2:2687.}
+{name:"HÔPITAL RÉGIONAL DE RIMOUSKI",km2:2613.}
+{name:"CENTRE HOSPITALIER RÉGIONAL DU GRAND-PORTAGE",km2:2611.}
+{name:"CENTRE DE SANTÉ ET DE SERVICES SOCIAUX DE LA MITIS",km2:2089.}
+{name:"HÔPITAL NOTRE-DAME-DE-FATIMA",km2:2081.}
+{name:"CENTRE MULTISERVICES DE SANTÉ ET DE SERVICES SOCIAUX DE TROIS-PISTOLES",km2:1911.}
+```
+
+The map is drawn by [`scripts/maps/voronoi-hospitals.sh`](../../scripts/maps/voronoi-hospitals.sh) (`sh
+doc/book-spatial/src/scripts/maps/voronoi-hospitals.sh data map.svg` at the root of the repository), from the extracts
+that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) writes to `data/`.

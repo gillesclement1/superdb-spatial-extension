@@ -1,0 +1,11 @@
+Source: Fichiers cartographiques M02 des installations et établissements, Ministère de la Santé, de la Prévention et
+des Aînés (Government of Québec), via Données Québec:
+https://www.donneesquebec.ca/recherche/dataset/fichiers-cartographiques-m02-des-installations-et-etablissements
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25 (installationscsv.csv).
+Modifications: the facilities of the region 01 (Bas-Saint-Laurent) whose permit lists the service CHSGS (general
+and specialised hospital centre) and that belong to a public establishment (STATUT_COD other than 2, a private
+establishment), whose name is that of a hospital (CLSC, CHSLD and clinics with a CHSGS permit left out); name of
+the facility, longitude and latitude only (rounded to 1e-5°), one row per place.
+Names are shown for public-establishment facilities only.
+Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.

@@ -120,3 +120,33 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 1.003, not 1: at 46.8° N, between the standard parallels, the Lambert scale is 0.9985, so a hexagon covers 0.3 %
 more ground.
+
+## Common uses
+
+![Map of the island of Montréal: the shops of OpenStreetMap counted in hexagons of 0.25 km², darkest downtown, along the Plateau and Rosemont, and at the shopping centres of the West Island](../../images/maps/shops-hex-montreal.svg)
+
+<small>Map data from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright. Extracted 2026-12-25. The derived dataset in `data/osm/` is licensed under the ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+The 7 670 shops of OpenStreetMap in the region of Montréal fall in 803 hexagons of 0.25 km²; the 80 hexagons with
+25 shops or more hold half of them.  The busiest is downtown, around Sainte-Catherine Street (190 shops), then
+Jean-Talon and the Plaza Saint-Hubert (137), and a shopping centre of Pointe-Claire (129).  The counts of `data/osm/`
+were made by `geo_hex_bin 0.25` on the shops inside a municipality of the region (`st_contains`); only the counts
+are kept, never a shop.  The three busiest hexagons, and their centres:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+  sort -r n, c, r | head 3
+  | values {c, r, n, centre:[unnest geo_hex_center(c, r, 0.25) | values round(this * 1000) / 1000]}" ../../../../data/osm/montreal-shops-hex.jsonl
+```
+```mdtest-output
+{c:-738,r:390,n:190,centre:[-73.572,45.502]}
+{c:-743,r:399,n:137,centre:[-73.607,45.538]}
+{c:-776,r:384,n:129,centre:[-73.83,45.464]}
+```
+
+The counts are made again by [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh), with the
+Overpass query of `data/osm/montreal-shops.overpassql`; the map is drawn by
+[`scripts/maps/hex-shops.sh`](../../scripts/maps/hex-shops.sh) (`sh doc/book-spatial/src/scripts/maps/hex-shops.sh data
+map.svg` at the root of the repository), each hexagon by `geo_hex_polygon`.

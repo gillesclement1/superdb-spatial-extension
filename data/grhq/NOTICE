@@ -1,0 +1,9 @@
+Source: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts
+(Government of Québec), via Données Québec.
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25, from the ArcGIS service Public/Themes_publics of the MELCCFP, which serves the GRHQ (layers 101,
+the streams with their Strahler order, and 104, the water bodies).
+Modifications: the Rivière Saint-Charles (basin 0509, Strahler order 5 and more) in two dimensions, without its
+measures; the water bodies of 5 ha or more (2 ha around Québec City, 500 ha in Estrie) in the boxes of the maps;
+geometry only; generalised by the server (maxAllowableOffset 0.00005° to 0.002°) and snapped to 1e-5° or 1e-4°.
+Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.

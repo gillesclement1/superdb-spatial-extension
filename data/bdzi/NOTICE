@@ -1,0 +1,10 @@
+Source: Base de données des zones à risque d'inondation (BDZI), Ministère de l'Environnement, de la Lutte contre les
+changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via
+Données Québec: https://www.donneesquebec.ca/recherche/dataset/base-de-donnees-des-zones-inondables
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25, from the ArcGIS service Public/Themes_publics, layer 22 (Polygones de zones inondables).
+Modifications: the polygons in the box -76.12, 46.28, -75.84, 46.47 (around Maniwaki) only; generalised by the
+server (maxAllowableOffset 0.00005°) and snapped to 1e-5°; the description reduced to the zone ("0-20 years" for
+"Zone de grand courant", "20-100 years" for "Zone de faible courant"); no other field kept.
+Not the official regulatory flood map; not endorsed by the Government of Québec.
+Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.

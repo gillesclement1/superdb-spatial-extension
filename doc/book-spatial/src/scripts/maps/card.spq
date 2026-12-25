@@ -1,0 +1,94 @@
+-- The cards of the maps of the pages st_* predicates, geo_overlay, geo_buffer, geo_voronoi and geo_hex_bin: SVG
+-- pieces, in SuperSQL.  Read after st.spq and st-extra.spq.  A card has a title, a subtitle, the map, a legend and
+-- its sources; it draws itself on its own background, light or dark (prefers-color-scheme).  Geometries are in
+-- longitude and latitude; they are drawn in Québec Lambert (EPSG:32198), where st_assvg writes y down, and one
+-- transform per map puts the metres in the card.
+
+fn cs_n(csn): ( f'{round(csn * 100.0) / 100.0}' )
+fn cs_esc(cse): ( replace(replace(replace(cse, '&', '&amp;'), '<', '&lt;'), '>', '&gt;') )
+-- a geometry as path data, in Lambert metres (relative moves, whole metres: short)
+fn cs_d(csg): ( st_assvg_opts(st_transform(csg, 4326, 32198), 1, 0) )
+-- a point of longitude and latitude in Lambert metres
+fn cs_xy(csx, csy): ( st_transform(st_point(csx, csy), 4326, 32198).coordinates )
+-- the frame of a map: the box [lon_min, lat_min, lon_max, lat_max] drawn mw pixels wide at (left, top); its
+-- Lambert extent is that of the box's four corners and four mid-sides
+fn cs_frame(csb, csw, csl, cst): (
+  cs_frame_m([cs_xy(csb[0], csb[1]), cs_xy(csb[2], csb[1]), cs_xy(csb[0], csb[3]), cs_xy(csb[2], csb[3]),
+              cs_xy((csb[0] + csb[2]) / 2.0, csb[1]), cs_xy((csb[0] + csb[2]) / 2.0, csb[3])], csw, csl, cst)
+)
+fn cs_frame_m(csp, cfw, cfl, cft): (
+  cs_frame_e({xmin:cs_min(csp, 0), xmax:cs_max(csp, 0), ymin:cs_min(csp, 1), ymax:cs_max(csp, 1)}, cfw, cfl, cft)
+)
+fn cs_min(mop, moi): ( [unnest [{a:mop, i:moi}] | unnest q:=a with i | values q[i] | aggregate v:=min(this) | values v][0] )
+fn cs_max(xop, xoi): ( [unnest [{a:xop, i:xoi}] | unnest q:=a with i | values q[i] | aggregate v:=max(this) | values v][0] )
+fn cs_frame_e(cfe, cew, cel, cet): (
+  {k:cew / (cfe.xmax - cfe.xmin), x0:cfe.xmin, y1:cfe.ymax, left:cel, top:cet, w:cew,
+   h:round(cew * (cfe.ymax - cfe.ymin) / (cfe.xmax - cfe.xmin))}
+)
+-- a point of longitude and latitude in the pixels of the frame
+fn cs_px(cpf, cpx, cpy): ( cs_px_m(cpf, cs_xy(cpx, cpy)) )
+fn cs_px_m(cmf, cmp): ( [cmf.left + cmf.k * (cmp[0] - cmf.x0), cmf.top + cmf.k * (cmf.y1 - cmp[1])] )
+-- the group of a map: the water under it, clipped to the frame, metres to pixels
+fn cs_open(cof, coid): (
+  concat('<clipPath id="', coid, '"><rect x="', cs_n(cof.left), '" y="', cs_n(cof.top), '" width="', cs_n(cof.w),
+         '" height="', cs_n(cof.h), '"/></clipPath><g clip-path="url(#', coid, ')"><rect class="water" x="',
+         cs_n(cof.left), '" y="', cs_n(cof.top), '" width="', cs_n(cof.w), '" height="', cs_n(cof.h),
+         '"/><g transform="translate(', f'{cof.left - cof.k * cof.x0} {cof.top + cof.k * cof.y1}', ') scale(',
+         f'{cof.k}', ')">')
+)
+fn cs_close(ccf): (
+  concat('</g></g><rect class="edge" x="', cs_n(ccf.left), '" y="', cs_n(ccf.top), '" width="', cs_n(ccf.w),
+         '" height="', cs_n(ccf.h), '"/>')
+)
+-- several geometries as one path: d, the cs_d strings joined by spaces
+fn cs_path(cpc, cpfill, cpd): (
+  concat('<path', cpc == '' ? '' : concat(' class="', cpc, '"'), cpfill == '' ? '' : concat(' fill="', cpfill, '"'),
+         ' d="', cpd, '"/>')
+)
+fn cs_dot(cdc, cdp, cdr): (
+  concat('<circle class="', cdc, '" cx="', cs_n(cdp[0]), '" cy="', cs_n(cdp[1]), '" r="', cs_n(cdr), '"/>')
+)
+fn cs_text(ctx, cty, ctc, cts): (
+  concat('<text', ctc == '' ? '' : concat(' class="', ctc, '"'), ' x="', cs_n(ctx), '" y="', cs_n(cty), '">',
+         cs_esc(cts), '</text>')
+)
+-- a key of the legend: a swatch of class kc or of colour kf, then its label
+fn cs_key(ckx, cky, ckc, ckf, ckl): (
+  concat('<rect class="key', ckc == '' ? '' : concat(' ', ckc), '" x="', cs_n(ckx), '" y="', cs_n(cky - 10.0),
+         '" width="14" height="12" rx="2"', ckf == '' ? '' : concat(' fill="', ckf, '"'), '/>',
+         cs_text(ckx + 20.0, cky, '', ckl))
+)
+fn cs_keydot(cdx, cdy, cdk, cdl): ( concat(cs_dot(cdk, [cdx + 7.0, cdy - 4.0], 4.5), cs_text(cdx + 20.0, cdy, '', cdl)) )
+-- a scale bar of len metres at (x, y) in the frame f
+fn cs_scale(csf, csx, csy, cslen, cslab): (
+  concat('<path class="bar" d="M ', cs_n(csx), ' ', cs_n(csy - 4.0), ' v 4 h ', cs_n(cslen * csf.k), ' v -4"/>',
+         cs_text(csx + cslen * csf.k + 6.0, csy, 'f', cslab))
+)
+-- the lines of the sources, from y down, 13 pixels apart
+fn cs_foot(cfx, cfy, cfl): (
+  join([unnest [{a:cfl, x:cfx, y:cfy}] | unnest i:=_st_range(len(a)) with a, x, y
+        | values cs_text(x, y + 13.0 * i, 'f', a[i])], '')
+)
+-- the opening of the card: its size, title, subtitle, and the classes of the map (a string of CSS), then those of
+-- the dark mode
+fn cs_head(chw, chh, cht, chs, chcss, chdark): (
+  concat('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ', f'{chw} {chh}', '" width="', f'{chw}',
+         '" height="', f'{chh}', '" role="img" aria-label="', cs_esc(cht), '"><title>', cs_esc(cht), '</title><style>',
+         '.bg{fill:#ffffff;stroke:#d0d7de}',
+         'text{fill:#191919;font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px}',
+         '.t{font-size:15px;font-weight:600}.s{fill:#666666}.f{font-size:10px;fill:#666666}.lab{font-size:10.5px}',
+         '.halo{stroke:#ffffff;stroke-width:3px;stroke-linejoin:round;paint-order:stroke}',
+         '.water{fill:#dce8f2}.land{fill:#f4f3ee}.edge{fill:none;stroke:#c2c2c2}',
+         '.lim{fill:none;stroke:#8f959c;stroke-width:0.6;vector-effect:non-scaling-stroke}',
+         '.limb{fill:none;stroke:#59606a;stroke-width:1.3;vector-effect:non-scaling-stroke}',
+         '.lake{fill:#dce8f2;stroke:#a9c2d6;stroke-width:0.5;vector-effect:non-scaling-stroke}',
+         '.key{stroke:#8c959f;stroke-width:0.5}.bar{fill:none;stroke:#666666;stroke-width:1}',
+         chcss,
+         '@media (prefers-color-scheme: dark){',
+         '.bg{fill:#191919;stroke:#303030}text{fill:#efefef}.s,.f{fill:#9c9c9c}.halo{stroke:#191919}',
+         '.water,.lake{fill:#1f3140}.lake{stroke:#30485c}.land{fill:#2a2a28}.edge{stroke:#474747}',
+         '.lim{stroke:#6b7178}.limb{stroke:#b4bac1}.key{stroke:#474747}.bar{stroke:#9c9c9c}',
+         chdark, '}',
+         '</style><rect class="bg" x="0.5" y="0.5" width="', f'{chw - 1}', '" height="', f'{chh - 1}', '" rx="6"/>',
+         cs_text(16.0, 26.0, 't', cht), cs_text(16.0, 44.0, 's', chs))
+)

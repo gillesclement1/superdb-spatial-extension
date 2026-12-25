@@ -128,3 +128,31 @@ super -s -c "where fid == 1 | values len(geometry.coordinates[0][0])" ~/b.bsup
 ```mdtest-output
 19
 ```
+
+## Common uses
+
+![Map of the Rivière Saint-Charles in Québec City, with nested bands of 10, 50, 100, 250 and 500 m along it, and an inset 1.5 km wide where the narrow bands show](../../images/maps/riparian-bands-saint-charles.svg)
+
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+Riparian bands along the 34 km of the Rivière Saint-Charles, from the Lac Saint-Charles to the estuary: the band of
+100 m covers 6.4 km², less than 2 × 100 m × 33.9 km = 6.8 km², because the bands of the two banks overlap inside
+the meanders, and so does the river with itself; at 500 m the meanders fill in (28.1 km² instead of 33.9).  The
+segments of the river are joined into one MultiLineString, so that each buffer is one polygon:
+
+```mdtest-command dir=lib
+super -o ~/river.bsup -c "aggregate c:=collect(geometry.coordinates)
+  | values {fid:1, geometry:{type:'MultiLineString', coordinates:c}}" ../../../../data/grhq/saint-charles.jsonl
+sh ../scripts/geo-buffer.sh 100 ~/river.bsup ~/b.bsup 2> /dev/null
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {km:round(st_length(geometry) / 100) / 10}" ~/river.bsup
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {polygons:len(geometry.coordinates), km2:round(st_area(geometry) / 1e4) / 100}" ~/b.bsup
+```
+```mdtest-output
+{km:33.9}
+{polygons:1,km2:6.4}
+```
+
+The map is drawn by [`scripts/maps/buffer-river.sh`](../../scripts/maps/buffer-river.sh) (`sh
+doc/book-spatial/src/scripts/maps/buffer-river.sh data map.svg` at the root of the repository, five buffers, about
+14 s); the area of each band, a buffer minus the one inside it: 0.68, 2.66, 3.06, 8.46 and 13.25 km².

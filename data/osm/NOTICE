@@ -1,0 +1,11 @@
+Source: OpenStreetMap, © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+Licence: this derived dataset is licensed under the Open Database License (ODbL) 1.0,
+https://opendatacommons.org/licenses/odbl/1-0/ (any rights in its individual contents under the Database Contents
+License).
+Extracted: 2026-12-25, with the Overpass API (https://overpass-api.de/api/interpreter) and the query
+montreal-shops.overpassql: every node, way and relation with a shop tag in the box 45.40, -73.98, 45.71, -73.47,
+its latitude and longitude (the centre of a way) and the value of shop only.
+Modifications: montreal-shops-hex.jsonl holds only counts: the shops inside a municipality of the region of
+Montréal (data/sda/montreal.jsonl, st_contains), counted per hexagon of 0.25 km² of the grid of geo_hex_bin
+(c, r: its column and row, n: its shops).  No name, no identifier, no position of a shop.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-geometry.sh RAW data

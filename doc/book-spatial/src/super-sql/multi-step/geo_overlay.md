@@ -183,3 +183,42 @@ super -s -c "unnest geometry.coordinates | values [unnest this | values len(this
 [4,4,4]
 [3]
 ```
+
+## Common uses
+
+![Map of Estrie: the protected areas cut by the municipal limits, coloured by designation (national parks, private-land conservation, other designations); Kingsbury 52 %, Orford 40 % and Stornoway 25 % protected](../../images/maps/protected-areas-estrie.svg)
+
+<small>Data: Registre des aires protégées et des AMCE au Québec, Ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: geometry and designation only.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+In Estrie, 485 km² of 12 766 km² are protected (3.8 %), most of it in two national parks (Mont-Orford and
+Mont-Mégantic) and in a scatter of small private-land reserves in the west; Orford is 40 % protected, and tiny
+Kingsbury 52 %.  The protected areas overlap (a park can also be a wildlife habitat), so the share of a municipality
+comes from the union of the areas, cut by the municipality: two overlays.  The map draws a third one, the areas cut
+by the municipalities, so that each piece keeps the designation of its area.
+
+The share of three municipalities, on the extracts of `data/`:
+
+```mdtest-command dir=lib
+super -o ~/ap.bsup -c "values {fid, geometry}" ../../../../data/aires-protegees/estrie.jsonl
+super -o ~/m.bsup -c "where name in ['Kingsbury', 'Orford', 'Stornoway'] | values {fid, geometry}" ../../../../data/sda/estrie.jsonl
+sh ../scripts/geo-overlay.sh union ~/ap.bsup - ~/u.bsup 2> /dev/null
+super -o ~/u1.bsup -c "values {fid:1, geometry}" ~/u.bsup
+sh ../scripts/geo-overlay.sh intersection ~/m.bsup ~/u1.bsup ~/mu.bsup 2> /dev/null
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  from '$HOME/mu.bsup' | values {...this, side:'p'}
+  | join (from '../../../../data/sda/estrie.jsonl') as {p, m} on p.a == m.fid
+  | values {name:m.name, km2:round(st_area(p.geometry) / 1e5) / 10,
+            share:round(st_area(p.geometry) / st_area(m.geometry) * 1000) / 10}
+  | sort -r share"
+```
+```mdtest-output
+{name:"Kingsbury",km2:3.7,share:52.5}
+{name:"Orford",km2:58.8,share:39.6}
+{name:"Stornoway",km2:46.8,share:25.4}
+```
+
+The map is drawn by [`scripts/maps/overlay-protected.sh`](../../scripts/maps/overlay-protected.sh) (`sh
+doc/book-spatial/src/scripts/maps/overlay-protected.sh data map.svg` at the root of the repository, about 7 s), from
+the extracts that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) writes to `data/`.

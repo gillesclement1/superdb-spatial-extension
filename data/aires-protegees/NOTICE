@@ -1,0 +1,9 @@
+Source: Registre des aires protégées et des AMCE au Québec, Ministère de l'Environnement, de la Lutte contre les
+changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via
+Données Québec.
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25, from the ArcGIS service Public/Themes_publics, layer 75 (Ensemble des aires protégées).
+Modifications: the areas in the box -73.140, 45.004, -70.384, 45.957 (Estrie) only; geometry, designation group
+(DESIG_GR) and IUCN category only: no toponym, no manager; generalised by the server (maxAllowableOffset 0.0002°)
+and snapped to 1e-5°.
+Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.

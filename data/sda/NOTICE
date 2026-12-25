@@ -1,0 +1,10 @@
+Source: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec),
+via Données Québec.
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25, from the ArcGIS service Territoire/SDA_WMS (layers 0, the administrative regions, and 2, the
+municipalities).
+Modifications: the municipalities around Maniwaki, of Estrie, around the Rivière Saint-Charles, around
+Bas-Saint-Laurent and of the region of Montréal, and the region of Bas-Saint-Laurent; geometry, code, name, MRC and
+region only (a municipality is a public body); generalised by the server (maxAllowableOffset 0.0002° to 0.003°) and
+snapped to 1e-5° or 1e-4°.
+Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.

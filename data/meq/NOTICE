@@ -1,0 +1,9 @@
+Source: Localisation des établissements d'enseignement du réseau scolaire au Québec, Ministère de l'Éducation and
+Ministère de l'Enseignement supérieur (Government of Québec), via Données Québec:
+https://www.donneesquebec.ca/recherche/dataset/localisation-des-etablissements-d-enseignement-du-reseau-scolaire-au-quebec
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Extracted: 2026-12-25, from the ArcGIS service DonneesOuvertes/SW_MEES, layers 3, 5 and 9 (public French-language,
+public English-language and private schools).
+Modifications: the schools in the box -76.12, 46.28, -75.84, 46.47 (around Maniwaki) only; location (rounded to
+1e-5°) and level of teaching (ORDRE_ENS) only: no name, no address, no code.
+Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.

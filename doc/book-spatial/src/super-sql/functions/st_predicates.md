@@ -153,6 +153,44 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_con
 
 ### Common uses
 
+![Map of Maniwaki: the flood zones of the BDZI (0–20 and 20–100 years) along the Gatineau and the Désert, and the schools of the MRC de La Vallée-de-la-Gatineau: 5 inside a zone, 3 within 100 m of one, 5 farther](../../images/maps/flood-schools-maniwaki.svg)
+
+<small>Data: Base de données des zones à risque d'inondation (BDZI), Ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified. Not the official regulatory flood map; not endorsed by the Government of Québec.</small><br>
+<small>Data: Localisation des établissements d'enseignement du réseau scolaire au Québec, Ministère de l'Éducation and Ministère de l'Enseignement supérieur (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: location and type only.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+Around Maniwaki, where the Rivière Désert meets the Gatineau, 5 of the 13 schools of the MRC in the frame stand
+inside a flood zone and 3 more within 100 m of one: the 5 share 2 buildings, both on the low ground of the
+confluence.  A school is in the MRC when one of its municipalities contains it; it is in a zone when the zone
+contains it (`st_contains`), near one when it is within 100 m (`st_dwithin`, metres on the ellipsoid).  The query
+of the map, on the extracts of `data/` (several schools of a building are counted one by one):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+  WITH s AS (
+    SELECT s.lon, s.lat, s.level FROM '../../../../data/meq/maniwaki.jsonl' AS s CROSS JOIN '../../../../data/sda/maniwaki.jsonl' AS m
+    WHERE m.mrc = '83' AND s.lon BETWEEN -76.03 AND -75.89 AND s.lat BETWEEN 46.35 AND 46.405
+      AND st_contains(m.geometry, st_point(s.lon, s.lat))),
+  c AS (
+    SELECT s.lon, s.lat, s.level,
+           max(CASE WHEN st_contains(z.geometry, st_point(s.lon, s.lat)) THEN 2
+                    WHEN st_dwithin(z.geometry, st_point(s.lon, s.lat), 100.0) THEN 1 ELSE 0 END) AS k
+    FROM s CROSS JOIN '../../../../data/bdzi/maniwaki.jsonl' AS z GROUP BY s.lon, s.lat, s.level)
+  SELECT CASE k WHEN 2 THEN 'inside' WHEN 1 THEN 'within 100 m' ELSE 'farther' END AS class, count(*) AS schools
+  FROM c GROUP BY k ORDER BY k DESC"
+```
+```mdtest-output
+{class:"inside",schools:5}
+{class:"within 100 m",schools:3}
+{class:"farther",schools:5}
+```
+
+The map is drawn by [`scripts/maps/flood-schools.sh`](../../scripts/maps/flood-schools.sh) (`sh
+doc/book-spatial/src/scripts/maps/flood-schools.sh data map.svg` at the root of the repository), from the extracts
+that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) downloads and writes to `data/`; the
+SVG itself comes from `st_assvg` (see [Output](st_output.md)).
+
 *Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
 Which places lie strictly inside the park?  Station 4 sits on its eastern limit (-71.25), so it is left out.
