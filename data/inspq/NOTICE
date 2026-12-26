@@ -1,0 +1,19 @@
+quebec-cma.jsonl: the dissemination areas of the census metropolitan area of Québec (CSSCODE 421), {fid, da (the code
+of the dissemination area, ADIDU), mat (national quintile of material deprivation, QuintMat), soc (national quintile
+of social deprivation, QuintSoc), geometry}.  Quintiles from 1 (least deprived) to 5 (most deprived); 0: no data.
+
+Source: Institut national de santé publique du Québec (INSPQ). Material and social deprivation index compiled by the
+Bureau d'information et d'études en santé des populations (BIESP) from 2021 Canadian Census data. Retrieved from
+Données Québec: https://www.donneesquebec.ca/recherche/fr/dataset/indice-de-defavorisation-du-quebec-2021
+(shapefile ad2021inddef.zip).
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Derived from Statistics Canada data; not endorsed by INSPQ or Statistics Canada.
+Boundaries: Adapted from Statistics Canada, 2021 Census Boundary Files (92-160-X), reference date 2021. This does not
+constitute an endorsement by Statistics Canada of this product. Contains information licensed under the Open
+Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada).
+Extracted: 2026-12-25.
+Modifications: the areas of the census metropolitan area of Québec only; the code of the area and the two national
+quintiles only (no population, no score, no other field); boundaries simplified with geo_simplify (each shared
+boundary once, Douglas-Peucker, 30 m) and rounded to 1e-4°.  The index describes areas, not persons; no other data
+is joined to it.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-patterns.sh RAW data

@@ -125,6 +125,43 @@ cluster is not bounded by `<eps>`.  The airport, alone, gets its own `pid` as it
 
 *Speed at scale: [Neighbours and clusters](../../benchmarks.md#neighbours-and-clusters) in Benchmarks.*
 
+![Map of Québec City and Lévis: 1,409 shops of OpenStreetMap, 584 of them in 22 clusters found by DBSCAN (200 m, 10 shops), drawn as convex hulls; the largest, 113 shops, in Saint-Jean-Baptiste and Montcalm on the upper town, then the old town (74), Saint-Roch (44) and Limoilou (41)](../../images/maps/shops-dbscan-quebec-city.svg)
+
+<small>Data: © OpenStreetMap contributors, Open Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright), via the Overpass API. Accessed 2026-12-25. Modified: shops counted per hexagon of 0.01 km² only.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+The shopping areas of Québec City, without choosing their number: with at least 10 shops within 200 m for a core,
+DBSCAN finds 22 clusters, which hold 584 of the 1,409 shops; the other 825 are noise, shops along the streets.  The
+largest, 113 shops, covers Saint-Jean-Baptiste and Montcalm on the upper town; the old town (74), Saint-Roch (44)
+and Limoilou (41) follow, all within 2 km, then the shopping centres of Lebourgneuf (35) and Sainte-Foy (27).
+`data/` holds counts only (no position of a shop): each shop is placed at the centre of its hexagon of 0.01 km²
+(about 60 m across), one point per shop, so several shops share a point.  The query of the map, on the extract:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o ~/shops.bsup -c "sort c, r | unnest k:=_st_range(n) with c, r
+  | values geo_hex_center(c, r, 0.01) | aggregate a:=collect(this) | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, lon:a[i][0], lat:a[i][1]}" ../../../../data/osm/quebec-city-shops-hex.jsonl
+super db init -q ~/slake
+for t in "key geo_knn_points" "key geo_knn_counts" "tid shops"; do super db -attach ~/slake create -q -orderby $t; done
+super db -attach ~/slake load -q -use shops ~/shops.bsup
+super db -attach ~/slake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from shops | values {layer:'shops', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/slake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from shops | values {pid:tid, lon, lat} | geo_dbscan 'shops', 200, 10
+  | aggregate shops:=count() by cluster | sort -r shops | head 6"
+```
+```mdtest-output
+{cluster:null,shops:825}
+{cluster:890,shops:113}
+{cluster:1125,shops:74}
+{cluster:943,shops:44}
+{cluster:895,shops:41}
+{cluster:514,shops:35}
+```
+
+The first row is the noise.  The map is drawn by [`scripts/maps/dbscan-shops.sh`](../../scripts/maps/dbscan-shops.sh)
+(`sh doc/book-spatial/src/scripts/maps/dbscan-shops.sh data map.svg` at the root of the repository), which also draws
+each cluster as the convex hull of its shops (`st_convexhull`), from the extract that
+[`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) writes to `data/`.
+
 Use DBSCAN to find groups of points without choosing their number: a point with at least `minpts` points
 within `eps` metres is a core point, and the points within reach of a core point join its cluster; the others are
 noise (`cluster` null).  `geo_cluster_within` is the simpler rule: points chained by gaps of at most `eps`.

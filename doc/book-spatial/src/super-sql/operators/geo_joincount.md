@@ -79,6 +79,45 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of Québec City and Lévis by dissemination area, coloured by national quintile of material deprivation, 2021: the most deprived quintile clusters in Saint-Roch, Saint-Sauveur, Limoilou and Vanier; its 65 areas share 34 borders where chance would give 9.6](../../images/maps/deprivation-joincount-quebec.svg)
+
+<small>Institut national de santé publique du Québec (INSPQ). Material and social deprivation index compiled by the Bureau d'information et d'études en santé des populations (BIESP) from 2021 Canadian Census data. Retrieved from Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Derived from Statistics Canada data; not endorsed by INSPQ or Statistics Canada. Accessed 2026-12-25. Modified: national quintiles only; boundaries simplified (30 m).</small><br>
+<small>Adapted from Statistics Canada, 2021 Census Boundary Files (92-160-X), reference date 2021. This does not constitute an endorsement by Statistics Canada of this product. Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada).</small>
+
+Do the most deprived neighbourhoods of the census metropolitan area of Québec touch each other more than chance
+would have them?  The 65 dissemination areas of the most materially deprived quintile (national version of the
+index) share 34 borders, where 9.6 are expected if the quintiles were placed at random: z = 7.9.  They form a few
+blocks of the lower town and of Vanier rather than spots scattered over the city.  The social dimension clusters
+even more (303 areas, z = 15).  Whether the two dimensions go together from one neighbourhood to the next is a
+question for [geo_lee](geo_lee.md).  The test of the map, on the extract of `data/` (all 1,317 areas of the
+metropolitan area, queen contiguity; the 69 areas without data left out of the test):
+
+```mdtest-command dir=lib
+super -o ~/da.bsup -c "values {id:fid, mat, soc, geometry}" ../../../../data/inspq/quebec-cma.jsonl
+super db init -q ~/dlake
+for t in "wid geo_weights" "id da"; do super db -attach ~/dlake create -q -orderby $t; done
+super db -attach ~/dlake load -q -use da ~/da.bsup
+super db -attach ~/dlake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from da | values {id, geometry} | geo_weights_contig 'q', true | load geo_weights"
+super db -attach ~/dlake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "
+  from da | where mat > 0 | values {id, v:mat == 5 ? 'Q5' : 'other'} | geo_joincount 'q'
+  | values {dim:'material', v, n_v, jc, E:round(E * 10) / 10, z:round(z * 100) / 100}"
+super db -attach ~/dlake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "
+  from da | where soc > 0 | values {id, v:soc == 5 ? 'Q5' : 'other'} | geo_joincount 'q'
+  | values {dim:'social', v, n_v, jc, E:round(E * 10) / 10, z:round(z * 100) / 100}"
+```
+```mdtest-output
+{dim:"material",v:"Q5",n_v:65,jc:34.,E:9.6,z:7.95}
+{dim:"material",v:"other",n_v:1183,jc:3278.,E:3217.6,z:3.46}
+{dim:"social",v:"Q5",n_v:303,jc:419.,E:210.6,z:15.03}
+{dim:"social",v:"other",n_v:945,jc:2295.,E:2052.7,z:8.44}
+```
+
+The index ranks areas, not people: a deprived area holds people of every condition, and the test says where the
+ranks cluster, nothing about anyone in them.  The map is drawn by
+[`scripts/maps/joincount-deprivation.sh`](../../scripts/maps/joincount-deprivation.sh) (`sh
+doc/book-spatial/src/scripts/maps/joincount-deprivation.sh data map.svg` at the root of the repository), from the
+extract that [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) writes to `data/`.
+
 Use join counts for categories rather than numbers: is a category next to itself more often than chance would
 have it?  `jc` counts the pairs of neighbours that share the category, `E` its expectation; a large `z` (small
 `p_greater`) means the category clusters.

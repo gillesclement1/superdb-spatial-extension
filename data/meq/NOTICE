@@ -7,3 +7,19 @@ public English-language and private schools).
 Modifications: the schools in the box -76.12, 46.28, -75.84, 46.47 (around Maniwaki) only; location (rounded to
 1e-5°) and level of teaching (ORDRE_ENS) only: no name, no address, no code.
 Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.
+
+---
+
+capitale-nationale.jsonl: the public French-language schools of preschool, elementary or secondary level of the
+Capitale-Nationale, {lon, lat, level}; css-capitale-nationale.jsonl: the territories of its five centres de services
+scolaires (de Charlevoix, de la Capitale, des Découvreurs, des Premières-Seigneuries, de Portneuf), {code, name,
+geometry}.
+Source and licence: as above (CC BY 4.0).
+Extracted: 2026-12-25, from the ArcGIS service DonneesOuvertes/SW_MEES, layers 3 (public French-language schools) and
+34 (territories of the French-language centres de services scolaires).
+Modifications: the schools in the box -73.0, 46.5, -69.5, 48.4 whose level (ORDRE_ENS) includes preschool,
+elementary or secondary (adult education and vocational training left out) and that lie in one of the five
+territories (st_contains); location (rounded to 1e-5°) and level only: no name, no address, no code of a school.
+The territories: code and official name of the centre (a public body) and geometry only, generalised by the server
+(maxAllowableOffset 0.001°) and snapped to 1e-4°.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-patterns.sh RAW data

@@ -23,3 +23,13 @@ Modifications: montreal-shops-hex.jsonl holds only counts: the shops inside a mu
 Montréal (data/sda/montreal.jsonl, st_contains), counted per hexagon of 0.25 km² of the grid of geo_hex_bin
 (c, r: its column and row, n: its shops).  No name, no identifier, no position of a shop.
 To make it again: sh doc/book-spatial/src/scripts/maps/fetch-geometry.sh RAW data
+
+---
+
+Source and licence: as above (OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0; individual contents under the
+Database Contents License).
+Extracted: 2026-12-25, with the Overpass API: every node, way and relation with a shop tag in the box 46.74, -71.40,
+46.88, -71.15 (Québec City and Lévis), its latitude and longitude only (the centre of a way).
+Modifications: quebec-city-shops-hex.jsonl holds only counts: the shops per hexagon of 0.01 km² of the grid of
+geo_hex_cell (c, r: its column and row, n: its shops).  No name, no tag, no identifier, no position of a shop.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-patterns.sh RAW data

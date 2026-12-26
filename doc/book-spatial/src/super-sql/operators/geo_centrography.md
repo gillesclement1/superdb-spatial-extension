@@ -101,6 +101,36 @@ two and a half times more along it than across it.
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of the Capitale-Nationale: the public French-language schools of its five school service centres, with the mean centre and the standard deviational ellipse of each; Charlevoix's ellipse stretches 62 km along the river, those of Québec City are small and overlap, shown in an inset](../../images/maps/schools-ellipses-capitale-nationale.svg)
+
+<small>Data: Localisation des établissements d'enseignement du réseau scolaire au Québec, Ministère de l'Éducation and Ministère de l'Enseignement supérieur (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: location and level of teaching only; the territories of the centres de services scolaires from the same service.</small>
+
+The schools of each school service centre of the Capitale-Nationale (public, French-language, preschool to
+secondary): the three centres of Québec City have small ellipses that overlap, the city's grid of neighbourhoods;
+those of Portneuf and Charlevoix stretch tens of kilometres, and Charlevoix's lies along the river (θ 44°, 62 km by
+20 km), where its villages are.  A school belongs to the centre whose territory contains it (`st_contains`); the
+ellipse is drawn twice sigma wide, its `geometry` as is.  The query of the map, on the extracts of `data/`:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  from '../../../../data/meq/capitale-nationale.jsonl' | values {...this, side:'s'}
+  | join (from '../../../../data/meq/css-capitale-nationale.jsonl') as {s, c} on true
+  | where st_contains(c.geometry, st_point(s.lon, s.lat))
+  | values {g:c.name, lon:s.lon, lat:s.lat, w:1.0} | geo_std_ellipse 32198
+  | values {css:g, n, sx_km:round(sigma_x / 100) / 10, sy_km:round(sigma_y / 100) / 10, theta:round(theta)} | sort css"
+```
+```mdtest-output
+{css:"CSS de Charlevoix",n:15,sx_km:9.8,sy_km:31.2,theta:44.}
+{css:"CSS de Portneuf",n:29,sx_km:15.,sy_km:19.,theta:109.}
+{css:"CSS de la Capitale",n:73,sx_km:3.1,sy_km:11.2,theta:104.}
+{css:"CSS des Découvreurs",n:38,sx_km:3.3,sy_km:5.5,theta:82.}
+{css:"CSS des Premières-Seigneuries",n:75,sx_km:7.,sy_km:15.7,theta:61.}
+```
+
+The map is drawn by [`scripts/maps/ellipse-schools.sh`](../../scripts/maps/ellipse-schools.sh) (`sh
+doc/book-spatial/src/scripts/maps/ellipse-schools.sh data map.svg` at the root of the repository), from the extracts
+that [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) writes to `data/`.
+
 Use these operators to summarise where a set of points is and how spread out: the centre of the charging
 stations of a city, and whether it moves from year to year.  The mean centre is a point; the standard distance a
 radius (about two thirds of the points within it when they are spread evenly); the ellipse also gives the

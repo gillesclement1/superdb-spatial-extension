@@ -184,3 +184,47 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 The map is drawn by [`scripts/maps/voronoi-hospitals.sh`](../../scripts/maps/voronoi-hospitals.sh) (`sh
 doc/book-spatial/src/scripts/maps/voronoi-hospitals.sh data map.svg` at the root of the repository), from the extracts
 that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) writes to `data/`.
+
+---
+
+![Map of southern Québec: the 139 Delaunay triangles of the 81 weather stations of the kriging map, each filled with the mean July 2026 temperature of its three stations, above 21 °C around Montréal, below 17 °C on the estuary and the Gaspé coast; long thin triangles cross the empty north](../../images/maps/stations-delaunay-july.svg)
+
+<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licensed under the Environment and Climate Change Canada Data Servers End-use Licence (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md). Accessed 2026-12-25. Changes: monthly mean temperatures of July 2026, stations at the same place averaged; triangles filled with the mean of their corners. Not endorsed by Environment and Climate Change Canada.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+**geo_delaunay: triangulating the weather stations.**  The 81 stations of the map of
+[geo_krige](geo_krige.md#common-uses) (monthly means of July 2026, south of 50° N) give 139 Delaunay triangles; each
+filled with the mean of its three stations is a triangulated irregular network, the simplest surface through the
+stations.  Small triangles around Montréal and Québec City, where the stations are dense, show the warm plain; the
+long thin triangles of the north and the Gulf, between stations hundreds of kilometres apart, say how little is
+measured there: the kriging map leaves those areas blank, its standard error above 1.5 °C.  The triangles, each once,
+and their number by mean temperature:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/st.bsup -c "where days >= 20 and lat < 50.0 | aggregate v:=avg(t), sid:=min(sid) by lon, lat | sort sid
+  | aggregate a:=collect({sid, lon, lat, v}) | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, lon:a[i].lon, lat:a[i].lat, v:a[i].v}" ../../../../data/eccc/stations-2026-07.jsonl
+super db init -q ~/tlake
+for t in "key geo_knn_points" "key geo_knn_counts" "tid st"; do super db -attach ~/tlake create -q -orderby $t; done
+super db -attach ~/tlake load -q -use st ~/st.bsup
+super db -attach ~/tlake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from st | values {layer:'st', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/tlake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -o ~/tri.bsup -c "
+  from st | values {pid:tid, lon, lat} | geo_delaunay 'st', [-80.0, 44.5, -57.0, 50.5]
+  | values [unnest [pid, a, b] | sort this] | sort this | uniq"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
+  from '$HOME/tri.bsup' | aggregate a:=collect(this) | unnest i:=_st_range(len(a)) with a | values {t:i, c:a[i]}
+  | unnest c with t | values {t, tid:this.c} | values {...this, side:'t'}
+  | join (from '$HOME/st.bsup') as {x, s} on x.tid == s.tid
+  | aggregate v:=avg(s.v) by t:=x.t
+  | aggregate triangles:=count() by mean:=v >= 21.0 ? '21 °C or more' : v >= 19.0 ? '19 to 21' : v >= 17.0 ? '17 to 19' : 'under 17'
+  | sort mean"
+```
+```mdtest-output
+{mean:"17 to 19",triangles:49}
+{mean:"19 to 21",triangles:47}
+{mean:"21 °C or more",triangles:28}
+{mean:"under 17",triangles:15}
+```
+
+The map is drawn by [`scripts/maps/delaunay-stations.sh`](../../scripts/maps/delaunay-stations.sh) (`sh
+doc/book-spatial/src/scripts/maps/delaunay-stations.sh data map.svg` at the root of the repository), from the extract
+that [`scripts/maps/fetch.sh`](../../scripts/maps/fetch.sh) writes to `data/eccc`.

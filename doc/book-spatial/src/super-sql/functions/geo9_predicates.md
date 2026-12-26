@@ -45,6 +45,52 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.sp
 
 *Speed at scale: [Joins and relations](../../benchmarks.md#joins-and-relations) in Benchmarks.*
 
+![Map of the lower Richelieu valley, from Chambly to Sorel-Tracy: the 18 municipalities that the river overlaps are shaded, from Chambly and Carignan to Saint-Joseph-de-Sorel; every pair has the matrix 212101212, none merely touches the river](../../images/maps/municipalities-de9im-richelieu.svg)
+
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+Which municipalities does the Richelieu touch or run through, from Chambly to the St. Lawrence?  The river is three
+water bodies of the GRHQ, the municipalities those of the SDA; [geo_de9im](../operators/geo_de9im.md) gives the
+matrix of each pair whose boxes meet, and the functions of this page name it.  The 18 municipalities along the river
+all overlap it (`212101212`): their limits run down the river, not along its banks, so each holds part of its water.
+None merely touches it (`geo9_touches`), and that is a lesson of the model as much as of the place: a touch needs the
+two boundaries to share a line exactly, and a limit and a shore drawn by two sources rarely do.  The query of the map,
+on the extracts of `data/`:
+
+```mdtest-command dir=lib
+I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
+MP="values {fid, geometry:geometry.type == 'Polygon' ? {type:'MultiPolygon', coordinates:[geometry.coordinates]} : geometry}"
+super -o ~/mun.bsup -c "$MP" ../../../../data/sda/richelieu.jsonl
+super -o ~/riv.bsup -c "$MP" ../../../../data/grhq/richelieu.jsonl
+super db init -q ~/rlake
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" "fid mun" "fid riv"; do
+  super db -attach ~/rlake create -q -orderby $t
+done
+super db -attach ~/rlake load -q -use mun ~/mun.bsup
+super db -attach ~/rlake load -q -use riv ~/riv.bsup
+for l in mun riv; do super db -attach ~/rlake $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"; done
+super db -attach ~/rlake $I -o /dev/null -c "geo9_contacts 'mun', 'riv' | load geo9_contacts"
+super db -attach ~/rlake $I -o ~/im.bsup -c "geo_de9im 'mun', 'riv'"
+super -s -c "aggregate pairs:=count() by im | sort -r pairs" ~/im.bsup
+super $I -s -c "values {a, k:geo9_overlaps(im) ? 3 : geo9_touches(im) ? 2 : geo9_within(im) ? 1 : 0}
+  | aggregate k:=max(k) by a
+  | aggregate municipalities:=count() by relation:=k == 3 ? 'overlaps' : k == 2 ? 'touches' : k == 1 ? 'within' : 'disjoint'
+  | sort relation" ~/im.bsup
+```
+```mdtest-output
+{im:"212101212",pairs:23}
+{im:"FF2FF1212",pairs:18}
+{relation:"disjoint",municipalities:16}
+{relation:"overlaps",municipalities:18}
+```
+
+A municipality counts once, by the strongest relation of its pairs (Saint-Mathias-sur-Richelieu overlaps one water body and is disjoint
+from another whose box its box meets).  The map is drawn by
+[`scripts/maps/de9im-richelieu.sh`](../../scripts/maps/de9im-richelieu.sh) (`sh
+doc/book-spatial/src/scripts/maps/de9im-richelieu.sh data map.svg` at the root of the repository), from the extracts
+that [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) writes to `data/`.
+
 The matrices below are those that [geo_de9im_staged](../operators/geo_de9im.md#common-uses) gives for protected
 areas and MRC north of Québec City (the last one, for two areas far apart, is the matrix of pairs that it does not
 output).

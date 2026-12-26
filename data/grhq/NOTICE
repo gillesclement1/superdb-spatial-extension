@@ -7,3 +7,13 @@ Modifications: the Rivière Saint-Charles (basin 0509, Strahler order 5 and more
 measures; the water bodies of 5 ha or more (2 ha around Québec City, 500 ha in Estrie) in the boxes of the maps;
 geometry only; generalised by the server (maxAllowableOffset 0.00005° to 0.002°) and snapped to 1e-5° or 1e-4°.
 Made by doc/book-spatial/src/scripts/maps/fetch-geometry.sh.
+
+---
+
+richelieu.jsonl: the Rivière Richelieu from Chambly to the St. Lawrence, three water bodies of the GRHQ (layer 104,
+OBJECTID 28919, 28970 and 28971), {fid, geometry}.
+Source and licence: as above (CC BY 4.0).
+Extracted: 2026-12-25, from the ArcGIS service Public/Themes_publics of the MELCCFP.
+Modifications: geometry only, in two dimensions; generalised by the server (maxAllowableOffset 0.0002°) and snapped
+to 1e-5°.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-patterns.sh RAW data
