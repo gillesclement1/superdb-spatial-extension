@@ -103,12 +103,14 @@ fn _st_lb_prep2(lbes): (
 fn _st_lb_prep3(lb3e, lb3lo, lb3hi, lb3n): ( _st_lb_prep4(lb3e, lb3lo, (lb3hi - lb3lo) / lb3n + 1, lb3n) )
 fn _st_lb_prep4(lb4e, lb4y0, lb4h, lb4n): (
   {y0:lb4y0, h:lb4h, nb:lb4n, ...(
-    [unnest [{es:lb4e, y0:lb4y0, h:lb4h}]
-     | unnest e:=es with y0, h
-     | values {e, b0:(least(e.ay, e.by) - y0) / h, b1:(greatest(e.ay, e.by) - y0) / h}
+    [unnest map(lb4e, &_st_lb_span, lb4y0, lb4h)
      | unnest b:=range(b0, b1 + 1) with e
      | sort b
      | aggregate keys:=collect(b), es:=collect(e)][0])}
+)
+-- an edge with the first and the last band it meets
+fn _st_lb_span(lsne, lsny0, lsnh): (
+  {e:lsne, b0:(least(lsne.ay, lsne.by) - lsny0) / lsnh, b1:(greatest(lsne.ay, lsne.by) - lsny0) / lsnh}
 )
 -- {m, n} of the point (X, Y) against the edges of its band
 fn _st_lb_find(lbp, lbX, lbY): (

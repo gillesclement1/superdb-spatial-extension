@@ -38,7 +38,12 @@ multipolygons, 0.10 s instead of 0.14 s on 2 threads, with the same boxes.  `st_
 2026-12-26 evaluates in one pass: on 13 340 multipolygons with 2 threads, `st_affine` takes 0.16 s instead of 0.20 s
 and `st_rotate` 0.13 s instead of 0.16 s, with the same coordinates.  `geo_area` computes the edges of each ring
 by `map`, which the engine of 2026-12-26 (patches 44 to 47) evaluates in one pass, and sorts them as a vector: on
-13 340 multipolygons with 2 threads, 0.88 s instead of 0.93 s, with the same areas.
+13 340 multipolygons with 2 threads, 0.88 s instead of 0.93 s, with the same areas.  The pairwise sum (`_gs_sum`) adds the same
+values in the same order level by level, in about 2 log2(n) calls instead of 2n, and the shape of the sum depends on
+the length alone, which the engine of 2026-12-26 (patch 49) computes once per length: on 2 threads, the Moran index
+on k nearest neighbours takes 0.30 s instead of 1.33 s, the standard deviational ellipse 0.41 s instead of 1.10 s
+and the kernel bandwidth 0.28 s instead of 1.15 s, with the same results.  The bands of the polygons that the
+point-in-polygon predicates prepare take each edge's first and last band by `map`.
 
 **Fixed**
 - `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects` and `st_disjoint` of a point and a

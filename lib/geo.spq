@@ -230,11 +230,23 @@ fn _geo_auth_q(s): (
 -- _gs_fsum, which sorts it first (geo-area, geo-build, geo_area, the areas of geo-area.spq's checks, the spatial
 -- statistics), or with _gs_sum on an array whose order its indices fix (the spatial statistics); nulls are skipped,
 -- and an array of nulls (or none) sums to null, as sum.
-fn _gs_sum(gsma): ( gsma is null or len(gsma) == 0 ? null : _gs_sumr(gsma, 0, len(gsma)) )
-fn _gs_sumr(gsra, gsrl, gsrh): (
-  gsrh - gsrl == 1 ? gsra[gsrl]
-    : _gs_add(_gs_sumr(gsra, gsrl, gsrl + (gsrh - gsrl) / 2), _gs_sumr(gsra, gsrl + (gsrh - gsrl) / 2, gsrh))
+-- The sum is that of the halving [l, h) -> [l, l + (h - l) / 2), [l + (h - l) / 2, h) down to one value, computed level
+-- by level: _gs_codes(n), the segments of the halving down to one value or none each (a segment s * 2^32 + its
+-- length; the last segment of a level is the longest; a segment of one value keeps it on its left), depends on n
+-- only, so the engine computes it once per length; the values are put at their leaves (none: null, which _gs_add
+-- skips) and added in pairs up the levels: the same additions in the same order as the recursion, in about
+-- 2 log2(n) calls instead of 2n.
+fn _gs_sum(gsma): ( gsma is null or len(gsma) == 0 ? null : _gs_up(map(_gs_codes(len(gsma)), &_gs_leaf, gsma)) )
+fn _gs_codes(gcn): ( _gs_split([gcn]) )
+fn _gs_split(glc): ( glc[len(glc) - 1] % 4294967296 <= 1 ? glc : _gs_split(map(range(0, 2 * len(glc)), &_gs_child, glc)) )
+fn _gs_leaf(glf, glfa): ( glf % 4294967296 == 1 ? glfa[glf / 4294967296] : null )
+fn _gs_child(gcj, gcs): ( _gs_ch2(gcs[gcj / 2] / 4294967296, gcs[gcj / 2] % 4294967296, gcj % 2) )
+fn _gs_ch2(gc2s, gc2m, gc2r): (
+  gc2r == 0 ? gc2s * 4294967296 + (gc2m == 1 ? 1 : gc2m / 2)
+    : (gc2s + gc2m / 2) * 4294967296 + (gc2m == 1 ? 0 : gc2m - gc2m / 2)
 )
+fn _gs_up(gup): ( len(gup) == 1 ? gup[0] : _gs_up(map(range(0, len(gup) / 2), &_gs_pair, gup)) )
+fn _gs_pair(gpi, gpu): ( _gs_add(gpu[2 * gpi], gpu[2 * gpi + 1]) )
 fn _gs_add(gsaa, gsab): ( gsaa is null ? gsab : gsab is null ? gsaa : gsaa + gsab )
 -- the sum of the values of an array, whatever their order: sorted, then summed pairwise.  A sort before collect is not
 -- enough under super db: its parallel plan (lift_into_par_paths, in the Rust engine) splits a collect that follows
