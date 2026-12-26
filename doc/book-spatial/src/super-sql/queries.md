@@ -80,7 +80,7 @@ Operators that relate layers ([geo_locate](operators/geo_locate.md),
    `geo_locate 'regions'`.
 
 Steps 1 to 3 build the equivalent of a spatial index (see
-[Prepared Tables as a Spatial Index](../postgis.md#prepared-tables-as-a-spatial-index)).
+[Prepared Datasets as a Spatial Index](../postgis.md#prepared-datasets-as-a-spatial-index)).
 They are repeated only when a layer changes.  Each operator page shows the
 four steps on a small example.
 

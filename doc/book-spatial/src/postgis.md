@@ -38,7 +38,7 @@ in bulk by the vector engine.
 [SuperDB database](https://superdb.org/database/intro.html): edges,
 multilevel bands, boxes.  This is the equivalent of building an index,
 done once per layer (see
-[Prepared Tables as a Spatial Index](#prepared-tables-as-a-spatial-index)).
+[Prepared Datasets as a Spatial Index](#prepared-datasets-as-a-spatial-index)).
 Later queries read these tables.
 
 **Predicates are exact on a grid.**  Coordinates are rounded to a grid of
@@ -61,7 +61,7 @@ Predicates are planar in longitude and latitude, like PostGIS on
 of the coordinates (bounding box, `st_expand`, affine transformations,
 `st_snaptogrid`): they take and return degrees.  Angles are in radians.
 
-## Prepared Tables as a Spatial Index
+## Prepared Datasets as a Spatial Index
 
 In PostGIS, `CREATE INDEX … USING GIST (geom)` builds an R-tree of the
 bounding boxes, and the planner uses it by itself when a query tests

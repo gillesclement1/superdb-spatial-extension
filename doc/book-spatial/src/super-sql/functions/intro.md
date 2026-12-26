@@ -11,9 +11,29 @@ The `st_*` functions of `st.spq` need `geo.spq`, `geo-rel.spq` and
 `st.spq`; those of `st-extra.spq` need it too; a few others are in
 `geo-formats.spq`, `geo-hull.spq`, `geo-lines.spq` and `geo-compare.spq`
 (each page names its files, and `lib/DEPENDS` what each file needs).  The
-order of the `-I` options does not matter.  Areas are in square metres,
-lengths and distances in metres, on the WGS 84 ellipsoid; predicates are
-exact on coordinates rounded to 1e-7 degree.
+order of the `-I` options does not matter.  On longitude and latitude,
+areas are in square metres, lengths and distances in metres, on the WGS 84
+ellipsoid; on projected coordinates, in the plane, in the units of the
+projection (see [Understanding Distances, Areas and Units](../../geospatial/units.md)).
+Predicates are exact on coordinates rounded to 1e-7 degree.
+
+## How a Reference Page Is Organized
+
+Every page has a synopsis (the signature, or the rows in and out), a
+description, examples with their results, common uses on Québec data, and
+links to its neighbours.  The pages of the measures, the predicates and the
+operators that relate layers also open with an **At a glance** table:
+- **Input** and **Output**: the kinds of geometry taken, the type returned;
+- **Units**: of the result, on longitude and latitude and on projected
+  coordinates;
+- **Coordinate assumption**: what the function takes the coordinates to be;
+- **Edge cases**: null, empty, invalid, a point on the boundary;
+- **Limitations**: what it does not check or does not handle;
+- **Related**: the function or operator to use instead, and the page of the
+  path that explains the idea.
+
+Simple functions (accessors, constructors) keep the synopsis and the
+examples: a table would repeat them.
 
 ## st_* Functions
 

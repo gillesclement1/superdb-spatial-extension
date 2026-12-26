@@ -119,7 +119,7 @@ keep in step with the table.
   sorts a layer by one; a layer stays in the order it was written, unless the query that writes it sorts it (with
   `st_geohash`, as above).
 - **A coarse index, not a join.**  The zone maps help a query that filters one layer by a fixed box.  To relate two
-  layers (every point against every polygon), the prepared tables of [geo_prepare](super-sql/operators/geo_prepare.md)
+  layers (every point against every polygon), the prepared datasets of [geo_prepare](super-sql/operators/geo_prepare.md)
   and the joins on equal keys remain the way (see [Joining on a Spatial Predicate](joins.md)).
 - **The box is trusted.**  A box that does not hold its geometry gives wrong answers, in the predicates as in a
   filter on the box (see [The Box Is Trusted](super-sql/functions/st_bbox.md#the-box-is-trusted)).

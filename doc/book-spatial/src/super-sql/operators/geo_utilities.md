@@ -35,7 +35,7 @@ the grid join.
 
 A point meets a box once: it has one cell per level, and the box is at one level.  The grid has its origin at
 (-80, 44); points and boxes elsewhere work too (negative cell indexes).  [geo_locate](geo_locate.md) uses its
-own multilevel grid on the prepared tables; these two operators serve when the polygons are in a file.
+own multilevel grid on the prepared datasets; these two operators serve when the polygons are in a file.
 
 Differences from PostGIS: the boxes are records in degrees, not a `box2d` type; the grid join is written in the
 query, where PostGIS uses its index implicitly.

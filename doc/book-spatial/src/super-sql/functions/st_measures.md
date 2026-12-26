@@ -4,6 +4,16 @@
 
 areas, lengths and distances in metres, on the WGS 84 ellipsoid
 
+| At a glance | |
+|---|---|
+| Input | one geometry (`st_area`, `st_length`, `st_perimeter`) or two (`st_distance`, `st_distancespheroid`, `st_dwithin`), GeoJSON or typed |
+| Output | float64; `st_dwithin`: bool |
+| Units | longitude and latitude: metres and square metres, on the ellipsoid; projected coordinates: the units of the projection, in the plane |
+| Coordinate assumption | a coordinate beyond 360 in absolute value means projected; a small local frame that stays within 360 is read as degrees |
+| Edge cases | a null geometry: the error `st: null geometry`; an empty one: 0 for the area, length and perimeter, the error `st: empty geometry` for a distance; a value that is not a geometry: the error of `geo_typed`; the area of a point or a line, the length of a polygon: 0 |
+| Limitations | validity is not checked: a self-intersecting polygon can give a wrong area without an error ([Data Quality](../../geospatial/quality.md)) |
+| Related | [geo_area](../operators/geo_area.md) for a layer, [geo_point_distance](../operators/geo_measures.md#geo_point_distance) for every point against every polygon, [Understanding Distances, Areas and Units](../../geospatial/units.md) |
+
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in

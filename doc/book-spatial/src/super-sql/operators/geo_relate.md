@@ -19,6 +19,16 @@ geo_relate    input:  {a: int64, b: int64}
 Library: `geo-rel.spq`.  PostGIS equivalents: `ST_Intersects(a, b)`, `ST_Within(a, b)` (that is,
 `ST_Contains(b, a)`), for two polygons.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | none: `intersects` and `within` are bool |
+| Coordinate assumption | longitude and latitude, rounded to 1e-7 degree; edges straight in longitude and latitude.  Transform a projected layer with [st_transform](../functions/st_transform.md) first |
+| Edge cases | a ring lying entirely on the other polygon's boundary: `within` is null |
+| Limitations | polygons only, which should be valid; not a DE-9IM matrix (for touches, overlaps and the matrix, [geo_de9im_staged](geo_de9im.md)) |
+| Related | [Relations](../../geospatial/relations.md), [geo_locate](geo_locate.md) for points |
+
 ## Description
 
 Both layers must first be prepared with [geo_prepare](geo_prepare.md) (the five tables).

@@ -67,7 +67,7 @@ multipolygons into multipolygons with a `fid`.
 
 ## Grid Coordinates
 
-The prepared tables and the exact tests use integer coordinates: longitude
+The prepared datasets and the exact tests use integer coordinates: longitude
 and latitude in units of 1e-7 degree, as `int64` (about 1 cm).  The
 tables are described with [geo_prepare](operators/geo_prepare.md).
 

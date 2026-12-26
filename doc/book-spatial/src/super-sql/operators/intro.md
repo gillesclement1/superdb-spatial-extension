@@ -11,6 +11,11 @@ equivalent.
 Operators that relate layers read tables prepared in a SuperDB database
 (see [Queries](../queries.md#queries-on-files-queries-on-a-database)).
 
+The pages of the operators that measure and relate layers open with an
+**At a glance** table (units, coordinate assumption, edge cases,
+limitations, related pages), as described in
+[How a Reference Page Is Organized](../functions/intro.md#how-a-reference-page-is-organized).
+
 | Operator | PostGIS equivalent | |
 |---|---|---|
 | [geo_prepare, geo_prepare_locate, geo_prepare_area, geo_prepare_lines, geo_prepare_valid](geo_prepare.md) | `CREATE INDEX … USING GIST` | prepare a layer into database tables |

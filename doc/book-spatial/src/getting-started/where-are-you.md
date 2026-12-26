@@ -119,6 +119,6 @@ The scalar functions test one point against one geometry.  For a whole
 layer of points against a whole layer of polygons, the
 [geo_locate](../super-sql/operators/geo_locate.md) operator prepares the
 polygons once in a SuperDB database, then locates every point with joins
-on grid keys: the prepared tables play the part of a spatial index, a
+on grid keys: the prepared datasets play the part of a spatial index, a
 structure that finds the few polygons near a point without testing them
 all.

@@ -20,6 +20,16 @@ geo_locate          input:  {pid: any, lon: float64, lat: float64}
 Library: `geo-rel.spq`.  PostGIS equivalents: `ST_Intersects(point, polygon)`,
 `ST_Contains(polygon, point)`, `ST_Covers(polygon, point)`.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | none: `loc` is 1 inside, 2 on the boundary |
+| Coordinate assumption | longitude and latitude, rounded to 1e-7 degree (about 1 cm); edges straight in longitude and latitude.  Transform a projected layer with [st_transform](../functions/st_transform.md) first |
+| Edge cases | a point in no polygon: no row; a point on a boundary shared by two polygons: a row for each |
+| Limitations | runs under `super db`, on a layer prepared once; the polygons should be valid |
+| Related | [st_contains, st_covers](../functions/st_predicates.md) for one point, [Joining on a Spatial Predicate](../../joins.md), [Boxes, Indexes and Spatial Joins](../../geospatial/boxes.md) |
+
 ## Description
 
 The `geo_locate` operator finds, for each point `{pid, lon, lat}`, the

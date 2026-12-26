@@ -4,6 +4,16 @@
 
 point × point and point × polygon relations, for one point at a time
 
+| At a glance | |
+|---|---|
+| Input | a Point and a Point, or a Point and a Polygon or MultiPolygon, GeoJSON or typed |
+| Output | bool |
+| Units | none |
+| Coordinate assumption | planar: each edge straight between its positions, in longitude and latitude or in the plane of a projection; exact on a grid of 1e-7 degree (about 1 cm), or of 1 cm for projected coordinates |
+| Edge cases | a point on the boundary: `st_contains` false, `st_covers` and `st_intersects` true; an empty polygon: null (`st_contains` and `st_covers` of a point by a polygon: false); a null geometry, an empty point: an error |
+| Limitations | two polygons, a line or a collection: an error that points to the operators; one call reads every edge of the polygon |
+| Related | [Relations](../../geospatial/relations.md) for the ideas, [geo_locate](../operators/geo_locate.md) for whole layers, [geo_relate](../operators/geo_relate.md) and [geo_de9im_staged](../operators/geo_de9im.md) for polygons |
+
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in

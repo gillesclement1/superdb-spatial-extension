@@ -332,7 +332,7 @@ The exact test of two polygons is not a scalar here (`st_intersects` takes a poi
 it on the candidates with the DE-9IM matrix of each pair ([geo_de9im_staged](../operators/geo_de9im.md), read by
 `geo9_intersects`).  For "within a distance" questions, `st_expand` grows the box first (by degrees: a
 degree of latitude is about 111 km, a degree of longitude 78 km at 45.4° N), then
-[st_dwithin](st_measures.md#st_dwithin) refines.  The prepared tables of
+[st_dwithin](st_measures.md#st_dwithin) refines.  The prepared datasets of
 the operators do the same at the scale of a layer: boxes and cells first, exact tests after (see
 [Spatial Indexing the ADM Way](../../spatial-indexing.md) and [Joining on a Spatial Predicate](../../joins.md)).
 The map is drawn by [`scripts/maps/bbox-estrie.sh`](../../scripts/maps/bbox-estrie.sh) (`sh

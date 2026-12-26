@@ -16,6 +16,15 @@ output: {pid: any, a: float64}
 
 Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalent: `ST_Area(geog geography)`.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | square metres, on the WGS 84 ellipsoid; projected coordinates: square units of the projection, in the plane |
+| Edge cases | rows that share a `pid`: one row, the sum; a null or empty geometry: no row; not a valid geometry, or another kind: the row, with the error in `a` |
+| Limitations | validity is not checked: a self-intersecting polygon can give a wrong area without an error |
+| Related | [st_area](../functions/st_measures.md#st_area) for one geometry, [geo_intersection_area](geo_intersection_area.md) for the area shared by two layers |
+
 ## Description
 
 The `geo_area` operator computes the area of each polygon on the WGS 84

@@ -30,7 +30,7 @@ Use these operators once per layer, before any operator that relates layers ([ge
 
 The operators between layers do not read the geometries: they read tables, prepared once per layer, that hold
 each polygon already broken down into what the tests need.  This plays the part of a spatial index in PostGIS
-(see [Prepared tables as a spatial index](../../postgis.md#prepared-tables-as-a-spatial-index)).
+(see [Prepared datasets as a spatial index](../../postgis.md#prepared-datasets-as-a-spatial-index)).
 
 Each preparation operator reads rows `{layer, fid, geometry}` and loads its tables.  The tables are shared by
 all layers (every row carries its `layer`), and must be created beforehand with `super db create`.
