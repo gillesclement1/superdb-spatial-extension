@@ -71,6 +71,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "const here = s
 >   generalisation to 500 m, the 1.5 m between NAD83 and WGS 84), not from
 >   the extension: an exact test on a boundary drawn 10 m off gives an exact
 >   answer about the wrong line.
+>
+> All the figures of precision are gathered on the page [Types](../super-sql/types.md#precision).
 
 ## How Far?
 

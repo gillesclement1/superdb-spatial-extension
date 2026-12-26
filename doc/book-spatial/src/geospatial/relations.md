@@ -59,7 +59,7 @@ because a point on a shared boundary is then found in both polygons rather than 
 These scalar predicates take a point and a point, or a point and a polygon (see
 [Which Pairs the Predicates Take](../getting-started/where-are-you.md#which-pairs-the-predicates-take)).  They
 draw each edge straight in longitude and latitude, and they are exact on a grid of about 1 cm (see
-[Numerical Precision](../getting-started/where-are-you.md#on-the-boundary)).
+[Precision](../super-sql/types.md#precision)).
 
 ## Two Polygons
 

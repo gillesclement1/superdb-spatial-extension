@@ -96,6 +96,30 @@ The prepared datasets and the exact tests use integer coordinates: longitude
 and latitude in units of 1e-7 degree, as `int64` (about 1 cm).  The
 tables are described with [geo_prepare](operators/geo_prepare.md).
 
+## Precision
+
+What "precise" means for the extension, in one place.  Three things are
+easily confused:
+
+| | What it is | In the extension |
+|---|---|---|
+| **precision of the coordinates** | the smallest step a position is computed with | the tests round positions to 1e-7 degree: 1.1 cm north–south, 0.76 cm east–west at 46.8° N; on projected coordinates, a power of 10 that keeps them under 1e9 units (the centimetre for metres, up to 10 000 km) |
+| **exactness of the tests** | whether the same input always gives the same, provable answer | on the rounded coordinates, the predicates, point in polygon, DE-9IM, validity and overlay compute with integers: a point on a boundary is found on it every time, whatever the floating-point rounding of its decimals |
+| **accuracy of the data** | how close the file is to the ground | from the source, not from the extension: a survey, a generalisation by the server, the 1.5 m between NAD83(CSRS) and WGS 84 |
+
+Consequences of the grid: two positions closer than a step can become one,
+and a point within half a step of a boundary is reported on it.  An exact
+test on a boundary drawn 10 m off gives an exact answer about the wrong
+line.
+
+The measures are in floating point: areas agree with GeographicLib within a
+relative 1e-7, lengths and distances with PROJ's `geod` within about 10 µm
+up to 2 800 km ([st_* measures](functions/st_measures.md)).  The operator
+[geo_point_distance](operators/geo_measures.md#geo_point_distance) trades
+accuracy for speed: up to 1.3 m within 7 km.  The readers that round
+(`digits` 7 of [geo_geoarrow_rows](operators/geo_geoarrow.md)) put the
+coordinates on the grid of the tests.
+
 ## DE-9IM Matrices
 
 A [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM) matrix is a `string` of

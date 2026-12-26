@@ -75,8 +75,9 @@ latitude (see [Understanding Distances, Areas and Units](units.md)).
 
 The exact tests of the extension work on integers, the coordinates rounded to a grid of 1e-7 degree, about 1 cm.
 Two positions closer than that are the same position; a point within a centimetre of a boundary is on it.  That is
-far below the accuracy of most open data, whose boundaries are often drawn to the metre or coarser (see
-[Numerical Precision](../getting-started/where-are-you.md#on-the-boundary)).
+far below the accuracy of most open data, whose boundaries are often drawn to the metre or coarser.  The
+precision of the coordinates, the exactness of the tests and the accuracy of the measures are set side by side in
+[Precision](../super-sql/types.md#precision).
 
 See also: [What Makes a Polygon Valid](adm-values.md#what-makes-a-polygon-valid),
 [Queries on Typed Geometries](../super-sql/typed-geometries.md) (errors kept as values, never a lost row),
