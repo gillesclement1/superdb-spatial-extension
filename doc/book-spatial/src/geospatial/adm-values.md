@@ -62,7 +62,7 @@ The same four corners, visited in another order: the two triangles of the bow ti
 and their areas cancel.
 
 > [!IMPORTANT]
-> **Key assumption: geometry validity.**  The functions do not check validity.  A self-intersecting ring, or a
+> **Key assumption: geometry validity.**  The measures and the tests do not check validity.  A self-intersecting ring, or a
 > ring that is not closed, gives no error and can give a wrong area, length or answer.  Check a layer once, when
 > it comes in, with [geo_validate](../super-sql/operators/geo_validate.md), which names the rule each polygon
 > breaks; [geo_makevalid](../super-sql/multi-step/geo_makevalid.md) repairs them.

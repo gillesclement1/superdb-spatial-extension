@@ -26,6 +26,13 @@ current directory instead, and reread it once per input row: wrong results ([Cha
 | [Geographically Weighted Models](gw.md) | Means, correlations and regressions whose values vary from place to place. | `GWmodel` |
 | [Distributions and Helpers](outils.md) | The p-values of the tests, and points to test with. | `stats` |
 
+> [!IMPORTANT]
+> **Key assumption: what a statistic says.**  A small p-value says that a pattern is unlikely under chance, not
+> that it is large or that it matters: read the statistic itself (Moran's I, a z-score, a local slope) for its
+> size.  A p-value that is not small does not show that there is no effect, only that the data cannot tell.  With
+> one test per area, some areas come out significant by chance alone.  And a map of where something concentrates
+> says where, not why.
+
 ## The same numbers as R
 
 The formulas and conventions are spdep's, spatstat's and aspace's, option for option (R's defaults, unless a page

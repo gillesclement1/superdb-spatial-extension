@@ -180,7 +180,9 @@ spatstat: `relrisk(X, sigma = 2000, at = "points")`, 0.1549, 0, 0.9334, 0.0788, 
 Of the 218 261 collisions located by the Ville de Montréal from 2012 to 2021, 10 722 hurt a pedestrian.  Where are
 they over-represented?  The relative risk (`rr_norm`, the ratio of the two densities, each of total mass 1) is
 above 1.25 in Côte-des-Neiges–Notre-Dame-de-Grâce, Côte-Saint-Luc, Hampstead and Westmount, and in a pocket around
-Saint-Léonard and Villeray: dense residential districts where many people walk.  It is below 0.5 in the industrial
+Saint-Léonard and Villeray, dense residential districts.  The map shows where collisions with a pedestrian are
+over-represented, not why: the data do not measure walking, and `rr_norm` compares the collisions that hurt a
+pedestrian with the other collisions, not with the number of pedestrians or residents.  It is below 0.5 in the industrial
 areas of Saint-Laurent and Dorval and in the east end, where the collisions are between vehicles.  The collisions
 are located by an automated geocoding, which may be imprecise, and the motorway network is not in the data.
 

@@ -156,7 +156,8 @@ PostGIS: `ST_MakePolygon(linestring)`.
 The polygon whose outer ring is the closed line `ring`, without holes.  A ring is closed when its last position
 repeats the first, which takes at least four positions for a triangle.  The ring is not checked: a line that is not
 closed still gives a polygon, without an error, and its area and other measures are then unreliable (see
-[What Makes a Polygon Valid](../../geospatial/adm-values.md#what-makes-a-polygon-valid)).
+[What Makes a Polygon Valid](../../geospatial/adm-values.md#what-makes-a-polygon-valid)).  [st_polygon](st_collections.md#st_polygon) checks the
+ring and gives an error instead.
 
 Example:
 

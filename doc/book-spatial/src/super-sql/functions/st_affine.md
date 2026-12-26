@@ -97,7 +97,9 @@ st_rotate_origin(g geometry, angle float64, x0 float64, y0 float64) -> geometry
 
 PostGIS: `ST_Rotate(geom, rotRadians)`, `ST_Rotate(geom, rotRadians, x0, y0)`.
 
-A counter-clockwise rotation by `angle` radians about (0, 0), or about (x0, y0).
+A counter-clockwise rotation by `angle` radians about (0, 0), or about (x0, y0).  Unlike
+[st_azimuth and st_project](st_azimuth.md), which measure angles clockwise from north, `st_rotate` turns
+counter-clockwise, as PostGIS `ST_Rotate`: to turn a geometry clockwise, pass a negative angle.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_rotate_origin(st_point(-71.2, 46.8), pi() / 2.0, -71.3, 46.8)"

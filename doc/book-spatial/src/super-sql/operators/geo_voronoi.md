@@ -23,7 +23,7 @@ Library: `geo-voronoi.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.
 ## Description
 
 The cell of a point is the part of the plane nearer to it than to any other point of the layer: the zone it serves
-if each place goes to the nearest point (a school, a charging station, a restaurant).  Distances are planar, in Québec
+if each place goes to the nearest point (a school, a charging station, a restaurant), as the crow flies.  Distances are planar, in Québec
 Lambert (EPSG:32198; other projections will be added progressively to `st_transform`, see
 [Supported Projections](../functions/st_transform.md#supported-projections)).  Points at the same place get the same
 cell.
@@ -150,7 +150,8 @@ circumcentre lies north of the rectangle, so it is left out (see the Differences
 The zone nearest to each public general hospital of Bas-Saint-Laurent, as the crow flies: the Matapédia valley
 around Amqui is by far the largest (6 819 km²), more than three times that of Trois-Pistoles.  The cells are cut by
 the land of the region, the region minus its part of the estuary: a difference, then an intersection with
-[geo_overlay](../multi-step/geo_overlay.md).  Distances by road would change the limits, not the method.
+[geo_overlay](../multi-step/geo_overlay.md).  The cells use straight-line distances in Québec Lambert; they are not service areas by road or by travel time,
+which `geo_voronoi` does not compute.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/h.bsup -c "sort name | values {name, lon, lat} | aggregate a:=collect(this)

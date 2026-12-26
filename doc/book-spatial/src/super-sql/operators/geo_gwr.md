@@ -194,8 +194,9 @@ slope of x1 rises from 1.40 in the west to 2.67 in the east, as the data were ma
 Across the 1 035 urban dissemination areas of the region of Québec, one regression gives 1.9 $ of monthly shelter
 cost for owners per 1,000 $ of median household income.  The local slopes range from -5 to 12 $: the relation is
 steepest in the northern and western suburbs (6 $ or more), weak in Sainte-Foy, and negative in the old centre, on
-both banks of the river.  In 455 areas the local slope is not significant: one slope for the whole region hides
-places where income says much about the cost of owning, and others where it says nothing.
+both banks of the river.  In 455 areas the local slope is not significant: there, the data are too few or too
+noisy to tell the slope from zero, which does not show that it is zero.  One slope for the whole region hides places
+where income says much about the cost of owning, and others where the data cannot tell.
 
 **How the map is made.**  Two values of the Census Profile of 2021 for each dissemination area of the census
 metropolitan area of Québec, the median total income of households and the median monthly shelter cost of owned

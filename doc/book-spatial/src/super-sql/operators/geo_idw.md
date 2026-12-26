@@ -155,7 +155,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 Use inverse distance weighting for a quick estimate between measuring points: the value at a place is a mean
 of the nearby stations, the nearer the heavier.  It never goes beyond the range of the values measured, so it
-flattens trends and cannot extrapolate.
+flattens trends and cannot extrapolate.  Far from every station, the distances become nearly equal and the
+estimate tends to the plain mean of the stations used; IDW gives no measure of uncertainty.  Give `<maxdist>` to
+leave such places without an estimate.
 
 Fifteen weather stations around Québec City, at the places of the municipalities they are named after, with a
 made-up mean annual temperature `t` (°C) that falls toward the north, and three places to estimate:

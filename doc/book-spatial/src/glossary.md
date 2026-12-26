@@ -38,7 +38,7 @@ so that a reader who knows them finds the book's word.
 
 | Term | Meaning in this book | PostGIS | ISO/TC 211, OGC |
 |---|---|---|---|
-| planar | computed on longitude and latitude as plane coordinates: the predicates, point in polygon, the DE-9IM | `geometry` | — |
+| planar | computed on coordinates taken as x and y in a plane: on longitude and latitude, the predicates, point in polygon, the DE-9IM; in the units of the projection, the measures of projected coordinates; in metres of Québec Lambert, `geo_buffer`, `geo_voronoi` and `geo_hex_bin` | `geometry` | — |
 | geodesic | computed on the WGS 84 ellipsoid: distances (Vincenty's formula), areas (Karney's), see [Geodesy](super-sql/functions/geo_geodesy.md); a geodesic is also the shortest path between two points on the ellipsoid | `geography` | — |
 | great-circle arc | the shortest path on a sphere, the edge model of `st_closestpoint` and `st_linelocatepoint` | the edge of `geography` | — |
 | grid of 1e-7 degree | the integer coordinates of the prepared tables and of the exact tests: longitude and latitude in units of 1e-7 degree, as `int64` (about 1 cm); see [Grid Coordinates](super-sql/types.md#grid-coordinates) | — (GEOS works on the doubles) | the resolution of the coordinates |
@@ -51,7 +51,7 @@ so that a reader who knows them finds the book's word.
 | DE-9IM matrix | the nine characters that say how the interior, boundary and exterior of two geometries meet, in the order of `ST_Relate` (see [DE-9IM Predicates](super-sql/functions/geo9_predicates.md)) | `ST_Relate` | Dimensionally Extended 9-Intersection Model (OGC SF, ISO 19125-1) |
 | predicate | a test that returns a boolean on two geometries (`st_contains`, `geo9_touches`…) | spatial relationship function | spatial relation (OGC SF) |
 | valid | a polygon that follows the OGC rules (closed rings, no crossing, holes inside the shell…), as [geo_validate](super-sql/operators/geo_validate.md) checks them | `ST_IsValid` | valid (OGC SF) |
-| tolerance | a distance below which positions or deviations are treated as equal, given by the caller (simplification, snapping) | tolerance | — |
+| tolerance | a distance below which positions or deviations are treated as equal, given by the caller (simplification, snapping), in the units the function states: degrees, or metres where it says so | tolerance | — |
 | precision, accuracy, resolution | precision: the number of digits a value is written with; accuracy: how close a value is to the truth (NAD83(CSRS) and WGS 84 differ by about 1.5 m); resolution: the smallest step the data can hold (1e-7 degree on the grid) | precision (of output) | positional accuracy (ISO 19157); resolution |
 
 ## SuperSQL and SuperDB

@@ -18,7 +18,7 @@ current directory instead, and reread it once per input row: wrong results ([Cha
 |---|---|---|---|
 | [geo_hex_bin](../operators/geo_hex.md) | operator, functions | hexagons of a fixed grid in Québec Lambert | the hexagon of each point, and the points of each hexagon |
 | [geo_scan](../operators/geo_scan.md) | operator | squares or hexagons of any planar grid | the cells whose centre lies in each polygon: rasterization |
-| [geo_voronoi, geo_delaunay](../operators/geo_voronoi.md) | operators | the cell of each point, the part of the plane nearest to it; Delaunay triangles | the zone each point serves |
+| [geo_voronoi, geo_delaunay](../operators/geo_voronoi.md) | operators | the cell of each point, the part of the plane nearest to it; Delaunay triangles | the zone nearest to each point, as the crow flies (not by road) |
 
 Hexagons are the usual choice for density maps: every neighbour is at the same distance from the centre, and their
 outline follows curved patterns better than squares.  Square grids match rasters and image tiles.

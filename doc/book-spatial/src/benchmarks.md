@@ -111,7 +111,7 @@ and [geo_intersection_area](super-sql/operators/geo_intersection_area.md) (with 
 | **Memory** | 1.3 to 1.7 GB at the peak, against 0.2 to 0.3 GB. |
 | **Not compared** | `geo_locate` (0.5 % of points placed otherwise on a boundary), `geo_intersection_area` and `geo_area_shares` (GEOS refuses an invalid polygon of the data in both systems), `geo_length_in` (10 lengths of 34 508 differ). |
 | **Where the time goes** | A net advantage of SuperDB: the operators work on the tables of edges and bands that [geo_prepare](super-sql/operators/geo_prepare.md) stores in the database.  The times include that preparation.  These operators stay on one thread: about the same time on 1, 2 and 14. |
-| **For the Common uses** | Relating two whole layers (which parks cross a county limit, which zones share a border, the area of each zone in each municipality) is where the extension is fastest.  Plan about 2 GB of memory for layers of a few thousand polygons. |
+| **For the Common uses** | Relating two whole layers (which parks cross a county limit, which zones share a border) is where the extension is fastest, on the operations compared here (`geo_relate`, `geo_de9im_staged`); the areas of intersection are not compared.  Plan about 2 GB of memory for layers of a few thousand polygons. |
 
 ### Predicates
 

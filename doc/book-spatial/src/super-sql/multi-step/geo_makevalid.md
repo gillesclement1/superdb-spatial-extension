@@ -36,7 +36,9 @@ kept:
 - a spike or a ring of no area disappears;
 - the parts of a MultiPolygon that overlap: their common part is a hole (even-odd), as with GEOS.
 
-The result is valid.  PostGIS also keeps the parts that collapse to lines or points (a GeometryCollection); here
+The result is valid, which is not the same as the shape intended: overlapping parts of a MultiPolygon lose their
+common area (it becomes a hole), and a hole outside its shell becomes a polygon of its own.  Compare the areas
+before and after the repair.  PostGIS also keeps the parts that collapse to lines or points (a GeometryCollection); here
 only the polygons are kept, as `ST_CollectionExtract(ST_MakeValid(g), 3)`.  On these cases and others, the areas
 are those of GEOS, with no difference.
 
