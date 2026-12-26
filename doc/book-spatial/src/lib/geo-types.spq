@@ -229,6 +229,32 @@ fn _gt_pts(gpt): (
     : is(gpt, <GeometryCollection>) ? [unnest gpt.geometries | unnest _gt_pts(this)]
     : error({message:"geo: a typed geometry is expected", on:gpt})
 )
+-- the box {xmin, ymin, xmax, ymax} of typed geometry g's positions, as float64 (each null if it has none), by map_at
+-- and reduce at the depth of the positions: the positions are not copied into one array as _gt_pts does
+fn _gt_box(gtb): (
+  is(gtb, <Point>) ? (len(gtb.coordinates) == 0 ? _gt_box0() : _gt_box_pt(gtb.coordinates[0]::float64, gtb.coordinates[1]::float64))
+    : is(gtb, <MultiPoint>) or is(gtb, <LineString>)
+      ? _gt_box1(map_at(gtb.coordinates, 1, &_gt_box_x), map_at(gtb.coordinates, 1, &_gt_box_y))
+    : is(gtb, <MultiLineString>) or is(gtb, <Polygon>)
+      ? _gt_box2(map_at(gtb.coordinates, 2, &_gt_box_x), map_at(gtb.coordinates, 2, &_gt_box_y))
+    : is(gtb, <MultiPolygon>)
+      ? _gt_box3(map_at(gtb.coordinates, 3, &_gt_box_x), map_at(gtb.coordinates, 3, &_gt_box_y))
+    : is(gtb, <GeometryCollection>) ? _gt_box_merge(map(gtb.geometries, &_gt_box))
+    : error({message:"geo: a typed geometry is expected", on:gtb})
+)
+fn _gt_box_x(gbxp): ( gbxp[0]::float64 )
+fn _gt_box_y(gbyp): ( gbyp[1]::float64 )
+fn _gt_box0(): ( {xmin:null::float64, ymin:null::float64, xmax:null::float64, ymax:null::float64} )
+fn _gt_box_pt(gbpx, gbpy): ( {xmin:gbpx, ymin:gbpy, xmax:gbpx, ymax:gbpy} )
+fn _gt_box1(gb1x, gb1y): ( {xmin:reduce(gb1x, &min, 1), ymin:reduce(gb1y, &min, 1), xmax:reduce(gb1x, &max, 1), ymax:reduce(gb1y, &max, 1)} )
+fn _gt_box2(gb2x, gb2y): ( {xmin:reduce(gb2x, &min, 2), ymin:reduce(gb2y, &min, 2), xmax:reduce(gb2x, &max, 2), ymax:reduce(gb2y, &max, 2)} )
+fn _gt_box3(gb3x, gb3y): ( {xmin:reduce(gb3x, &min, 3), ymin:reduce(gb3y, &min, 3), xmax:reduce(gb3x, &max, 3), ymax:reduce(gb3y, &max, 3)} )
+-- the box of boxes (a null box, or a null bound, is skipped)
+fn _gt_box_merge(gbm): (
+  {xmin:reduce(map(gbm, &_gt_box_f, "xmin"), &min), ymin:reduce(map(gbm, &_gt_box_f, "ymin"), &min),
+   xmax:reduce(map(gbm, &_gt_box_f, "xmax"), &max), ymax:reduce(map(gbm, &_gt_box_f, "ymax"), &max)}
+)
+fn _gt_box_f(gbf, gbfn): ( gbf is null ? null::float64 : gbf[gbfn] )
 -- the lines of a linear geometry, or the rings of a polygonal one, each an array of positions
 fn _gt_lines(gln): (
   is(gln, <LineString>) ? [gln.coordinates]

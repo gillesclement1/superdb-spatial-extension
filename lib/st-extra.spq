@@ -265,17 +265,14 @@ fn _st_multi_of(gmok, gmoc): (
 -- nulls skipped, null for no geometry.  As an aggregate:
 --   aggregate gs:=collect(geometry) by key | values {key, ...st_extent(gs)}
 -- or, cheaper on a large layer, SuperSQL's min/max over geo_bbox (see the book).
-fn st_extent(gxarr): ( _st_extent_t([unnest gxarr | where this is not null | values _gt_in(this)]) )
-fn _st_extent_t(gxt): ( _st_extent_t2(gxt, [unnest gxt | where is_error(this)]) )
-fn _st_extent_t2(gxt2, gxe2): (
-  len(gxe2) > 0 ? gxe2[0]
-    : _st_extent_t3(reduce(map(gxt2, &_gt_pts), &collect, 2))
+-- (the boxes of the geometries merged, with map and reduce: no subquery; the first error wins)
+fn st_extent(gxarr): ( _st_extent_t(map(gxarr, &_gt_in)) )
+fn _st_extent_t(gxt): (
+  reduce(map(gxt, &is_error), &or) ? gxt[reduce(map(range(0, len(gxt)), &_st_extent_erri, gxt), &min)]
+    : _gt_box_merge(map(gxt, &_st_extent_box))
 )
-fn _st_extent_t3(gxp): (
-  gxp is null ? null
-    : _st_extent_t4(map(gxp, lambda gxx: gxx[0]::float64), map(gxp, lambda gxy: gxy[1]::float64))
-)
-fn _st_extent_t4(gxxs, gxys): ( {xmin:reduce(gxxs, &min), ymin:reduce(gxys, &min), xmax:reduce(gxxs, &max), ymax:reduce(gxys, &max)} )
+fn _st_extent_erri(gxi, gxa): ( is_error(gxa[gxi]) ? gxi : null )
+fn _st_extent_box(gxb): ( gxb is null ? null : _gt_box(gxb) )
 -- PostGIS: ST_NumPoints(g): the positions of a LineString, null for any other type (st_npoints counts them all)
 fn st_numpoints(gnpt): ( _st_numpoints_t(gnpt, _gt_in(gnpt)) )
 fn _st_numpoints_t(gnpt0, gnptt): (

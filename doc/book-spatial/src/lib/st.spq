@@ -448,7 +448,7 @@ fn _st_box_t(gbt0, gbt): (
   is_error(_st_tbad(gbt0, gbt, true)) ? _st_tbad(gbt0, gbt, true)
     : _st_bbox_of(gbt) is not null ? _st_bbox_rec(_st_bbox_of(gbt))
     : _gt_npts(gbt) == 0 ? _st_empty_err(gbt0)
-    : _st_box1(_gt_pts(gbt))
+    : _gt_box(gbt)
 )
 -- the box of positions (with map and reduce, vectorized over the rows: no subquery per row)
 fn _st_box1(gb1): ( _st_box2(map(gb1, lambda gbx: gbx[0]::float64), map(gb1, lambda gby: gby[1]::float64)) )
