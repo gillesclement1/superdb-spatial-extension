@@ -1,0 +1,19 @@
+quebec-sections.jsonl: the polling sections of six ridings of Québec City (Charlesbourg, Jean-Lesage, Jean-Talon,
+Louis-Hébert, Taschereau, Vanier-Les Rivières) for the general election of 3 October 2022: {riding (its code),
+section (its number), electors (electors on the list, É.I.), votes (ballots cast on election day, valid and
+rejected: B.V. + B.R.), geometry (the section of 2022)}.
+
+Contains open data granted under the Chief Electoral Officer's Open Data User Licence available at
+http://dgeq.org/en/. The fact of granting the licence in no way implies that the Chief Electoral Officer approves the
+use made of the open data.
+Licence: the Open Data User Licence of the Chief Electoral Officer of Québec, full text at
+https://dgeq.org/en/licence.html ; it is not a Creative Commons licence.
+Sources: results by polling station,
+https://donnees.electionsquebec.qc.ca/production/provincial/resultats/archives/gen2022-10-03/resultats-bureau-vote.zip ;
+polling sections of 2022,
+https://donnees.electionsquebec.qc.ca/autres/provincial/sections_vote_2022_shapefile.zip .
+Extracted: 2026-12-25.
+Modifications: only S.V., É.I., B.V. and B.R. were kept (no candidate, no party); the polling stations of a split
+section (28A, 28B) added up; the advance polls, which are not tied to a section, left out; the geometries
+reprojected to EPSG:4326, generalised (20 m) and rounded to 1e-4°.  The votes are those of election day only.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-stats.sh RAW data

@@ -17,3 +17,13 @@ Extracted: 2026-12-25, from the ArcGIS service Public/Themes_publics of the MELC
 Modifications: geometry only, in two dimensions; generalised by the server (maxAllowableOffset 0.0002°) and snapped
 to 1e-5°.
 To make it again: sh doc/book-spatial/src/scripts/maps/fetch-patterns.sh RAW data
+
+---
+
+quebec-cma-water.jsonl: the water bodies of 20 ha or more of the GRHQ (layer 104) in the box -71.60, 46.66, -70.95,
+47.00 (Québec City and Lévis), {geometry}.
+Source and licence: as above (CC BY 4.0).
+Extracted: 2026-12-25, from the ArcGIS service Public/Themes_publics of the MELCCFP.
+Modifications: geometry only, in two dimensions; generalised by the server (maxAllowableOffset 0.0008°) and rounded
+to 1e-4°.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-stats.sh RAW data

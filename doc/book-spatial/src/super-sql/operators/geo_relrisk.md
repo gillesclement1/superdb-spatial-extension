@@ -172,6 +172,56 @@ spatstat: `relrisk(X, sigma = 2000, at = "points")`, 0.1549, 0, 0.9334, 0.0788, 
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of the island of Montréal in hexagons of 1 km², the relative risk of the collisions that hurt a pedestrian against the other collisions: above 1.25 in Côte-des-Neiges–Notre-Dame-de-Grâce and its neighbours and in a pocket around Saint-Léonard and Villeray; under 0.5 in the industrial areas of Saint-Laurent and Dorval and in the east end; most of the island near 1](../../images/maps/relrisk-pedestrians-montreal.svg)
+
+<small>Contains data from Ville de Montréal, "Collisions routières" (2012–2021), Données ouvertes de la Ville de Montréal, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Aggregated to hexagons by the authors. Not endorsed by the Ville de Montréal. Accessed 2026-12-25.</small><br>
+<small>Basemap: Ville de Montréal open data — *Limites administratives de l'agglomération de Montréal* and *Limites terrestres de l'île de Montréal (archives)*, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), accessed 2026-12-25; modified for display; not endorsed by the Ville de Montréal.</small>
+
+Of the 218 261 collisions located by the Ville de Montréal from 2012 to 2021, 10 722 hurt a pedestrian.  Where are
+they over-represented?  The relative risk (`rr_norm`, the ratio of the two densities, each of total mass 1) is
+above 1.25 in Côte-des-Neiges–Notre-Dame-de-Grâce, Côte-Saint-Luc, Hampstead and Westmount, and in a pocket around
+Saint-Léonard and Villeray: dense residential districts where many people walk.  It is below 0.5 in the industrial
+areas of Saint-Laurent and Dorval and in the east end, where the collisions are between vehicles.  The collisions
+are located by an automated geocoding, which may be imprecise, and the motorway network is not in the data.
+
+**How the map is made.**  The repository holds only counts, per hexagon of 0.25 km²
+([data/collisions](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/collisions): `ped`,
+the collisions with a pedestrian victim, `other` the others); no collision, street, date or hour.  geo_relrisk forms
+every pair of points and refuses more than 20 million: the script takes a reproducible sample at the centres of the
+hexagons, one pedestrian collision in 9 and one other collision in 180 (2 342 points), which leaves `rr_norm`
+unchanged in expectation, since each density is divided by its own total.  The targets are the 494 hexagons of 1
+km² whose centre is on land; the Gaussian kernel has a standard deviation of 1.2 km (geo_relrisk_bw's likelihood
+criterion keeps falling up to its upper bound, 3.3 km, which would flatten the map).  A hexagon with fewer than 20
+pedestrian collisions within 1.5 km is left blank: its estimate would come from the tails of distant kernels.  The
+script [relrisk-pedestrians.sh](../../scripts/maps/relrisk-pedestrians.sh) draws the map from the data, in SuperSQL
+only (`sh doc/book-spatial/src/scripts/maps/relrisk-pedestrians.sh data map.svg` at the root of the repository);
+[fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and rebuilds the data.
+
+The same steps on the 274 hexagons of 0.25 km² between Saint-Laurent and Côte-des-Neiges (one pedestrian collision
+in 3, one other collision in 60), at two targets:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -I geo-hex.spq -s -c "
+  fork
+    ( from '../../../../data/collisions/montreal-hex.jsonl'
+      | values {c, r, ped, other, x:geo_hex_center(c, r, 0.25)}
+      | where x[0] > -73.74 and x[0] < -73.60 and x[1] > 45.47 and x[1] < 45.53
+      | fork ( values {c, r, case:true, m:(ped + 1) / 3} ) ( values {c, r, case:false, m:(other + 30) / 60} )
+      | where m > 0 | unnest i:=_st_range(m) with c, r, case
+      | values {pid:f'{c}_{r}_{case}_{i}', lon:geo_hex_center(c, r, 0.25)[0], lat:geo_hex_center(c, r, 0.25)[1], case} )
+    ( values {cid:'Côte-des-Neiges', lon:-73.625, lat:45.495}, {cid:'Saint-Laurent', lon:-73.70, lat:45.50} )
+  | geo_relrisk 32198, 1000.0 | where has(this, 'cid') | values {cid, rr_norm:round(rr_norm * 100.0) / 100.0} | sort cid"
+```
+```mdtest-output
+{cid:"Côte-des-Neiges",rr_norm:1.42}
+{cid:"Saint-Laurent",rr_norm:0.72}
+```
+
+In Côte-des-Neiges, the share of collisions that hurt a pedestrian is 1.4 times that of the whole area; in the
+industrial south of Saint-Laurent, 0.7 times.
+
+---
+
 Use the relative risk when the points of interest (cases) must be compared with a background (controls): sites
 cluster where buildings cluster, so the question is where they are over-represented.  Read `p` as the probability that a point there is a case (0 to 1), and `rr` as the density of
 cases over that of controls; `rr_norm` is 1 where cases are as frequent as everywhere, above 1 where they are more

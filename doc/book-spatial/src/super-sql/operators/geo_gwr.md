@@ -186,6 +186,53 @@ slope of x1 rises from 1.40 in the west to 2.67 in the east, as the data were ma
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of the census metropolitan area of Québec by dissemination area: the local slope of the owners' monthly shelter cost on the household income; steepest (6 $ or more per 1,000 $) in the northern and western suburbs, weaker in Sainte-Foy, negative in the old centre on both banks of the river, not significant in many areas](../../images/maps/gwr-housing-quebec.svg)
+
+<small>Adapted from Statistics Canada, Census Profile, 2021 Census of Population (98-401-X2021006) and 2021 Census Boundary Files (92-160-X), reference date 2021. This does not constitute an endorsement by Statistics Canada of this product. Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+Across the 1 035 urban dissemination areas of the region of Québec, one regression gives 1.9 $ of monthly shelter
+cost for owners per 1,000 $ of median household income.  The local slopes range from -5 to 12 $: the relation is
+steepest in the northern and western suburbs (6 $ or more), weak in Sainte-Foy, and negative in the old centre, on
+both banks of the river.  In 455 areas the local slope is not significant: one slope for the whole region hides
+places where income says much about the cost of owning, and others where it says nothing.
+
+**How the map is made.**  Two values of the Census Profile of 2021 for each dissemination area of the census
+metropolitan area of Québec, the median total income of households and the median monthly shelter cost of owned
+dwellings, with the cartographic boundaries
+([data/statcan](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/statcan)).  A fixed
+bisquare kernel needs enough neighbours everywhere: the regression keeps the areas with both values and at least 25
+others within 4 km, the urban areas.  The distances are those between centroids in Québec Lambert; the bandwidth, 4
+km, has the smallest `cv` and `aicc` of geo_gwr_bw among 2.5 to 8 km.  Significant means a local `t` of the slope
+beyond ±1.96 (not corrected for the number of areas).  The script [gwr-housing.sh](../../scripts/maps/gwr-housing.sh)
+draws the map from the data, in SuperSQL only (`sh doc/book-spatial/src/scripts/maps/gwr-housing.sh data map.svg`
+at the root of the repository); [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and
+rebuilds the data.
+
+The same steps on the 312 areas of the centre (centroids between -71.32 and -71.18 of longitude, 46.77 and 46.85 of
+latitude), bisquare of 3 km:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/da.bsup -c "
+  from '../../../../data/statcan/quebec-da.jsonl' | where income is not null and owner_cost is not null
+  | values {id:dauid, c:st_centroid(geometry).coordinates, y:owner_cost, x1:income / 1000.0}
+  | where c[0] > -71.32 and c[0] < -71.18 and c[1] > 46.77 and c[1] < 46.85
+  | values {id, xy:st_transform(st_point(c[0], c[1]), 4326, 32198).coordinates, y, x1}"
+super -o ~/pairs.bsup -c "from '$HOME/da.bsup' | join (from '$HOME/da.bsup') as {a, b} on true
+  | values {cid:a.id, tid:b.id, d:sqrt(pow(a.xy[0] - b.xy[0], 2) + pow(a.xy[1] - b.xy[1], 2)), y:b.y, x1:b.x1} | where d <= 3000.0"
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
+  geo_gwr 'bisquare', 3000.0 | values {b:beta[1], t:t[1]}
+  | aggregate areas:=count(), negative:=count() filter (t <= -1.96), positive:=count() filter (t >= 1.96), b_min:=min(b), b_max:=max(b)
+  | values {areas, negative, positive, b_min:round(b_min * 10) / 10, b_max:round(b_max * 10) / 10}" ~/pairs.bsup
+```
+```mdtest-output
+{areas:312,negative:5,positive:63,b_min:-13.4,b_max:5.3}
+```
+
+In the centre alone, the slope is significant in 68 of the 312 areas, positive in 63 of them.
+
+---
+
 Use a geographically weighted regression when a relation may change from place to place: one regression per
 municipality, on its neighbours weighted by distance.  Read `beta[1]` as the local slope, `local_r2` as how well
 the local model fits.  Choose the bandwidth first with `geo_gwr_bw`: the smallest `aicc` wins.

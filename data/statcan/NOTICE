@@ -1,0 +1,14 @@
+quebec-da.jsonl: the dissemination areas of the census metropolitan area of Québec (CMA 421; an area is in it when
+its centroid is), census of 2021: {dauid, income (median total income of households in 2020, $), owner_cost (median
+monthly shelter costs for owned dwellings, $), geometry}; null when Statistics Canada does not publish the value.
+
+Adapted from Statistics Canada, Census Profile, 2021 Census of Population (98-401-X2021006) and 2021 Census Boundary
+Files (92-160-X), reference date 2021. This does not constitute an endorsement by Statistics Canada of this product.
+Contains information licensed under the Open Government Licence – Canada
+(https://open.canada.ca/en/open-government-licence-canada).
+Sources: the Census Profile through the SDMX API of Statistics Canada (characteristics 229 and 1472, dataflow
+DF_DA); the cartographic boundary files of 2021 through the map service geo.statcan.gc.ca (layers CMA and DA).
+Extracted: 2026-12-25.
+Modifications: the areas of the CMA of Québec only, two characteristics only; geometries generalised by the server
+(maxAllowableOffset 0.0008°) and rounded to 1e-4°.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-stats.sh RAW data

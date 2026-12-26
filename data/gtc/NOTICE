@@ -10,3 +10,19 @@ sites were binned into hexagons of 1 km² and counted.  No point is published.
 The registry compiles cases brought to the Ministry's attention and is not an exhaustive inventory.  Not endorsed by
 the Government of Québec.
 Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.
+
+---
+
+estrie-municipalities.jsonl: for each municipality of Estrie (the codes of data/sda/estrie.jsonl, the two aquatic
+TNO left out), {code (geographic code), pop (population), sites (contaminated sites inside it)}.
+
+Sites: Répertoire des terrains contaminés (GTC), MELCCFP (Government of Québec), via Données Québec (point layer of
+the public map service), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ .  Only the latitude and
+longitude of each site were read; the sites were counted per municipality (st_contains).  No point is published.
+Population: Répertoire des municipalités du Québec, Ministère des Affaires municipales et de l'Habitation
+(Government of Québec), via Données Québec (MUN.csv), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ .
+Only the geographic code and the population (mpopul) were read; no other field.
+Extracted: 2026-12-25.
+The registry compiles cases brought to the Ministry's attention and is not an exhaustive inventory.  Not endorsed by
+the Government of Québec.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-stats.sh RAW data

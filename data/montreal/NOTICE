@@ -8,3 +8,17 @@ Extracted: 2026-12-25.
 Changes: reprojected to EPSG:32198 and snapped to 40 m (st_transform, st_snaptogrid of lib/st-extra.spq); land
 pieces of a few hectares left out; other attributes dropped.
 Rebuilt by doc/book-spatial/src/scripts/maps/fetch.sh.
+
+---
+
+trees-plateau.jsonl: the public trees of the square {-396900, 183600, -395900, 184600} of Québec Lambert
+(EPSG:32198), 1 km² inside the borough of Le Plateau-Mont-Royal, {lon, lat} rounded to 1e-6 degree.
+
+Contains data from Ville de Montréal, "Arbres publics sur le territoire de la Ville", Données ouvertes de la Ville de
+Montréal (https://donnees.montreal.ca/dataset/arbres), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ .
+Subset and attributes removed by the authors.  Not endorsed by the Ville de Montréal.
+Extracted: 2026-12-25 (arbres-publics.csv).
+Modifications: the trees of the borough (ARROND_NOM) in the square only, their longitude and latitude only: no
+address, no street, no species, no other field.  The borough was chosen because its inventory includes the trees of
+streets and of parks ("État de l'inventaire d'arbres par arrondissement").
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-stats.sh RAW data

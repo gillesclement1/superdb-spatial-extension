@@ -156,6 +156,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+**A worked map.**  The public trees of a square kilometre of the Plateau-Mont-Royal, with their L(r) − r up to 150
+m beside them, are on the page of [geo_clark_evans](geo_clark_evans.md#common-uses): the trees are a little closer
+than random ones below 6 m, and more and more clustered above.
+
 Use Ripley's K (or its L form) to see at which distances points cluster: Clark-Evans looks at the nearest
 neighbour only, K at every distance up to `rmax`.  Read `l_border` against `l_theo` (= r): above, more neighbours
 within r than at random (clustering at that scale); below, fewer (regular spacing).

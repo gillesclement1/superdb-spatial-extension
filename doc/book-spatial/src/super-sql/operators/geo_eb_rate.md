@@ -100,6 +100,56 @@ reference rate.
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Two maps of the 117 municipalities of Estrie, contaminated sites per 1,000 people. Above, the raw rate: many small villages at 0 and a few at more than 6 per 1,000. Below, the empirical Bayes rate: the villages without a site rise toward the regional rate of 1.3, the small villages with one site fall toward it, and Lac-Mégantic keeps the highest rate](../../images/maps/eb-contaminated-sites-estrie.svg)
+
+<!-- TODO-LICENCE: the population (Répertoire des municipalités, MAMH, CC BY 4.0 on Données Québec) is a source added by the editor, to confirm. -->
+<small>Sites: *Répertoire des terrains contaminés (GTC)*, Ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Changes: site locations counted per municipality; rates computed. The registry compiles cases brought to the Ministry's attention and is not an exhaustive inventory.</small><br>
+<small>Population: *Répertoire des municipalités du Québec*, Ministère des Affaires municipales et de l'Habitation (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Changes: the population of each municipality only.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. This map is not endorsed by the Government of Québec.</small>
+
+Estrie counts 672 contaminated sites for 527 765 people, 1.3 per 1,000.  Forty of its 117 municipalities have no
+site, and the highest raw rate, 22 per 1,000, is a village of 45 people with a single site: the raw map is mostly
+the noise of small populations.  The empirical Bayes rate lifts the villages without a site toward the regional
+rate, brings that village down to 2.4, and leaves the towns almost as they were: Lac-Mégantic (5 970 people, 72
+sites) keeps the highest rate, 10.8 per 1,000, and Granby and Sherbrooke do not move.
+
+**How the map is made.**  Only the coordinates of the registry are read, and counted per municipality
+(`st_contains` on the municipalities of the SDA); with the population of the Répertoire des municipalités, the
+counts are in
+[data/gtc/estrie-municipalities.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc)
+(`code`, `pop`, `sites`, one row per municipality, joined to the boundaries of `data/sda/estrie.jsonl` by `code`).
+The weights are the municipalities that touch ([geo_weights_contig](geo_weights.md), queen), and both panels use
+the same classes.  The script [eb-sites.sh](../../scripts/maps/eb-sites.sh) draws the map from the data, in
+SuperSQL only (`sh doc/book-spatial/src/scripts/maps/eb-sites.sh data map.svg` at the root of the repository);
+[fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and rebuilds the data.
+
+The same steps on the 17 municipalities of the MRC de Memphrémagog (codes starting with 45):
+
+```mdtest-command dir=lib
+super db init -q ~/lake3
+for t in "wid geo_weights" "id memph"; do super db -attach ~/lake3 create -q -orderby $t; done
+super -c "from '../../../../data/gtc/estrie-municipalities.jsonl' | where code[0:2] == '45'
+  | join (from '../../../../data/sda/estrie.jsonl') as {e, g} on e.code == g.code
+  | values {id:e.code, name:g.name, pop:e.pop, sites:e.sites, geometry:g.geometry}" | super db -attach ~/lake3 load -q -use memph -
+super db -attach ~/lake3 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from memph | values {id, geometry} | geo_weights_contig 'memph', true | load geo_weights"
+super db -attach ~/lake3 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from memph | values {id, events:sites, pop} | geo_eb_rate 'memph'
+  | join (from memph) as {r, m} on r.id == m.id
+  | values {name:m.name, pop:r.pop, sites:r.events, raw:round(r.raw * 1e4) / 10, eb:round(r.eb * 1e4) / 10}
+  | sort -r raw | head 3"
+```
+```mdtest-output
+{name:"Saint-Benoît-du-Lac",pop:45,sites:1,raw:22.2,eb:1.2}
+{name:"Stukely-Sud",pop:1280,sites:2,raw:1.6,eb:1.1}
+{name:"Ayer's Cliff",pop:1305,sites:2,raw:1.5,eb:1.1}
+```
+
+Within the MRC (59 sites for 60 092 people, 1 per 1,000), the village of 45 people falls from 22.2 to 1.2 per
+1,000: one site says almost nothing about so small a population.
+
+---
+
 Use the empirical Bayes rate to rank or map rates of small municipalities: a village of 600 people with one
 contaminated site has a raw rate that says little.  Read `eb` as the rate drawn toward the regional rate, more so
 when the population is small; `eb_local` draws it toward the rate of the neighbours instead.

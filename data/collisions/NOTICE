@@ -1,0 +1,12 @@
+montreal-hex.jsonl: road collisions of Montréal, 2012 to 2021, counted per hexagon of 0.25 km² (geo_hex_cell of
+lib/geo-hex.spq): {c, r (the column and row), ped (collisions with at least one pedestrian victim,
+NB_VICTIMES_PIETON > 0), other (the other collisions)}.
+
+Contains data from Ville de Montréal, "Collisions routières" (2012–2021), Données ouvertes de la Ville de Montréal
+(https://donnees.montreal.ca/dataset/collisions-routieres), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ .
+Aggregated to hexagons by the authors.  Not endorsed by the Ville de Montréal.
+Extracted: 2026-12-25 (collisions_routieres.csv).
+Modifications: only the coordinates (LOC_LONG, LOC_LAT) and the number of pedestrian victims were read, and the
+collisions counted per hexagon.  No point, no street, no date, no hour is published.
+The locations come from an automated geocoding and may be imprecise; the motorway network is not in the data.
+To make it again: sh doc/book-spatial/src/scripts/maps/fetch-stats.sh RAW data

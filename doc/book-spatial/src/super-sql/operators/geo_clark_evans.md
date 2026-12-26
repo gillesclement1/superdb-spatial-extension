@@ -78,6 +78,52 @@ difference is well within chance (p 0.52): the test cannot tell this pattern fro
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of a square of 1 km in the Plateau-Mont-Royal with its 3,695 public trees as dots: lines of street trees along a diagonal grid of streets and a dense cloud in Parc La Fontaine; beside it, the curve of L(r) minus r, just below 0 under 6 m, then above 0 and rising to 17 m at 150 m; Clark-Evans R 0.92](../../images/maps/trees-plateau-montreal.svg)
+
+<small>Contains data from Ville de Montréal, "Arbres publics sur le territoire de la Ville", Données ouvertes de la Ville de Montréal, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Subset and attributes removed by the authors. Not endorsed by the Ville de Montréal. Accessed 2026-12-25.</small>
+
+The 3 695 public trees of a square kilometre of the Plateau-Mont-Royal are closer to each other than random trees
+would be: Clark-Evans R is 0.92 with Donnelly's correction for the edge (7.6 m to the nearest tree on average, 8.3
+m expected at random, p < 0.001).  R says "a little clustered" and nothing about scale; Ripley's L
+([geo_kest](geo_kest.md)) says more.  L(r) − r is just below 0 under 6 m: trees are rarely planted closer than
+that, the spacing of street trees.  Above, it is positive and keeps rising up to 150 m: the trees line the streets
+and fill Parc La Fontaine, and leave the blocks between them empty.
+
+**How the map is made.**  The inventory of the Ville de Montréal holds the trees of the boroughs on its system; that
+of the Plateau-Mont-Royal includes the trees of streets and of parks ("État de l'inventaire"), which a nearest
+neighbour index needs: a partial inventory would look clustered.  Only their coordinates are kept, for a square of 1
+km² of Québec Lambert inside the borough
+([data/montreal/trees-plateau.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/montreal)).
+The distances to the nearest tree come from [geo_knn_others](geo_knn.md); the square is the window, of area 1 km²
+and perimeter 4 km, for both Clark-Evans and K, whose isotropic correction (`l_iso`) is drawn.  The script
+[trees-ce.sh](../../scripts/maps/trees-ce.sh) draws the card from the data, in SuperSQL only (`sh
+doc/book-spatial/src/scripts/maps/trees-ce.sh data map.svg` at the root of the repository);
+[fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and rebuilds the data.
+
+The same index in a square of 300 m of streets, at the south-west corner of the map (x from -396900, y from 183600
+in Québec Lambert), area 0.09 km² and perimeter 1.2 km:
+
+```mdtest-command dir=lib
+super db init -q ~/lake5
+for t in "key geo_knn_points" "key geo_knn_counts" "tid trees"; do super db -attach ~/lake5 create -q -orderby $t; done
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -c "from '../../../../data/montreal/trees-plateau.jsonl'
+  | values {tid:f'{lon} {lat}', lon, lat, p:st_transform(st_point(lon, lat), 4326, 32198).coordinates}
+  | where p[0] >= -396900.0 and p[0] < -396600.0 and p[1] >= 183600.0 and p[1] < 183900.0 | values {tid, lon, lat}" | super db -attach ~/lake5 load -q -use trees -
+super db -attach ~/lake5 -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from trees | values {layer:'trees', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake5 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  from trees | values {pid:tid, lon, lat} | geo_knn_others 'trees', 1 | values {d} | geo_clark_evans 90000.0, 1200.0
+  | values {n, d_obs:round(d_obs * 10) / 10, r_donnelly:round(r_donnelly * 100) / 100, p_donnelly:p_donnelly < 0.001}"
+```
+```mdtest-output
+{n:117,d_obs:9.8,r_donnelly:0.68,p_donnelly:true}
+```
+
+Among streets only, the 117 trees are strongly clustered (R 0.68): they stand in lines, close to each other along
+a street and far from those of the next one.  The same index in a square of 300 m of Parc La Fontaine (x from
+-396300, y from 184100) gives R 1.06 for 572 trees: planted trees, spaced more evenly than at random.
+
+---
+
 Use the Clark-Evans ratio for a first answer to "are these points grouped?": `r` below 1 means points closer to
 each other than at random (clustered), near 1 random, above 1 regularly spaced.  `p` says whether the difference
 could be chance.

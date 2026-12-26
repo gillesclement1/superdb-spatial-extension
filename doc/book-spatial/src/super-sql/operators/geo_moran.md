@@ -134,6 +134,57 @@ variance is 0, so its z is null.
 
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
+![Map of six ridings of Québec City by polling section, 2022: clusters of high turnout on election day along the river in Sillery and Sainte-Foy, in Montcalm and in the north of Charlesbourg; clusters of low turnout in Limoilou and Vanier and in a part of Sainte-Foy; most sections not significant](../../images/maps/lisa-turnout-quebec.svg)
+
+<small>Contains open data granted under the Chief Electoral Officer's Open Data User Licence available at http://dgeq.org/en/. The fact of granting the licence in no way implies that the Chief Electoral Officer approves the use made of the open data. Full text of the licence (not a Creative Commons licence): https://dgeq.org/en/licence.html. Accessed 2026-12-25.</small><br>
+<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
+<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+Turnout on election day has a clear pattern in Québec City: Moran's I is 0.31 on the 777 polling sections of six
+ridings.  The local Moran finds 64 sections of high turnout among high, along the river in Sillery and Sainte-Foy,
+in Montcalm and in the north of Charlesbourg, and 72 of low turnout among low, in Limoilou and Vanier and in a part
+of Sainte-Foy.  Only the ballots cast on election day are counted: the advance polls are reported by polling
+station, not by section, and they lower the rate of the sections where many electors voted early.  The rate here,
+42 % on average, is not the official turnout.
+
+**How the map is made.**  The results by polling station of the general election of 3 October 2022 and the
+polling sections of 2022 come from Élections Québec; only the riding, the section, the electors on the list and
+the valid and rejected ballots are kept, never a candidate or a party
+([data/dgeq](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/dgeq)).  The 89 sections
+without a ballot that day (their electors vote at a mobile station, counted elsewhere) are left out.  The
+boundaries are generalised, so contiguity would miss neighbours: the weights are the 6 nearest sections
+([geo_weights_knn](geo_weights.md) on their centroids), standardised by row.  The p-values are not corrected for the
+777 tests.  The script [lisa-turnout.sh](../../scripts/maps/lisa-turnout.sh) draws the map from the data, in
+SuperSQL only (`sh doc/book-spatial/src/scripts/maps/lisa-turnout.sh data map.svg` at the root of the
+repository); [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and rebuilds the data.
+
+The same steps on two ridings, Taschereau and Jean-Lesage (codes 730 and 736):
+
+```mdtest-command dir=lib
+super db init -q ~/lake2
+for t in "key geo_knn_points" "key geo_knn_counts" "wid geo_weights" "id sv"; do super db -attach ~/lake2 create -q -orderby $t; done
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -c "from '../../../../data/dgeq/quebec-sections.jsonl'
+  | where riding in [730, 736] and votes > 0
+  | values {id:f'{riding}-{section}', v:1.0 * votes / electors, c:st_centroid(geometry).coordinates}" | super db -attach ~/lake2 load -q -use sv -
+super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sv | values {layer:'sv', tid:id, lon:c[0], lat:c[1]} | geo_prepare_knn"
+super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from sv | values {pid:id, lon:c[0], lat:c[1]} | geo_weights_knn 'k6', 'sv', 6 | geo_weights_row | load geo_weights"
+super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from sv | values {id, v} | geo_moran 'k6' | values {n, I:round(I * 100) / 100, p_rand:p_rand < 0.001}"
+super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+  from sv | values {id, v} | geo_lisa 'k6' | where p < 0.05
+  | aggregate sections:=count(), t:=avg(v) by quadrant | values {quadrant, sections, turnout:round(t * 100)} | sort quadrant"
+```
+```mdtest-output
+{n:245,I:0.27,p_rand:true}
+{quadrant:"HH",sections:20,turnout:48.}
+{quadrant:"HL",sections:3,turnout:44.}
+{quadrant:"LL",sections:17,turnout:34.}
+```
+
+On these 245 sections alone, 20 form clusters of high turnout (48 % on average) and 17 clusters of low turnout
+(34 %).
+
+---
+
 Use `geo_moran` to ask whether a map has a pattern at all; use `geo_lisa` to find where.  A positive I (above
 `EI`) means that neighbours have similar values (clusters); near `EI`, no pattern; negative, neighbours differ (a
 checkerboard).  Read `p_rand` as the chance of an I at least this far from `EI` if the values were placed at random.
