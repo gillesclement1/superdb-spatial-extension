@@ -18,16 +18,9 @@ file out.
 | [geo_build](geo_build.md) | `scripts/geo-build.sh` | `ST_BuildArea`, `ST_Polygonize` | polygons from oriented boundary segments |
 
 > [!NOTE]
-> **Under `super db` only, on the branch `main`.**  The steps of [geo_build](geo_build.md) and [geo_overlay](geo_overlay.md), and the operators they call, read tables of the database (geo_b*, geo_o*), always
-> on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
-> before it reads anything, and the first line of the error is
->
-> ```
-> unknown argument "commit" in <file>.spq at line <n>, column <c>:
-> ```
->
-> (the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
-> current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
+> **Under `super db` only.**  The steps of [geo_build](geo_build.md) and [geo_overlay](geo_overlay.md), and the operators they call, read tables of the database (geo_b*, geo_o*): they run under
+> `super db`, and under `super -c` the query stops with an error (see
+> [Queries on Files, Queries on a Database](../queries.md#queries-on-files-queries-on-a-database)).
 
 **The form of the input.**  A driver gives its geometries in the form of its input: GeoJSON in, GeoJSON out (the
 rows of 1.x, byte for byte), typed in, typed out, never a mix in one output (a layer with any GeoJSON geometry gives

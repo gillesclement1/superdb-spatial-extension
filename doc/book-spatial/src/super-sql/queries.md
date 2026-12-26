@@ -84,6 +84,17 @@ Steps 1 to 3 build the equivalent of a spatial index (see
 They are repeated only when a layer changes.  Each operator page shows the
 four steps on a small example.
 
+These operators read the tables always on the branch `main` of the database (`from <table>@main`).  Under
+`super -c`, which has no database, the query stops before it reads anything, and the first line of the error is
+
+```
+unknown argument "commit" in <file>.spq at line <n>, column <c>:
+```
+
+(the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
+current directory instead, and reread it once per input row: wrong results ([Changes](../changes.md)).  The
+introduction of each family lists its operators that read tables.
+
 ## Errors
 
 A function given a value it cannot handle returns an

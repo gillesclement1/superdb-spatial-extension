@@ -4,16 +4,9 @@ How large, how long and how far.  Measures are in metres and square metres on th
 page says otherwise.  Which function to use, in which system and unit, and when the answer can mislead: see
 [Understanding Distances, Areas and Units](../../geospatial/units.md).
 
-**Under `super db` only, on the branch `main`.**  [geo_intersection_area, geo_area_shares, geo_length_in](../operators/geo_intersection_area.md) (and geo_crossings) read tables of the database (geo_acells, geo_aedges, geo_across, geo_bands, geo_boxes), always
-on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
-before it reads anything, and the first line of the error is
-
-```
-unknown argument "commit" in <file>.spq at line <n>, column <c>:
-```
-
-(the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
-current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
+**Under `super db` only.**  [geo_intersection_area, geo_area_shares, geo_length_in](../operators/geo_intersection_area.md) (and geo_crossings) read tables of the database (geo_acells, geo_aedges, geo_across, geo_bands, geo_boxes): they run under
+`super db`, and under `super -c` the query stops with an error (see
+[Queries on Files, Queries on a Database](../queries.md#queries-on-files-queries-on-a-database)).
 
 | Entry | Kind | What it answers |
 |---|---|---|
