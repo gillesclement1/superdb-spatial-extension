@@ -47,6 +47,12 @@ gets its N nearest.
 
 The result is exact, not approximate: the tests compare it with all the pairs.
 
+The points are in longitude and latitude, the grid in degrees and `d` in geodesic metres.  A point whose `lon` is
+not within [-180, 180] or whose `lat` is not within [-90, 90], such as projected coordinates in metres, is an error
+that names its row, in the output of `geo_prepare_knn` (the point is then left out of the tables) and of `geo_knn`:
+convert a projected layer first, with `st_transform(g, srid, 4326)` (see
+[st_transform](../functions/st_transform.md)).
+
 ## Examples
 
 ---

@@ -29,7 +29,9 @@ Lambert (EPSG:32198; other projections will be added progressively to `st_transf
 cell.
 
 `<box>` = `[lon_min, lat_min, lon_max, lat_max]`: the cells are cut by the Lambert rectangle that holds this box,
-so that the cells on the outside are closed.  `<R>` > 0 limits each cell to the square of side 2 R metres around its
+so that the cells on the outside are closed.  The box and the points are in longitude and latitude: a box or a point
+outside [-180, 180] × [-90, 90], such as projected coordinates in metres, is an error that names it (convert them
+first with [st_transform](../functions/st_transform.md)).  `<R>` > 0 limits each cell to the square of side 2 R metres around its
 point: the zone within R, and a bound on the work where points are sparse; `<R>` = 0: no limit.
 
 Each cell is proven exact, not approximate:

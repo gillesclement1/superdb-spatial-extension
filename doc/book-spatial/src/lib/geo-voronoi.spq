@@ -20,6 +20,8 @@
 -- a cluster, stretched to the rectangle), up to 5 passes: the 48 nearest of the points within twice its radius that
 -- cut it join its neighbours; the cell is exact when none cuts it any more. A cell not proven exact is an error,
 -- never a wrong cell.
+-- B and the points are in longitude and latitude: anything else (projected coordinates, say) is an error that names
+-- its row (_vor_check).
 
 -- the Lambert rectangle that holds a box in longitude and latitude: its corners and the middle of its parallels
 fn _vor_rect(b): (
@@ -152,19 +154,39 @@ op _geo_voronoi_xy L, B, R: (
   | fork ( where ok ) ( where not ok | _vor_refine L, B, R::float64 ) ) ) ) )
 )
 
+-- rows {pid, lon, lat} -> the same, or an error: B not [lon_min, lat_min, lon_max, lat_max] in degrees, or a point
+-- not in longitude and latitude (geo-knn.spq, _knn_check).  The cells are computed in Québec Lambert from longitude
+-- and latitude: projected coordinates taken for degrees gave wrong cells without an error.
+fn _vor_box_ok(vbb): (
+  kind(vbb) == "array" and len(vbb) == 4 ? _knn_ll(vbb[0], vbb[1]) and _knn_ll(vbb[2], vbb[3]) : false
+)
+op _vor_check NAME, B: (
+  values _vor_box_ok(B) ? this
+    : error({message:f"{NAME}: B must be [lon_min, lat_min, lon_max, lat_max], lon within [-180, 180] and lat within [-90, 90]", on:B})
+  | _knn_check NAME
+)
+
 op geo_voronoi L, B, R: (
-  _geo_voronoi_xy L, B, R
-  | values ok
-      ? {pid, geometry:_gt_build("Polygon", [[...[unnest [{v, px, py}] | unnest q:=v with px, py
-                                                  | values _st_lcci(px + q.x, py + q.y)],
-                                              _st_lcci(px + v[0].x, py + v[0].y)]])}
-      : error({message:"geo_voronoi: cell not proven exact after 5 passes", on:pid})
+  _vor_check "geo_voronoi", B
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _geo_voronoi_xy L, B, R
+      | values ok
+          ? {pid, geometry:_gt_build("Polygon", [[...[unnest [{v, px, py}] | unnest q:=v with px, py
+                                                      | values _st_lcci(px + q.x, py + q.y)],
+                                                  _st_lcci(px + v[0].x, py + v[0].y)]])}
+          : error({message:"geo_voronoi: cell not proven exact after 5 passes", on:pid}) )
 )
 
 op geo_delaunay L, B: (
-  _geo_voronoi_xy L, B, 0
-  | where ok
-  | unnest q:=v with pid
-  | where q.a is not null and q.b is not null and q.a != q.b
-  | values {pid, a:least(q.a, q.b), b:greatest(q.a, q.b)}
+  _vor_check "geo_delaunay", B
+  | fork
+    ( where is_error(this) )
+    ( where not is_error(this)
+      | _geo_voronoi_xy L, B, 0
+      | where ok
+      | unnest q:=v with pid
+      | where q.a is not null and q.b is not null and q.a != q.b
+      | values {pid, a:least(q.a, q.b), b:greatest(q.a, q.b)} )
 )

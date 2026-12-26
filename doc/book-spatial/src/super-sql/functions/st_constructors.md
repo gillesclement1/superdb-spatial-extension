@@ -154,10 +154,10 @@ st_makepolygon(ring LineString) -> Polygon
 PostGIS: `ST_MakePolygon(linestring)`.
 
 The polygon whose outer ring is the closed line `ring`, without holes.  A ring is closed when its last position
-repeats the first, which takes at least four positions for a triangle.  The ring is not checked: a line that is not
-closed still gives a polygon, without an error, and its area and other measures are then unreliable (see
-[What Makes a Polygon Valid](../../geospatial/adm-values.md#what-makes-a-polygon-valid)).  [st_polygon](st_collections.md#st_polygon) checks the
-ring and gives an error instead.
+repeats the first, which takes at least four positions for a triangle.  A line that is not closed, or that has
+fewer than four positions, is an error, as in PostGIS and [st_polygon](st_collections.md#st_polygon): its polygon
+would have a wrong area.  The ring is not checked further: a ring that crosses itself still gives a polygon (see
+[What Makes a Polygon Valid](../../geospatial/adm-values.md#what-makes-a-polygon-valid)).
 
 Example:
 
@@ -166,6 +166,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_make
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}
+```
+
+The same triangle without its last position is an error:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepolygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9]]})"
+```
+```mdtest-output
+error({message:"st_makepolygon: the line must be closed and have 4 positions or more",on:{type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9]]}})
 ```
 
 ## st_multi

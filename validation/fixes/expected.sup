@@ -116,3 +116,16 @@
 {fix:"T28 lines and directions on EPSG:32198",i:[-499500.,200000.],s:[[-499500.,200000.],[-499000.,200000.],[-499000.,200500.]],l:0.75,z:[0.7853981633974483,3.141592653589793],p:[-499000.,200000.],g:7}
 {fix:"T28 geo_area on EPSG:32198",r:990000.}
 {fix:"T28 geo_point_distance on EPSG:32198",r:[1000.,50.,0.]}
+{fix:"T29 st_makepolygon of a ring not closed",open:"st_makepolygon: the line must be closed and have 4 positions or more",short:"st_makepolygon: the line must be closed and have 4 positions or more",area:true,closed_km2:42.43,polygon:"st_polygon: the line must be closed and have 4 positions or more"}
+{fix:"T30 geo_prepare_knn on EPSG:32198",r:"geo_prepare_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",tid:1}
+{fix:"T30 geo_prepare_knn on EPSG:32198",r:"geo_prepare_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",tid:2}
+{fix:"T30 prepared layers",r:{layer:"ll",n:48}}
+{fix:"T30 geo_knn on EPSG:32198",r:"geo_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",pid:1}
+{fix:"T30 geo_knn on EPSG:32198",r:"geo_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",pid:2}
+{fix:"T30 geo_knn_others on EPSG:32198",errors:2}
+{fix:"T30 geo_dbscan on EPSG:32198",errors:2}
+{fix:"T30 geo_voronoi on EPSG:32198",r:"geo_voronoi: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]"}
+{fix:"T30 geo_delaunay with a box in metres",r:"geo_delaunay: B must be [lon_min, lat_min, lon_max, lat_max], lon within [-180, 180] and lat within [-90, 90]"}
+{fix:"T30 geo_knn in longitude and latitude",r:{pid:1,tid:2,km:3.25}}
+{fix:"T30 geo_knn in longitude and latitude",r:{pid:2,tid:1,km:3.25}}
+{fix:"T30 geo_knn in longitude and latitude",r:{pid:3,tid:1,km:4.7}}

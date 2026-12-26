@@ -365,5 +365,35 @@ $S $L -s -c "values {pid:1, lon:-498000.0, lat:200500.0}, {pid:2, lon:-499750.0,
   | join (from '$T/e28.bsup') as {N, E} on N.fid = E.fid
   | values {pid:N.pid, fid:N.fid, lon:N.lon, lat:N.lat, cy:E.cy, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
   | geo_point_distance | sort pid | aggregate d:=collect(d) | values {fix:'T28 geo_point_distance on EPSG:32198', r:d}"
+# T29: st_makepolygon of a line that is not closed gave a polygon, and st_area a wrong area without an error (a
+# triangle of 42.4 km2, its last position left out: 25 745 km2); now the error of st_polygon
+P29='const t29o = {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9]]}
+const t29c = {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]}'
+$S $L -s -c "$P29 values {fix:'T29 st_makepolygon of a ring not closed', open:under(st_makepolygon(t29o)).message, short:under(st_makepolygon({type:'LineString',coordinates:[[0,0],[1,0],[0,0]]})).message, area:is_error(st_area(st_makepolygon(t29o))), closed_km2:round(st_area(st_makepolygon(t29c)) / 1e4) / 100, polygon:under(st_polygon(t29o, 4326)).message}"
+# T30: geo_prepare_knn, geo_knn, geo_knn_others, geo_dbscan, geo_voronoi and geo_delaunay take longitude and
+# latitude; on projected coordinates (EPSG:32198) they gave wrong neighbours, distances, clusters and cells without
+# an error; now an error that names the row (and the row is left out of the tables)
+K="-attach $T/k30"
+KL="-I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-knn.spq -I $B/geo-voronoi.spq"
+$S db init -q "$T/k30" > /dev/null
+for t in "key geo_knn_points" "key geo_knn_counts" "tid k"; do $S db create $K -q -orderby $t; done
+printf '%s\n' '{"layer":"ll","tid":1,"lon":-71.21,"lat":46.81}' '{"layer":"ll","tid":2,"lon":-71.25,"lat":46.8}' \
+  '{"layer":"ll","tid":3,"lon":-71.19,"lat":46.85}' '{"layer":"pj","tid":1,"lon":-206469.09,"lat":316633.56}' \
+  '{"layer":"pj","tid":2,"lon":-209557.76,"lat":315640.7}' | $S db $K load -q -use k -
+$S db $K $KL -s -c "from k | geo_prepare_knn | where is_error(this) | sort under(this).on.tid
+  | values {fix:'T30 geo_prepare_knn on EPSG:32198', r:under(this).message, tid:under(this).on.tid}"
+$S db $K $KL -s -c "from geo_knn_points | aggregate n:=count() by layer | sort layer | values {fix:'T30 prepared layers', r:this}"
+$S db $K $KL -s -c "from k | where layer == 'pj' | values {pid:tid, lon, lat} | geo_knn 'll', 1 | sort under(this).on.pid
+  | values {fix:'T30 geo_knn on EPSG:32198', r:under(this).message, pid:under(this).on.pid}"
+$S db $K $KL -s -c "from k | where layer == 'pj' | values {pid:tid, lon, lat} | geo_knn_others 'll', 1 | where is_error(this) | count()
+  | values {fix:'T30 geo_knn_others on EPSG:32198', errors:this}"
+$S db $K $KL -s -c "from k | where layer == 'pj' | values {pid:tid, lon, lat} | geo_dbscan 'll', 3300, 2 | where is_error(this) | count()
+  | values {fix:'T30 geo_dbscan on EPSG:32198', errors:this}"
+$S db $K $KL -s -c "from k | where layer == 'pj' and tid == 1 | values {pid:tid, lon, lat} | geo_voronoi 'll', [-71.4,46.7,-71.0,46.95], 0
+  | values {fix:'T30 geo_voronoi on EPSG:32198', r:under(this).message}"
+$S db $K $KL -s -c "from k | where layer == 'll' and tid == 1 | values {pid:tid, lon, lat} | geo_delaunay 'll', [-210000.0,313000.0,-200000.0,322000.0]
+  | values {fix:'T30 geo_delaunay with a box in metres', r:under(this).message}"
+$S db $K $KL -s -c "from k | where layer == 'll' | values {pid:tid, lon, lat} | geo_knn_others 'll', 1
+  | values {fix:'T30 geo_knn in longitude and latitude', r:{pid, tid, km:round(d / 10.0) / 100}}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

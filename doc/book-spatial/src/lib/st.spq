@@ -282,11 +282,15 @@ fn _st_makeline_t(ml0, ml0b, mla, mlb): (
       ? error({message:"st_makeline: an empty point has no position", on:{a:ml0, b:ml0b}})
     : _gt_out(ml0, cast({coordinates:[mla.coordinates, mlb.coordinates]}, <LineString>))
 )
+-- (as st_polygon and PostGIS: a line that is not closed, or of fewer than 4 positions, is an error, never a polygon
+-- whose area is wrong)
 fn st_makepolygon(ring): ( _st_makepolygon_t(ring, _gt_in(ring)) )
 fn _st_makepolygon_t(mp0, mpr): (
   mpr is null ? null : is_error(mpr) ? mpr
-    : is(mpr, <LineString>) ? _gt_out(mp0, cast({coordinates:[mpr.coordinates]}, <Polygon>))
-    : error({message:"st_makepolygon: a LineString expected", on:mp0})
+    : not is(mpr, <LineString>) ? error({message:"st_makepolygon: a LineString expected", on:mp0})
+    : len(mpr.coordinates) < 4 or not _st_isclosed1(mpr)
+      ? error({message:"st_makepolygon: the line must be closed and have 4 positions or more", on:mp0})
+    : _gt_out(mp0, cast({coordinates:[mpr.coordinates]}, <Polygon>))
 )
 fn st_multi(gm): ( _st_multi_t(gm, _gt_in(gm)) )
 fn _st_multi_t(gmu0, gmut): ( is_error(_st_tbad(gmu0, gmut, true)) ? _st_tbad(gmu0, gmut, true) : _gt_out(gmu0, _st_multi_u(gmut)) )

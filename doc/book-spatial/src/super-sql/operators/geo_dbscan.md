@@ -49,6 +49,10 @@ Memory grows with the number of points and of rounds: about 3 KB a point a round
 `validation/knn/validate.sh` compares the clusters with DBSCAN computed on all the pairs, for 3 000 points (all of
 them and one in three, `<eps>` 1.5 and 20 km, `<minpts>` 1 and 4).
 
+The points are in longitude and latitude: a point whose `lon` is not within [-180, 180] or whose `lat` is not
+within [-90, 90], such as projected coordinates in metres, is an error that names its row (convert them first with
+[st_transform](../functions/st_transform.md)).
+
 Differences from PostGIS:
 - `<eps>` is in metres, geodesic; `ST_ClusterDBSCAN` works on `geometry`, so its `eps` is in the units of the
   coordinates (degrees for longitude and latitude);
