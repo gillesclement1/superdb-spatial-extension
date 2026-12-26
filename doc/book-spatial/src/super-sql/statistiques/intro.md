@@ -5,9 +5,6 @@ extreme because they are small?  Where is the centre of a set of places, and how
 answered in R by `spdep`, `spatstat` and `aspace`; PostGIS has no function for them.  The extension gives the
 same numbers as R, computed in SuperSQL on the rows of a database.
 
-Most of these operators work on a database: the neighbours of a layer are prepared once, as a table, and every
-statistic reads them.
-
 | Category | What it answers | R |
 |---|---|---|
 | [Spatial Weights](weights.md) | Which units are neighbours, and with what weight: the matrix that every statistic of autocorrelation and of hot spots reads. | `spdep` |
@@ -19,7 +16,8 @@ statistic reads them.
 | [Distributions and Helpers](outils.md) | The p-values of the tests, and points to test with. | `stats` |
 
 > [!NOTE]
-> **Under `super db` only.**  The operators that take a set of weights (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn and geo_weights_dist](../operators/geo_weights.md) and [geo_kde](../operators/geo_kde.md) read tables of the database (geo_weights, geo_knn_points, geo_knn_counts): they run under
+> **Under `super db` only.**  The neighbours of a layer are prepared once, as a table, and every statistic reads
+> them.  The operators that take a set of weights (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn and geo_weights_dist](../operators/geo_weights.md) and [geo_kde](../operators/geo_kde.md) read tables of the database (geo_weights, geo_knn_points, geo_knn_counts): they run under
 > `super db`, and under `super -c` the query stops with an error (see
 > [Queries on Files, Queries on a Database](../queries.md#queries-on-files-queries-on-a-database)).
 

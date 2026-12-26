@@ -216,9 +216,8 @@ swallowed: 0
 
 *The map of this example is in [Data Quality](../../geospatial/quality.md#fidelity-and-level-of-detail).*
 
-**Simplify without breaking shared boundaries.**  Two neighbours share a boundary; simplified one at a time, each
-keeps different vertices of it, and slivers open between them: gaps and overlaps.  `geo_simplify` cuts the layer
-into chains and simplifies each shared chain once, so both neighbours keep the same vertices.  On the 73
+**Simplify without breaking shared boundaries.**  `geo_simplify` simplifies each shared chain once, so both
+neighbours keep the same vertices.  On the 73
 municipalities of the lower Richelieu valley, at 100 m and 500 m, no segment of a shared boundary breaks; polygon by
 polygon, 309 and 265 do, and the overlaps grow from 66 ha to 369 ha and 2,850 ha.  The worst Hausdorff distance
 between a municipality and its outline stays at the tolerance either way.  The summary of the map's script:

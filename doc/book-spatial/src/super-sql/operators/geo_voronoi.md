@@ -190,18 +190,17 @@ that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) wr
 
 ---
 
-![Map of southern Québec: the 139 Delaunay triangles of the 81 weather stations of the kriging map, each filled with the mean July 2026 temperature of its three stations, above 21 °C around Montréal, below 17 °C on the estuary and the Gaspé coast; long thin triangles cross the empty north](../../images/maps/stations-delaunay-july.svg)
+![Map of southern Québec: the 139 Delaunay triangles of the 81 weather stations of the kriging map, drawn as outlines: small triangles around Montréal and Québec City, where the stations are dense; long thin triangles across the empty north and the Gulf](../../images/maps/stations-delaunay-july.svg)
 
-<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licensed under the Environment and Climate Change Canada Data Servers End-use Licence (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md). Accessed 2026-12-25. Changes: monthly mean temperatures of July 2026, stations at the same place averaged; triangles filled with the mean of their corners. Not endorsed by Environment and Climate Change Canada.</small><br>
+<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licensed under the Environment and Climate Change Canada Data Servers End-use Licence (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md). Accessed 2026-12-25. Changes: the stations with monthly means for July 2026, stations at the same place counted once. Not endorsed by Environment and Climate Change Canada.</small><br>
 <small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
 
 **geo_delaunay: triangulating the weather stations.**  The 81 stations of the map of
-[geo_krige](geo_krige.md#common-uses) (monthly means of July 2026, south of 50° N) give 139 Delaunay triangles; each
-filled with the mean of its three stations is a triangulated irregular network, the simplest surface through the
-stations.  Small triangles around Montréal and Québec City, where the stations are dense, show the warm plain; the
-long thin triangles of the north and the Gulf, between stations hundreds of kilometres apart, say how little is
-measured there: the kriging map leaves those areas blank, its standard error above 1.5 °C.  The triangles, each once,
-and their number by mean temperature:
+[geo_krige](geo_krige.md#common-uses) (monthly means of July 2026, south of 50° N) give 139 Delaunay triangles.
+Small triangles around Montréal and Québec City show where the stations are dense; the long thin triangles of the
+north and the Gulf, between stations hundreds of kilometres apart, say how little is measured there: the kriging map
+leaves those areas blank, its standard error above 1.5 °C.  The triangles, each once, and their number by the length
+of their longest side:
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/st.bsup -c "where days >= 20 and lat < 50.0 | aggregate v:=avg(t), sid:=min(sid) by lon, lat | sort sid
@@ -217,16 +216,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
   from '$HOME/tri.bsup' | aggregate a:=collect(this) | unnest i:=_st_range(len(a)) with a | values {t:i, c:a[i]}
   | unnest c with t | values {t, tid:this.c} | values {...this, side:'t'}
   | join (from '$HOME/st.bsup') as {x, s} on x.tid == s.tid
-  | aggregate v:=avg(s.v) by t:=x.t
-  | aggregate triangles:=count() by mean:=v >= 21.0 ? '21 °C or more' : v >= 19.0 ? '19 to 21' : v >= 17.0 ? '17 to 19' : 'under 17'
-  | sort mean"
+  | sort x.t, s.tid | aggregate p:=collect([s.lon, s.lat]) by t:=x.t
+  | values {km:greatest(geo_geodesic(p[0][0], p[0][1], p[1][0], p[1][1]), geo_geodesic(p[1][0], p[1][1], p[2][0], p[2][1]),
+                        geo_geodesic(p[2][0], p[2][1], p[0][0], p[0][1])) / 1000.0}
+  | aggregate triangles:=count() by longest_side:=km < 50.0 ? '1. under 50 km' : km < 150.0 ? '2. 50 to 150 km' : '3. 150 km or more'
+  | sort longest_side"
 ```
 ```mdtest-output
-{mean:"17 to 19",triangles:49}
-{mean:"19 to 21",triangles:47}
-{mean:"21 °C or more",triangles:28}
-{mean:"under 17",triangles:15}
+{longest_side:"1. under 50 km",triangles:34}
+{longest_side:"2. 50 to 150 km",triangles:72}
+{longest_side:"3. 150 km or more",triangles:33}
 ```
+
+A third of the triangles have a side of 150 km or more: there, an estimate between the stations rests on points far
+apart.
 
 The map is drawn by [`scripts/maps/delaunay-stations.sh`](../../scripts/maps/delaunay-stations.sh) (`sh
 doc/book-spatial/src/scripts/maps/delaunay-stations.sh data map.svg` at the root of the repository), from the extract
