@@ -67,7 +67,8 @@ kernel = "quartic")`).
 of `<srid>` (see [geo_mean_center](geo_centrography.md)): `sigma` by Scott's rule (`"scott"`: `bw.scott.iso`,
 the geometric mean of the standard deviations of x and y times n^-1/6) or Silverman's (`"silverman"`: `bw.nrd0`
 on each axis, 0.9 min(sd, IQR / 1.34) n^-1/5, then their geometric mean), and `h = 2 √2 sigma`, the support of the
-quartic kernel with that standard deviation.  These rules aim at one smooth bump; for clustered points they give a
+quartic kernel with that standard deviation.  A group of fewer than 2 points gives an error,
+`geo_kde_bandwidth: fewer than 2 points`, for that group.  These rules aim at one smooth bump; for clustered points they give a
 large `h` that blurs the clusters: try smaller values, and choose the one whose map tells the story without
 inventing it.
 
@@ -232,6 +233,18 @@ contradict each other: they answer at two scales.
 - A kernel adds the shops of the whole neighbourhood, each weighted by its distance, up to `h`: an area of many
   commercial streets close together wins over a narrow peak.  The answer depends on the bandwidth: at Plaza
   Saint-Hubert, 501 per km² with h = 500 m, 290 with h = 1 km.
+
+The same shops in the centre of the city, with three bandwidths:
+
+![Three maps of the centre of Montréal, the kernel density of the same shops with h = 250 m, 1 km and 3 km: at 250 m, many sharp spots, the densest downtown (1,352 shops per km²); at 1 km, broader areas, the densest at Plaza Saint-Hubert (299 per km²); at 3 km, one smooth bump between the two (113 per km²)](../../images/maps/kde-bandwidths-montreal.svg)
+
+<small>Map data from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright. Extracted 2026-12-25. The derived dataset in `data/osm/` is licensed under the ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).</small><br>
+<small>Limits: Ville de Montréal open data, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified for display; not endorsed by the Ville de Montréal.</small>
+
+What to look at: the densest place moves with the bandwidth, from downtown (250 m) to Plaza Saint-Hubert (1 km) to
+a point between them (3 km), and the peak falls from 1,352 to 113 shops per km².  A small bandwidth shows streets
+and blocks; a large one, districts.  The script [kde-bandwidths.sh](../../scripts/maps/kde-bandwidths.sh) draws the
+figure from the data.
 
 Neither is "the" density.  Before concluding where activity concentrates, compute the map at two or three cell
 sizes or bandwidths, and keep the conclusions that hold at all of them.
