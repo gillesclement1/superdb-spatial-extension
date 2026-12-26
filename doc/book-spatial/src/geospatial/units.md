@@ -17,7 +17,9 @@ which unit it answers, and when the answer can mislead.  The reference pages giv
 ## Which Function, Which Unit
 
 For data in longitude and latitude.  On projected coordinates, the rows that say "on the ellipsoid" or "geodesic"
-are computed in the plane instead, in the units of the projection.
+are computed in the plane instead, in the units of the projection, except `geo_knn` and `geo_intersection_area`:
+`geo_knn` (like `geo_dbscan` and `geo_voronoi`) refuses projected coordinates with an error, and
+`geo_intersection_area` expects longitude and latitude.
 
 | Question | Use | Computed | Unit of the answer |
 |---|---|---|---|
@@ -26,7 +28,7 @@ are computed in the plane instead, in the units of the projection.
 | How far is a point from a line or a polygon? | [st_distance](../super-sql/functions/st_measures.md#st_distance) | nearest point of the edges, each edge straight in longitude and latitude; geodesic to it; 0 inside | metres |
 | The same, for every point of a layer against the polygons of another | [geo_point_distance](../super-sql/operators/geo_measures.md#geo_point_distance) | nearest point found in a local plane, geodesic to it; 0 inside | metres |
 | Is a point within a distance? | [st_dwithin](../super-sql/functions/st_measures.md#st_dwithin) | as `st_distance` | the distance `d` is in metres |
-| The nearest points | [geo_knn](../super-sql/operators/geo_knn.md) | geodesic | metres |
+| The nearest points | [geo_knn](../super-sql/operators/geo_knn.md) | geodesic; longitude and latitude only | metres |
 | How long is a line, how long is an outline? | [st_length](../super-sql/functions/st_measures.md), [st_perimeter](../super-sql/functions/st_measures.md) (holes included) | on the ellipsoid | metres |
 | How large is a polygon? | [st_area](../super-sql/functions/st_measures.md), [geo_area](../super-sql/operators/geo_area.md) for a layer | on the ellipsoid (Karney) | square metres (÷ 1e6 for km²) |
 | How much of a polygon lies in another? | [geo_intersection_area](../super-sql/operators/geo_intersection_area.md) | on the ellipsoid | square metres |

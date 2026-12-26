@@ -40,7 +40,8 @@ The ring that is not closed and the bow tie pass the type check: they are the ne
 The rules of a valid polygon are those of the [previous pages](adm-values.md#what-makes-a-polygon-valid): each ring
 closed, with at least four positions, no edge that crosses another, every hole inside its shell.  The measures and
 the tests do not check them, for speed: on a bow tie, `st_area` returns 0 without an error, and on a ring that is
-not closed, the result is unreliable.  Check a layer once, when it comes in, rather than every query:
+not closed, the result is unreliable.  The constructors check the ring they build (`st_polygon` and
+`st_makepolygon` refuse a line that is not closed), but a polygon read from a file is taken as it is.  Check a layer once, when it comes in, rather than every query:
 - [geo_validate](../super-sql/operators/geo_validate.md) checks every polygon of a layer and gives the reason of the
   first rule broken (`Ring is not closed`, `Self-intersection`, `Hole lies outside shell`…), as PostGIS's
   `ST_IsValidReason` does;

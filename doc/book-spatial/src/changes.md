@@ -14,6 +14,8 @@ second column, should be computed again; other results are not affected.
 | `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` of a point and a polygon | the polygon is in projected coordinates (metres) | [`842c884`](https://github.com/gillesclement1/superdb-spatial-extension/commit/842c884), 2026-12-25 | 2.0.0 and earlier |
 | `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin`, `st_distancesphere`, `st_closestpoint`, `st_shortestline` | the geometry is in projected coordinates | [`31a3655`](https://github.com/gillesclement1/superdb-spatial-extension/commit/31a3655), 2026-12-25 | 2.0.0 and earlier |
 | `st_azimuth`, `st_project`, `st_lineinterpolatepoint`, `st_linesubstring`, `st_linelocatepoint`, `st_segmentize`, and the operators `geo_area`, `geo_near_boxes`, `geo_point_distance` | the geometry is in projected coordinates | [`6010b8c`](https://github.com/gillesclement1/superdb-spatial-extension/commit/6010b8c), 2026-12-26 | 2.0.0 and earlier |
+| [st_makepolygon](super-sql/functions/st_constructors.md#st_makepolygon), and the area, length or tests computed from its polygon | the line is not closed, or has fewer than four positions; now an error | [`216a808`](https://github.com/gillesclement1/superdb-spatial-extension/commit/216a808), 2026-12-26 | 2.0.0 and earlier |
+| [geo_knn, geo_knn_others](super-sql/operators/geo_knn.md), [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md), [geo_voronoi, geo_delaunay](super-sql/operators/geo_voronoi.md), and every statistic computed from their neighbours | the points are in projected coordinates; now an error | [`216a808`](https://github.com/gillesclement1/superdb-spatial-extension/commit/216a808), 2026-12-26 | 2.0.0 and earlier |
 | `geo_intersection_area`, `geo_area_shares` | a MultiPolygon's parts share an edge (areas many times too large), or overlap, or a polygon crosses the antimeridian; now right for shared edges, and an error for the other two | [`c2586ef`](https://github.com/gillesclement1/superdb-spatial-extension/commit/c2586ef), 2026-12-23 | earlier than 2.0.0 |
 | the operators that read prepared tables (weights, spatial index, nearest neighbours) | run under `super -c` in a directory holding files of the tables' names | [`d7c1e6a`](https://github.com/gillesclement1/superdb-spatial-extension/commit/d7c1e6a), 2026-12-23 | earlier than 2.0.0 |
 | [geo_weights_row](super-sql/operators/geo_weights.md), and every statistic computed from its weights | the weights are integers (they came out 0) | [`3ac5f9e`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3ac5f9e), 2026-12-22 | spatial statistics, lot 1, earlier than 2.0.0 |
@@ -96,7 +98,8 @@ point-in-polygon predicates prepare take each edge's first and last band by `map
 
 **Limits**: the zone maps do not prune on the elements of an array, so a filter on `bbox` reads every frame; layers
 are not sorted by a spatial key at load.  With a projected layer, the operators of intersection areas
-(`geo-area.spq`), `geo_knn` and the Voronoi neighbours are still geodesic and expect longitude and latitude.
+(`geo-area.spq`) are still geodesic and expect longitude and latitude; `geo_knn`, `geo_dbscan` and the Voronoi
+operators, which also expected them, refuse such a layer with an error since 2026-12-26 (see below).
 
 ## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 
