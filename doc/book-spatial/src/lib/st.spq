@@ -538,14 +538,21 @@ fn _st_set_bbox(gsb, gsbb): (
 fn _st_bb_rec(gbrr, gbrb, gbrf): ( {...gbrr, ...(gbrb is null ? {} : {bbox:gbrb}), ...(gbrf is null ? {} : {foreign:gbrf})} )
 -- whether longitude x is in [w, e], across the antimeridian when w > e
 fn _st_lon_in(lix, liw, lie): ( liw <= lie ? lix >= liw and lix <= lie : lix >= liw or lix <= lie )
--- whether (x, y) is outside the stored bbox of g (false when g has none).  On the 1e-7 degree grid, as _st_locate_r
--- (_geo_int): a point a few millimetres outside the raw box may round onto its edge, where the exact test finds it
+-- whether (x, y) is outside the stored bbox of g (false when g has none).  On the grid of _st_locate_r (_st_lb_scale2
+-- of the box's largest coordinate: the 1e-7 degree grid in degrees, the centimetre in metres): a point a little
+-- outside the raw box may round onto its edge, where the exact test finds it
 fn _st_bb_out(bog, box, boy): ( _st_bb_out2(_st_bbox_of(bog), box, boy) )
 fn _st_bb_out2(bob, bobx, boby): (
   bob is null ? false
-    : _geo_int(boby) < _geo_int(bob[1]) or _geo_int(boby) > _geo_int(bob[len(bob) / 2 + 1])
-      or not _st_lon_in(_geo_int(bobx), _geo_int(bob[0]), _geo_int(bob[len(bob) / 2]))
+    : _st_bb_out3(bob, bobx, boby,
+                  _st_lb_scale2(greatest(abs(bob[0]::float64), abs(bob[1]::float64), abs(bob[len(bob) / 2]::float64),
+                                         abs(bob[len(bob) / 2 + 1]::float64))))
 )
+fn _st_bb_out3(bo3, bo3x, bo3y, bo3s): (
+  _st_bb_g(bo3y, bo3s) < _st_bb_g(bo3[1], bo3s) or _st_bb_g(bo3y, bo3s) > _st_bb_g(bo3[len(bo3) / 2 + 1], bo3s)
+    or not _st_lon_in(_st_bb_g(bo3x, bo3s), _st_bb_g(bo3[0], bo3s), _st_bb_g(bo3[len(bo3) / 2], bo3s))
+)
+fn _st_bb_g(bgv, bgs): ( round(bgv * bgs)::int64 )
 -- whether (x, y) is farther than d metres from every point of the bbox bb (false when there is none): bb grown by
 -- d / 110 000 degrees of latitude (a degree of meridian is at least 110 574 m) and, in longitude, by the angle of
 -- d on a sphere 1 % smaller than the mean (R = 6 371 008.8 m; the geodesic differs from it by less than 0.6 %) at

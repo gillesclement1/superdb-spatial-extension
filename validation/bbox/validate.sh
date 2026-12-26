@@ -31,6 +31,8 @@ BEGIN { seed = 42; m = 24; s = 0.05; f = 0
   f++; printf "{\"fid\":%d,\"geometry\":{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[-71,46]},{\"type\":\"Polygon\",\"coordinates\":[[[-71,46],[-70,46],[-70,47],[-71,46]]]}]}}\n", f
   f++; printf "{\"fid\":%d,\"geometry\":{\"type\":\"Point\",\"coordinates\":[-71.4,46.6]}}\n", f
   f++; printf "{\"fid\":%d,\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[179.5,-1],[180,-1],[180,1],[179.5,1],[179.5,-1]]]}}\n", f
+  # projected coordinates (metres): the exact test is on the centimetre grid
+  f++; printf "{\"fid\":%d,\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[400000,5000000],[401000,5000000],[401000,5001000],[400000,5001000],[400000,5000000]]]}}\n", f
 }' > "$T/g.json"
 awk 'function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 BEGIN { seed = 7; p = 0
@@ -42,6 +44,14 @@ BEGIN { seed = 7; p = 0
   printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[-179.9,0]}}\n", p++
   printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[180,1]}}\n", p++
   printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[]}}\n", p++
+  # within a centimetre of the projected square, outside its raw box: on its boundary once on the centimetre grid
+  printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[401000.004,5000500]}}\n", p++
+  printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[400500,5001000.004]}}\n", p++
+  printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[399999.996,4999999.996]}}\n", p++
+  printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[401000.006,5000500]}}\n", p++
+  printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[400999.996,5000500]}}\n", p++
+  printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[400500,5000500]}}\n", p++
+  printf "{\"pid\":%d,\"p\":{\"type\":\"Point\",\"coordinates\":[402000,5000500]}}\n", p++
 }' > "$T/p.json"
 # the pairs, each predicate, with the geometry as given, typed, and with its bbox in both forms
 Q='values {fid, pid, g:geometry, p} | values {fid, pid, g, p, t:geo_typed(g), q:geo_typed(p)}
