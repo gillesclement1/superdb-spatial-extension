@@ -31,6 +31,11 @@ with a neighbour (`adjust.n`), and a category of a single unit has `jc` 0.  The 
 (`geo_weights_contig`) for the classical counts; standardised weights give a weighted count.  On the 1,281
 municipalities of Québec in three classes: 0.02 s, the same numbers as R.
 
+To sum up a category given as a boolean (above or below a threshold, say) over rows, use the aggregates `or()` and
+`and()`, which give `true` when some (or every) value is: `max()` and `min()` of booleans give `null`, as in SuperDB's
+Go version, where they take only numbers and strings (PostgreSQL rejects them; `bool_or` and `bool_and` are its
+equivalents).
+
 ## Examples
 
 ---
