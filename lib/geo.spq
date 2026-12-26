@@ -281,24 +281,23 @@ op geo_area: (
   -- so that the output keeps its columns (a SQL JOIN on pid resolves them)
   | sort pid, this
 )
+-- (each ring of at least 4 positions, its edges by map: one fused pass of the engine over all the edges of a batch)
 op _geo_area_rows: (
   values {pid, parts:_gt_polys(gt)}
   | unnest part:=parts with pid
   | values {pid, rs:[unnest part | count {r:this, j}]}
   | unnest e:=rs with pid
-  | count {pid, e, rid}
-  | values {pid, rid, sign:e.j == 1 ? 1.0 : -1.0, ring:e.r, idx:len(e.r) < 4 ? [] : [unnest e.r[1:] | count {p:this, i} | values i - 1]}
-  | unnest i:=idx with pid, rid, sign, ring
-  | values {pid, rid, sign, x1:ring[i][0]::float64, y1:ring[i][1]::float64, x2:ring[i + 1][0]::float64, y2:ring[i + 1][1]::float64}
-  | fork
-    ( where abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01 | values {pid, rid, sign, s12:geo_edge_area_short(x1, y1, x2, y2)} )
-    ( where not (abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01)
-      | values {pid, rid, sign, s12:geo_edge_area(x1, y1, x2, y2)::float64} )
-  -- collected, sorted, then summed pairwise (_gs_fsum): the same bytes on every run, in the order of pid
-  | aggregate _s:=collect(s12), sign:=max(sign) by pid, rid
-  | values {pid, rid, v:sign * abs(_gs_fsum(_s))}
+  | where len(e.r) >= 4
+  -- the edges' S12 sorted, then summed pairwise (_gs_fsum): the same bytes on every run, in the order of pid
+  | values {pid, v:(e.j == 1 ? 1.0 : -1.0) * abs(_gs_fsum(map(pairs(e.r), &_geo_ar_edge)))}
   | aggregate _v:=collect(v) by pid
   | values {pid, a:_gs_fsum(_v)}
+)
+-- S12 of an edge [[x1, y1], [x2, y2]]: geo_edge_area_short under 0.01 degree, geo_edge_area otherwise
+fn _geo_ar_edge(gae): ( _geo_ar_e2(gae[0][0]::float64, gae[0][1]::float64, gae[1][0]::float64, gae[1][1]::float64) )
+fn _geo_ar_e2(gax1, gay1, gax2, gay2): (
+  abs(gax2 - gax1) < 0.01 and abs(gay2 - gay1) < 0.01 ? geo_edge_area_short(gax1, gay1, gax2, gay2)
+    : geo_edge_area(gax1, gay1, gax2, gay2)::float64
 )
 
 -- Polygons {fid, geometry (MultiPolygon), ymin, ymax} (geo_polygons) -> their edges {fid, cy, x1, y1, x2, y2}, cy the

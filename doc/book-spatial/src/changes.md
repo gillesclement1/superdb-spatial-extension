@@ -36,7 +36,9 @@ take the box of each geometry without copying its positions into one array: `st_
 multipolygons, 0.10 s instead of 0.14 s on 2 threads, with the same boxes.  `st_affine`, `st_translate`, `st_scale`,
 `st_rotate` and `st_rotate_origin` move each position by a function of arithmetic alone, which the engine of
 2026-12-26 evaluates in one pass: on 13 340 multipolygons with 2 threads, `st_affine` takes 0.16 s instead of 0.20 s
-and `st_rotate` 0.13 s instead of 0.16 s, with the same coordinates.
+and `st_rotate` 0.13 s instead of 0.16 s, with the same coordinates.  `geo_area` computes the edges of each ring
+by `map`, which the engine of 2026-12-26 (patches 44 to 47) evaluates in one pass, and sorts them as a vector: on
+13 340 multipolygons with 2 threads, 0.88 s instead of 0.93 s, with the same areas.
 
 **Fixed**
 - `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects` and `st_disjoint` of a point and a
