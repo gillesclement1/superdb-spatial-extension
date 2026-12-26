@@ -9,8 +9,9 @@ Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
-Measures are geodesic, in metres (on longitude and latitude; for projected coordinates, see below), like PostGIS on the `geography` type (`ST_Area(g::geography)`), never in the
-plane of the coordinates and never in degrees.  Areas follow Karney's algorithm (as GeographicLib), lengths and
+On longitude and latitude, measures are geodesic, in metres, like PostGIS on the `geography` type
+(`ST_Area(g::geography)`), never in the plane of the coordinates and never in degrees; projected coordinates are
+measured in the plane (see below).  Areas follow Karney's algorithm (as GeographicLib), lengths and
 point-to-point distances Vincenty's inverse formula: on real data they agree with GeographicLib within 1e-7 (areas);
 lengths and distances agree with PROJ's `geod` (GeographicLib's algorithm) within about 10 µm up to 2,800 km
 (see [geo_geodesic](geo_geodesy.md)).

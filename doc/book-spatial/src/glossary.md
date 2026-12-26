@@ -10,7 +10,7 @@ so that a reader who knows them finds the book's word.
 
 | Term | Meaning in this book | PostGIS | ISO/TC 211, OGC |
 |---|---|---|---|
-| geometry | a [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) geometry object: a record with a `type` string and its `coordinates` (or `geometries`, for a GeometryCollection); see [Types](super-sql/types.md) | a value of type `geometry` or `geography` | geometry object (ISO 19107); geometry (OGC SF) |
+| geometry | a value that gives the position and shape of a thing, in one of two forms: a [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) geometry object, a record with a `type` string and its `coordinates` (or `geometries`, for a GeometryCollection); or the typed form, the same coordinates in a value of the named type of its kind (`Polygon`…), without the `type` field; see [Types](super-sql/types.md) and [Queries on Typed Geometries](super-sql/typed-geometries.md) | a value of type `geometry` or `geography` | geometry object (ISO 19107); geometry (OGC SF) |
 | Point, LineString, Polygon, MultiPoint, MultiLineString, MultiPolygon, GeometryCollection | the seven GeoJSON geometry types, by their `type` string | the same names (`ST_GeometryType` adds `ST_`) | the same names in OGC SF; point, curve, surface and aggregates in ISO 19107 |
 | position | an array of two numbers, longitude then latitude in degrees (a third number, the altitude, is allowed) | a point's coordinates | direct position (ISO 19107); coordinate tuple (ISO 19111) |
 | vertex | a position of a line or a ring | vertex, point | control point of a line string (ISO 19107) |
@@ -22,17 +22,17 @@ so that a reader who knows them finds the book's word.
 | layer | the rows that share a name in the `layer` field of the prepared tables, usually one source file or one table: the regions, the municipalities | a table with a geometry column | feature collection, dataset (ISO 19109) |
 | feature | one row of a layer: an identifier `fid`, a geometry and attributes | a row | feature (ISO 19109) |
 | `fid`, `pid`, `tid` | the identifier of a feature of a layer (unique in the layer), of an input point or geometry, and of a point of a layer searched by `geo_knn` | primary key | feature identifier |
-| record, named type | a SuperSQL record value; a type given a name (`type Polygon = {…}`), which this extension does not use (see [Named Types](super-sql/types.md#named-types)) | composite type | feature type (ISO 19109), for a named type that describes features |
+| record, named type | a SuperSQL record value; a type given a name (`type Polygon = {…}`): since 2.0, `geo-types.spq` declares one per kind of geometry, and their union `Geometry` (see [Named Types](super-sql/types.md#named-types)) | composite type | feature type (ISO 19109), for a named type that describes features |
 
 ## Reference Systems and Units
 
 | Term | Meaning in this book | PostGIS | ISO/TC 211, OGC |
 |---|---|---|---|
-| SRID | the number of a reference system in the EPSG registry; geometries carry none, and `st_srid` returns 4326 by convention | SRID | identifier of a coordinate reference system |
+| SRID | the number of a reference system in the EPSG registry; geometries carry none, `st_srid` returns 4326 by convention and `st_setsrid` returns its input; a geometry with a coordinate beyond 360 in absolute value is read as projected (see [Which System Is a Geometry In?](geospatial/coordinates.md#which-system-is-a-geometry-in)) | SRID | identifier of a coordinate reference system |
 | WGS 84, NAD83(CSRS) | the reference systems of GPS data and of Québec's official data; about 1.5 m apart in Québec, and the library does not convert between them | the same | geodetic reference frame (ISO 19111:2019; "geodetic datum" in earlier editions) |
 | datum | the reference frame that ties coordinates to the Earth (WGS 84, NAD83(CSRS)); [st_transform](super-sql/functions/st_transform.md) keeps it | datum | geodetic reference frame |
 | projection | the conversion of longitude and latitude to plane coordinates (Québec Lambert EPSG:32198, MTM, UTM) | `ST_Transform` | map projection; coordinate conversion (ISO 19111), as opposed to a coordinate transformation, which changes the datum |
-| degrees, metres, square metres | the units: positions in degrees, distances and lengths in metres, areas in square metres (geodesic, on the WGS 84 ellipsoid) | the same for `geography` | — |
+| degrees, metres, square metres | the units: positions in degrees, distances and lengths in metres, areas in square metres (geodesic, on the WGS 84 ellipsoid); on projected coordinates, the units of the projection, in the plane (see [Measuring on a Curved Earth](geospatial/measuring.md)) | the same for `geography` | — |
 
 ## Computation
 

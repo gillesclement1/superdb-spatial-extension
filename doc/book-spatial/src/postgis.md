@@ -15,8 +15,12 @@ Coordinates are longitude and latitude in degrees (WGS 84; NAD83 positions
 are read as WGS 84 ones, a difference of about 1.5 m at most in Québec, see
 [st_transform](super-sql/functions/st_transform.md)).  There is no SRID: `st_setsrid` does
 nothing and `st_srid` returns 4326.  [`st_transform`](super-sql/functions/st_transform.md)
-converts positions to and from the projections used in Québec, but every
-other function expects longitude and latitude.  Other projections will be added progressively, in order of priority: see [Supported Projections](super-sql/functions/st_transform.md#supported-projections).
+converts positions to and from the projections used in Québec.  The
+measures and the point-in-polygon tests also take projected coordinates,
+recognised by a coordinate beyond 360 in absolute value, and work on them
+in the plane, in their units (see
+[Which System Is a Geometry In?](geospatial/coordinates.md#which-system-is-a-geometry-in));
+the other functions expect longitude and latitude.  Other projections will be added progressively, in order of priority: see [Supported Projections](super-sql/functions/st_transform.md#supported-projections).
 
 **Many operations are operators on rows, not scalar functions.**  PostGIS
 writes `ST_Area(geom)` for one value.  Here, an operator such as
@@ -45,10 +49,11 @@ step can become one.
 PostGIS computes in binary floating point.  Its results can differ when a
 vertex sits exactly on an edge in decimal but not in binary.
 
-**Measurements are geodesic.**  Areas, lengths and distances are computed
-on the WGS 84 ellipsoid, like PostGIS's `geography` type, not in the plane
-of the coordinates: areas in square metres, lengths and distances in
-metres.  One difference: `st_distance` to a line or a polygon takes each
+**Measurements are geodesic.**  On longitude and latitude, areas, lengths
+and distances are computed on the WGS 84 ellipsoid, like PostGIS's
+`geography` type, not in the plane of the coordinates: areas in square
+metres, lengths and distances in metres.  On projected coordinates they
+are planar, like `geometry` in that SRID.  One difference: `st_distance` to a line or a polygon takes each
 edge as a straight segment in longitude and latitude, where `geography`
 takes a geodesic (see [st_distance](super-sql/functions/st_measures.md#st_distance)).
 Predicates are planar in longitude and latitude, like PostGIS on
@@ -88,7 +93,12 @@ Decisions:
   are case sensitive;
 - **measures in metres and square metres**, as PostGIS on `geography`:
   `st_area`, `st_length`, `st_perimeter`, `st_distance` work on the WGS 84
-  ellipsoid, with no variant in degrees;
+  ellipsoid, with no variant in degrees (on projected coordinates, in the
+  plane, in their units);
+- **the same name, not always the same behaviour**: a function keeps the
+  name of what it computes, but its accepted inputs can be narrower.  The
+  scalar predicates (`st_intersects`, `st_contains`, …) take a point and a
+  point or a polygon, where PostGIS takes any pair;
 - **scalars only where a scalar is cheap**: one geometry, or a point
   against a geometry (linear in its edges).  Polygon × polygon relations,
   validity, intersections and simplification stay
@@ -152,7 +162,7 @@ PostGIS and in SuperDB, step by step.
 | `ST_ConvexHull`, `ST_MinimumBoundingRadius`, `ST_MinimumBoundingCircle`, `ST_OrientedEnvelope`, `ST_MaximumInscribedCircle` | [hulls and enclosing shapes](super-sql/functions/st_hulls.md) |
 | `ST_MakeValid` (polygons) | [geo_makevalid](super-sql/multi-step/geo_makevalid.md) |
 | `ST_ConcaveHull` (without holes) | [geo_concavehull](super-sql/multi-step/geo_concavehull.md) |
-| `ST_Intersects`, `ST_Contains`, `ST_Covers`, … (one geometry, or a point) | [predicates](super-sql/functions/st_predicates.md) |
+| `ST_Intersects`, `ST_Contains`, `ST_Covers`, … (a point against a point or a polygon) | [predicates](super-sql/functions/st_predicates.md) |
 | `ST_AsText`, `ST_AsGeoJSON` | [output as text](super-sql/functions/st_output.md) |
 | `ST_Transform` (Québec projections: EPSG 3857, 32198, 6622, 32183–32190, 2945–2952; UTM: 32601–32660, 32701–32760, 26901–26923, NAD83(CSRS) zones 7N–22N) | [st_transform](super-sql/functions/st_transform.md) |
 | `ST_Polygon`, `ST_Collect`, `ST_Extent`, `ST_NumPoints` | [collections and extent](super-sql/functions/st_collections.md) |

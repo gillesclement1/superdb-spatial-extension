@@ -7,7 +7,9 @@ move, scale, rotate, snap to a grid, clip by a box
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 
-These functions work in the plane of longitude and latitude, in degrees (as PostGIS on `geometry` 4326).  Each
+These functions work in the plane of the coordinates, in their units: degrees for longitude and latitude (as
+PostGIS on `geometry` 4326), metres for a projection such as Québec Lambert.  A degree is not a fixed distance: a
+degree of latitude is about 111 km, a degree of longitude about 76 km at 46.8° N and less to the north.  Each
 rewrites every position (measures in [Benchmarks](../../benchmarks.md#transformations)), and returns the geometry without
 a bounding box: run [st_addbbox](st_bbox.md#st_addbbox) on the result to store a new one (see
 [The Box Is Trusted](st_bbox.md#the-box-is-trusted)).
@@ -31,7 +33,9 @@ st_snaptogrid_origin(g geometry, originx float64, originy float64, sizex float64
 
 PostGIS: `ST_SnapToGrid` (its three forms).
 
-Every position rounded to the grid (half to even, as PostGIS), then repeated positions removed; a line left with fewer than 2 positions and a ring with fewer than 4 are dropped (an outer ring takes its polygon); an empty result keeps its type.  A size of 0 leaves that axis alone.
+Every position rounded to the grid (half to even, as PostGIS), then repeated positions removed; `size` is in the
+units of the coordinates (0.0001 degree is about 11 m north–south).  This lowers the precision of the geometry: it
+can move edges, merge vertices and erase small features (the example below); a line left with fewer than 2 positions and a ring with fewer than 4 are dropped (an outer ring takes its polygon); an empty result keeps its type.  A size of 0 leaves that axis alone.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_snaptogrid({type:'LineString',coordinates:[[1.1,1.1],[1.2,1.2],[2.5,2.5],[3.5,3.5]]}, 1.0), st_snaptogrid({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}, 1.0)"
@@ -53,7 +57,9 @@ st_translate(g geometry, dx float64, dy float64) -> geometry
 
 PostGIS: `ST_Translate(geom, deltax, deltay)`.
 
-Every position moved by (dx, dy) degrees.
+Every position moved by (dx, dy), in the units of the coordinates: degrees for longitude and latitude, so
+0.01 is about 760 m east–west and 1.1 km north–south at 46.8° N.  To move by a distance in metres, use
+[st_project](st_azimuth.md) on a point, or project the geometry first ([st_transform](st_transform.md)).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_translate(st_point(-71.2, 46.8), 0.5, -0.25)"

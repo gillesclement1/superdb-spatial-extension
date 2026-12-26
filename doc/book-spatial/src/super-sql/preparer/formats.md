@@ -129,7 +129,7 @@ Nothing is removed.  [st_assvg](../functions/st_formats.md#st_assvg) draws a geo
 [geo_geoarrow_rows](../operators/geo_geoarrow.md) reads GeoParquet written by GDAL with GeoArrow geometries, through
 SuperDB's own Parquet reader.  For FlatGeobuf files, the `ogr2ogr` recipes above are the simpler road.
 
-## What Is Measured
+## Speed of the Formats
 
 The speed of each function above, on input and on output, is in [Reading Formats](../../benchmarks.md#reading-formats)
 and [Writing Formats](../../benchmarks.md#writing-formats): for example, 13 340 multipolygons take 6.5 s in WKT with

@@ -174,7 +174,10 @@ st_pointfromgeohash_n(h string, precision int64) -> Point
 
 PostGIS: `ST_PointFromGeoHash(geohash, precision)`.
 
-The centre of the cell of the hash (or of its first `precision` characters).
+The centre of the cell of the hash (or of its first `precision` characters).  A geohash names a cell, not a
+point: the point returned is not the position that was encoded, and can be up to half a cell away from it.  The
+cell shrinks with each character: in southern Québec, about 150 m north–south by 100 m east–west for 7 characters,
+about 156 km by 107 km for 3 (the two points of the example below).
 
 Performance: as for `st_geohash`, the bits are taken apart with integer arithmetic
 ([Benchmarks](../../benchmarks.md#reading-formats)).

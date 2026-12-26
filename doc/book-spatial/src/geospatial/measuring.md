@@ -1,11 +1,21 @@
 # Measuring on a Curved Earth
 
-**Planar or geodesic.**  A planar measure treats the coordinates as x and y in a plane; a geodesic measure works
-on the ellipsoid, the shape of the Earth that GPS uses (WGS 84).  The extension measures geodesically when the
-coordinates are longitude and latitude, and in the plane when they are projected (a coordinate beyond 360, metres
-of Québec Lambert for instance), as PostGIS does with `geography` and `geometry`.  Its predicates, point in
-polygon and the relations of polygons, are planar in longitude and latitude: they draw an edge straight between
-its two positions.
+**Planar or geodesic.**  A distance or an area can be computed in two ways:
+- *planar*: the coordinates are taken as x and y on a flat plane, and the usual geometry of the plane applies;
+- *geodesic*: the computation follows the curved surface of the ellipsoid (WGS 84, the previous page).
+
+The extension chooses from the coordinates themselves: longitude and latitude are measured geodesically, in
+metres; projected coordinates, such as the metres of Québec Lambert, are measured in the plane (the rule, and its
+limit, are in the box [coordinate reference system](coordinates.md#which-system-is-a-geometry-in) of the
+previous page).
+
+The tests of position are another matter: whether a point is in a polygon, whether two polygons meet.  They are
+planar even in longitude and latitude: an edge of a polygon is drawn straight between its two positions, as on the
+first map of the previous page.
+
+> [!NOTE]
+> For readers who know PostGIS: the measures on longitude and latitude behave like its `geography` type, and the
+> tests of position like its `geometry` type in SRID 4326.
 
 ## Distances
 
@@ -23,6 +33,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 `st_distance` and `geo_geodesic` give the geodesic on the ellipsoid (Vincenty's formula); `st_distancesphere`
 uses a sphere, simpler and 0.2 % short here.
+
+From a point to a line or a polygon, `st_distance` runs to the nearest point of the edges, 0 inside a polygon.
+Each edge is taken as the straight segment between its ends in longitude and latitude (the same edges as the tests
+of position), and the distance to the nearest point is then measured on the ellipsoid.  An edge that followed the
+geodesic instead would give a distance within 0.03 % on ordinary edges, up to 0.8 % on edges tens of kilometres long
+in the north (see [st_distance](../super-sql/functions/st_measures.md#st_distance)).  Two lines or two polygons give
+an error.
 
 The path itself is a *geodesic*, the shortest line on the ellipsoid.  A map draws it straight only along a
 meridian, or nearly so in a projection made for the region:
@@ -56,6 +73,19 @@ than twice too large, and more so to the north (the map of the previous page: No
 
 The rule: **measure in longitude and latitude, on the ellipsoid; project to draw, or to compute in a plane** (the
 statistics operators take an EPSG code for that).
+
+> [!IMPORTANT]
+> **Key assumption: units.**  The unit of a result follows from the coordinates of its input:
+> - longitude and latitude: distances and lengths in **metres**, areas in **square metres** (divide by 1e6 for
+>   km²), on the ellipsoid;
+> - projected coordinates: the **units of the projection**, in the plane (metres for Québec Lambert, MTM and UTM;
+>   for Web Mercator, map metres, not ground metres);
+> - functions that work on the coordinates themselves (bounding boxes, `st_expand`, `st_translate`,
+>   `st_snaptogrid`, the affine transformations) take and return the units of the coordinates: **degrees** for
+>   longitude and latitude, and a degree of longitude is not a fixed distance;
+> - angles are in **radians**, and their direction depends on the function: an azimuth (`st_azimuth`,
+>   `st_project`) turns clockwise from north, as on a compass; a rotation (`st_rotate`) turns counter-clockwise,
+>   as in plane geometry.
 
 See also: [Geodesy](../super-sql/functions/geo_geodesy.md) (`geo_geodesic`, the edge areas),
 [Measures](../super-sql/functions/st_measures.md) (`st_area`, `st_length`, `st_distance`),

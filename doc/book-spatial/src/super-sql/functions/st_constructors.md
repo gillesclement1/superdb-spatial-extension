@@ -36,7 +36,9 @@ st_geomfromgeojson(json string) -> geometry
 
 PostGIS: `ST_GeomFromGeoJSON(text)`.
 
-Parses a GeoJSON geometry given as text.  A GeoJSON file read by `super` needs no parsing: its geometries are already values.  The text is checked as `geo_typed` checks a geometry: an unknown `type`, coordinates of the wrong depth, or text that is not a value give an error, `{message, on}`; the result is typed, its coordinates `float64` (`[-71,46]` gives `[-71.,46.]`).
+Parses a GeoJSON geometry object given as text: one of the seven geometry types, `Point` to `GeometryCollection`.
+A Feature or a FeatureCollection is not a geometry and gives an error; take its `geometry` member first.  A GeoJSON
+file read by `super` needs no parsing: its geometries are already values.  The text is checked as `geo_typed` checks a geometry: an unknown `type`, coordinates of the wrong depth, or text that is not a value give an error, `{message, on}`; the result is typed, its coordinates `float64` (`[-71,46]` gives `[-71.,46.]`).
 
 Example:
 
@@ -58,7 +60,10 @@ st_point(x number, y number) -> Point
 
 PostGIS: `ST_Point(x, y)`.
 
-A point at longitude `x` and latitude `y`, as `float64`.
+A point at longitude `x` and latitude `y`, as `float64`: longitude first, as in GeoJSON.  Swapped arguments make a
+valid point elsewhere on Earth, without an error (see
+[Key assumption: coordinate order](../../geospatial/coordinates.md)); for data read in the other order, see
+[st_flipcoordinates](st_editors.md#st_flipcoordinates).
 
 Example:
 
@@ -148,7 +153,10 @@ st_makepolygon(ring LineString) -> Polygon
 
 PostGIS: `ST_MakePolygon(linestring)`.
 
-The polygon whose outer ring is the closed line `ring`, without holes.  The ring is not checked: it must be closed.
+The polygon whose outer ring is the closed line `ring`, without holes.  A ring is closed when its last position
+repeats the first, which takes at least four positions for a triangle.  The ring is not checked: a line that is not
+closed still gives a polygon, without an error, and its area and other measures are then unreliable (see
+[What Makes a Polygon Valid](../../geospatial/adm-values.md#what-makes-a-polygon-valid)).
 
 Example:
 
@@ -191,7 +199,11 @@ PostGIS: `ST_SetSRID(geom, srid)`.
 
 Returns `g` unchanged: geometries carry no SRID here.
 
-Difference from PostGIS: the SRID is ignored; to change coordinates, use [st_transform](st_transform.md).  Other projections will be added progressively, in order of priority: see [Supported Projections](st_transform.md#supported-projections).
+Difference from PostGIS: the SRID is ignored.  `st_setsrid` neither declares a system nor converts coordinates:
+`st_setsrid(g, 32198)` does not make `g` projected, and a geometry in Québec Lambert stays in metres after
+`st_setsrid(g, 4326)`.  How the functions read a geometry depends on its numbers alone (see
+[Which System Is a Geometry In?](../../geospatial/coordinates.md#which-system-is-a-geometry-in)); to change
+coordinates, use [st_transform](st_transform.md).  Other projections will be added progressively, in order of priority: see [Supported Projections](st_transform.md#supported-projections).
 
 Example:
 

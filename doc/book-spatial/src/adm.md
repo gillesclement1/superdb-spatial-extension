@@ -17,12 +17,15 @@ A point in Québec City, written in GeoJSON:
 ```
 {"type":"Point","coordinates":[-71.2,46.8]}
 ```
-The extension does not add a geometry type.  A geometry is a
+The extension adds no geometry type to the engine.  A geometry, as it comes
+from a file, is a
 [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) geometry, read as
 an ordinary SuperDB [record](https://superdb.org/super-sql/types/record.html),
 and its type is an ordinary record type that SuperDB infers, prints and
 checks like any other ([typeof](https://superdb.org/super-sql/functions/types/typeof.html)
 returns it as a [type value](https://superdb.org/super-sql/types/type.html)).
+(Since 2.0 the library also declares a named type per kind, in SuperSQL,
+for the typed form: see [The Tag and the Type](#the-tag-and-the-type).)
 The point, a line, a polygon and their multi forms:
 
 ```mdtest-input geometries.json
@@ -149,7 +152,7 @@ value do not look alike.
 
 Coordinates are longitude and latitude in degrees (WGS 84), as GeoJSON
 requires: there is no SRID (`st_transform` converts to and from projected
-systems, for input and output).  They are ordinary database
+systems; see [Which System Is a Geometry In?](geospatial/coordinates.md#which-system-is-a-geometry-in)).  They are ordinary database
 [float64 numbers](https://superdb.org/super-sql/types/numbers.html).  For
 every test of position (which side of an edge a point lies on, whether two
 edges cross), the extension rounds them to a grid of 1e-7 degree (1.1 cm
@@ -159,7 +162,8 @@ rounded coordinates: a point on a boundary is on the boundary, where
 binary floating point may put it on either side.  The rounding itself
 moves a position by up to half a step: a point 3 mm inside a boundary can be
 reported on it.  Measures (areas, lengths, distances) are computed in
-`float64` on the WGS 84 ellipsoid.
+`float64` on the WGS 84 ellipsoid, or in the plane for projected
+coordinates (see [Measuring on a Curved Earth](geospatial/measuring.md)).
 
 ## Spatial Processing as Queries
 
@@ -195,8 +199,8 @@ squares, West and East, and three points, one of them outside both:
 ```
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  from $HOME/points.json
-  | left join (from $HOME/regions.json) on st_contains(right.geometry, st_point(left.lon, left.lat))
+  from '$HOME/points.json'
+  | left join (from '$HOME/regions.json') on st_contains(right.geometry, st_point(left.lon, left.lat))
   | values {pid:left.pid, region:right.name.ok() ?? 'outside'}
   | sort pid"
 ```

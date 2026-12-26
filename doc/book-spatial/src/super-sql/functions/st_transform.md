@@ -26,8 +26,12 @@ to Québec Lambert, about 1 m to the MTM zones of NAD83(CSRS), depending on the 
 `st_transform` gives PROJ's result from EPSG:4269 or 4617.  For work at the metre level, transform the datum with
 another tool first.
 
-A value carries no SRID: both codes are arguments.  The other `st_` functions expect longitude and latitude: bring a
-projected geometry back with `st_transform(g, code, 4326)` first.
+`st_transform` changes the numbers, not the place: the geometry is the same on the ground, written in another
+system.  A value carries no SRID: both codes are arguments, and the first is trusted.  Given the wrong one, the
+result is a plausible place elsewhere, without an error (see
+[Which System Is a Geometry In?](../../geospatial/coordinates.md#which-system-is-a-geometry-in)).  The measures and
+the point-in-polygon tests also take projected coordinates, in the plane; the other `st_` functions expect longitude
+and latitude: bring a projected geometry back with `st_transform(g, code, 4326)` first.
 
 | Function | Returns |
 |---|---|

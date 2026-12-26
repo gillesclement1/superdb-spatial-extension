@@ -9,6 +9,11 @@ Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
+The centroid is the balance point of a shape.  It need not lie on the shape: the centroid of a crescent, of a ring
+of land around a lake, or of a polygon with a large hole can fall outside it (the example below).  For a point
+guaranteed inside a polygon, to place a label or to locate the polygon, use
+[geo_point_on_surface](../operators/geo_point_on_surface.md).
+
 The centroid is computed in the plane of longitude and latitude, as PostGIS on `geometry` (GEOS): on real
 polygons it agrees with GEOS within 1e-11 degree.
 

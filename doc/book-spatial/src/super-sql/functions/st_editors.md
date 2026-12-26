@@ -45,6 +45,8 @@ st_flipcoordinates(g geometry) -> geometry
 PostGIS: `ST_FlipCoordinates(geom)`.
 
 Swaps x and y in every position (latitude, longitude to longitude, latitude); a GeometryCollection member by member.
+Use it to repair data written in the other order.  It is not a change of reference system: the numbers trade
+places, nothing is projected (for that, see [st_transform](st_transform.md)).
 
 Example:
 
