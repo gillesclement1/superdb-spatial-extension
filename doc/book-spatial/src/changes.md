@@ -33,7 +33,10 @@ geometry by a function of its row instead of joins, so the rows spread over the 
 0.25 s instead of 0.55 s on 2 threads and 0.15 s instead of 0.51 s on 14, with the same points; the limit of 4,096
 crossings of the scan line per polygon is gone.  `st_extent`, `st_xmin` to `st_ymax`, `st_envelope` and `st_expand`
 take the box of each geometry without copying its positions into one array: `st_extent` over 98 groups of
-multipolygons, 0.10 s instead of 0.14 s on 2 threads, with the same boxes.
+multipolygons, 0.10 s instead of 0.14 s on 2 threads, with the same boxes.  `st_affine`, `st_translate`, `st_scale`,
+`st_rotate` and `st_rotate_origin` move each position by a function of arithmetic alone, which the engine of
+2026-12-26 evaluates in one pass: on 13 340 multipolygons with 2 threads, `st_affine` takes 0.16 s instead of 0.20 s
+and `st_rotate` 0.13 s instead of 0.16 s, with the same coordinates.
 
 **Fixed**
 - `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects` and `st_disjoint` of a point and a

@@ -164,9 +164,13 @@ fn _st_mpos(mpp, mpo): (
     : mpo.k == "grid" ? [_st_snap1(mpp[0], mpo.ox, mpo.sx), _st_snap1(mpp[1], mpo.oy, mpo.sy), ...mpp[2:]]
     : [mpo.a * mpp[0] + mpo.b * mpp[1] + mpo.xoff, mpo.d * mpp[0] + mpo.e * mpp[1] + mpo.yoff, ...mpp[2:]]
 )
-fn _st_m1(m1a, m1o): ( map(m1a, &_st_mpos, m1o) )
-fn _st_m2(m2a, m2o): ( map_at(m2a, 2, &_st_mpos, m2o) )
-fn _st_m3(m3a, m3o): ( map_at(m3a, 3, &_st_mpos, m3o) )
+-- an affine map alone: arithmetic only, so the engine evaluates it in one pass over the positions
+fn _st_apos(app, apo): (
+  [apo.a * app[0] + apo.b * app[1] + apo.xoff, apo.d * app[0] + apo.e * app[1] + apo.yoff, ...app[2:]]
+)
+fn _st_m1(m1a, m1o): ( m1o.k == "aff" ? map(m1a, &_st_apos, m1o) : map(m1a, &_st_mpos, m1o) )
+fn _st_m2(m2a, m2o): ( m2o.k == "aff" ? map_at(m2a, 2, &_st_apos, m2o) : map_at(m2a, 2, &_st_mpos, m2o) )
+fn _st_m3(m3a, m3o): ( m3o.k == "aff" ? map_at(m3a, 3, &_st_apos, m3o) : map_at(m3a, 3, &_st_mpos, m3o) )
 -- typed g with every position mapped; a collection is refused by the callers (_st_tbad)
 fn _st_map_t(gmt, gmo): (
   is(gmt, <Point>) ? (len(gmt.coordinates) == 0 ? _gt_with(gmt, []) : _gt_with(gmt, _st_mpos(gmt.coordinates, gmo)))
