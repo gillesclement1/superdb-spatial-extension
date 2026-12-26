@@ -37,13 +37,13 @@ These relations, which depend only on what touches what and not on distances, ar
 relationships*.  The same square with a hole, and four points:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
   const zone = {type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],
                                              [[-71.27,46.83],[-71.23,46.83],[-71.23,46.87],[-71.27,46.87],[-71.27,46.83]]]}
   values {name:'A, inside', p:st_point(-71.29, 46.85)}, {name:'B, on the boundary', p:st_point(-71.2, 46.85)},
          {name:'C, in the hole', p:st_point(-71.25, 46.85)}, {name:'D, outside', p:st_point(-71.1, 46.85)}
   | values {name, contains:st_contains(zone, p), covers:st_covers(zone, p), intersects:st_intersects(zone, p),
-            disjoint:st_disjoint(zone, p)}"
+            disjoint:st_disjoint(zone, p)} )"
 ```
 ```mdtest-output
 {name:"A, inside",contains:true,covers:true,intersects:true,disjoint:false}

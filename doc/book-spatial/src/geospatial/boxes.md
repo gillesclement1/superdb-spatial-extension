@@ -31,14 +31,14 @@ is in the box, and the exact test rejects it; the point east of the town is reje
 exact test never runs for it:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
   const town = {type:'Polygon', coordinates:[[[-71.30,46.80],[-71.27,46.80],[-71.27,46.83],[-71.28,46.83],
                [-71.28,46.81],[-71.29,46.81],[-71.29,46.83],[-71.30,46.83],[-71.30,46.80]]]}
   const box = geo_bbox(town)
   values {name:'in the left arm', lon:-71.295, lat:46.825}, {name:'in the notch', lon:-71.285, lat:46.825},
          {name:'east of the town', lon:-71.25, lat:46.82}
   | values {name, lon, lat, in_box:lon >= box.xmin and lon <= box.xmax and lat >= box.ymin and lat <= box.ymax}
-  | values {name, in_box, in_town:in_box ? st_intersects(town, st_point(lon, lat)) : false}"
+  | values {name, in_box, in_town:in_box ? st_intersects(town, st_point(lon, lat)) : false} )"
 ```
 ```mdtest-output
 {name:"in the left arm",in_box:true,in_town:true}

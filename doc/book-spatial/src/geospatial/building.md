@@ -20,12 +20,12 @@ When the point must lie inside, to label the area or to join it to another layer
 `{pid, geometry}` rows, which guarantees a point in the interior.  The same comparison on a U:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
   const u = {type:'Polygon', coordinates:[[[0.,0.],[3.,0.],[3.,3.],[2.,3.],[2.,1.],[1.,1.],[1.,3.],[0.,3.],[0.,0.]]]}
   values {pid:1, geometry:u}
   | geo_point_on_surface
   | values {centroid:st_centroid(u).coordinates, centroid_inside:st_contains(u, st_centroid(u)),
-            point_on_surface:[x, y], inside:st_contains(u, st_point(x, y))}"
+            point_on_surface:[x, y], inside:st_contains(u, st_point(x, y))} )"
 ```
 ```mdtest-output
 {centroid:[1.5,1.3571428571428572],centroid_inside:false,point_on_surface:[0.5,2.],inside:true}
@@ -72,9 +72,9 @@ On five positions, the envelope keeps four corners where no position lies; the h
 outside:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "(
   const pts = {type:'MultiPoint', coordinates:[[0.,0.],[4.,0.],[1.,1.],[2.,3.],[0.,2.]]}
-  values {envelope:geo_untyped(st_envelope(pts)).coordinates, hull:geo_untyped(st_convexhull(pts)).coordinates}"
+  values {envelope:geo_untyped(st_envelope(pts)).coordinates, hull:geo_untyped(st_convexhull(pts)).coordinates} )"
 ```
 ```mdtest-output
 {envelope:[[[0.,0.],[0.,3.],[4.,3.],[4.,0.],[0.,0.]]],hull:[[[0.,0.],[4.,0.],[2.,3.],[0.,2.],[0.,0.]]]}
