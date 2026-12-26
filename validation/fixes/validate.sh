@@ -345,5 +345,10 @@ for op in intersection difference union symdifference; do
 done
 SUPER=$S sh "$B/../scripts/geo-overlay.sh" intersection "$T/d26a.json" "$T/d26b.json" "$T/d26i.bsup" > /dev/null 2>&1 && \
   $S $L -s -c "values {fix:'T26 intersection', r:geo_untyped(geometry).coordinates}" "$T/d26i.bsup"
+# T27: the measures on projected coordinates (EPSG:32198, metres) were geodesic, on values taken for degrees, and
+# gave wrong answers without an error; now planar (a coordinate beyond 360): a square of 1 km with a hole of 100 m
+P27='const sq = {type:"Polygon",coordinates:[[[-500000.0,200000.0],[-499000.0,200000.0],[-499000.0,201000.0],[-500000.0,201000.0],[-500000.0,200000.0]],[[-499800.0,200200.0],[-499700.0,200200.0],[-499700.0,200300.0],[-499800.0,200300.0],[-499800.0,200200.0]]]}
+const pt = {type:"Point",coordinates:[-498000.0,200500.0]}'
+$S $L -s -c "$P27 values {fix:'T27 measures on EPSG:32198', r:[st_area(sq), st_perimeter(sq), st_length({type:'LineString',coordinates:[[-500000.0,200000.0],[-497000.0,204000.0]]}), st_distance(sq, pt), st_distance(pt, sq), st_distancesphere(pt, sq), st_distance({type:'Point',coordinates:[-499750.0,200250.0]}, sq), st_distance({type:'Point',coordinates:[-499900.0,200500.0]}, sq)], w:[st_dwithin(sq, pt, 1000.0), st_dwithin(sq, pt, 999.0)], c:geo_untyped(st_closestpoint(sq, pt)).coordinates}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

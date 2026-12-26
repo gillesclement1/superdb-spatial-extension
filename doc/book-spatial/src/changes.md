@@ -36,10 +36,17 @@ instead of 2.15 s (see [Benchmarks](benchmarks.md#summary-by-family)).
   grid of degrees, the products of the exact test overflowed `int64`.  A polygon with a coordinate beyond 360 now
   has a grid of its own scale (the centimetre for metres), and the answers are exact; in longitude and latitude
   they are the same as before (see [st_* predicates](super-sql/functions/st_predicates.md)).
+- The measures `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin`,
+  `st_distancesphere`, `st_closestpoint` and `st_shortestline` on projected coordinates (metres, such as EPSG:32198)
+  were geodesic on values taken for degrees, and wrong without an error.  A geometry with a coordinate beyond 360 is
+  now measured in the plane, in the units of its coordinates, as PostGIS on `geometry`; in longitude and latitude the
+  answers are the same as before.  Known limit: projected coordinates all within 360 are taken for degrees (see
+  [st_* measures](super-sql/functions/st_measures.md)).
 
 **Limits**: the zone maps do not prune on the elements of an array, so a filter on `bbox` reads every frame; layers
-are not sorted by a spatial key at load.  With a projected layer, the measures (`st_distance`, `st_area`,
-`st_length`, `st_dwithin`) are still geodesic and expect longitude and latitude.
+are not sorted by a spatial key at load.  With a projected layer, the linear referencing functions, `st_azimuth`,
+`st_project` and the measure operators (`geo_area`, `geo_point_distance`, ...) are still geodesic and expect longitude
+and latitude.
 
 ## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 

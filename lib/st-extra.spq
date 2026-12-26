@@ -332,7 +332,8 @@ fn _st_two_bad(tw0a, tw0b, twa, twb): (
 )
 fn _st_dsph_t(dst0a, dst0b, dsta, dstb): (
   is_error(_st_two_bad(dst0a, dst0b, dsta, dstb)) ? _st_two_bad(dst0a, dst0b, dsta, dstb)
-    : is(dstb, <Point>) ? _st_sph_pt(dsta, dstb) : is(dsta, <Point>) ? _st_sph_pt(dstb, dsta)
+    : is(dstb, <Point>) ? (_st_projd2(dsta, dstb) ? _st_dist_ptp(dsta, dstb) : _st_sph_pt(dsta, dstb))
+    : is(dsta, <Point>) ? (_st_projd2(dsta, dstb) ? _st_dist_ptp(dstb, dsta) : _st_sph_pt(dstb, dsta))
     : _st_one_point_err("st_distancesphere")
 )
 
@@ -387,6 +388,17 @@ fn _st_cp(gcp1, pcp1): (
     : _st_cp2(_st_near_edge_l(_gt_lines(gcp1), pcp1.coordinates[0], pcp1.coordinates[1]))
 )
 fn _st_cp_pos(cpp): ( _gt_point(cpp[0], cpp[1]) )
+-- in the plane (projected coordinates, _st_projd): the nearest position, or point of the nearest segment
+fn _st_cpp(pjgcq, pjpcq): ( _st_cpp2(pjgcq, pjpcq, pjpcq.coordinates[0]::float64, pjpcq.coordinates[1]::float64) )
+fn _st_cpp2(pjgc2, pjpc2, pjc2x, pjc2y): (
+  is(pjgc2, <Point>) ? pjgc2
+    : is(pjgc2, <MultiPoint>) ? _st_cp_pos(pjgc2.coordinates[_st_cpp_first(map(pjgc2.coordinates, &_st_dpp_pos, pjc2x, pjc2y))])
+    : _gt_is_area(pjgc2) and _st_locate_r(pjgc2, pjc2x, pjc2y) > 0 ? pjpc2
+    : _st_cp2(_st_near_segp(_gt_lines(pjgc2), pjc2x, pjc2y))
+)
+fn _st_cpp_first(pjcfd): ( _st_cpp_first2(pjcfd, reduce(pjcfd, &min)) )
+fn _st_cpp_first2(pjcf2d, pjcf2m): ( reduce(map(range(0, len(pjcf2d)), &_st_cpp_ism, pjcf2d, pjcf2m), &min) )
+fn _st_cpp_ism(pjcmi, pjcma, pjcmm): ( pjcma[pjcmi] == pjcmm ? pjcmi : null )
 fn _st_cp2(ncp): ( _gt_point(ncp.qx, ncp.qy) )
 -- PostGIS: ST_ClosestPoint(a, b): the point of a nearest to b, for a point against any geometry (either side).  The
 -- nearest edge and the point on it are found on the sphere (great-circle arcs, as PostGIS on geography); a point
@@ -394,7 +406,7 @@ fn _st_cp2(ncp): ( _gt_point(ncp.qx, ncp.qy) )
 fn st_closestpoint(cpa, cpb): ( _st_cpt_t(cpa, _gt_in(cpa), _gt_in(cpb), cpb) )
 fn _st_cpt_t(cpt0a, cpta, cptb, cpt0b): (
   is_error(_st_two_bad(cpt0a, cpt0b, cpta, cptb)) ? _st_two_bad(cpt0a, cpt0b, cpta, cptb)
-    : is(cptb, <Point>) ? _gt_out(cpt0a, _st_cp(cpta, cptb))
+    : is(cptb, <Point>) ? _gt_out(cpt0a, _st_projd2(cpta, cptb) ? _st_cpp(cpta, cptb) : _st_cp(cpta, cptb))
     : is(cpta, <Point>) ? _gt_out(cpt0a, cpta)
     : _st_one_point_err("st_closestpoint")
 )

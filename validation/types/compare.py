@@ -111,6 +111,11 @@ CHANGES = [
      " geometries built from one no longer carry it",
      lambda f, a, b, bad, nul, lin: ('"coordinates": null' in json.dumps(a) or '"geometries": null' in json.dumps(a))
      and same(nonull(a), b)),
+    ("a point with a coordinate beyond 360 (1e300, 2^53 + 1) is in projected coordinates: st_distance and "
+     "st_distancesphere are planar, in its units (the distance from (-71.2, 46.8): about the coordinate, +Inf for "
+     "1e300 squared); before, geodesic on a longitude taken modulo 360",
+     lambda f, a, b, bad, nul, lin: f in ("distance", "dsphere", "dsphere2") and isinstance(a, (int, float))
+                               and (b == "+Inf" or (isinstance(b, (int, float)) and b >= 9e15))),
     ("an integer beyond 2^53 is a float64 now: its WKT is written as a float",
      lambda f, a, b, bad, nul, lin: f == "astext" and isinstance(a, str) and "9007199254740993" in a),
 ]

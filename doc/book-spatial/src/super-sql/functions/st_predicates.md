@@ -25,7 +25,7 @@ are planar in longitude and latitude, as PostGIS on `geometry`.
 The point-in-polygon predicates are planar, so they also take projected coordinates (metres, such as EPSG:32198):
 when the polygon has a coordinate beyond 360 in absolute value, its grid is the power of 10 that keeps the
 coordinates under 1e9 units (100 per metre, the centimetre, up to 10 000 km), and the test stays exact on that grid.
-The measures (`st_distance`, `st_dwithin`, `st_area`, `st_length`) stay geodesic, in longitude and latitude only.
+The measures (`st_distance`, `st_dwithin`, `st_area`, `st_length`, ...) are then planar too (see [st_* measures](st_measures.md)).
 
 They are scalars for one point against one polygon: each call reads every edge of the polygon, unless the polygon
 carries its bounding box (the member `bbox`, added once by [st_addbbox](st_bbox.md#st_addbbox)) and the point is

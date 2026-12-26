@@ -112,3 +112,4 @@
 {fix:"T26 diagonals of one cell: union",r:{n:1,m2:0.009}}
 {fix:"T26 diagonals of one cell: symdifference",r:{n:1,m2:0.009}}
 {fix:"T26 intersection",r:[[[[-70.,45.0000001],[-69.9999999,45.0000001],[-69.9999999,45.0000002],[-70.,45.0000001]]]]}
+{fix:"T27 measures on EPSG:32198",r:[990000.,4400.,5000.,1000.,1000.,1000.,50.,0.],w:[true,false],c:[-499000.,200500.]}

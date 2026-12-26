@@ -9,11 +9,30 @@ Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
 lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
-Measures are geodesic, in metres, like PostGIS on the `geography` type (`ST_Area(g::geography)`), never in the
+Measures are geodesic, in metres (on longitude and latitude; for projected coordinates, see below), like PostGIS on the `geography` type (`ST_Area(g::geography)`), never in the
 plane of the coordinates and never in degrees.  Areas follow Karney's algorithm (as GeographicLib), lengths and
 point-to-point distances Vincenty's inverse formula: on real data they agree with GeographicLib within 1e-7 (areas);
 lengths and distances agree with PROJ's `geod` (GeographicLib's algorithm) within about 10 µm up to 2,800 km
 (see [geo_geodesic](geo_geodesy.md)).
+
+**Projected coordinates.**  A geometry with a coordinate beyond 360 in absolute value (metres of a projection, such
+as EPSG:32198, Québec Lambert) is measured in the plane, in the units of its coordinates, without an error:
+`st_area` (the shoelace formula), `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin`,
+and `st_distancesphere`, `st_closestpoint` and `st_shortestline` (st-extra.spq), as PostGIS on `geometry` in that
+SRID.  The rule is per geometry, as for the [point-in-polygon predicates](st_predicates.md): one coordinate beyond
+360 (negative ones count, x = -500 000 say) is enough, and for two geometries either one.  In longitude and latitude
+the answers are the same as before.  Known limit: projected coordinates that all stay within 360 (a small local
+frame) are taken for degrees.
+
+A square of 1 km with a hole of 100 m, in EPSG:32198: its area, its perimeter (holes included, as PostGIS), and a
+point 1 km to the east:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'Polygon',coordinates:[[[-500000.,200000.],[-499000.,200000.],[-499000.,201000.],[-500000.,201000.],[-500000.,200000.]],[[-499800.,200200.],[-499700.,200200.],[-499700.,200300.],[-499800.,200300.],[-499800.,200200.]]]} | values [st_area(this), st_perimeter(this), st_distance(this, st_point(-498000., 200500.)), st_distance(this, st_point(-499750., 200250.))]"
+```
+```mdtest-output
+[990000.,4400.,1000.,50.]
+```
 
 `st_distance` is a scalar: it handles a point against another point, a line or a polygon, in time linear in the
 number of edges.  For every point of a layer against every polygon of another, use the operators
