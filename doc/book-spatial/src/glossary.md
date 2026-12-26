@@ -58,11 +58,12 @@ so that a reader who knows them finds the book's word.
 
 | Term | Meaning in this book | PostGIS | ISO/TC 211, OGC |
 |---|---|---|---|
-| function | a scalar function (`fn`): one value in, one value out, usable in any expression; the `st_*` functions | function | — |
-| operator | a pipe stage declared with `op`: a stream of rows in, a stream of rows out; the `geo_*` operators work across whole layers | a query or a set-returning function | — |
-| multi-step operation | a recipe of several queries, run by a shell script under `scripts/` (overlay, buffer, concave hull) | one function call | — |
+| scalar function | a function declared with `fn`: one value in, one value out, usable in any expression; the `st_*` functions | function | — |
+| stream operator | a pipe stage declared with `op`: a stream of rows in, a stream of rows out; the `geo_*` operators work across whole layers | a query or a set-returning function | — |
+| multi-step operation | a result computed by several queries in turn, each reading the tables the previous one loaded (overlay, buffer, concave hull), run by a driver script | one function call | — |
+| driver script | a shell script under `scripts/` that runs a multi-step operation or a longer task (geocoding, k-means) with one command | — | — |
 | database | a SuperDB database, created by `super db init`, whose tables hold the layers and the prepared tables (earlier SuperDB versions called it a lake, and its tables pools) | database | — |
-| prepared tables | the tables that the `geo_prepare*` operators load from a layer (`geo_bands`, `geo_boxes`…), read by the operators that relate layers; see [Preparing Layers](super-sql/preparer/index-spatial.md) | a spatial index | spatial index |
+| prepared datasets | (also *prepared tables*) the tables that the `geo_prepare*` operators load from a layer (`geo_bands`, `geo_boxes`…), read by the operators that relate layers; see [Preparing Layers](super-sql/preparer/index-spatial.md) | a spatial index | spatial index |
 | zone map | the least and greatest value of each field in each frame of a BSUP file, which lets a filter skip frames; see [Spatial Indexing the ADM Way](spatial-indexing.md#zone-maps) | — (a BRIN index is the nearest) | — |
 | spatial key | a number given to each position by a space-filling curve (Z-order or Morton, Hilbert, a geohash), so that a layer sorted by it is stored region by region | `ST_GeoHash`, the clustering of a table on its index | — |
 | working table | a table loaded by one step of a recipe for the next one (`geo9_contacts`) | a temporary table | — |

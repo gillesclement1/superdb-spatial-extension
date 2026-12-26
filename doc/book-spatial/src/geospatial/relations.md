@@ -1,0 +1,111 @@
+# Relations
+
+**The problem.**  Which municipality contains this address?  Which schools lie in a flood zone?  Which
+municipalities share a border?  Each question asks how two shapes relate.  In ordinary data, two rows relate
+through a value they share, a key; here they relate through where they are, and the answer is a test on their
+shapes.  This page builds that test up one idea at a time; the next page shows how it becomes a join.
+
+## Inside, on the Boundary, Outside
+
+A polygon divides the plane into three parts:
+- its **interior**, the area inside;
+- its **boundary**, the rings themselves: the outer ring, and the ring of each hole;
+- its **exterior**, everything else, holes included.
+
+A point is in exactly one of the three.  The municipality of Saint-Aimé has a hole, an enclave that belongs to
+another municipality; a point there is outside Saint-Aimé, though it is surrounded by it:
+
+![The municipality of Saint-Aimé, shaded, with its boundary drawn in a thick line: the outer ring and the ring of a small hole, an enclave. Three points: A inside, where st_contains and st_intersects are true; B on the outer ring, where st_contains is false and st_intersects true; C in the hole, where both are false](../images/maps/relations-saint-aime.svg)
+
+<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: generalised by the server.</small>
+
+What to look at: B lies on the boundary, and the two tests disagree there.  The difference between them is
+exactly the boundary.
+
+## Tests That Answer True or False
+
+A function that answers true or false about how two shapes relate is a *predicate*.  In plain words first:
+
+| In plain words | Predicate | On the boundary |
+|---|---|---|
+| the point is inside the polygon, not on its boundary | `st_contains(polygon, point)`, or `st_within(point, polygon)` | false |
+| the point is inside or on the boundary | `st_covers(polygon, point)`, or `st_coveredby(point, polygon)` | true |
+| the two share at least one point | `st_intersects(a, b)` | true |
+| the two share no point at all | `st_disjoint(a, b)`, the opposite of `st_intersects` | false |
+
+These relations, which depend only on what touches what and not on distances, are called *topological
+relationships*.  The same square with a hole, and four points:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+  const zone = {type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],
+                                             [[-71.27,46.83],[-71.23,46.83],[-71.23,46.87],[-71.27,46.87],[-71.27,46.83]]]}
+  values {name:'A, inside', p:st_point(-71.29, 46.85)}, {name:'B, on the boundary', p:st_point(-71.2, 46.85)},
+         {name:'C, in the hole', p:st_point(-71.25, 46.85)}, {name:'D, outside', p:st_point(-71.1, 46.85)}
+  | values {name, contains:st_contains(zone, p), covers:st_covers(zone, p), intersects:st_intersects(zone, p),
+            disjoint:st_disjoint(zone, p)}"
+```
+```mdtest-output
+{name:"A, inside",contains:true,covers:true,intersects:true,disjoint:false}
+{name:"B, on the boundary",contains:false,covers:true,intersects:true,disjoint:false}
+{name:"C, in the hole",contains:false,covers:false,intersects:false,disjoint:true}
+{name:"D, outside",contains:false,covers:false,intersects:false,disjoint:true}
+```
+
+Which one to use depends on the question: a school on the very edge of a flood zone is *covered* by the zone but
+not *contained* in it.  For most questions about places, `st_intersects` (or `st_covers`) is the safer choice,
+because a point on a shared boundary is then found in both polygons rather than in neither.
+
+These scalar predicates take a point and a point, or a point and a polygon (see
+[Which Pairs the Predicates Take](../getting-started/where-are-you.md#which-pairs-the-predicates-take)).  They
+draw each edge straight in longitude and latitude, and they are exact on a grid of about 1 cm (see
+[Numerical Precision](../getting-started/where-are-you.md#on-the-boundary)).
+
+## Two Polygons
+
+Two polygons can relate in more ways than a point and a polygon: they can *overlap* (share some area, each with
+area of its own), one can lie *within* the other, or they can *touch* (meet along their boundaries only, like two
+neighbouring municipalities).  Comparing two whole layers of polygons is the work of the operators on streams of
+rows: [geo_relate](../super-sql/operators/geo_relate.md) answers "do they meet, and is one within the other?", and
+[geo_de9im_staged](../super-sql/operators/geo_de9im.md) gives every relation, through the matrix below.  Both read
+prepared datasets in a SuperDB database (see [Boxes, Indexes and Spatial Joins](boxes.md)).
+
+## The DE-9IM Matrix, Step by Step
+
+`st_contains` and `st_intersects` are enough for most work, and they can be used without what follows.  For two
+polygons, every relation can be read from one small table.
+
+1. Each shape has its three parts: interior, boundary, exterior.
+2. Take one part of the first shape and one part of the second, and ask what they share.
+3. The answer is described by its dimension: `F` if they share nothing, `0` if they share points, `1` if they
+   share a line, `2` if they share an area.
+4. Three parts against three parts give nine answers.
+5. Written in a fixed order (the interior of the first against the interior, boundary and exterior of the second,
+   then its boundary, then its exterior), they make a string of nine characters: the *DE-9IM matrix*
+   (Dimensionally Extended 9-Intersection Model).
+6. Each predicate is a pattern on that string.  *Touches*, for two polygons, means that the interiors share
+   nothing (`F` first) while the boundaries meet.
+
+Two neighbouring municipalities give `FF2F11212`: the interiors share nothing, the boundaries share a line (`1`).
+Two overlapping squares give `212101212`: the interiors share an area (`2`).  The `geo9_*` functions read the
+patterns:
+
+```mdtest-command dir=lib
+super -I geo-de9im.spq -s -c "
+  values {matrix:'FF2F11212', touches:geo9_touches('FF2F11212'), overlaps:geo9_overlaps('FF2F11212'), intersects:geo9_intersects('FF2F11212')},
+         {matrix:'212101212', touches:geo9_touches('212101212'), overlaps:geo9_overlaps('212101212'), intersects:geo9_intersects('212101212')}"
+```
+```mdtest-output
+{matrix:"FF2F11212",touches:true,overlaps:false,intersects:true}
+{matrix:"212101212",touches:false,overlaps:true,intersects:true}
+```
+
+The matrix of two overlapping squares, row by row, is drawn on the page [Types](../super-sql/types.md#de-9im-matrices);
+the municipalities that the Richelieu overlaps, on the page of the
+[DE-9IM predicates](../super-sql/functions/geo9_predicates.md).
+
+See also: [st_* predicates](../super-sql/functions/st_predicates.md) (and the map of the schools in the flood
+zones of Maniwaki), [geo_locate](../super-sql/operators/geo_locate.md) for a layer of points against a layer of
+polygons, [Locating and Relating](../super-sql/interroger/relations.md).
+
+Next: [Boxes, Indexes and Spatial Joins](boxes.md).

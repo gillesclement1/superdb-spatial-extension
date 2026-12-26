@@ -35,11 +35,15 @@ rest follows from there.
    which system, which unit, and when the answer can mislead.
 4. [Geometries as ADM Values](adm-values.md): points, lines and polygons written as SuperDB values, whose type
    says their kind; what makes a polygon valid.
-5. Relations: is a point in a polygon, do two polygons meet?  A page to come; until then, see
-   [Where Are You?](../getting-started/where-are-you.md).
-6. Boxes and indexes: filter by box, then refine.  A page to come; until then, see
-   [Spatial Indexing the ADM Way](../spatial-indexing.md) and the map of
-   [the bounding box functions](../super-sql/functions/st_bbox.md#filter-by-box-then-refine).
+5. [From GeoJSON to a Layer](geojson.md): Geometry, Feature and FeatureCollection, and how a file of an open
+   data portal becomes rows.
+6. [Relations](relations.md): inside, on the boundary, outside; the predicates in plain words; the DE-9IM matrix,
+   one step at a time.
+7. [Boxes, Indexes and Spatial Joins](boxes.md): the spatial join as an ordinary join on a relation instead of a
+   key; filter by box, then refine; the index as tables.
+8. [Building Geometries](building.md): a point that stands for a polygon, buffers, overlays, enclosing shapes.
+9. [Data Quality](quality.md): structure, validity and fidelity; generalised layers, simplification and
+   tolerance; the precision of the computations.
 
 The assumptions that change a result when they are wrong (the order of the coordinates, the reference system,
 the units, the validity of a polygon, which pairs of shapes a test takes) are set apart in boxes titled

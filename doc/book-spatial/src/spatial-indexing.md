@@ -1,7 +1,8 @@
 # Spatial Indexing the ADM Way
 
-PostGIS answers "which features are in this box?" with a GiST index: an R-tree of boxes, kept beside the table,
-that the planner walks before it reads a row.  The extension takes another road, the one of the
+"Which features are in this box?" is the first step of most spatial queries: the filter before the exact test
+(see [Boxes, Indexes and Spatial Joins](geospatial/boxes.md)).  On a large layer, the query should not even read
+the features that lie far from the box.  The extension answers in the way of the
 [algebraic data model](adm.md): no structure beside the data, only values that any query can read.  Three ordinary
 pieces, put together, do the work of a coarse spatial index:
 
@@ -13,6 +14,12 @@ pieces, put together, do the work of a coarse spatial index:
 The first piece is delivered (with the experimental engine, see [Installation](getting-started/install.md)).  The
 second can be done by hand today.  The third works on fields of a record, not yet on the elements of an array: this
 page says what each piece gives now, and what is left to do.
+
+> [!NOTE]
+> **For PostGIS users.**  PostGIS answers the same question with a GiST index: an R-tree of boxes, kept beside the
+> table and updated with it, that the planner walks before it reads a row.  Here there is nothing beside the table:
+> the boxes are in the values, the order is that of the file, and the ranges are kept by the storage.  The nearest
+> PostGIS notion to the zone maps below is a BRIN index on a table clustered by a spatial key.
 
 ## The Stored Bounding Box
 

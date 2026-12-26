@@ -1,36 +1,35 @@
 # Joining on a Spatial Predicate
 
-The most common spatial query joins two layers on a predicate: which
-region holds each point, which zones lie within which region.
-PostGIS writes it as an ordinary join whose condition is a function call,
-and lets the planner use the index.  SuperDB has no planner for that kind
-of condition, so the extension spells out the steps.  This page shows the
-same queries in both.  In the SuperDB book, see the
+The most common spatial query joins two layers on a relation: which region holds each point, which zones lie
+within which region.  It is an ordinary join whose condition is a test on the shapes instead of an equality of
+keys (see [Boxes, Indexes and Spatial Joins](geospatial/boxes.md) for the idea).  Written naively, it tests every
+pair; the work is in testing only the pairs whose boxes meet.  This page shows the query three ways, from the
+simplest to the one that scales: a predicate in the join condition, the boxes added to the condition, and the
+SuperDB way, an index made of tables and a join on equal keys.  In the SuperDB book, see the
 [join](https://superdb.org/super-sql/operators/join.html) operator, the SQL
 [JOIN](https://superdb.org/super-sql/sql/join.html), and
 [Join Is Record Composition](https://superdb.org/adm.html#join-is-record-composition).
 
-## What PostGIS Does
+> [!NOTE]
+> **For PostGIS users.**  PostGIS writes the query as an ordinary join whose condition is a function call, and
+> lets the planner use the index:
+>
+> ```sql
+> CREATE INDEX ON regions USING GIST (geom);
+>
+> SELECT p.pid, m.name
+> FROM points AS p
+> JOIN regions AS m ON ST_Contains(m.geom, p.geom);
+> ```
+>
+> The planner sees `ST_Contains`, which carries a hidden `&&` (the boxes overlap) test, and turns the join into a
+> search of the GiST index (an R-tree of the regions' bounding boxes) for each point, then the exact test in GEOS
+> on each candidate.  The query says *what*; the index and the planner decide *how*.  SuperDB has no planner for
+> that kind of condition, so the extension spells out the steps.
 
-```sql
-CREATE INDEX ON regions USING GIST (geom);
+## A Predicate in the Join Condition
 
-SELECT p.pid, m.name
-FROM points AS p
-JOIN regions AS m ON ST_Contains(m.geom, p.geom);
-```
-
-The planner sees `ST_Contains`, which carries a hidden `&&` (the boxes
-overlap) test, and turns the join into:
-1. for each point, a search of the GiST index (an R-tree of the
-   regions' bounding boxes): the candidate regions;
-2. for each candidate, the exact test, `ST_Contains` in GEOS.
-
-The query says *what*; the index and the planner decide *how*.
-
-## What SuperDB Does With the Same Query
-
-The extension has the same predicate as a scalar function,
+The extension has the predicate as a scalar function,
 [st_contains](super-sql/functions/st_predicates.md), and SuperDB accepts it
 in a join condition.  The examples use two adjacent squares and four points:
 inside West, on the shared side, outside both, inside East.
@@ -62,20 +61,20 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 {pid:4,name:"East"}
 ```
 
-The result is right (point 2, on the boundary, is not *contained*, as in
-PostGIS), but the way it is computed is not the same.  A join whose
+The result is right (point 2, on the boundary, is not *contained*; PostGIS
+gives the same answer), but the work is not.  A join whose
 condition is not an equality runs as a **nested loop**: every point is
 tested against every region, and each test reads all the edges of the
 polygon.  There is no index for the planner to find.
 
 ### First Improvement: the Boxes in the Condition
 
-The hidden `&&` of PostGIS can be written out.  With the boxes computed
+The box test can be written out in the condition.  With the boxes computed
 once per region, most pairs are rejected by four comparisons, and the
 exact test only needs to run on the candidates.  There are two ways to
 write it.
 
-**As in PostGIS: `AND`.**  The form a PostGIS user writes, in SQL:
+**With `AND`.**  The form most SQL users write first:
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -178,10 +177,10 @@ the predicate into joins on keys:
 1. **prepare** the polygons once,
    [geo_prepare_locate](super-sql/operators/geo_locate.md): their boxes get
    keys in a multilevel grid (table `geo_boxes`), and their edges are cut
-   into horizontal bands (table `geo_bands`).  This is the
-   `CREATE INDEX … USING GIST`;
+   into horizontal bands (table `geo_bands`).  These prepared datasets play
+   the part of a spatial index (PostGIS's `CREATE INDEX … USING GIST`);
 2. **locate** the points, [geo_locate](super-sql/operators/geo_locate.md):
-   each point meets the boxes of its grid cells (the R-tree search), then
+   each point meets the boxes of its grid cells (the index search), then
    the edges of the candidate polygons in its band (the exact test, a
    crossing count in integers).  It outputs `{pid, fid, loc}`, `loc` 1 inside
    and 2 on the boundary;
@@ -232,13 +231,16 @@ layers, prepare and locate.
 
 ## Polygons Against Polygons
 
-PostGIS, the zones that lie within a region:
+The zones that lie within a region: two layers of polygons.
 
-```sql
-SELECT z.fid, m.name
-FROM zones AS z
-JOIN regions AS m ON ST_Within(z.geom, m.geom);
-```
+> [!NOTE]
+> **For PostGIS users.**  The same query in PostGIS:
+>
+> ```sql
+> SELECT z.fid, m.name
+> FROM zones AS z
+> JOIN regions AS m ON ST_Within(z.geom, m.geom);
+> ```
 
 The extension has no scalar predicate for two polygons (`st_within` of two
 polygons returns an error that points to the operators): a polygon pair can

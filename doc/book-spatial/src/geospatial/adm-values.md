@@ -76,9 +76,4 @@ Why the algebraic data model makes this work, and what it replaces in a spatial 
 [Typed and GeoJSON Forms](../super-sql/functions/geo_types.md); the accessors that read a geometry's parts in
 [Accessors](../super-sql/functions/st_accessors.md#the-kinds-of-geometry-typed).
 
-Next, two pages to come:
-- relations, a point in a polygon and polygons that meet: until then,
-  [Where Are You?](../getting-started/where-are-you.md);
-- boxes and indexes, filter by box then refine: until then,
-  [Spatial Indexing the ADM Way](../spatial-indexing.md) and the map of
-  [the bounding box functions](../super-sql/functions/st_bbox.md#filter-by-box-then-refine).
+Next: [From GeoJSON to a Layer](geojson.md).

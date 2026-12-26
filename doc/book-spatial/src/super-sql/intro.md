@@ -21,6 +21,10 @@ documents only what the extension adds:
 * [Multi-step Operations](multi-step/intro.md): the polygon overlay and
   the ring construction, which run several queries through a small driver.
 
+The five kinds of building blocks (scalar functions, stream operators,
+prepared datasets, multi-step operations, driver scripts) are set out in the
+[Introduction](../intro.md#how-it-works).
+
 There are no aggregate functions yet: SuperSQL does not declare user
 aggregates.  Aggregating geometries (a union of polygons, the extent of a
 layer) is done today with SuperSQL's own aggregates over the values the

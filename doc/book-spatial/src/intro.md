@@ -74,6 +74,21 @@ to compile.  The engine it runs on, for now, is an experimental build of
 SuperDB with functions that are not in an official release yet: on an official
 release, a query stops with a `no such function` error (see
 [Installation](getting-started/install.md)).
+
+> [!NOTE]
+> **Five kinds of building blocks.**  The book uses these five terms throughout:
+> * **Scalar functions** (`fn`, mostly `st_*`): one value in, one value out, in any expression, one geometry at a
+>   time: `st_area(geometry)`.
+> * **Stream operators** (`op`, `geo_*`): a pipe stage, rows in and rows out, across a whole layer:
+>   `geo_point_on_surface`, `geo_locate`.
+> * **Prepared datasets**: tables of a SuperDB database that a `geo_prepare*` operator writes from a layer (its
+>   boxes with keys on a grid, its edges cut into bands), and that the operators relating two layers read.  They
+>   play the part of a spatial index.
+> * **Multi-step operations**: results that no single query computes (polygon overlay, buffers, building
+>   polygons, repair), computed by several queries in turn, each reading the tables the previous one loaded.
+> * **Driver scripts**: the shell scripts under `scripts/` that run a multi-step operation, or a longer task
+>   (geocoding, k-means), with one command: `sh scripts/geo-overlay.sh intersection A B OUTPUT`.
+
 The area of a square of 0.1 degree, in square metres:
 
 ```mdtest-command dir=lib
