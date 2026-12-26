@@ -41,7 +41,7 @@ times of those same operations.  The memory ratio is the geometric mean of the p
 | **All** | 74 | 41 | <span class="bm-behind">24.54</span> | 19.61 | 1.92 | 1.51 | 10/5/26 |
 
 Colour of the SuperDB time, from the time ratio of the row: <span class="bm-ahead">faster, below 0.9</span>,
-<span class="bm-level">level, 0.9 to 1.1</span>, <span class="bm-behind">slower, above 1.1</span>.
+<span class="bm-level">close, 0.9 to 1.5</span>, <span class="bm-behind">slower, above 1.5</span>.
 
 ### Against PostGIS, SuperDB on 2 Threads
 
@@ -51,7 +51,7 @@ PostgreSQL runs a query on at most 2 parallel workers by default, so SuperDB run
 |---|---:|---:|---:|---:|---:|---:|---|
 | [Joins and relations](#joins-and-relations) | 6 | 2 | <span class="bm-ahead">7.96</span> | 62.20 | 0.17 | 6.22 | 2/0/0 |
 | [Predicates](#predicates) | 7 | 7 | <span class="bm-level">0.50</span> | 0.96 | 0.92 | 1.18 | 1/0/6 |
-| [Neighbours and clusters](#neighbours-and-clusters) | 3 | 2 | <span class="bm-behind">7.54</span> | 5.50 | 1.37 | 7.26 | 0/0/2 |
+| [Neighbours and clusters](#neighbours-and-clusters) | 3 | 2 | <span class="bm-level">7.54</span> | 5.50 | 1.37 | 7.26 | 0/0/2 |
 | [Measures](#measures) | 16 | 15 | <span class="bm-behind">16.75</span> | 6.16 | 2.38 | 1.92 | 2/2/11 |
 | [Transformations](#transformations) | 9 | 8 | <span class="bm-behind">6.85</span> | 3.05 | 2.63 | 2.26 | 0/1/7 |
 | [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-behind">2.75</span> | 1.36 | 2.04 | 2.29 | 4/0/10 |
@@ -427,12 +427,13 @@ When a new campaign is measured:
    `#neighbours-and-clusters`, `#measures`, `#transformations`, `#constructors-and-accessors`, `#reading-formats`,
    `#writing-formats` and `#statistics`.
 6. Colour the SuperDB time of the summary tables from the ratio of the row (`bm-ahead` below 0.9, `bm-level` from
-   0.9 to 1.1, `bm-behind` above 1.1; classes in `theme/benchmarks.css`).
+   0.9 to 1.5, `bm-behind` above 1.5; classes in `theme/benchmarks.css`).
 
 ## Log
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | The yellow colour now covers the ratios from 0.9 to 1.5 (close); red starts above 1.5. |
 | 2026-12-25 | Colours on the SuperDB times of the summary tables.  Earlier single measures removed: their figures are now on the pages of the functions, or replaced by the families. |
 | 2026-12-25 | Page rebuilt by family, against DuckDB and PostGIS (campaign of 2026-12-24: engine `4d8853bce` + 20 patches, library `161e1d0`). |
 | 2026-12-23 | Version 2.0 against 1.x, and a first comparison with DuckDB and PostGIS (engine `4d8853b`, library 2.0.0). |
