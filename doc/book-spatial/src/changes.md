@@ -28,13 +28,16 @@ second column, should be computed again; other results are not affected.
 | the operators that read prepared datasets (weights, spatial index, nearest neighbours) | run under `super -c` in a directory holding files of the tables' names | [`d7c1e6a`](https://github.com/gillesclement1/superdb-spatial-extension/commit/d7c1e6a), 2026-12-23 | earlier than 2.0.0 |
 | [geo_weights_row](super-sql/operators/geo_weights.md), and every statistic computed from its weights | the weights are integers (they came out 0) | [`3ac5f9e`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3ac5f9e), 2026-12-22 | spatial statistics, lot 1, earlier than 2.0.0 |
 
-## 2026-12-26: two wrong results without an error, now errors
+## 2026-12-26: wrong results without an error, now errors
 
 **Fixed**
 - [st_makepolygon](super-sql/functions/st_constructors.md#st_makepolygon) of a line that is not closed, or of fewer
   than four positions, gave a polygon, and `st_area` a wrong area without an error (a triangle of 42.4 km² with its
-  last position left out: 25 745 km²).  It is now the error of `st_polygon`, as in PostGIS.  The readers
-  (`st_geomfromgeojson`, `st_geomfromtext`, `st_geomfromwkb`) still check the structure alone: check a layer with
+  last position left out: 25 745 km²).  It is now the error of `st_polygon`, as in PostGIS.
+- The readers of WKT and WKB, [st_geomfromtext and st_geomfromewkt](super-sql/functions/st_formats.md#st_geomfromtext),
+  [st_geomfromwkb and st_geomfromewkb](super-sql/functions/st_binary.md#st_geomfromwkb-st_geomfromewkb), now refuse a
+  ring that is not closed or has fewer than four positions, with an error that names the function, as PostGIS does.
+  `st_geomfromgeojson` still reads such a ring as it is, as PostGIS's `ST_GeomFromGeoJSON` does: check a layer with
   [geo_validate](super-sql/operators/geo_validate.md).
 - [geo_prepare_knn, geo_knn, geo_knn_others](super-sql/operators/geo_knn.md),
   [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md),
@@ -43,6 +46,18 @@ second column, should be computed again; other results are not affected.
   `lon` is not within [-180, 180] or whose `lat` is not within [-90, 90] is now an error that names its row, as in the
   statistics operators; `geo_prepare_knn` leaves it out of the tables.  Convert a projected layer with
   `st_transform` first.  In longitude and latitude the answers are the same as before.
+- The other prepared operators took projected coordinates for degrees too, without an error:
+  [geo_locate](super-sql/operators/geo_locate.md) found no polygon for a point inside one,
+  [geo_validate](super-sql/operators/geo_validate.md) found the hole of a 100 km square outside its shell, and
+  [geo_intersection_area](super-sql/operators/geo_intersection_area.md) found no intersection.  `geo_prepare`,
+  `geo_prepare_locate`, `geo_prepare_valid`, `geo_prepare_area` and `geo_prepare_lines` now refuse a polygon or a line
+  with a position outside [-180, 180] × [-90, 90], with an error that names it, and leave it out of the tables.
+- `geo_prepare_area` of several layers in one query could orient a ring from the rings of the same number in the
+  other layers, and give an error or a wrong area; each layer is now oriented on its own.
+- `geo_knn` and `geo_knn_others` with N = 0 stopped the query; they now give the error on N.
+- A constant declared at the top of a query (`const b = 1`) replaces the field of the same name inside the library,
+  which shares the query's scope: `st_contains` could give a wrong answer.  Declare your constants between
+  parentheses (see [Installation](getting-started/install.md#the-library)).
 
 ## 2026-12-25: stored bounding box, threads, generic array primitives (needs the experimental engine)
 

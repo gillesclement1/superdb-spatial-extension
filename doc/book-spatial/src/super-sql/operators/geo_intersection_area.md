@@ -61,6 +61,8 @@ Differences from PostGIS:
 - whole layers at once, from a join on the boxes, not one pair at a time;
 - a piece of line lying on a polygon boundary goes to one side only, so the lengths of a line in polygons that
   tile the plane add up to its length (`ST_Intersection` keeps it in both polygons);
+- the coordinates must be longitude and latitude: `geo_prepare_area` and `geo_prepare_lines` refuse a polygon or a
+  line in projected coordinates with an error that names it (see [geo_prepare](geo_prepare.md));
 - the pieces are cut with edges straight in longitude and latitude (as `geometry`); their area is then measured as
   by [geo_area](geo_area.md), each edge taken as a geodesic.  On
   real polygon layers, the areas agree with a native implementation (GEOS intersection, GeographicLib area) to

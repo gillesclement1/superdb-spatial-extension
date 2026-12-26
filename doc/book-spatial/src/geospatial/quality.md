@@ -33,7 +33,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {name:"unknown kind",structure:"refused"}
 ```
 
-The ring that is not closed and the bow tie pass the type check: they are the next level's business.
+The ring that is not closed and the bow tie pass the type check: they are the next level's business.  As in
+PostGIS, the readers of WKT and WKB are stricter than GeoJSON on one rule: `st_geomfromtext` and `st_geomfromwkb`
+refuse a ring that is not closed or has fewer than four positions, with an error that names the function.
 
 ## Validity
 

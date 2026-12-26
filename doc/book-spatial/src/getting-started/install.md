@@ -69,6 +69,21 @@ order of the `-I` options does not matter.  For the scalar functions of
 shows as a "no such function" error when a function that needs it is
 called.
 
+> [!IMPORTANT]
+> **Declare your own constants inside parentheses.**  `super` puts the files of `-I` and the query of `-c` end to
+> end in one scope, and in SuperSQL a declared name comes before a field of the same name.  A constant declared at
+> the top of a query (`const b = 1`) therefore also replaces the field `b` inside the library, and a function can
+> give a wrong answer or fail.  In a scope of its own, between parentheses, a constant is seen by your query alone.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "( const b = st_makeenvelope(0, 0, 1, 1) values st_contains(b, st_point(0.5, 0.5)) )"
+```
+```mdtest-output
+true
+```
+
+Without the parentheses, the same query gives `false`.
+
 ## Try It
 
 In the directory of the library files, measure a box of 0.1 degree by

@@ -34,7 +34,10 @@ each polygon already broken down into what the tests need.  This plays the part 
 
 Each preparation operator reads rows `{layer, fid, geometry}` and loads its tables.  The tables are shared by
 all layers (every row carries its `layer`), and must be created beforehand with `super db create`.
-Coordinates are rounded to 1e-7 degree and stored as `int64`.
+Coordinates are rounded to 1e-7 degree and stored as `int64`, so they must be longitude and latitude: a polygon
+or a line with a position whose longitude is not within [-180, 180] or whose latitude is not within [-90, 90]
+(projected coordinates, in metres) is an error in the output of the operator, `{message, on: {layer, fid}}`, and
+is left out of the tables.  Convert a projected layer first with [st_transform](../functions/st_transform.md).
 
 The input must be:
 - a MultiPolygon in `geometry` (a MultiLineString for `geo_prepare_lines`): a Polygon fails with the error

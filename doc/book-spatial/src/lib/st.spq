@@ -292,6 +292,19 @@ fn _st_makepolygon_t(mp0, mpr): (
       ? error({message:"st_makepolygon: the line must be closed and have 4 positions or more", on:mp0})
     : _gt_out(mp0, cast({coordinates:[mpr.coordinates]}, <Polygon>))
 )
+-- the readers of WKT and WKB, as PostGIS: a ring that is not closed, or of fewer than 4 positions, is an error that
+-- names the function (on: the input as given); typed g, or null, or an error, which come through
+fn _st_ring_bad(rbr): ( len(rbr) < 4 ? true : rbr[0][0] != rbr[len(rbr) - 1][0] or rbr[0][1] != rbr[len(rbr) - 1][1] )
+fn _st_rings_bad(rbg): (
+  is(rbg, <Polygon>) ? len([unnest rbg.coordinates | where _st_ring_bad(this)]) > 0
+    : is(rbg, <MultiPolygon>) ? len([unnest rbg.coordinates | unnest this | where _st_ring_bad(this)]) > 0
+    : is(rbg, <GeometryCollection>) ? len([unnest rbg.geometries | where _st_rings_bad(_gt_member(this))]) > 0
+    : false
+)
+fn _st_rings_chk(rcn, rc0, rcg): (
+  rcg is null or is_error(rcg) or not _st_rings_bad(rcg) ? rcg
+    : error({message:f"{rcn}: every ring must be closed and have 4 positions or more", on:rc0})
+)
 fn st_multi(gm): ( _st_multi_t(gm, _gt_in(gm)) )
 fn _st_multi_t(gmu0, gmut): ( is_error(_st_tbad(gmu0, gmut, true)) ? _st_tbad(gmu0, gmut, true) : _gt_out(gmu0, _st_multi_u(gmut)) )
 fn _st_multi_u(gm): (

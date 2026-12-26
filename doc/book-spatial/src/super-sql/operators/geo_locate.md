@@ -60,7 +60,10 @@ Differences from PostGIS:
   on an edge is always found on the boundary, which floating point cannot
   guarantee;
 - it is planar in longitude and latitude, as PostGIS `geometry` (not
-  `geography`): an edge is the straight segment between its ends in degrees;
+  `geography`): an edge is the straight segment between its ends in degrees.
+  `geo_prepare_locate` refuses a polygon in projected coordinates with an
+  error that names it (see [geo_prepare](geo_prepare.md)); a point in
+  projected coordinates lies outside every polygon and gets no row;
 - the polygons should be valid (rings closed, not self-intersecting).
 
 ## Examples

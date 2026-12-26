@@ -51,7 +51,8 @@ Pairs may be given in batches (pairs of a range of `fid` of `<la>`), one query e
 
 Differences from PostGIS:
 - the test is exact on coordinates rounded to 1e-7 degree (`int64` orientation tests);
-- polygons only, which should be valid; planar in longitude and latitude, as PostGIS `geometry`.
+- polygons only, which should be valid; planar in longitude and latitude, as PostGIS `geometry` (`geo_prepare`
+  refuses a polygon in projected coordinates, see [geo_prepare](geo_prepare.md)).
 
 ## Examples
 

@@ -15,8 +15,10 @@
 --   error value, {message, on}, never a crash: a value that is not a record, a missing or unknown "type", coordinates
 --   of the wrong depth or not numbers, a null coordinate, a null or invalid member of a collection;
 -- - the check is structural (the depth of the arrays, numbers, at least 2 numbers a position, RFC 7946 section
---   3.1.1): a ring that does not close or a line of one position pass, as in GeoJSON readers; geo_validate checks the
---   geometry itself.  A Point's coordinates may be [] (the empty point), never [x]; a position inside another kind
+--   3.1.1): a ring that does not close or a line of one position pass, as in GeoJSON readers and PostGIS's
+--   ST_GeomFromGeoJSON; geo_validate checks the geometry itself.  The readers of WKT and WKB (st_geomfromtext,
+--   st_geomfromwkb and their E forms) refuse a ring that is not closed or has fewer than 4 positions, as PostGIS's
+--   do (_st_rings_chk, st.spq), and st_makepolygon and st_polygon a line that would make one.  A Point's coordinates may be [] (the empty point), never [x]; a position inside another kind
 --   has 2 numbers or more ([] or [x] is an error: the functions would read a missing y as nothing, and give 0 or
 --   a wrong extent).  A value already typed is not checked again (idempotent, above);
 -- - a member "coordinates" in a GeometryCollection, or "geometries" in another kind, is an error (RFC 7946, section

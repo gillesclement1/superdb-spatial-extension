@@ -37,6 +37,15 @@ Performance: the text is parsed with regular expressions on the whole string, th
 takes much memory on large layers ([Benchmarks](../../benchmarks.md#reading-formats)).  For large layers, load GeoJSON or
 GeoParquet ([geo_from_geoarrow](geo_from_geoarrow.md)) instead of WKT.
 
+A ring that is not closed, or that has fewer than four positions, is an error, as in PostGIS:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9))')"
+```
+```mdtest-output
+error({message:"st_geomfromtext: every ring must be closed and have 4 positions or more",on:"POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9))"})
+```
+
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_geomfromtext('MULTIPOINT((-71.2 46.8),(-71.3 46.9))'), st_geomfromtext('GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9))')"
 ```

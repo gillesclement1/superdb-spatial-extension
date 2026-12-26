@@ -737,8 +737,13 @@ fn _st_wkt_gc2(wgcm): ( len([unnest wgcm | where is_error(this)]) > 0 ? [unnest 
 -- (not nested), EMPTY, Z/M/ZM (extra values kept in the positions), any case.  An EWKT prefix SRID=n; with n other
 -- than 4326, 4269 or 4617 converts the positions to longitude/latitude with st_transform (a value here is always in
 -- degrees, WGS 84); an SRID that st_transform does not know is an error.
-fn st_geomfromtext(wkt): ( wkt is null ? null : _gt_emit(_st_gft(regexp("^\\s*(?:SRID=([0-9]+)\\s*;)?(.*)$", upper(wkt)))) )
-fn st_geomfromewkt(ewkt): ( st_geomfromtext(ewkt) )
+-- A ring that is not closed, or of fewer than 4 positions, is an error, as in PostGIS (_st_rings_chk, st.spq).
+fn st_geomfromtext(wkt): ( _st_gft_n("st_geomfromtext", wkt) )
+fn st_geomfromewkt(ewkt): ( _st_gft_n("st_geomfromewkt", ewkt) )
+fn _st_gft_n(gfnn, gfnw): (
+  gfnw is null ? null
+    : _gt_emit(_st_rings_chk(gfnn, gfnw, _st_gft(regexp("^\\s*(?:SRID=([0-9]+)\\s*;)?(.*)$", upper(gfnw)))))
+)
 fn _st_gft(gfm): (
   gfm[1] == "" or gfm[1] == "4326" or gfm[1] == "4269" or gfm[1] == "4617" ? _st_wkt1(gfm[2])
     : _st_gft_tr(_st_wkt1(gfm[2]), gfm[1]::int64)

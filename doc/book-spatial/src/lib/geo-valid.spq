@@ -124,9 +124,15 @@ op _geo_iv_bands: (
   | values {key:_geo_band_key(fid, i, c), layer, x1, y1, x2, y2}
 )
 
--- polygons {layer, fid, geometry} -> geo_vrings, geo_vedges, geo_vcells, geo_vbands
+-- polygons {layer, fid, geometry} -> geo_vrings, geo_vedges, geo_vcells, geo_vbands; a polygon not in longitude and
+-- latitude is an error in the output, and is left out of the tables (geo-rel.spq, _geo_ll_check): on the 1e-7 degree
+-- grid, the orientation tests of projected coordinates overflow int64 (a hole inside its shell was found outside)
 op geo_prepare_valid: (
-  _geo_iv_rings
+  _geo_ll_check "geo_prepare_valid"
+  | fork
+  ( where is_error(this) )
+  ( where not is_error(this)
+  | _geo_iv_rings
   | fork
     ( values {layer, fid, part, rid, hole, npts:len(ring), closed:len(ring) > 1 and ring[0] == ring[len(ring) - 1],
               b:[unnest ring | aggregate x0:=min(this[0]::float64), y0:=min(this[1]::float64),
@@ -148,7 +154,7 @@ op geo_prepare_valid: (
           | fork ( pass ) ( aggregate n:=count() | values {layer:"", fid:-1, kind:"none", part:0, ra:-1, rb:-1, x:0, y:0} )
           | load geo_vpairs )
         ( where not z | _geo_iv_cells | load geo_vcells )
-        ( where not z | values {layer, fid:rid, x1, y1, x2, y2} | _geo_iv_bands | load geo_vbands ) )
+        ( where not z | values {layer, fid:rid, x1, y1, x2, y2} | _geo_iv_bands | load geo_vbands ) ) )
 )
 
 -- the contacts between edges of the polygons LO <= fid < HI of layer L -> {layer, fid, kind, part, ra, rb, x, y}

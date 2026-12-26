@@ -395,5 +395,69 @@ $S db $K $KL -s -c "from k | where layer == 'll' and tid == 1 | values {pid:tid,
   | values {fix:'T30 geo_delaunay with a box in metres', r:under(this).message}"
 $S db $K $KL -s -c "from k | where layer == 'll' | values {pid:tid, lon, lat} | geo_knn_others 'll', 1
   | values {fix:'T30 geo_knn in longitude and latitude', r:{pid, tid, km:round(d / 10.0) / 100}}"
+# T31: the query and the files of -I share one scope, and a declared name comes before a field of the same name: a
+# constant declared at the top of a query (const b = 1) replaced the field b inside the library (st_contains of the
+# unit square and its centre gave false; geo-formats.spq would not even compile with const k).  A constant declared in
+# a scope of its own, between parentheses, is seen by the query alone: the same answers with 26 constants a to z
+C31=$(for n in a b c d e f g h i j k l m n o p q r s t u v w x y z; do printf 'const %s = 7 ' $n; done)
+Q31="values {fix:'T31 constants in a scope of their own', r:[st_contains(st_makeenvelope(0, 0, 1, 1), st_point(0.5, 0.5)), round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9))), geo_untyped(st_geomfromwkb(st_asbinary(st_makeenvelope(0, 0, 1, 1)))).coordinates, round(st_distance(st_point(-71.2, 46.8), st_point(-71.3, 46.9)))]}"
+$S $L -s -c "$Q31"
+$S $L -s -c "( $C31 $Q31 )"
+# T32: geo_knn with N = 0 stopped the query (head 0 is refused when the query is compiled) instead of giving the
+# error on N
+$S db $K -I $B/geo-types.spq -I $B/geo.spq -I $B/geo-knn.spq -s -c "values {pid:1,lon:-71.0,lat:46.0} | geo_knn 'll', 0
+  | values {fix:'T32 geo_knn with N = 0', r:under(this).message}" 2> /dev/null || echo '{fix:"T32 geo_knn with N = 0",failed:true}'
+# T33: geo_prepare_area and geo_prepare_lines took projected coordinates (EPSG:32198) for degrees: geo_crossings found
+# no crossing and geo_intersection_area gave no row, without an error (2,133 km2 in longitude and latitude); now an
+# error that names the polygon or the line, which is left out of the tables
+$S db $I $GA -s -c "values {layer:'rp', fid:1, geometry:{type:'MultiPolygon',coordinates:[[[[-192648.49,253903.14],[-115604.14,251749.3],[-114440.0,307000.0],[-191000.0,309000.0],[-192648.49,253903.14]]]]}},
+  {layer:'rp', fid:2, geometry:{type:'MultiPolygon',coordinates:[[[[-71.0,46.25],[-70.0,46.25],[-70.0,46.75],[-71.0,46.75],[-71.0,46.25]]]]}}
+  | geo_prepare_area | where is_error(this) | values {fix:'T33 geo_prepare_area on EPSG:32198', r:under(this)}" 2> /dev/null || true
+$S db $I $GA -s -c "values {layer:'lp', fid:1, geometry:{type:'MultiLineString',coordinates:[[[-200000.0,250000.0],[-100000.0,260000.0]]]}}
+  | geo_prepare_lines | where is_error(this) | values {fix:'T33 geo_prepare_lines on EPSG:32198', r:under(this)}" 2> /dev/null || true
+$S db $I $GA -s -c "from geo_aedges | where layer == 'rp' or layer == 'lp' | aggregate n:=count() by layer | sort layer | values {fix:'T33 prepared', r:this}"
+# T34: geo_prepare_locate, geo_prepare and geo_prepare_valid took projected coordinates (EPSG:32198) for degrees:
+# geo_locate found no polygon for the centre of a square, and geo_validate found the hole of a 100 km square outside
+# its shell (the orientation tests overflow int64), without an error; now an error that names the polygon, left out
+# of the tables.  geo_locate on the layer in degrees finds the point in degrees
+for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "fid geo_vrings" "fid geo_vedges" "key geo_vcells" "key geo_vbands" "fid geo_vpairs"; do $S db create $I -q -orderby $t; done
+P34="values {layer:'l34', fid:1, geometry:{type:'MultiPolygon',coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}},
+  {layer:'p34', fid:1, geometry:{type:'MultiPolygon',coordinates:[[[[-600000.0,200000.0],[-500000.0,200000.0],[-500000.0,300000.0],[-600000.0,300000.0],[-600000.0,200000.0]],[[-560000.0,250000.0],[-540000.0,250000.0],[-540000.0,260000.0],[-560000.0,260000.0],[-560000.0,250000.0]]]]}}"
+for op in geo_prepare_locate geo_prepare; do
+  $S db $I -I $B/geo-rel.spq -s -c "$P34 | $op | where is_error(this) | values {fix:'T34 $op on EPSG:32198', r:under(this)}" 2> /dev/null || true
+done
+$S db $I -I $B/geo-rel.spq -I $B/geo-valid.spq -s -c "$P34 | geo_prepare_valid | where is_error(this) | values {fix:'T34 geo_prepare_valid on EPSG:32198', r:under(this)}" 2> /dev/null || true
+$S db $I -I $B/geo-rel.spq -s -c "values {pid:1, lon:-71.25, lat:46.85} | geo_locate 'l34'
+  | values {fix:'T34 geo_locate', r:this}" 2>&1
+$S db $I -I $B/geo-rel.spq -s -c "from geo_boxes | where layer == 'l34' or layer == 'p34' | aggregate n:=count() by layer | sort layer | values {fix:'T34 prepared', r:this}"
+# T35: geo_prepare_area of several layers in one query took the orientation of a ring from the rings of the same rid
+# in every layer, and its hole flag from any of them (grouped by rid, which is unique within a layer only).  a: a
+# square of 0.2 degree with a hole; b, fid 1 too: two squares, the second across a and its hole.  Ring 2 is a's hole
+# and b's second shell: before, in this order, an error (crossings that do not alternate); a ∩ b is 127.3 km2
+printf '%s\n' \
+  '{"layer":"o35a","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.3,46.7],[-71.1,46.7],[-71.1,46.9],[-71.3,46.9],[-71.3,46.7]],[[-71.25,46.75],[-71.25,46.85],[-71.15,46.85],[-71.15,46.75],[-71.25,46.75]]]]}}' \
+  '{"layer":"o35b","fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.5,46.7],[-71.4,46.7],[-71.4,46.8],[-71.5,46.8],[-71.5,46.7]]],[[[-71.2,46.6],[-71.0,46.6],[-71.0,47.0],[-71.2,47.0],[-71.2,46.6]]]]}}' \
+  > "$T/o35.json"
+O="-attach $T/o35"
+$S db init -q "$T/o35" > /dev/null
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo_across" "fid ia"; do $S db create $O -q -orderby $t; done
+$S db $O load -q -use ia "$T/o35.json"
+$S db $O $GA -o /dev/null -c "from ia | geo_prepare_area"
+$S db $O $GA -o /dev/null -c "geo_crossings 'o35a', 'o35b' | load geo_across" 2> /dev/null || true
+$S db $O $GA -s -c "geo_intersection_area 'o35a', 'o35b' | values {fix:'T35 two layers prepared together', r:is_error(this) ? under(this).message[0:48] : {a, b, km2:round(m2 / 1e4) / 100}}" 2>&1 || true
+# T36: the readers of WKT and WKB read a ring that is not closed, or of fewer than 4 positions, and st_area gave a
+# wrong area without an error; now an error that names the function, as PostGIS.  GeoJSON is read as it is, as
+# PostGIS's ST_GeomFromGeoJSON (no check of closure in liblwgeom's GeoJSON reader)
+L36="-I $B/geo-types.spq -I $B/geo.spq -I $B/geo-rel.spq -I $B/st.spq -I $B/st-extra.spq -I $B/geo-formats.spq"
+$S $L36 -s -c "const t36 = {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9]]]}
+  values {fix:'T36 WKT and WKB of a ring not closed',
+    wkt:under(st_geomfromtext('POLYGON((-71.3 46.8,-71.2 46.8,-71.25 46.9))')).message,
+    short:under(st_geomfromtext('POLYGON((0 0,1 0,0 0))')).message,
+    ewkt:under(st_geomfromewkt('SRID=4326;MULTIPOLYGON(((0 0,1 0,1 1,0 0)),((5 5,6 5,6 6)))')).message,
+    gc:under(st_geomfromtext('GEOMETRYCOLLECTION(POINT(1 2),POLYGON((0 0,1 0,1 1)))')).message,
+    wkb:under(st_geomfromwkb(st_asbinary(t36))).message, ewkb:under(st_geomfromewkb(st_asewkb(t36))).message,
+    closed_km2:round(st_area(st_geomfromtext('POLYGON((-71.3 46.8,-71.2 46.8,-71.25 46.9,-71.3 46.8))')) / 1e4) / 100,
+    empty:geo_untyped(st_geomfromtext('POLYGON EMPTY')).coordinates,
+    geojson:is_error(st_geomfromgeojson('{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[1,0],[1,1]]]}'))}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

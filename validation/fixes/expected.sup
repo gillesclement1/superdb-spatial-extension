@@ -129,3 +129,16 @@
 {fix:"T30 geo_knn in longitude and latitude",r:{pid:1,tid:2,km:3.25}}
 {fix:"T30 geo_knn in longitude and latitude",r:{pid:2,tid:1,km:3.25}}
 {fix:"T30 geo_knn in longitude and latitude",r:{pid:3,tid:1,km:4.7}}
+{fix:"T31 constants in a scope of their own",r:[true,84786180.,[[[0.,0.],[0.,1.],[1.,1.],[1.,0.],[0.,0.]]],13482.]}
+{fix:"T31 constants in a scope of their own",r:[true,84786180.,[[[0.,0.],[0.,1.],[1.,1.],[1.,0.],[0.,0.]]],13482.]}
+{fix:"T32 geo_knn with N = 0",r:"geo_knn: N must be between 1 and 100"}
+{fix:"T33 geo_prepare_area on EPSG:32198",r:{message:"geo_prepare_area: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"rp",fid:1}}}
+{fix:"T33 geo_prepare_lines on EPSG:32198",r:{message:"geo_prepare_lines: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"lp",fid:1}}}
+{fix:"T33 prepared",r:{layer:"rp",n:4}}
+{fix:"T34 geo_prepare_locate on EPSG:32198",r:{message:"geo_prepare_locate: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
+{fix:"T34 geo_prepare on EPSG:32198",r:{message:"geo_prepare: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
+{fix:"T34 geo_prepare_valid on EPSG:32198",r:{message:"geo_prepare_valid: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
+{fix:"T34 geo_locate",r:{pid:1,fid:1,loc:1}}
+{fix:"T34 prepared",r:{layer:"l34",n:2}}
+{fix:"T35 two layers prepared together",r:{a:1,b:1,km2:127.3}}
+{fix:"T36 WKT and WKB of a ring not closed",wkt:"st_geomfromtext: every ring must be closed and have 4 positions or more",short:"st_geomfromtext: every ring must be closed and have 4 positions or more",ewkt:"st_geomfromewkt: every ring must be closed and have 4 positions or more",gc:"st_geomfromtext: every ring must be closed and have 4 positions or more",wkb:"st_geomfromwkb: every ring must be closed and have 4 positions or more",ewkb:"st_geomfromewkb: every ring must be closed and have 4 positions or more",closed_km2:42.43,empty:[],geojson:false}

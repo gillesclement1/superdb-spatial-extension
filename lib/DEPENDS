@@ -14,7 +14,7 @@ geo-compare.spq: geo-types.spq st-extra.spq st.spq
 geo-concave.spq: geo-hull.spq st-extra.spq
 geo-de9im.spq: geo-rel.spq
 geo-emerging.spq: geo-perm.spq geo-points.spq geo-stats.spq geo.spq st-extra.spq
-geo-formats.spq: geo-types.spq st-extra.spq
+geo-formats.spq: geo-types.spq st-extra.spq st.spq
 geo-geocode.spq:
 geo-gw.spq: geo-points.spq geo-stats.spq geo.spq
 geo-hex.spq: geo-types.spq st-extra.spq

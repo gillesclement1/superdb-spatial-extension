@@ -87,6 +87,7 @@ op _knn_all L: (
 )
 
 -- X: leave tid == pid out (the same layer on both sides); pass 1 then looks for N + 1 points, the point among them
+-- (head greatest(N, 1): head 0 is refused when the query is compiled, before the error on N could be given)
 op _geo_knn L, N, X: (
   values N < 1 or N > 100 ? error({message:"geo_knn: N must be between 1 and 100", on:N}) : this
   | _knn_check "geo_knn"
@@ -113,7 +114,7 @@ op _geo_knn L, N, X: (
       | where not (X and tid == pid)
       -- the N-th distance of the block
       | aggregate ds:=collect(d) by pid, lon, lat
-      | values {pid, lon, lat, r:[unnest ds | sort this | head N][-1]}
+      | values {pid, lon, lat, r:[unnest ds | sort this | head greatest(N, 1)][-1]}
       | values {pid, lon, lat, lr:_knn_level_raw(r, lat)} )
     ( where l1 < 0 | values {pid, lon, lat, lr:-1} )
   -- 2. the block that holds the disk of radius r, or the whole layer when no block does
@@ -122,7 +123,7 @@ op _geo_knn L, N, X: (
     ( where lr < 0 | values {pid, lon, lat} | _knn_all L )
   | where not (X and tid == pid)
   | aggregate c:=collect({d, tid, tlon, tlat}) by pid
-  | values {pid, best:[unnest c | sort d, tid | head N]}
+  | values {pid, best:[unnest c | sort d, tid | head greatest(N, 1)]}
   | unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99] with pid, best
   | where i < len(best)
   | values {pid, tid:best[i].tid, rang:i + 1, d:best[i].d, tlon:best[i].tlon, tlat:best[i].tlat} )

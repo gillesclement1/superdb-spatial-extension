@@ -192,8 +192,9 @@ op _wr_walk1024: ( _wr_walk | _wr_walk | _wr_walk | _wr_walk )
 -- the bytes of a WKB given as bytes or as hex digits
 fn _wr_hex(wxh): ( typeof(wxh) == <bytes> ? wxh : hex(lower(wxh)) )
 -- PostGIS: ST_GeomFromWKB(bytes), ST_GeomFromEWKB(bytes) (or a string of hex digits)
-fn st_geomfromwkb(gwb): ( gwb is null ? null : _wr_out(_wr_top(_wr_hex(gwb))) )
-fn st_geomfromewkb(gew): ( gew is null ? null : _wr_out(_wr_top(_wr_hex(gew))) )
+-- (a ring that is not closed, or of fewer than 4 positions, is an error, as in PostGIS: _st_rings_chk, st.spq)
+fn st_geomfromwkb(gwb): ( gwb is null ? null : _wr_out(_st_rings_chk("st_geomfromwkb", gwb, _wr_top(_wr_hex(gwb)))) )
+fn st_geomfromewkb(gew): ( gew is null ? null : _wr_out(_st_rings_chk("st_geomfromewkb", gew, _wr_top(_wr_hex(gew)))) )
 fn _wr_out(wog): ( _gt_emit(wog) )
 fn _wr_top(wth): ( _wr_top2(wth, _wr_head(wth, 0)) )
 -- a simple geometry is one part; a Multi type or a collection, n parts

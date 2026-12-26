@@ -50,7 +50,8 @@ The steps, each a query:
 
 Differences from PostGIS:
 - every test is exact on the coordinates rounded to 1e-7 degree: rounding can merge two positions closer than
-  about 1 cm, which GEOS keeps apart;
+  about 1 cm, which GEOS keeps apart.  The coordinates must be longitude and latitude: `geo_prepare_valid` refuses
+  a polygon in projected coordinates with an error that names it (see [geo_prepare](geo_prepare.md));
 - when several rules are broken, the reason is the most serious in the fixed order of the table, where GEOS gives
   the first it meets;
 - whether a ring is inside another is decided by the first of 6 test points (3 positions, 3 edge midpoints) not on

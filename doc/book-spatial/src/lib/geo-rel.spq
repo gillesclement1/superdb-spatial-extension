@@ -44,6 +44,20 @@ const _GEO_SEQ_C = [unnest [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20
 let GEO_SEQ = materialized (values _GEO_SEQ_C)
 
 fn _geo_int(v): ( round(v * GEO_SCALE)::int64 )
+-- The grid is in 1e-7 degree, and its orientation tests in int64: the coordinates must be longitude and latitude.
+-- Projected coordinates (metres, say EPSG:32198) taken for degrees gave no row or a wrong answer without an error
+-- (their products overflow int64); a polygon or a line with a position whose lon is not within [-180, 180] or whose
+-- lat is not within [-90, 90] is an error that names it ({layer, fid}), and is left out of the tables, as a point in
+-- geo-knn.spq (_knn_check).  Convert a projected layer first: st_transform(g, srid, 4326).
+fn _geo_out(gop): ( not (gop[0] >= -180 and gop[0] <= 180 and gop[1] >= -90 and gop[1] <= 90) )
+-- (polygons, coordinates of a MultiPolygon: rings of parts; lines, of a MultiLineString: parts)
+fn _geo_ll3(gll3): ( not coalesce(reduce(map(coalesce(reduce(gll3, &collect, 3), []), &_geo_out), &or), false) )
+fn _geo_ll2(gll2): ( not coalesce(reduce(map(coalesce(reduce(gll2, &collect, 2), []), &_geo_out), &or), false) )
+fn _geo_ll_err(glen, gler): (
+  error({message:f"{glen}: the coordinates must be lon within [-180, 180] and lat within [-90, 90]", on:{layer:gler.layer, fid:gler.fid}})
+)
+-- rows {layer, fid, geometry (MultiPolygon)} -> the same, or the error above (a null geometry comes through)
+op _geo_ll_check NAME: ( values geometry is null or _geo_ll3(geometry.coordinates) ? this : _geo_ll_err(NAME, this) )
 fn _geo_band_key(fid, l, c): ( (fid * 32 + l) * 1048576 + c )
 -- an edge as (x1, y1) -> (x2, y2) with its lower end first (the lower-left one for a horizontal edge): the crossing tests
 -- of _geo_locate, _geo_plocate and _geo9_nlocate do not depend on the direction, so an edge loaded twice into
@@ -128,7 +142,11 @@ op _geo_edge_boxes: (
 -- polygons {layer, fid, geometry} -> the five tables.  It may be called on
 -- batches of polygons, one query per batch (see _geo_edges).
 op geo_prepare: (
-  _geo_rings
+  _geo_ll_check "geo_prepare"
+  | fork
+  ( where is_error(this) )
+  ( where not is_error(this)
+  | _geo_rings
   | fork
     ( values {layer, fid, rid, x:_geo_int(ring[0][0]), y:_geo_int(ring[0][1])} | load geo_rings )
     ( _geo_edges
@@ -136,17 +154,21 @@ op geo_prepare: (
         ( load geo_edges )
         ( _geo_cells | load geo_cells )
         ( _geo_bands | load geo_bands )
-        ( _geo_edge_boxes | load geo_boxes ) )
+        ( _geo_edge_boxes | load geo_boxes ) ) )
 )
 
 -- polygons {layer, fid, geometry} -> geo_bands and geo_boxes only: all
 -- geo_locate needs, lighter than geo_prepare
 op geo_prepare_locate: (
-  _geo_rings
+  _geo_ll_check "geo_prepare_locate"
+  | fork
+  ( where is_error(this) )
+  ( where not is_error(this)
+  | _geo_rings
   | _geo_edges
   | fork
     ( _geo_bands | load geo_bands )
-    ( _geo_edge_boxes | load geo_boxes )
+    ( _geo_edge_boxes | load geo_boxes ) )
 )
 
 -- ---------------------------------------------------------------- locate
@@ -193,7 +215,9 @@ op _geo_box_cells: (
 
 -- points {pid, lon, lat} (degrees, as in the polygons) -> {pid, fid, loc}
 -- for the polygons of layer L that hold them: loc 1 interior, 2 boundary.
--- The test is exact on the coordinates rounded to 1e-7 degree.
+-- The test is exact on the coordinates rounded to 1e-7 degree.  The layer is in longitude and latitude
+-- (geo_prepare_locate refuses projected coordinates); a point in metres is outside it and gets no row (no check here:
+-- an error among the rows would make the output's type dynamic, and a SQL join on it would need qualified columns).
 op geo_locate L: (
   values {pid, x:_geo_int(lon), y:_geo_int(lat)}
   | unnest l:=GEO_SEQ[0:21] with pid, x, y

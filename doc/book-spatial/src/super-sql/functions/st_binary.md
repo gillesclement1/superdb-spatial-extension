@@ -59,7 +59,8 @@ PostGIS: `ST_GeomFromWKB(bytea)`, `ST_GeomFromEWKB(bytea)`.
 
 Bytes, or a string of hex digits.  Either byte order; ISO types (1000s: Z, 2000s: M, 3000s: ZM) and the EWKB flags
 (Z, M, SRID: the SRID is read and dropped); a GeometryCollection of simple geometries.  The extra values (Z, M) stay
-in the positions.
+in the positions.  A ring that is not closed, or that has fewer than four positions, is an error that names the
+function (`st_geomfromwkb: every ring must be closed and have 4 positions or more`), as in PostGIS.
 
 **Method.**  The position of a ring in the bytes depends on the sizes of the rings before it, which is a walk:
 SuperSQL has no loop, so each step of the walk reads one ring count or the header of one part, in blocks of 16

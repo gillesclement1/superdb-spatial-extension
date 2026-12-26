@@ -48,8 +48,10 @@ op _geo_aedges: (
   | where x1 != x2 or y1 != y2
   | fork
     ( pass )
-    ( aggregate a2:=sum(((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0))::float64), hole:=any(hole) by rid )
-  | join as {E, R} on E.rid = R.rid
+    -- (by layer and rid: rid is unique within a layer only; by rid alone, a batch of several layers summed the rings of
+    -- the same rid in other layers and took the hole flag of any of them, and a ring could get the wrong orientation)
+    ( aggregate a2:=sum(((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0))::float64), hole:=any(hole) by layer, rid )
+  | join as {E, R} on E.layer = R.layer and E.rid = R.rid
   | where R.a2 != 0.0
   | values {layer:E.layer, fid:E.fid, rid:E.rid, fw:(R.a2 > 0.0) != R.hole, k:E.k, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
   | values {layer, fid, rid, k:fw ? k : 0 - k, x1:fw ? x1 : x2, y1:fw ? y1 : y2, x2:fw ? x2 : x1, y2:fw ? y2 : y1}
@@ -136,9 +138,16 @@ fn _geo_piece_s12(x1, y1, x2, y2): (
   abs(x2 - x1) < 0.01 and abs(y2 - y1) < 0.01 ? geo_edge_area_short(x1, y1, x2, y2) : geo_edge_area(x1, y1, x2, y2)::float64
 )
 
--- polygons {layer, fid, geometry} -> geo_aedges, geo_acells, geo_bands, geo_boxes (by batches of fids, as geo_prepare)
+-- The edges are on the 1e-7 degree grid and their areas and lengths geodesic: a polygon or a line not in longitude
+-- and latitude is an error that names it, and is left out of the tables (geo-rel.spq, _geo_ll_check).
+-- polygons {layer, fid, geometry} -> geo_aedges, geo_acells, geo_bands, geo_boxes (by batches of fids, as geo_prepare);
+-- a polygon not in longitude and latitude is an error in the output
 op geo_prepare_area: (
-  _geo_aedges
+  _geo_ll_check "geo_prepare_area"
+  | fork
+  ( where is_error(this) )
+  ( where not is_error(this)
+  | _geo_aedges
   | fork
     ( fork
         ( where abs(x2 - x1) < 100000 and abs(y2 - y1) < 100000
@@ -148,7 +157,7 @@ op geo_prepare_area: (
       | load geo_aedges )
     ( _geo_cells | load geo_acells )
     ( _geo_bands | load geo_bands )
-    ( _geo_edge_boxes | load geo_boxes )
+    ( _geo_edge_boxes | load geo_boxes ) )
 )
 
 -- lines {layer, fid, geometry (MultiLineString: convert a LineString in a query of its own, see the book, geo_intersection_area)}
@@ -166,12 +175,17 @@ op _geo_ledges: (
   | values {...this, eid:rid * 4194304 + k + 2097152}
 )
 
--- lines {layer, fid, geometry} -> geo_aedges (s12 the geodesic length of the edge, m) and geo_acells
+-- lines {layer, fid, geometry} -> geo_aedges (s12 the geodesic length of the edge, m) and geo_acells; a line not in
+-- longitude and latitude is an error in the output
 op geo_prepare_lines: (
-  _geo_ledges
+  values geometry is null or _geo_ll2(geometry.coordinates) ? this : _geo_ll_err("geo_prepare_lines", this)
+  | fork
+  ( where is_error(this) )
+  ( where not is_error(this)
+  | _geo_ledges
   | fork
     ( values {...this, s12:geo_geodesic(x1 / GEO_SCALE, y1 / GEO_SCALE, x2 / GEO_SCALE, y2 / GEO_SCALE)} | load geo_aedges )
-    ( _geo_cells | load geo_acells )
+    ( _geo_cells | load geo_acells ) )
 )
 
 -- perturbed signs: a point of B against an edge (direction vx, vy) of A, and a point of A against an edge (wx, wy)
