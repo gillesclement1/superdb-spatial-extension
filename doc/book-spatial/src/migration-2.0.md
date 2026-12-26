@@ -11,6 +11,24 @@ Every function and operator takes either form.  A geometry computed from an
 argument has the form of that argument, so a query on GeoJSON layers gives
 the same JSON as before.  GeoJSON stays accepted on input.
 
+## In Short
+
+A query on GeoJSON layers gives the same JSON as before.  What may need an intervention:
+
+| Situation | 1.x | 2.0 | What to do |
+|---|---|---|---|
+| a command lists the library files by hand | `-I geo.spq -I geo-rel.spq -I st.spq` | stops: `no such type name: "Polygon"` | add `-I geo-types.spq` ([below](#one-more-file--i-geo-typesspq)) |
+| a constructor or reader (`st_point`, `st_geomfromtext`, `geo_hex_bin`…) | GeoJSON form | typed form | nothing inside SuperDB; `geo_untyped` or `st_asgeojson` where GeoJSON leaves it ([below](#what-the-constructors-return)) |
+| a query reads `geometry.type` | the kind | no such field on the typed form | `geo_kind(geometry)`, on either form |
+| expected outputs in SUP | `[0,0]` | `[0.,0.]` for a geometry computed from GeoJSON | update the expected outputs; JSON output is unchanged |
+| a geometry of the wrong depth, strings, nulls, a short position | a result, or a failure further on | the error `geo_typed: not a valid …` | a test that checks an error message checks the new one |
+| a table operator or a driver meets an invalid geometry | the row left out | the row, with the error as its value | filter with `is_error`, or repair first |
+| `geo-overlay.sh` with a side that has no polygon | stops: `empty transaction` | the other side alone, exit 0 | nothing |
+
+**Scripts and tests.**  The changes that break a script are the first and the third rows; those that break a test
+are the expected outputs in SUP, the error messages, and the rows that came out where 1.x left them out.  The
+details follow.
+
 ## One More File: `-I geo-types.spq`
 
 Almost every file now needs `geo-types.spq`: `geo.spq`, `st.spq` and so

@@ -4,6 +4,14 @@ What each version brings, in short.  For each change, the measures, the edge cas
 the [changelog on GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/CHANGELOG.md).
 Version 2.0.0 is the only numbered release; the other changes are dated by the commit that brought them to `main`.
 
+Each entry sorts its items under the same headings, those that apply:
+- **New**: functions, operators and pages;
+- **Changed**: what an existing query may notice (another output, an error where there was a result); a script or
+  a test may need an update;
+- **Improved**: the same results, faster or in less memory;
+- **Fixed**: wrong results corrected; those that came without an error are also in the table below;
+- **Limits**: what is known not to work yet.
+
 ## Results to Compute Again
 
 These defects gave wrong results **without an error**.  A result computed before the fix, in the situation of the
@@ -17,7 +25,7 @@ second column, should be computed again; other results are not affected.
 | [st_makepolygon](super-sql/functions/st_constructors.md#st_makepolygon), and the area, length or tests computed from its polygon | the line is not closed, or has fewer than four positions; now an error | [`216a808`](https://github.com/gillesclement1/superdb-spatial-extension/commit/216a808), 2026-12-26 | 2.0.0 and earlier |
 | [geo_knn, geo_knn_others](super-sql/operators/geo_knn.md), [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md), [geo_voronoi, geo_delaunay](super-sql/operators/geo_voronoi.md), and every statistic computed from their neighbours | the points are in projected coordinates; now an error | [`216a808`](https://github.com/gillesclement1/superdb-spatial-extension/commit/216a808), 2026-12-26 | 2.0.0 and earlier |
 | `geo_intersection_area`, `geo_area_shares` | a MultiPolygon's parts share an edge (areas many times too large), or overlap, or a polygon crosses the antimeridian; now right for shared edges, and an error for the other two | [`c2586ef`](https://github.com/gillesclement1/superdb-spatial-extension/commit/c2586ef), 2026-12-23 | earlier than 2.0.0 |
-| the operators that read prepared tables (weights, spatial index, nearest neighbours) | run under `super -c` in a directory holding files of the tables' names | [`d7c1e6a`](https://github.com/gillesclement1/superdb-spatial-extension/commit/d7c1e6a), 2026-12-23 | earlier than 2.0.0 |
+| the operators that read prepared datasets (weights, spatial index, nearest neighbours) | run under `super -c` in a directory holding files of the tables' names | [`d7c1e6a`](https://github.com/gillesclement1/superdb-spatial-extension/commit/d7c1e6a), 2026-12-23 | earlier than 2.0.0 |
 | [geo_weights_row](super-sql/operators/geo_weights.md), and every statistic computed from its weights | the weights are integers (they came out 0) | [`3ac5f9e`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3ac5f9e), 2026-12-22 | spatial statistics, lot 1, earlier than 2.0.0 |
 
 ## 2026-12-26: two wrong results without an error, now errors
@@ -50,7 +58,7 @@ of the branch `spatial-engine` (see [Installation](getting-started/install.md)).
 - [Spatial Indexing the ADM Way](spatial-indexing.md): what the stored box, a sorted layer and the zone maps give
   today, and what is left to do.
 
-**What changes for existing queries**
+**Changed**
 - **The same answers, errors included**, with and without a stored bbox (`validation/bbox/validate.sh`).
 - **The box is trusted**: a bbox that does not hold its geometry gives wrong answers.  Recompute it with `st_addbbox`
   after changing the coordinates, or remove it with `st_dropbbox`.
@@ -59,7 +67,7 @@ of the branch `spatial-engine` (see [Installation](getting-started/install.md)).
 - **The measures, the point-in-polygon predicates, WKB and the affine transformations need the experimental
   engine**: on an official build, a query that calls them stops with `no such function`.
 
-**Performance**: with `SUPER_THREADS=2`, the point-in-polygon tests, areas, lengths and `st_dwithin` run 1.4 to 1.7
+**Improved**: with `SUPER_THREADS=2`, the point-in-polygon tests, areas, lengths and `st_dwithin` run 1.4 to 1.7
 times faster, for about the same CPU time; with a stored bbox, 50 000 points against the box of Montréal take 0.03 s
 instead of 2.15 s (see [Benchmarks](benchmarks.md#summary-by-family)).  `geo_point_on_surface` computes each
 geometry by a function of its row instead of joins, so the rows spread over the threads: on 13 340 multipolygons,
@@ -110,7 +118,7 @@ operators, which also expected them, refuse such a layer with an error since 202
   members included; `geo_typed_as` types a column read back from Parquet or Arrow.
 - `geo_kind`, `geo_coords`, `geo_parts` and `geo_foreign` read a geometry in either form.
 
-**What changes for existing queries**
+**Changed**
 - **One more file to include**: add `-I geo-types.spq` to a command that lists its files (see
   [Migrating to 2.0](migration-2.0.md)).
 - **Every function takes either form**, and a geometry computed from an argument keeps its form: a query on
@@ -122,7 +130,7 @@ operators, which also expected them, refuse such a layer with an error since 202
   is read as absent.
 - **Areas give the same bytes on every run**, and their rows come in the order of `a, b`.
 
-**Performance**: On a layer stored typed, 2.0 runs at the speed of 1.x, in the same memory (over 115 operations, 0.98 of its time
+**Improved**: on a layer stored typed, 2.0 runs at the speed of 1.x, in the same memory (over 115 operations, 0.98 of its time
 and 0.99 of its memory, in geometric mean); on GeoJSON layers it takes 13 % more time and 11 % more memory, mostly in
 small functions, where checking and typing each argument costs more than the computation (see [2.0 against 1.x](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md#extension-20-against-1x)).
 
@@ -131,31 +139,33 @@ small functions, where checking and typing each argument costs more than the com
 
 ## Spatial statistics, lot 3, and two fixes (2026-12-23, merged at `c2586ef`, part of 2.0.0)
 
-**New operators**, each checked against R (largest relative gap: 2e-10):
+**New**: operators, each checked against R (largest relative gap: 2e-10):
 - kriging and its cross-validation: [geo_krige_points, geo_krige_cv and geo_idw_cv](super-sql/operators/geo_krige.md)
   (gstat);
 - relative risk and its bandwidth: [geo_relrisk and geo_relrisk_bw](super-sql/operators/geo_relrisk.md) (spatstat);
 - the thin plate spline: [geo_tps_points](super-sql/operators/geo_tps.md) (fields).
 
-**What changes for existing queries**
-- **Tables of the database are read under `super db` only** (merged at `d7c1e6a`).  The 68 operators that read prepared tables (weights,
+**Changed**
+- **Tables of the database are read under `super db` only** (merged at `d7c1e6a`).  The 68 operators that read prepared datasets (weights,
   spatial index, nearest neighbours) now read them on the branch `main`.  Under `super -c`, they stop with an error
   instead of giving wrong results.  Under `super db`, results are unchanged.
-- **geo_intersection_area and geo_area_shares give an error instead of a wrong area.**  This happens when the parts
-  of a polygon overlap, or when a polygon crosses the antimeridian.  Parts that only share an edge are now measured
-  right; before, they gave areas many times too large.
-  On valid layers, the areas are unchanged.
 - **The same results, to the bit, on every run.**  This now also holds for the parallel plan of `super db`.
 - **Bad inputs are refused.**  An identifier given twice, or a longitude or latitude out of range, gives one error
   that names it.  This applies to lots 1 to 3.
 - **EPSG 900913**, the old code of Web Mercator, is refused by the planar operators, as 3857 already was.
 - **geo_idw and geo_idw_points** move by 3e-15 at most.
 
+**Fixed** (see [Results to Compute Again](#results-to-compute-again))
+- **geo_intersection_area and geo_area_shares** give an error instead of a wrong area.  This happens when the parts
+  of a polygon overlap, or when a polygon crosses the antimeridian.  Parts that only share an edge are now measured
+  right; before, they gave areas many times too large.
+  On valid layers, the areas are unchanged.
+
 **Limits**: kriging takes at most 300 points per target, and the spline at most 500 points.
 
 ## Spatial statistics, lot 2 (2026-12-22, on `main`, part of 2.0.0)
 
-**New operators**, each checked against R:
+**New**: operators, each checked against R:
 - spdep: [geo_moran_mc, geo_lisa_perm](super-sql/operators/geo_moran_mc.md), [geo_geary](super-sql/operators/geo_geary.md),
   [geo_joincount](super-sql/operators/geo_joincount.md) and [geo_lee](super-sql/operators/geo_lee.md);
 - spatstat: [geo_kest](super-sql/operators/geo_kest.md) and [geo_quadrat_test](super-sql/operators/geo_quadrat_test.md);
@@ -164,10 +174,11 @@ small functions, where checking and typing each argument costs more than the com
 - sfdep: [geo_emerging_hotspots](super-sql/operators/geo_emerging_hotspots.md), with ArcGIS Pro's rules by default;
 - the chi-squared distribution: [geo_chisq_sf, geo_chisq_cdf](super-sql/functions/geo_norm.md#the-chi-squared-distribution).
 
-**What changes for existing queries**
+**Changed**
 - **Planar operators take a projection in metres.**  Degrees (4326, 4269, 4617) and Web Mercator (3857) are refused.
 - **Infinite values are refused.**  +Inf, -Inf and values beyond ±1e150 give an error for their row, as NaN already
   did, in lot 1 too.  No statistic is NaN or infinite.
-- **[geo_weights_row](super-sql/operators/geo_weights.md) is fixed** (`3ac5f9e`): it gave 0 for integer weights, since
-  lot 1.
 - **The same results, to the bit, on every run.**  Values move by 1e-11 at most from earlier versions.
+
+**Fixed** (see [Results to Compute Again](#results-to-compute-again))
+- **[geo_weights_row](super-sql/operators/geo_weights.md)** (`3ac5f9e`): it gave 0 for integer weights, since lot 1.
