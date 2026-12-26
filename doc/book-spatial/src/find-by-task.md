@@ -52,8 +52,11 @@ it, for a reader new to spatial data.
 
 | I want to… | Use | The idea |
 |---|---|---|
-| one point inside each polygon, for a label | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md) | [Building Geometries](geospatial/building.md) |
+| a point from longitude and latitude columns, a box or a line from numbers | [Constructors](super-sql/functions/st_constructors.md) | [Geometries as ADM Values](geospatial/adm-values.md) |
+| one point inside each polygon, for a label; the centre of a shape | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md), [st_centroid](super-sql/functions/st_centroid.md) | [Building Geometries](geospatial/building.md) |
 | the band within a distance of a river or a road | [geo_buffer](super-sql/multi-step/geo_buffer.md) | [Building Geometries](geospatial/building.md#the-places-within-a-distance) |
+| polygons from boundary segments | [geo_build](super-sql/multi-step/geo_build.md) | [Building Geometries](geospatial/building.md) |
+| cut, merge or split lines | [Lines](super-sql/functions/st_lines.md) | [Building Geometries](geospatial/building.md) |
 | the intersection, difference or union of two layers | [geo_overlay](super-sql/multi-step/geo_overlay.md) | [Building Geometries](geospatial/building.md#cutting-and-combining-areas) |
 | the shape that encloses a set of points | [st_convexhull](super-sql/functions/st_hulls.md#st_convexhull), [geo_concavehull](super-sql/multi-step/geo_concavehull.md) | [Building Geometries](geospatial/building.md#shapes-that-enclose) |
 | count points in hexagons, or cut space into cells | [geo_hex_bin](super-sql/operators/geo_hex.md), [geo_voronoi](super-sql/operators/geo_voronoi.md) | [Counts in Hexagons or a Kernel Density?](super-sql/operators/geo_kde.md#counts-in-hexagons-or-a-kernel-density) |
@@ -65,7 +68,7 @@ it, for a reader new to spatial data.
 
 | I want to… | Use | The idea |
 |---|---|---|
-| know whether similar values sit next to each other | [geo_moran, geo_lisa](super-sql/operators/geo_moran.md) | [Spatial Autocorrelation](super-sql/statistiques/autocorrelation.md) |
+| know whether similar values sit next to each other | [geo_moran, geo_lisa](super-sql/operators/geo_moran.md), by permutation [geo_moran_mc](super-sql/operators/geo_moran_mc.md), [geo_geary](super-sql/operators/geo_geary.md) | [Spatial Autocorrelation](super-sql/statistiques/autocorrelation.md) |
 | decide which areas count as neighbours, and with what weight | [geo_weights_*](super-sql/operators/geo_weights.md) | [Spatial Weights](super-sql/statistiques/weights.md) |
 | the same question for a category (deprived or not) or for two variables | [geo_joincount](super-sql/operators/geo_joincount.md), [geo_lee](super-sql/operators/geo_lee.md) | [Spatial Autocorrelation](super-sql/statistiques/autocorrelation.md) |
 | find hot spots | [geo_gi_star](super-sql/operators/geo_gi.md) | [Hot Spots and Rates](super-sql/statistiques/hotspots.md) |
