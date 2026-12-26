@@ -56,23 +56,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "( const here =
 {name:"Old Town",inside:false}
 {name:"Harbour",inside:false}
 ```
-> [!IMPORTANT]
-> **Key assumption: numerical precision.**  Three different things:
-> - *the precision of the coordinates*: for the tests, positions are rounded
->   to a grid of 1e-7 degree (1.1 cm north–south, 0.76 cm east–west at
->   46.8° N).  Two positions closer than that can become one, and a point
->   within half a step of a boundary can be reported on it;
-> - *the exactness of the tests*: on the rounded coordinates, the tests are
->   computed with integers, so a point on a boundary is found on the
->   boundary every time, whatever the floating-point rounding of its decimal
->   coordinates;
-> - *the accuracy of the data*: how close the boundary in the file is to the
->   boundary on the ground.  That comes from the source (a survey, a
->   generalisation to 500 m, the 1.5 m between NAD83 and WGS 84), not from
->   the extension: an exact test on a boundary drawn 10 m off gives an exact
->   answer about the wrong line.
->
-> All the figures of precision are gathered on the page [Types](../super-sql/types.md#precision).
+A point exactly on a boundary is found on it every time: the tests round the
+positions to a grid of 1e-7 degree (about 1 cm) and compute with integers.
+What that grid means, and how it differs from the accuracy of the data, is
+in [Precision](../super-sql/types.md#precision).
 
 ## How Far?
 
@@ -105,15 +92,11 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_inte
 error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})
 ```
 
-> [!IMPORTANT]
-> **Key assumption: which pairs the predicates take.**  The scalar
-> predicates relate a point to a point or to a polygon.  To relate two
-> layers of polygons (which buildings lie within a flood zone, which
-> municipalities touch), use the operators made for whole layers:
-> [geo_relate](../super-sql/operators/geo_relate.md) (do they meet, is one
-> within the other) and
-> [geo_de9im_staged](../super-sql/operators/geo_de9im.md) (every relation,
-> from the DE-9IM matrix).
+To relate two layers of polygons (which buildings lie within a flood zone,
+which municipalities touch), use the operators made for whole layers:
+[geo_relate](../super-sql/operators/geo_relate.md) (do they meet, is one
+within the other) and [geo_de9im_staged](../super-sql/operators/geo_de9im.md)
+(every relation, from the DE-9IM matrix).
 
 ## Many Points, Many Areas
 

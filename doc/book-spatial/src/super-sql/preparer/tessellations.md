@@ -17,4 +17,6 @@ Hexagons are the usual choice for density maps: every neighbour is at the same d
 outline follows curved patterns better than squares.  Square grids match rasters and image tiles.
 
 Hexagons and squares are fixed grids; Voronoi cells are built from the points themselves, one per point, small where
-points are dense and large where they are sparse.
+points are dense and large where they are sparse.  To compare them on real data, the pages show each on a map: the shops of Montréal
+counted in hexagons ([geo_hex_bin](../operators/geo_hex.md#common-uses)) and the nearest hospital of each place of
+Bas-Saint-Laurent as Voronoi cells ([geo_voronoi](../operators/geo_voronoi.md#common-uses)).

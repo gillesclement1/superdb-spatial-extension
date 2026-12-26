@@ -147,6 +147,14 @@ GeoJSON form only (see [Parquet and Arrow](super-sql/typed-geometries.md#parquet
   that only some kinds have (`coordinates`, `geometries`) outside a
   conditional: `geo_coords` and `geo_parts` read them on either form:
 
+```text
+where geometry.type == 'Polygon'                  # 1.x, GeoJSON form only
+where geo_kind(geometry) == 'Polygon'             # 2.0, either form
+values len(geometry.coordinates)                  # 1.x
+values len(geo_coords(geometry))                  # 2.0, either form
+```
+
+
 ```mdtest-command dir=lib
 super -I geo-types.spq -s -c "values geo_typed({type:'LineString',coordinates:[[0,0],[1,1]]}), {type:'Point',coordinates:[2,3]} | values {kind:geo_kind(this), n:len(geo_coords(this))}"
 ```

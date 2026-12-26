@@ -14,7 +14,9 @@ was measured?  Each method answers with an assumption about how the value varies
 All three are reliable between the points and unreliable far from them: an estimate in an area with no station is
 an extrapolation, whatever its precision looks like.  The cross-validations ([geo_krige_cv, geo_idw_cv](../operators/geo_krige.md))
 leave each point out in turn and compare its estimate with its measure: the way to choose between methods on a
-given set of points.
+given set of points.  On the July 2026 means of the 25 stations within 160 km of Montréal, the root mean square
+error of the cross-validation is 0.89 °C for IDW and 0.84 °C for kriging
+([geo_krige](../operators/geo_krige.md#common-uses)).
 
 | Entry | Kind | What it answers | R |
 |---|---|---|---|

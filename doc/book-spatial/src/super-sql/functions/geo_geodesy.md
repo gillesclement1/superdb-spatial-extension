@@ -17,21 +17,24 @@ internals of `ST_Area(geog)`.
 
 ## Description
 
-<a id="geo_geodesic"></a>`geo_geodesic` is the geodesic distance in metres between two points on the WGS 84
+**Which one to use.**  `geo_geodesic` gives the distance in metres between two points given as plain numbers,
+with no geometry to build: the same distance as [st_distance](st_measures.md#st_distance) of two points.
+`geo_edge_area` and `geo_edge_area_short` are the building blocks of [st_area](st_measures.md#st_area) and of the
+operator [geo_area](../operators/geo_area.md): call them directly only to compute an area edge by edge.  For the
+distance from every point of a layer to the polygons of another, use the operators
+[geo_edge_rows, geo_near_boxes, geo_point_distance](../operators/geo_measures.md).
+
+**How they are computed.**  <a id="geo_geodesic"></a>`geo_geodesic` is the geodesic distance on the WGS 84
 ellipsoid, by Vincenty's inverse formula in ten unrolled steps.  Against GeographicLib, on 20,000 pairs from 0.1 mm
 to 2,833 km, the largest difference is 10 µm.  Nearly antipodal points (about 20,000 km apart) converge less well.
 
 <a id="geo_edge_area"></a>`geo_edge_area` is the area in m² between the geodesic from (lon1, lat1) to (lon2,
 lat2) and the equator (Karney's S12, as GeographicLib).  The area of a ring is the absolute value of the sum of
-the S12 of its edges; the operator [geo_area](../operators/geo_area.md) and the function
-[st_area](st_measures.md#st_area) are built on it.
+the S12 of its edges.
 
 <a id="geo_edge_area_short"></a>`geo_edge_area_short` is the same on the authalic sphere (same area as the
 ellipsoid), with the great circle instead of the geodesic: one `atan2`, under 0.1 m² of difference on edges under
 0.01°, which is what `geo_area` uses for them.
-
-For the distance from every point of a layer to the polygons of another, use the operators
-[geo_edge_rows, geo_near_boxes, geo_point_distance](../operators/geo_measures.md).
 
 ## Examples
 
@@ -107,17 +110,11 @@ The sphere gives the same area within a fraction of a square metre on such short
 
 ---
 
-![Two maps of southern Québec, Québec Lambert and Web Mercator, with the centres of the regions of Montréal, Côte-Nord and Nord-du-Québec. From Montréal to Côte-Nord, the geodesic and the straight segment of the Lambert map are within 0.9 km; on the Mercator map the straight segment passes 13 km from the geodesic, shown in an inset. Toward Nord-du-Québec, almost due north, both segments follow the geodesic](../../images/maps/geodesic-montreal-regions.svg)
+*The map of this example, and how to read it, are in [Measuring on a Curved Earth](../../geospatial/measuring.md).*
 
-<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: generalised by the server and snapped to 500 m in Québec Lambert.</small>
-
-**The straight line of a map is not the shortest path.**  The shortest path between two points on the ellipsoid
-is the geodesic; a map draws it straight only along a meridian, or nearly so in a projection made for the region.
-From the centre of Montréal to that of Côte-Nord (904 km, heading 43°), the straight segment of the Lambert map
-stays within 0.9 km of the geodesic; that of Web Mercator, a line of constant heading, bows 13 km away and is
-0.5 km longer on the ground.  Toward Nord-du-Québec, almost due north, both maps draw the geodesic straight.  The
-lengths measured on the maps differ more than the paths: 901 km on the Lambert map, 1,363 km on the Mercator map.
-The query of the first pair, on the extract of `data/`:
+**The geodesic and the straight line of two maps.**  From the centre of Montréal to that of Côte-Nord, the
+geodesic distance, the distance on the sphere, the heading, and the length of the straight segment of the Lambert
+and Web Mercator maps.  On the extract of `data/`:
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -140,8 +137,7 @@ in Québec Lambert.  `st_distance` of two points and `geo_geodesic` are the same
 `st_distancesphere` is 1.4 km short here.  The geodesic of the map is drawn by `st_project` from Montréal, in the
 direction `st_azimuth` gives, every 9 km.  The map is drawn by
 [`scripts/maps/geodesic-regions.sh`](../../scripts/maps/geodesic-regions.sh) (`sh
-doc/book-spatial/src/scripts/maps/geodesic-regions.sh data map.svg` at the root of the repository).  For a first
-reading, see [Measuring on a Curved Earth](../../geospatial/measuring.md).
+doc/book-spatial/src/scripts/maps/geodesic-regions.sh data map.svg` at the root of the repository).
 
 ## See also
 

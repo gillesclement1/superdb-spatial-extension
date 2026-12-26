@@ -75,17 +75,11 @@ The rule: **measure in longitude and latitude, on the ellipsoid; project to draw
 statistics operators take an EPSG code for that).
 
 > [!IMPORTANT]
-> **Key assumption: units.**  The unit of a result follows from the coordinates of its input:
-> - longitude and latitude: distances and lengths in **metres**, areas in **square metres** (divide by 1e6 for
->   km²), on the ellipsoid;
-> - projected coordinates: the **units of the projection**, in the plane (metres for Québec Lambert, MTM and UTM;
->   for Web Mercator, map metres, not ground metres);
-> - functions that work on the coordinates themselves (bounding boxes, `st_expand`, `st_translate`,
->   `st_snaptogrid`, the affine transformations) take and return the units of the coordinates: **degrees** for
->   longitude and latitude, and a degree of longitude is not a fixed distance;
-> - angles are in **radians**, and their direction depends on the function: an azimuth (`st_azimuth`,
->   `st_project`) turns clockwise from north, as on a compass; a rotation (`st_rotate`) turns counter-clockwise,
->   as in plane geometry.
+> **Key assumption: units.**  The unit of a result follows from the coordinates of its input: on longitude and
+> latitude, **metres** and **square metres** on the ellipsoid; on projected coordinates, the **units of the
+> projection**, in the plane (Web Mercator gives map metres, not ground metres); for the functions that work on
+> the coordinates themselves (boxes, moves, grids), **degrees**.  Angles are in radians.  The next page gives the
+> unit of each function.
 
 See also: [Geodesy](../super-sql/functions/geo_geodesy.md) (`geo_geodesic`, the edge areas),
 [Measures](../super-sql/functions/st_measures.md) (`st_area`, `st_length`, `st_distance`),
