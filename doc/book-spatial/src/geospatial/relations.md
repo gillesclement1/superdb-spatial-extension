@@ -70,6 +70,19 @@ rows: [geo_relate](../super-sql/operators/geo_relate.md) answers "do they meet, 
 [geo_de9im_staged](../super-sql/operators/geo_de9im.md) gives every relation, through the matrix below.  Both read
 prepared datasets in a SuperDB database (see [Boxes, Indexes and Spatial Joins](boxes.md)).
 
+Saint-Denis-sur-Richelieu against the shapes around it: a rectangle drawn inside it, one drawn across its limit, the
+river, and its neighbours.
+
+![Saint-Denis-sur-Richelieu, shaded, against the shapes around it, each with the DE-9IM matrix of the pair: rectangle A, inside it, 2FF1FF212, within; rectangle B, across its limit, 212101212, overlaps; the river, 212101212, overlaps; two neighbours, FF2F11212, touch; four neighbours overlap it by slivers of 4 to 7411 m²; two municipalities whose boxes meet are disjoint](../images/maps/relations-richelieu.svg)
+
+<small>Data: Découpages administratifs (SDA) and Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: geometry, code and name only; generalised by the server. Rectangles drawn for the figure.</small>
+
+What to look at: only two of the six neighbours *touch* Saint-Denis.  The four others *overlap* it, by slivers of a
+few square metres to under a hectare: their shared limits no longer match exactly once generalised.  The predicate
+is exact; it answers about the drawing, not the ground (see [Data Quality](quality.md)).  To ask "are they
+neighbours?" on such data, accept a small shared area as well
+(measured with [geo_intersection_area](../super-sql/operators/geo_intersection_area.md)), rather than `touches` alone.
+
 ## The DE-9IM Matrix, Step by Step
 
 `st_contains` and `st_intersects` are enough for most work, and they can be used without what follows.  For two
