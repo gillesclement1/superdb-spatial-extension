@@ -22,6 +22,11 @@ reported as such.  Two points closer than the grid step are the same point: `st_
 degree apart is true.  They
 are planar in longitude and latitude, as PostGIS on `geometry`.
 
+The point-in-polygon predicates are planar, so they also take projected coordinates (metres, such as EPSG:32198):
+when the polygon has a coordinate beyond 360 in absolute value, its grid is the power of 10 that keeps the
+coordinates under 1e9 units (100 per metre, the centimetre, up to 10 000 km), and the test stays exact on that grid.
+The measures (`st_distance`, `st_dwithin`, `st_area`, `st_length`) stay geodesic, in longitude and latitude only.
+
 They are scalars for one point against one polygon: each call reads every edge of the polygon, unless the polygon
 carries its bounding box (the member `bbox`, added once by [st_addbbox](st_bbox.md#st_addbbox)) and the point is
 outside it.  Then `st_intersects`, `st_disjoint`, `st_contains`, `st_within`, `st_covers` and `st_coveredby` answer
@@ -149,6 +154,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_con
 ```
 ```mdtest-output
 [true,false]
+```
+
+On projected coordinates (EPSG:32198, metres), the same exact test, on a centimetre grid:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'Polygon',coordinates:[[[-512345.,1234567.],[-201234.,1301234.],[-150321.,1650123.],[-480111.,1700456.],[-512345.,1234567.]]]} | values [st_contains(this, st_point(-300000., 1500000.)), st_contains(this, st_point(-520000., 1500000.)), st_contains(this, st_point(-201234., 1301234.))]"
+```
+```mdtest-output
+[true,false,false]
 ```
 
 ### Common uses

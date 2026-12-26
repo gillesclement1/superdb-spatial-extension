@@ -9,7 +9,8 @@
 --   in edges).  Polygon x polygon relations, validity, intersections and simplification stay table operators
 --   (geo_de9im_staged, geo_validate, geo_intersection_area, geo_simplify): here they return an error that says so;
 -- - one SRID (4326): st_setsrid does nothing, st_srid returns 4326.
--- Predicates are exact on the 1e-7 degree grid (int64), planar in longitude/latitude, as PostGIS on geometry 4326.
+-- Predicates are exact on the 1e-7 degree grid (int64), planar in longitude/latitude, as PostGIS on geometry 4326;
+-- point in polygon also on projected coordinates (beyond 360), on a coarser grid (_st_lb_scale).
 -- Not here: text input (WKT), WKB, PROJ transforms, constructions (buffer, union...).  Text output: st_astext,
 -- st_asgeojson.
 --
@@ -43,7 +44,9 @@ fn _st_tbad(tb0, tbt, tbgc): (
 -- all rings: valid polygons)
 -- (gkr typed; its rings, _gt_lines, computed inside the subquery, as 1.x did: given as an argument, the array of
 -- rings of every row of a batch stayed in memory, 4 to 5 times the memory of 1.x on point x polygon predicates)
-fn _st_locate_r(gkr, lrx, lry): ( _st_lr_res(_st_lb_find(_st_lb_prep(gkr), _geo_int(lrx), _geo_int(lry))) )
+fn _st_locate_r(gkr, lrx, lry): ( _st_lr_res(_st_lb_at(_st_lb_prep(gkr), lrx, lry)) )
+-- the point (x, y) on the polygon's grid (s units per unit of the coordinates: _st_lb_scale)
+fn _st_lb_at(lap, lax, lay): ( _st_lb_find(lap, round(lax * lap.s)::int64, round(lay * lap.s)::int64) )
 -- (the rings and their edges are walked with map and reduce, vectorized over the rows: no subquery per row)
 -- an edge i of ring r against (X, Y): 2 when the point is on it, 1 when the ray from the point crosses it, else 0
 fn _st_lr_edge(lei, ler, leX, leY): (
@@ -77,11 +80,20 @@ fn _st_lr_res(lrq): ( lrq.m == 2 ? 2 : lrq.n % 2 )
 -- integers of the grid, of all its rings, listed under each band of height h from y0 that they meet, the bands in
 -- order (keys); a point of row Y tests only the edges of its band, which hold every edge that can contain it or
 -- cross its ray (those whose rows span Y), so the result is that of all the edges
-fn _st_lb_prep(lbg): ( _st_lb_prep2(reduce(map(_st_lb_rings(lbg), &_st_lb_ring), &collect, 2)) )
+fn _st_lb_prep(lbg): ( _st_lb_prep1(_st_lb_rings(lbg)) )
+fn _st_lb_prep1(lb1r): ( _st_lb_prep0(lb1r, _st_lb_scale(lb1r)) )
+fn _st_lb_prep0(lb0r, lb0s): ( {...(_st_lb_prep2(reduce(map(lb0r, &_st_lb_ring, lb0s), &collect, 2))), s:lb0s} )
+-- the grid of a polygon: the 1e-7 degree grid (GEO_SCALE, as _geo_int) for coordinates within 360 of 0, longitudes
+-- and latitudes; for larger ones (projected coordinates, metres), the power of 10 that keeps them under 1e9 units, so
+-- the products of _geo_orient stay well inside int64 (with 1e7 units per metre they overflowed and the answers were
+-- wrong): 100 (the centimetre) for coordinates up to 10 000 km
+fn _st_lb_scale(lsr): ( _st_lb_scale2(reduce(map(reduce(lsr, &collect, 2), lambda lsp: greatest(abs(lsp[0]), abs(lsp[1]))), &max)) )
+fn _st_lb_scale2(ls2m): ( ls2m is null or ls2m <= 360.0 ? GEO_SCALE : pow(10.0, floor(log(1e9 / ls2m) / log(10.0))) )
 fn _st_lb_rings(lbrg): ( is(lbrg, <MultiPolygon>) ? reduce(lbrg.coordinates, &collect, 2) : _gt_lines(lbrg) )
-fn _st_lb_ring(lbr): ( map(pairs(lbr), &_st_lb_edge) )
-fn _st_lb_edge(lbe): (
-  {ax:_geo_int(lbe[0][0]), ay:_geo_int(lbe[0][1]), bx:_geo_int(lbe[1][0]), by:_geo_int(lbe[1][1])}
+fn _st_lb_ring(lbr, lbrs): ( map(pairs(lbr), &_st_lb_edge, lbrs) )
+fn _st_lb_edge(lbe, lbes): (
+  {ax:round(lbe[0][0] * lbes)::int64, ay:round(lbe[0][1] * lbes)::int64, bx:round(lbe[1][0] * lbes)::int64,
+   by:round(lbe[1][1] * lbes)::int64}
 )
 fn _st_lb_prep2(lbes): (
   len(lbes) == 0 ? {y0:0, h:1, nb:0, keys:[]::[int64], es:[]::[{ax:int64,ay:int64,bx:int64,by:int64}]}

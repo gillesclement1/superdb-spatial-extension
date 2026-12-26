@@ -30,8 +30,16 @@ Not a release: this branch needs the experimental engine `4d8853bce+20patches` (
 times faster, for about the same CPU time; with a stored bbox, 50 000 points against the box of Montréal take 0.03 s
 instead of 2.15 s (see [Benchmarks](benchmarks.md#summary-by-family)).
 
+**Fixed**
+- `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects` and `st_disjoint` of a point and a
+  polygon in projected coordinates (metres, such as EPSG:32198) gave wrong answers without an error: on the 1e-7
+  grid of degrees, the products of the exact test overflowed `int64`.  A polygon with a coordinate beyond 360 now
+  has a grid of its own scale (the centimetre for metres), and the answers are exact; in longitude and latitude
+  they are the same as before (see [st_* predicates](super-sql/functions/st_predicates.md)).
+
 **Limits**: the zone maps do not prune on the elements of an array, so a filter on `bbox` reads every frame; layers
-are not sorted by a spatial key at load.
+are not sorted by a spatial key at load.  With a projected layer, the measures (`st_distance`, `st_area`,
+`st_length`, `st_dwithin`) are still geodesic and expect longitude and latitude.
 
 ## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 
