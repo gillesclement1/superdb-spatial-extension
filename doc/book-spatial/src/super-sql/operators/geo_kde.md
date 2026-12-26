@@ -209,6 +209,22 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 278 shops lie within 500 m; with h = 500 m the density is 501 per km², against 290 with the 1 km of the map: a
 smaller bandwidth gives a sharper, higher peak.
 
+### Counts in Hexagons or a Kernel Density?
+
+The same shops, counted in hexagons of 0.25 km² on the page of [geo_hex_bin](geo_hex.md#common-uses), put downtown
+first (190 shops in the hexagon around Sainte-Catherine Street, 137 in that of Plaza Saint-Hubert); the kernel
+density of the map above puts Plaza Saint-Hubert and the Plateau ahead of the city centre.  The two maps do not
+contradict each other: they answer at two scales.
+- A hexagon counts the shops inside its edges, and nothing else: a dense strip that fills one cell wins, and a
+  shop on the other side of an edge counts for the neighbour.  The answer depends on the size of the cells, and on
+  where the grid falls.
+- A kernel adds the shops of the whole neighbourhood, each weighted by its distance, up to `h`: an area of many
+  commercial streets close together wins over a narrow peak.  The answer depends on the bandwidth: at Plaza
+  Saint-Hubert, 501 per km² with h = 500 m, 290 with h = 1 km.
+
+Neither is "the" density.  Before concluding where activity concentrates, compute the map at two or three cell
+sizes or bandwidths, and keep the conclusions that hold at all of them.
+
 ---
 
 Use a kernel density to turn points into a smooth surface: where contaminated sites are dense, in sites per km².

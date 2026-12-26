@@ -2,6 +2,13 @@
 
 Are similar values next to each other, over the whole map and around each unit?
 
+**Why it matters.**  Most statistics assume that observations are independent.  Places are not: neighbouring
+areas share their roads, their economy and their climate, and their values tend to be alike.  Autocorrelation
+measures how much.  A *global* statistic gives one number for the whole map (are similar values clustered, in
+general?); a *local* one gives a number per area (is this area like its neighbours?).  A local result describes an
+area and its neighbourhood; it does not generalise to the territory.  Read [Spatial Weights](weights.md) first:
+"neighbour" is defined there.
+
 | Entry | Kind | What it answers | R |
 |---|---|---|---|
 | [geo_moran, geo_lisa](../operators/geo_moran.md) | operators | global and local spatial autocorrelation | `spdep::moran.test`, `localmoran` |

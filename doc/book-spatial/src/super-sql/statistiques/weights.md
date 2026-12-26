@@ -2,6 +2,12 @@
 
 Which units are neighbours, and with what weight: the matrix that every statistic of autocorrelation and of hot spots reads.
 
+**Why it comes first.**  "Next to each other" is not given by the data: two municipalities are neighbours if they
+share a border, or if they are among each other's five nearest, or if their centres are within 10 km.  Each
+choice is a different matrix, and every statistic of the following pages reads one.  The choice is part of the
+question: with other neighbours, the same values can give another answer.  Choose it before the statistic, and say
+which one a result used.
+
 | Entry | Kind | What it answers | R |
 |---|---|---|---|
 | [geo_weights_*](../operators/geo_weights.md) | operators | which units are neighbours, and with what weight | `spdep::poly2nb`, `knn2nb`, `dnearneigh`, `nb2listw` |

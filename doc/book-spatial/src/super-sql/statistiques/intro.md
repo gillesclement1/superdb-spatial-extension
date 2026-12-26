@@ -5,16 +5,8 @@ extreme because they are small?  Where is the centre of a set of places, and how
 answered in R by `spdep`, `spatstat` and `aspace`; PostGIS has no function for them.  The extension gives the
 same numbers as R, computed in SuperSQL on the rows of a database.
 
-**Under `super db` only, on the branch `main`.**  The operators that take a set of weights (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn and geo_weights_dist](../operators/geo_weights.md) and [geo_kde](../operators/geo_kde.md) read tables of the database (geo_weights, geo_knn_points, geo_knn_counts), always
-on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
-before it reads anything, and the first line of the error is
-
-```
-unknown argument "commit" in <file>.spq at line <n>, column <c>:
-```
-
-(the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
-current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
+Most of these operators work on a database: the neighbours of a layer are prepared once, as a table, and every
+statistic reads them.
 
 | Category | What it answers | R |
 |---|---|---|
@@ -25,6 +17,18 @@ current directory instead, and reread it once per input row: wrong results ([Cha
 | [Interpolation](interpolation.md) | A value at any place, from measures taken at points around it. | `gstat`, `fields` |
 | [Geographically Weighted Models](gw.md) | Means, correlations and regressions whose values vary from place to place. | `GWmodel` |
 | [Distributions and Helpers](outils.md) | The p-values of the tests, and points to test with. | `stats` |
+
+> [!NOTE]
+> **Under `super db` only, on the branch `main`.**  The operators that take a set of weights (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn and geo_weights_dist](../operators/geo_weights.md) and [geo_kde](../operators/geo_kde.md) read tables of the database (geo_weights, geo_knn_points, geo_knn_counts), always
+> on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
+> before it reads anything, and the first line of the error is
+>
+> ```
+> unknown argument "commit" in <file>.spq at line <n>, column <c>:
+> ```
+>
+> (the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
+> current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
 
 > [!IMPORTANT]
 > **Key assumption: what a statistic says.**  A small p-value says that a pattern is unlikely under chance, not

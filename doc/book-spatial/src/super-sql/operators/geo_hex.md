@@ -133,7 +133,9 @@ The 7 670 shops of OpenStreetMap in the region of Montréal fall in 803 hexagons
 25 shops or more hold half of them.  The busiest is downtown, around Sainte-Catherine Street (190 shops), then
 Jean-Talon and the Plaza Saint-Hubert (137), and a shopping centre of Pointe-Claire (129).  The counts of `data/osm/`
 were made by `geo_hex_bin 0.25` on the shops inside a municipality of the region (`st_contains`); only the counts
-are kept, never a shop.  The three busiest hexagons, and their centres:
+are kept, never a shop.  A kernel density of the same shops ranks Plaza Saint-Hubert ahead of downtown: the two
+answer at different scales (see [Counts in Hexagons or a Kernel Density?](geo_kde.md#counts-in-hexagons-or-a-kernel-density)).
+The three busiest hexagons, and their centres:
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
