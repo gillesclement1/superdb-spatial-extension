@@ -450,11 +450,9 @@ fn _st_box_t(gbt0, gbt): (
     : _gt_npts(gbt) == 0 ? _st_empty_err(gbt0)
     : _st_box1(_gt_pts(gbt))
 )
--- the box of positions
-fn _st_box1(gb1): (
-  [unnest gb1 | aggregate xmin:=min(this[0]::float64), ymin:=min(this[1]::float64),
-                          xmax:=max(this[0]::float64), ymax:=max(this[1]::float64)][0]
-)
+-- the box of positions (with map and reduce, vectorized over the rows: no subquery per row)
+fn _st_box1(gb1): ( _st_box2(map(gb1, lambda gbx: gbx[0]::float64), map(gb1, lambda gby: gby[1]::float64)) )
+fn _st_box2(gb2x, gb2y): ( {xmin:reduce(gb2x, &min), ymin:reduce(gb2y, &min), xmax:reduce(gb2x, &max), ymax:reduce(gb2y, &max)} )
 fn st_xmin(g4): ( _st_boxf(_st_box(g4), "xmin") )
 fn st_ymin(g5): ( _st_boxf(_st_box(g5), "ymin") )
 fn st_xmax(g6): ( _st_boxf(_st_box(g6), "xmax") )
