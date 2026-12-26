@@ -24,9 +24,12 @@ question to the entry that answers it.
 |---|---|---|
 | **A first query** | trying the extension in ten minutes | [Installation](getting-started/install.md), [Where Are You?](getting-started/where-are-you.md), [TL;DR](getting-started/tldr.md) |
 | **Spatial concepts** | developers new to spatial data | [Geospatial for SuperDB Developers](geospatial/intro.md), its ten pages from coordinates to the [case study](geospatial/case-study.md), then [Spatial Data in the Algebraic Data Model](adm.md) |
-| **Spatial data processing** | reading, checking, joining and building layers | [Prepare and Build](super-sql/preparer/intro.md), [Query](super-sql/interroger/intro.md), [Joining on a Spatial Predicate](joins.md), [Multi-step Operations](super-sql/multi-step/intro.md) |
-| **Spatial analytics** | readers who know the statistical methods | [Spatial Statistics](super-sql/statistiques/intro.md), then the family of the question; each page names its R equivalent |
+| **Spatial data processing** | reading, checking, joining and building layers | [Queries](super-sql/queries.md) (on files or on a database), [Prepare and Build](super-sql/preparer/intro.md) with its [multi-step operations](super-sql/multi-step/intro.md), [Joining on a Spatial Predicate](joins.md), then [Query](super-sql/interroger/intro.md) |
+| **Spatial analytics** | readers who know the statistical methods | [Spatial Statistics](super-sql/statistiques/intro.md), [Spatial Weights](super-sql/statistiques/weights.md), then the family of the question; each page names its R equivalent |
 | **Reference** | looking up a function or a term | the [Function Reference](super-sql/functions/intro.md), the [operators](super-sql/operators/intro.md), the [Glossary](glossary.md), and, if you know PostGIS, [Differences with PostGIS](postgis.md) |
+
+New to both spatial data and spatial statistics?  Read **Spatial concepts** first, up to
+[Understanding Distances, Areas and Units](geospatial/units.md), then **Spatial analytics**.
 
 ## How It Differs
 
@@ -85,18 +88,15 @@ release, a query stops with a `no such function` error (see
 [Installation](getting-started/install.md)).
 
 > [!NOTE]
-> **Five kinds of building blocks.**  The book uses these five terms throughout:
-> * **Scalar functions** (`fn`, mostly `st_*`): one value in, one value out, in any expression, one geometry at a
->   time: `st_area(geometry)`.
-> * **Stream operators** (`op`, `geo_*`): a pipe stage, rows in and rows out, across a whole layer:
->   `geo_point_on_surface`, `geo_locate`.
-> * **Prepared datasets**: tables of a SuperDB database that a `geo_prepare*` operator writes from a layer (its
->   boxes with keys on a grid, its edges cut into bands), and that the operators relating two layers read.  They
->   play the part of a spatial index.
-> * **Multi-step operations**: results that no single query computes (polygon overlay, buffers, building
->   polygons, repair), computed by several queries in turn, each reading the tables the previous one loaded.
-> * **Driver scripts**: the shell scripts under `scripts/` that run a multi-step operation, or a longer task
->   (geocoding, k-means), with one command: `sh scripts/geo-overlay.sh intersection A B OUTPUT`.
+> **Five kinds of building blocks.**  The book uses these five terms throughout.  To choose among them:
+>
+> | If you want to… | Use | For instance |
+> |---|---|---|
+> | compute on one geometry, or one pair, in any expression | a **scalar function** (`fn`, mostly `st_*`): one value in, one value out | `st_area(geometry)` |
+> | apply a step to every row of a whole layer, in a pipe | a **stream operator** (`op`, `geo_*`): rows in, rows out | `geo_point_on_surface` |
+> | relate two whole layers: which polygon holds each point, which polygons touch | **prepared datasets**: tables of a SuperDB database that a `geo_prepare*` operator writes from a layer (its boxes with keys on a grid, its edges cut into bands), read by the operators that relate layers; they play the part of a spatial index | `geo_prepare`, then `geo_locate 'regions'` |
+> | get a result that no single query computes: polygon overlay, buffers, building polygons, repair | a **multi-step operation**: several queries in turn, each reading the tables the previous one loaded | the steps of `geo_overlay` |
+> | run a multi-step operation, or a longer task (geocoding, k-means), with one command | a **driver script**, a shell script under `scripts/` | `sh scripts/geo-overlay.sh intersection A B OUTPUT` |
 
 The area of a square of 0.1 degree, in square metres:
 
