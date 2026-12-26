@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-26 (end of cycle) |
+| **Last updated** | 2026-12-26 (end of cycle 7) |
 | **Measured** | SuperDB, DuckDB and PostGIS: 2026-12-26, **same day, same machine**.  Statistics against R: 2026-12-22 |
-| **SuperDB** | Rust engine of [superdb/super](https://github.com/superdb/super) at commit [`4d8853bce`](https://github.com/superdb/super/commit/4d8853bce), with patches 1 to 33 of the public branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine), commit [`0ab5c91ee`](https://github.com/gillesclement1/super/commit/0ab5c91ee) (see [Engine](#engine)) |
-| **Extension** | `main` at commit [`6010b8c`](https://github.com/gillesclement1/superdb-spatial-extension/commit/6010b8c) |
+| **SuperDB** | Rust engine of [superdb/super](https://github.com/superdb/super) at commit [`4d8853bce`](https://github.com/superdb/super/commit/4d8853bce), with patches 1 to 35 of the public branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine), commit [`08adb69da`](https://github.com/gillesclement1/super/commit/08adb69da) (see [Engine](#engine)) |
+| **Extension** | `main` at commit [`1778d8a`](https://github.com/gillesclement1/superdb-spatial-extension/commit/1778d8a) |
 | **DuckDB** | 2.0.1 with the `spatial` extension, 14 threads |
 | **PostgreSQL** | 19.0 with PostGIS 3.7.0 (GEOS 3.15.1, PROJ 9.9.0), at most 2 parallel workers per query |
 | **Machine** | one laptop: Apple M4 Max, 14 cores, 36 GB, macOS |
@@ -16,7 +16,7 @@ see what the figures mean for the [Common uses](#impact-on-common-uses) of the b
 each cycle of engine and library work: each update adds a line to the [log](#log) and replaces the tables.
 
 The figures are observed, not guaranteed.  They are medians of 3 runs on one machine that was running other work at
-the same time (load average 1.8 to 8.2 during the SuperDB runs, 1.7 to 2.8 during those of DuckDB and PostGIS).
+the same time (load average 2.0 to 6.6 during the SuperDB runs, 1.7 to 2.8 during those of DuckDB and PostGIS).
 
 ## Summary by Family
 
@@ -29,18 +29,18 @@ times of those same operations.  The memory ratio is the geometric mean of the p
 
 | Family | Operations measured | Compared | SuperDB, 14 threads (s) | DuckDB, 14 threads (s) | Time ratio (geo. mean) | Memory ratio (geo. mean) | Ahead / level / behind |
 |---|---:|---:|---:|---:|---:|---:|---|
-| [Joins and relations](#joins-and-relations) | 6 | 1 | <span class="bm-ahead">3.50</span> | 12.98 | 0.27 | 4.08 | 1/0/0 |
-| [Predicates](#predicates) | 7 | 6 | <span class="bm-ahead">0.41</span> | 0.61 | 0.69 | 2.40 | 5/1/0 |
+| [Joins and relations](#joins-and-relations) | 6 | 1 | <span class="bm-ahead">3.14</span> | 12.98 | 0.24 | 4.82 | 1/0/0 |
+| [Predicates](#predicates) | 7 | 6 | <span class="bm-ahead">0.39</span> | 0.61 | 0.65 | 2.39 | 5/1/0 |
 | [Neighbours and clusters](#neighbours-and-clusters) | 3 | 0 | — | — | — | — | — |
-| [Measures](#measures) | 18 | 9 | <span class="bm-level">2.94</span> | 3.24 | 0.92 | 2.88 | 5/1/3 |
-| [Transformations](#transformations) | 14 | 6 | <span class="bm-level">0.92</span> | 0.85 | 1.15 | 1.98 | 2/0/4 |
-| [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1.58</span> | 1.20 | 1.07 | 0.96 | 5/3/5 |
+| [Measures](#measures) | 18 | 9 | <span class="bm-ahead">2.38</span> | 3.24 | 0.76 | 2.61 | 5/1/3 |
+| [Transformations](#transformations) | 14 | 6 | <span class="bm-level">0.95</span> | 0.85 | 1.18 | 1.94 | 2/0/4 |
+| [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1.47</span> | 1.20 | 0.98 | 0.94 | 5/3/5 |
 | [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
-| [Reading formats](#reading-formats) | 7 | 4 | <span class="bm-behind">11.06</span> | 0.58 | 16.57 | 2.79 | 0/0/4 |
-| [Writing formats](#writing-formats) | 10 | 2 | <span class="bm-behind">0.97</span> | 0.28 | 3.65 | 2.24 | 0/0/2 |
+| [Reading formats](#reading-formats) | 7 | 4 | <span class="bm-behind">11.12</span> | 0.58 | 16.69 | 2.79 | 0/0/4 |
+| [Writing formats](#writing-formats) | 10 | 2 | <span class="bm-behind">1.01</span> | 0.28 | 3.82 | 2.17 | 0/0/2 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 107 | 41 | <span class="bm-level">21.38</span> | 19.74 | 1.31 | 1.86 | 18/5/18 |
+| **All** | 107 | 41 | <span class="bm-level">20.46</span> | 19.74 | 1.22 | 1.81 | 18/5/18 |
 
 Colour of the SuperDB time, from the time ratio of the row: <span class="bm-ahead">faster, below 0.9</span>,
 <span class="bm-level">close, 0.9 to 1.5</span>, <span class="bm-behind">slower, above 1.5</span>.
@@ -51,30 +51,29 @@ PostgreSQL runs a query on at most 2 parallel workers by default, so SuperDB run
 
 | Family | Operations measured | Compared | SuperDB, 2 threads (s) | PostGIS, ≤ 2 workers (s) | Time ratio (geo. mean) | Memory ratio (geo. mean) | Ahead / level / behind |
 |---|---:|---:|---:|---:|---:|---:|---|
-| [Joins and relations](#joins-and-relations) | 6 | 2 | <span class="bm-ahead">8.05</span> | 50.07 | 0.20 | 7.12 | 2/0/0 |
-| [Predicates](#predicates) | 7 | 7 | <span class="bm-level">1.34</span> | 0.96 | 1.44 | 3.51 | 0/0/7 |
-| [Neighbours and clusters](#neighbours-and-clusters) | 3 | 2 | <span class="bm-level">5.78</span> | 5.39 | 1.07 | 10.18 | 0/2/0 |
-| [Measures](#measures) | 18 | 15 | <span class="bm-level">6.10</span> | 6.20 | 0.98 | 2.53 | 6/3/6 |
-| [Transformations](#transformations) | 14 | 8 | <span class="bm-level">2.49</span> | 3.06 | 1.24 | 2.64 | 4/0/4 |
-| [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1.65</span> | 1.39 | 1.28 | 2.54 | 4/1/9 |
+| [Joins and relations](#joins-and-relations) | 6 | 2 | <span class="bm-ahead">7.79</span> | 50.07 | 0.20 | 7.08 | 2/0/0 |
+| [Predicates](#predicates) | 7 | 7 | <span class="bm-level">1.34</span> | 0.96 | 1.44 | 3.46 | 0/0/7 |
+| [Neighbours and clusters](#neighbours-and-clusters) | 3 | 2 | <span class="bm-level">5.75</span> | 5.39 | 1.06 | 10.35 | 0/2/0 |
+| [Measures](#measures) | 18 | 15 | <span class="bm-ahead">5.63</span> | 6.20 | 0.90 | 2.36 | 6/4/5 |
+| [Transformations](#transformations) | 14 | 8 | <span class="bm-level">2.49</span> | 3.06 | 1.25 | 2.61 | 4/0/4 |
+| [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1.55</span> | 1.39 | 1.18 | 2.45 | 4/2/8 |
 | [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
-| [Reading formats](#reading-formats) | 7 | 5 | <span class="bm-behind">11.43</span> | 1.25 | 17.21 | 4.45 | 0/0/5 |
-| [Writing formats](#writing-formats) | 10 | 9 | <span class="bm-behind">9.72</span> | 1.03 | 9.80 | 4.62 | 0/0/9 |
+| [Reading formats](#reading-formats) | 7 | 5 | <span class="bm-behind">11.43</span> | 1.25 | 17.02 | 4.34 | 0/0/5 |
+| [Writing formats](#writing-formats) | 10 | 9 | <span class="bm-behind">9.74</span> | 1.03 | 9.86 | 4.69 | 0/0/9 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 107 | 62 | <span class="bm-behind">46.56</span> | 69.36 | 1.88 | 3.27 | 16/6/40 |
+| **All** | 107 | 62 | <span class="bm-behind">45.72</span> | 69.36 | 1.80 | 3.17 | 16/8/38 |
 
 In short:
 
 | Where SuperDB stands | Families |
 |---|---|
-| Ahead of both | [Joins and relations](#joins-and-relations): 2.6 to 9 times faster |
-| Ahead of DuckDB, close to PostGIS | [Predicates](#predicates): ratio 0.69 against DuckDB, 1.44 against PostGIS |
-| Level with both | [Measures](#measures): ratio 0.92 against DuckDB, 0.98 against PostGIS; ahead on areas, lengths and distances |
-| Close (ratio 0.9 to 1.5) | [Transformations](#transformations), [Constructors and accessors](#constructors-and-accessors), [Neighbours and clusters](#neighbours-and-clusters) against PostGIS (ratio 1.07) |
+| Ahead of both | [Joins and relations](#joins-and-relations): 2.7 to 9 times faster; [Measures](#measures): ratio 0.76 against DuckDB, 0.90 against PostGIS |
+| Ahead of DuckDB, close to PostGIS | [Predicates](#predicates): ratio 0.65 against DuckDB, 1.44 against PostGIS |
+| Close (ratio 0.9 to 1.5) | [Constructors and accessors](#constructors-and-accessors) (0.98 against DuckDB, slightly ahead), [Transformations](#transformations), [Neighbours and clusters](#neighbours-and-clusters) against PostGIS (ratio 1.06) |
 | Far behind | [Reading formats](#reading-formats) (17 times) and [Writing formats](#writing-formats) (4 to 10 times) |
 | Not compared | [Overlay and build](#overlay-and-build), [Preparation and simplification](#preparation-and-simplification): the others refuse invalid input or use another algorithm; [Spatial statistics](#statistics): compared with R |
-| Memory | SuperDB uses more memory in most operations: 1.9 times DuckDB's and 3.3 times PostGIS's, in geometric mean |
+| Memory | SuperDB uses more memory in most operations: 1.8 times DuckDB's and 3.2 times PostGIS's, in geometric mean |
 
 ## Impact on Common Uses
 
@@ -90,25 +89,25 @@ Covers [geo_locate](super-sql/operators/geo_locate.md), [geo_relate](super-sql/o
 and [geo_intersection_area](super-sql/operators/geo_intersection_area.md) (with `geo_area_shares` and
 `geo_length_in`).
 
-6 operations. Against DuckDB (1): 3.50 s against 12.98 s, ratio 0.27, memory 4.08. Against PostGIS (2): 8.05 s against 50.07 s, ratio 0.20, memory 7.12.
+6 operations. Against DuckDB (1): 3.14 s against 12.98 s, ratio 0.24, memory 4.82. Against PostGIS (2): 7.79 s against 50.07 s, ratio 0.20, memory 7.08.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_locate` (point in polygon) | 1 M points × 1 334 polygons | 7.95 | 7.94 | 7.93 | — | — | — | — | 1 597 / — / 1 616 / — |
-| `geo_relate` (intersects, within) | 1 446 × 1 334 polygons | 3.28 | 3.66 | 3.50 | 12.98 | 9.59 | 0.27 | 0.38 | 1 343 / 329 / 1 345 / 245 |
-| `geo_de9im_staged` (matrices) | 1 446 × 1 334 polygons | 3.81 | 4.39 | 4.15 | — | 40.48 | — | 0.11 | 1 670 / — / 1 577 / 171 |
-| `geo_intersection_area` | 1 446 × 1 334 polygons | 8.87 | 9.12 | 8.88 | — | — | — | — | 1 670 / — / 1 577 / — |
-| `geo_area_shares` | 1 446 × 1 334 polygons | 8.87 | 9.13 | 8.89 | — | — | — | — | 1 670 / — / 1 577 / — |
-| `geo_length_in` | 31 688 lines × 1 334 polygons | 6.24 | 6.65 | 6.51 | — | — | — | — | 1 670 / — / 1 577 / — |
+| `geo_locate` (point in polygon) | 1 M points × 1 334 polygons | 7.95 | 7.91 | 7.92 | — | — | — | — | 1 723 / — / 1 620 / — |
+| `geo_relate` (intersects, within) | 1 446 × 1 334 polygons | 3.28 | 3.51 | 3.14 | 12.98 | 9.59 | 0.24 | 0.37 | 1 586 / 329 / 1 347 / 245 |
+| `geo_de9im_staged` (matrices) | 1 446 × 1 334 polygons | 3.71 | 4.28 | 4.05 | — | 40.48 | — | 0.11 | 1 702 / — / 1 557 / 171 |
+| `geo_intersection_area` | 1 446 × 1 334 polygons | 8.68 | 8.94 | 8.66 | — | — | — | — | 1 702 / — / 1 557 / — |
+| `geo_area_shares` | 1 446 × 1 334 polygons | 8.73 | 8.98 | 8.66 | — | — | — | — | 1 702 / — / 1 557 / — |
+| `geo_length_in` | 31 688 lines × 1 334 polygons | 6.03 | 6.44 | 6.22 | — | — | — | — | 1 702 / — / 1 557 / — |
 
 </details>
 
 | | |
 |---|---|
-| **Result** | Ahead of both.  `geo_relate` of 1 446 polygons against 1 334: 3.5 s, against 13.0 s for DuckDB and 9.6 s for PostGIS.  The DE-9IM matrices of the same pairs: 4.4 s on 2 threads, against 40.5 s for PostGIS `ST_Relate`. |
+| **Result** | Ahead of both.  `geo_relate` of 1 446 polygons against 1 334: 3.1 s, against 13.0 s for DuckDB and 9.6 s for PostGIS.  The DE-9IM matrices of the same pairs: 4.3 s on 2 threads, against 40.5 s for PostGIS `ST_Relate`. |
 | **Memory** | 1.3 to 1.7 GB at the peak, against 0.2 to 0.3 GB. |
 | **Not compared** | `geo_locate` (0.5 % of points placed otherwise on a boundary), `geo_intersection_area` and `geo_area_shares` (GEOS refuses an invalid polygon of the data in both systems), `geo_length_in` (10 lengths of 34 508 differ). |
 | **Where the time goes** | A net advantage of SuperDB: the operators work on the tables of edges and bands that [geo_prepare](super-sql/operators/geo_prepare.md) stores in the database.  The times include that preparation.  These operators stay on one thread: about the same time on 1, 2 and 14. |
@@ -120,19 +119,19 @@ Covers the [Predicates](super-sql/functions/st_predicates.md) (`st_intersects`, 
 `st_covers`, `st_disjoint`…), [st_dwithin](super-sql/functions/st_measures.md#st_dwithin), and `st_isclosed`,
 `st_isempty` of the [Accessors](super-sql/functions/st_accessors.md).
 
-7 operations. Against DuckDB (6): 0.41 s against 0.61 s, ratio 0.69, memory 2.40. Against PostGIS (7): 1.34 s against 0.96 s, ratio 1.44, memory 3.51.
+7 operations. Against DuckDB (6): 0.39 s against 0.61 s, ratio 0.65, memory 2.39. Against PostGIS (7): 1.34 s against 0.96 s, ratio 1.44, memory 3.46.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_intersects`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.059 | 0.64 | 1.36 | 211 / 74 / 169 / 45 |
-| `st_contains`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.060 | 0.64 | 1.33 | 205 / 74 / 166 / 45 |
-| `st_within`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.059 | 0.64 | 1.36 | 203 / 74 / 172 / 50 |
-| `st_covers`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.058 | 0.64 | 1.38 | 212 / 75 / 170 / 45 |
-| `st_disjoint`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.059 | 0.64 | 1.36 | 208 / 74 / 168 / 45 |
-| `st_dwithin`, point × polygon, 1 000 m | 50 000 point × polygon pairs | 1.18 | 0.89 | 0.56 | — | 0.641 | — | 1.39 | 342 / — / 226 / 49 |
+| `st_intersects`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.059 | 0.64 | 1.36 | 210 / 74 / 164 / 45 |
+| `st_contains`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.06 | 0.11 | 0.060 | 0.55 | 1.33 | 210 / 74 / 171 / 45 |
+| `st_within`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.06 | 0.11 | 0.059 | 0.55 | 1.36 | 206 / 74 / 169 / 50 |
+| `st_covers`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.058 | 0.64 | 1.38 | 204 / 75 / 165 / 45 |
+| `st_disjoint`, point × polygon | 50 000 point × polygon pairs | 0.12 | 0.08 | 0.07 | 0.11 | 0.059 | 0.64 | 1.36 | 207 / 74 / 163 / 45 |
+| `st_dwithin`, point × polygon, 1 000 m | 50 000 point × polygon pairs | 1.18 | 0.89 | 0.56 | — | 0.641 | — | 1.39 | 333 / — / 221 / 49 |
 | `st_isclosed`, `st_isempty` | 13 340 lines | 0.06 | 0.05 | 0.06 | 0.06 | 0.025 | 1.00 | 2.00 | 109 / 99 / 107 / 51 |
 
 </details>
@@ -149,22 +148,22 @@ Covers the [Predicates](super-sql/functions/st_predicates.md) (`st_intersects`, 
 Covers [geo_knn](super-sql/operators/geo_knn.md), [geo_dbscan](super-sql/operators/geo_dbscan.md) and the
 [clusters](super-sql/operators/geo_cluster.md).
 
-3 operations. Against PostGIS (2): 5.78 s against 5.39 s, ratio 1.07, memory 10.18.
+3 operations. Against PostGIS (2): 5.75 s against 5.39 s, ratio 1.06, memory 10.35.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_knn`, 8 nearest | 20 000 × 300 000 points | 2.25 | 2.71 | 2.01 | — | 2.72 | — | 1.00 | 883 / — / 845 / 87 |
-| `geo_knn_others`, 8 nearest | 300 000 points | 2.55 | 3.07 | 2.30 | — | 2.67 | — | 1.15 | 919 / — / 918 / 86 |
-| `geo_dbscan`, 300 m, 5 points | 300 000 points | 3.64 | 3.47 | 2.89 | — | — | — | — | 2 223 / — / 2 203 / — |
+| `geo_knn`, 8 nearest | 20 000 × 300 000 points | 2.25 | 2.69 | 2.01 | — | 2.72 | — | 0.99 | 880 / — / 871 / 87 |
+| `geo_knn_others`, 8 nearest | 300 000 points | 2.51 | 3.06 | 2.29 | — | 2.67 | — | 1.15 | 930 / — / 921 / 86 |
+| `geo_dbscan`, 300 m, 5 points | 300 000 points | 3.62 | 3.45 | 2.89 | — | — | — | — | 2 221 / — / 2 224 / — |
 
 </details>
 
 | | |
 |---|---|
-| **Result** | The 8 nearest of 300 000 points for 20 000 queries: 2.0 s on 14 threads and 2.7 s on 2, against 2.72 s for PostGIS with its GiST index (ratio 1.00; 1.15 for `geo_knn_others`).  DuckDB was not compared. |
+| **Result** | The 8 nearest of 300 000 points for 20 000 queries: 2.0 s on 14 threads and 2.7 s on 2, against 2.72 s for PostGIS with its GiST index (ratio 0.99; 1.15 for `geo_knn_others`).  DuckDB was not compared. |
 | **Setback fixed** | Patch 29 gave the values of `unnest` a slice of rows at a time, cut too fine for these queries: in the interim update, `geo_knn` took 3.9 s on 2 threads.  Patch 32 slices only long outputs and brings it back to 2.7 s. |
 | **Not compared** | `geo_dbscan`: it measures geodesic distances, the others planar ones. |
 | **Memory** | About 0.9 GB at the peak, against 90 MB for PostGIS; 2.2 GB for `geo_dbscan`. |
@@ -180,41 +179,41 @@ Covers the [Measures](super-sql/functions/st_measures.md), [Geodesy](super-sql/f
 the [Bounding Box](super-sql/functions/st_bbox.md) and `st_x`, `st_y`, `st_npoints` of the
 [Accessors](super-sql/functions/st_accessors.md).
 
-18 operations. Against DuckDB (9): 2.94 s against 3.24 s, ratio 0.92, memory 2.88. Against PostGIS (15): 6.10 s against 6.20 s, ratio 0.98, memory 2.53.
+18 operations. Against DuckDB (9): 2.38 s against 3.24 s, ratio 0.76, memory 2.61. Against PostGIS (15): 5.63 s against 6.20 s, ratio 0.90, memory 2.36.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_area` (operator, geodesic) | 13 340 multipolygons | 1.25 | 1.08 | 1.11 | 0.77 | 0.589 | 1.44 | 1.83 | 888 / 121 / 755 / 87 |
-| `st_area` | 13 340 multipolygons | 0.95 | 0.61 | 0.36 | 0.81 | 0.546 | 0.44 | 1.12 | 486 / 121 / 219 / 83 |
-| `st_perimeter` | 13 340 multipolygons | 1.28 | 0.85 | 0.42 | 0.80 | 0.487 | 0.52 | 1.75 | 591 / 122 / 254 / 96 |
-| `st_length` | 13 340 lines | 0.81 | 0.53 | 0.27 | 0.46 | 0.326 | 0.59 | 1.63 | 476 / 99 / 183 / 85 |
-| `st_npoints`, `st_numgeometries` | 13 340 multipolygons | 0.05 | 0.06 | 0.05 | 0.07 | 0.043 | 0.71 | 1.40 | 180 / 122 / 180 / 95 |
-| `st_centroid` | 13 340 multipolygons | 0.23 | 0.16 | 0.11 | 0.08 | 0.052 | 1.38 | 3.08 | 385 / 122 / 227 / 74 |
-| `st_envelope`, `st_xmin`, `st_ymax` | 13 340 multipolygons | 0.36 | 0.26 | 0.17 | — | — | — | — | 530 / — / 247 / — |
-| `geo_bbox` | 13 340 multipolygons | 0.16 | 0.12 | 0.09 | 0.09 | — | 1.00 | — | 290 / 124 / 194 / — |
-| `geo_point_on_surface` (operator) | 13 340 multipolygons | 0.80 | 0.55 | 0.50 | 0.09 | 0.068 | 5.56 | 8.09 | 1 079 / 145 / 1 111 / 73 |
+| `geo_area` (operator, geodesic) | 13 340 multipolygons | 1.23 | 1.05 | 1.03 | 0.77 | 0.589 | 1.34 | 1.78 | 850 / 121 / 770 / 87 |
+| `st_area` | 13 340 multipolygons | 0.93 | 0.60 | 0.35 | 0.81 | 0.546 | 0.43 | 1.10 | 493 / 121 / 244 / 83 |
+| `st_perimeter` | 13 340 multipolygons | 1.26 | 0.79 | 0.31 | 0.80 | 0.487 | 0.39 | 1.62 | 584 / 122 / 265 / 96 |
+| `st_length` | 13 340 lines | 0.81 | 0.52 | 0.26 | 0.46 | 0.326 | 0.57 | 1.60 | 469 / 99 / 155 / 85 |
+| `st_npoints`, `st_numgeometries` | 13 340 multipolygons | 0.05 | 0.05 | 0.05 | 0.07 | 0.043 | 0.71 | 1.16 | 180 / 122 / 180 / 95 |
+| `st_centroid` | 13 340 multipolygons | 0.23 | 0.16 | 0.11 | 0.08 | 0.052 | 1.38 | 3.08 | 392 / 122 / 244 / 74 |
+| `st_envelope`, `st_xmin`, `st_ymax` | 13 340 multipolygons | 0.30 | 0.22 | 0.15 | — | — | — | — | 449 / — / 221 / — |
+| `geo_bbox` | 13 340 multipolygons | 0.16 | 0.12 | 0.09 | 0.09 | — | 1.00 | — | 303 / 124 / 204 / — |
+| `geo_point_on_surface` (operator) | 13 340 multipolygons | 0.36 | 0.24 | 0.15 | 0.09 | 0.068 | 1.67 | 3.53 | 439 / 145 / 234 / 73 |
 | `st_x`, `st_y` | 1 M points | 0.03 | 0.03 | 0.03 | 0.07 | 0.144 | 0.43 | 0.21 | 36 / 146 / 27 / 31 |
-| `st_distance`, point × polygon | 50 000 point × polygon pairs | 1.18 | 0.89 | 0.56 | — | — | — | — | 338 / — / 220 / — |
-| `st_distancesphere`, point × point | 1 M points | 0.17 | 0.17 | 0.17 | — | 0.193 | — | 0.88 | 36 / — / 30 / 61 |
-| `st_distancesphere`, point × ring | 50 000 point × line pairs | 0.52 | 0.30 | 0.24 | — | 1.11 | — | 0.27 | 258 / — / 110 / 50 |
-| `st_azimuth`, `st_project` | 1 M points | 0.80 | 0.48 | 0.17 | — | 0.436 | — | 1.10 | 175 / — / 65 / 58 |
-| `st_closestpoint` | 50 000 point × line pairs | 0.87 | 0.50 | 0.49 | — | 0.837 | — | 0.60 | 350 / — / 166 / 41 |
-| `st_shortestline` | 50 000 point × line pairs | 0.88 | 0.53 | 0.61 | — | 0.840 | — | 0.63 | 408 / — / 174 / 51 |
-| `st_maxdistance` | 50 000 point × polygon pairs | 0.07 | 0.06 | 0.05 | — | 0.254 | — | 0.24 | 115 / — / 83 / 45 |
-| `st_hausdorffdistance` | 1 334 line pairs | 0.19 | 0.19 | 0.21 | — | 0.269 | — | 0.71 | 151 / — / 132 / 36 |
+| `st_distance`, point × polygon | 50 000 point × polygon pairs | 1.17 | 0.88 | 0.56 | — | — | — | — | 336 / — / 220 / — |
+| `st_distancesphere`, point × point | 1 M points | 0.17 | 0.17 | 0.17 | — | 0.193 | — | 0.88 | 36 / — / 31 / 61 |
+| `st_distancesphere`, point × ring | 50 000 point × line pairs | 0.51 | 0.29 | 0.24 | — | 1.11 | — | 0.26 | 264 / — / 116 / 50 |
+| `st_azimuth`, `st_project` | 1 M points | 0.79 | 0.47 | 0.17 | — | 0.436 | — | 1.08 | 166 / — / 64 / 58 |
+| `st_closestpoint` | 50 000 point × line pairs | 0.86 | 0.50 | 0.48 | — | 0.837 | — | 0.60 | 353 / — / 172 / 41 |
+| `st_shortestline` | 50 000 point × line pairs | 0.88 | 0.52 | 0.61 | — | 0.840 | — | 0.62 | 412 / — / 177 / 51 |
+| `st_maxdistance` | 50 000 point × polygon pairs | 0.07 | 0.06 | 0.05 | — | 0.254 | — | 0.24 | 120 / — / 99 / 45 |
+| `st_hausdorffdistance` | 1 334 line pairs | 0.19 | 0.18 | 0.20 | — | 0.269 | — | 0.67 | 159 / — / 145 / 36 |
 
 </details>
 
 | | |
 |---|---|
-| **Result** | Against DuckDB on 14 threads: ahead on `st_area` (0.36 s against 0.81 s), `st_perimeter` (0.42 s against 0.80 s), `st_length` and `st_x`, `st_y`.  Against PostGIS on 2 threads: ahead on the distances (`st_closestpoint`, `st_shortestline`, `st_distancesphere`, `st_maxdistance`, `st_hausdorffdistance`), level on `st_area`, `st_npoints` and `st_azimuth`. |
-| **Behind** | `geo_point_on_surface` (6 to 8 times), `st_centroid` (1.4 times DuckDB, 3 times PostGIS), the `geo_area` operator (1.4 times DuckDB, 1.8 times PostGIS), and `st_perimeter`, `st_length` against PostGIS on 2 threads (1.6 to 1.8 times). |
+| **Result** | Against DuckDB on 14 threads: ahead on `st_area` (0.35 s against 0.81 s), `st_perimeter` (0.31 s against 0.80 s), `st_length` and `st_x`, `st_y`.  Against PostGIS on 2 threads: ahead on the distances (`st_closestpoint`, `st_shortestline`, `st_distancesphere`, `st_maxdistance`, `st_hausdorffdistance`), level on `st_area`, `st_npoints` and `st_azimuth`. |
+| **Behind** | `st_centroid` (1.4 times DuckDB, 3 times PostGIS), `geo_point_on_surface` (1.7 times DuckDB, 3.5 times PostGIS; 6 to 8 times before), the `geo_area` operator (1.3 times DuckDB, 1.8 times PostGIS), and `st_perimeter`, `st_length` against PostGIS on 2 threads (1.6 times). |
 | **Projected coordinates** | New: a geometry with a coordinate beyond 360 is now measured in the plane, in the units of its coordinates, as PostGIS on `geometry`: the measures, `st_azimuth`, `st_project`, linear referencing, `st_segmentize`, and the operators `geo_area`, `geo_near_boxes` and `geo_point_distance` (see [Changes](changes.md#2026-12-25-stored-bounding-box-threads-generic-array-primitives-needs-the-experimental-engine)).  The layers of this bench are in longitude and latitude: their answers do not change. |
-| **Where the time goes** | The work per position, written in SuperSQL.  The threads help a layer of many rows (`st_perimeter` 1.28 s on 1 thread, 0.42 s on 14).  `st_hausdorffdistance` of 1 334 pairs now takes 0.21 s (5.1 s on 2026-12-24).  The `geo_area` operator takes 1.1 s on 14 threads: patch 31 had made it 2.45 s (interim update), patch 33 fixes that. |
-| **For the Common uses** | Areas, lengths and perimeters of a whole layer of 13 340 multipolygons take 0.3 to 0.4 s on 14 threads, faster than DuckDB.  Distances between a point and a ring, closest points and Hausdorff distances are faster than PostGIS. |
+| **Where the time goes** | The work per position, written in SuperSQL.  The threads help a layer of many rows (`st_perimeter` 1.26 s on 1 thread, 0.31 s on 14).  `st_hausdorffdistance` of 1 334 pairs now takes 0.20 s (5.1 s on 2026-12-24).  The `geo_area` operator takes 1.0 s on 14 threads: patch 31 had made it 2.45 s (interim update), patch 33 fixes that.  `geo_point_on_surface` now computes each row with one function instead of joins: 0.24 s on 2 threads instead of 0.55 s, and no longer limited to 4 096 crossings per polygon. |
+| **For the Common uses** | Areas, lengths and perimeters of a whole layer of 13 340 multipolygons take about 0.3 s on 14 threads, faster than DuckDB.  Distances between a point and a ring, closest points and Hausdorff distances are faster than PostGIS. |
 
 ### Transformations
 
@@ -223,7 +222,7 @@ Covers [Projections](super-sql/functions/st_transform.md), [Affine, Grid and Cli
 [Hulls and Enclosing Shapes](super-sql/functions/st_hulls.md) and `st_expand` of the
 [Bounding Box](super-sql/functions/st_bbox.md).
 
-14 operations. Against DuckDB (6): 0.92 s against 0.85 s, ratio 1.15, memory 1.98. Against PostGIS (8): 2.49 s against 3.06 s, ratio 1.24, memory 2.64.
+14 operations. Against DuckDB (6): 0.95 s against 0.85 s, ratio 1.18, memory 1.94. Against PostGIS (8): 2.49 s against 3.06 s, ratio 1.25, memory 2.61.
 
 <details>
 <summary>Every operation of the family</summary>
@@ -231,28 +230,28 @@ Covers [Projections](super-sql/functions/st_transform.md), [Affine, Grid and Cli
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | `st_transform` 4326 → 32198, points | 300 000 points | 0.04 | 0.04 | 0.04 | 0.09 | 0.066 | 0.44 | 0.61 | 39 / 102 / 31 / 83 |
-| `st_transform` 4326 → 32198, polygons | 13 340 multipolygons | 0.32 | 0.28 | 0.22 | 0.40 | 0.172 | 0.55 | 1.63 | 518 / 210 / 450 / 106 |
-| `st_translate` | 13 340 multipolygons | 0.24 | 0.22 | 0.21 | 0.10 | 0.064 | 2.10 | 3.44 | 495 / 189 / 404 / 95 |
-| `st_rotate` | 13 340 multipolygons | 0.18 | 0.18 | 0.17 | 0.10 | 0.065 | 1.70 | 2.77 | 519 / 190 / 443 / 98 |
-| `st_affine` | 13 340 multipolygons | 0.22 | 0.20 | 0.20 | 0.10 | 0.070 | 2.00 | 2.86 | 543 / 189 / 432 / 84 |
-| `st_snaptogrid` 0.001 | 13 340 multipolygons | 1.09 | 0.84 | 0.70 | — | — | — | — | 601 / — / 424 / — |
-| `st_expand` | 13 340 multipolygons | 0.13 | 0.10 | 0.08 | 0.06 | — | 1.33 | — | 380 / 123 / 232 / — |
-| `st_clipbybox2d` | 13 340 multipolygons | 2.51 | 1.59 | 1.46 | — | — | — | — | 489 / — / 280 / — |
-| `st_segmentize` 500 m | 1 334 multipolygons | 1.04 | 1.04 | 1.04 | — | — | — | — | 132 / — / 132 / — |
-| `st_lineinterpolatepoint` | 13 340 lines | 0.85 | 0.56 | 0.30 | — | 0.845 | — | 0.66 | 489 / — / 183 / 83 |
-| `st_linesubstring` | 13 340 lines | 0.94 | 0.65 | 0.35 | — | 1.14 | — | 0.57 | 502 / — / 229 / 83 |
-| `st_linelocatepoint` | 50 000 point × line pairs | 0.44 | 0.36 | 0.37 | — | 0.637 | — | 0.57 | 205 / — / 145 / 58 |
-| `st_convexhull` | 1 334 multipolygons | 5.82 | 3.88 | 4.38 | — | — | — | — | 733 / — / 681 / — |
-| `st_orientedenvelope`, `st_minimumboundingcircle` | 1 334 multipolygons | 12.50 | 7.86 | 9.04 | — | — | — | — | 955 / — / 803 / — |
+| `st_transform` 4326 → 32198, polygons | 13 340 multipolygons | 0.32 | 0.30 | 0.23 | 0.40 | 0.172 | 0.57 | 1.74 | 509 / 210 / 430 / 106 |
+| `st_translate` | 13 340 multipolygons | 0.25 | 0.23 | 0.23 | 0.10 | 0.064 | 2.30 | 3.59 | 551 / 189 / 402 / 95 |
+| `st_rotate` | 13 340 multipolygons | 0.18 | 0.18 | 0.16 | 0.10 | 0.065 | 1.60 | 2.77 | 518 / 190 / 460 / 98 |
+| `st_affine` | 13 340 multipolygons | 0.22 | 0.20 | 0.21 | 0.10 | 0.070 | 2.10 | 2.86 | 525 / 189 / 401 / 84 |
+| `st_snaptogrid` 0.001 | 13 340 multipolygons | 1.09 | 0.82 | 0.69 | — | — | — | — | 603 / — / 390 / — |
+| `st_expand` | 13 340 multipolygons | 0.11 | 0.09 | 0.08 | 0.06 | — | 1.33 | — | 318 / 123 / 230 / — |
+| `st_clipbybox2d` | 13 340 multipolygons | 2.50 | 1.59 | 1.47 | — | — | — | — | 454 / — / 273 / — |
+| `st_segmentize` 500 m | 1 334 multipolygons | 1.05 | 1.04 | 1.05 | — | — | — | — | 149 / — / 129 / — |
+| `st_lineinterpolatepoint` | 13 340 lines | 0.86 | 0.56 | 0.29 | — | 0.845 | — | 0.66 | 489 / — / 182 / 83 |
+| `st_linesubstring` | 13 340 lines | 0.93 | 0.64 | 0.35 | — | 1.14 | — | 0.56 | 495 / — / 230 / 83 |
+| `st_linelocatepoint` | 50 000 point × line pairs | 0.44 | 0.34 | 0.32 | — | 0.637 | — | 0.53 | 215 / — / 145 / 58 |
+| `st_convexhull` | 1 334 multipolygons | 5.91 | 3.83 | 4.33 | — | — | — | — | 750 / — / 676 / — |
+| `st_orientedenvelope`, `st_minimumboundingcircle` | 1 334 multipolygons | 12.56 | 7.80 | 8.87 | — | — | — | — | 873 / — / 786 / — |
 
 </details>
 
 | | |
 |---|---|
-| **Result** | `st_transform` is ahead of DuckDB (0.22 s against 0.40 s for 13 340 multipolygons).  Linear referencing is ahead of PostGIS (0.57 to 0.66 of its time).  The affine functions are 1.7 to 2.1 times DuckDB and 2.8 to 3.4 times PostGIS. |
-| **Not compared** | `st_snaptogrid`, `st_clipbybox2d`, `st_segmentize`, and the hulls (`st_convexhull` 5.8 s on 1 thread and 3.9 s on 2, `st_orientedenvelope` 12.5 s and 7.9 s, on the 1 334 municipalities). |
+| **Result** | `st_transform` is ahead of DuckDB (0.23 s against 0.40 s for 13 340 multipolygons).  Linear referencing is ahead of PostGIS (0.53 to 0.66 of its time).  The affine functions are 1.6 to 2.3 times DuckDB and 2.8 to 3.6 times PostGIS. |
+| **Not compared** | `st_snaptogrid`, `st_clipbybox2d`, `st_segmentize`, and the hulls (`st_convexhull` 5.9 s on 1 thread and 3.8 s on 2, `st_orientedenvelope` 12.6 s and 7.8 s, on the 1 334 municipalities). |
 | **Where the time goes** | Writing the BSUP output takes a large share of the time (below).  The BSUP writer is an engine item (see [Work in Progress](#work-in-progress)). |
-| **Share of BSUP writing** | Copying the output of the query alone (reading it, writing it as BSUP, starting the process) takes 31 to 58 % of the time of `st_translate`, `st_rotate` and `st_affine` on 14 threads, 22 % for `st_transform`, 8 % for `st_expand`, which writes little.  An upper bound: the copy includes reading and the start of the process. |
+| **Share of BSUP writing** | Copying the output of the query alone (reading it, writing it as BSUP, starting the process) takes 31 to 59 % of the time of `st_translate`, `st_rotate` and `st_affine` on 14 threads, 23 % for `st_transform`, 9 % for `st_expand`, which writes little.  An upper bound: the copy includes reading and the start of the process. |
 | **For the Common uses** | Reprojecting a layer is faster than in DuckDB.  Moving points along 13 340 lines takes 0.3 s on 14 threads. |
 
 ### Constructors and Accessors
@@ -260,36 +259,35 @@ Covers [Projections](super-sql/functions/st_transform.md), [Affine, Grid and Cli
 Covers the [Accessors](super-sql/functions/st_accessors.md), the [Constructors](super-sql/functions/st_constructors.md),
 the [Editors](super-sql/functions/st_editors.md) and [Collections and Extent](super-sql/functions/st_collections.md).
 
-14 operations. Against DuckDB (13): 1.58 s against 1.20 s, ratio 1.07, memory 0.96. Against PostGIS (14): 1.65 s against 1.39 s, ratio 1.28, memory 2.54.
+14 operations. Against DuckDB (13): 1.47 s against 1.20 s, ratio 0.98, memory 0.94. Against PostGIS (14): 1.55 s against 1.39 s, ratio 1.18, memory 2.45.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_point`, `st_makepoint` (from numbers) | 1 M points | 0.03 | 0.02 | 0.02 | 0.08 | 0.233 | 0.25 | 0.09 | 59 / 274 / 32 / 39 |
-| `st_makeenvelope` (from numbers) | 1 M points | 0.16 | 0.09 | 0.08 | 0.11 | 0.264 | 0.73 | 0.34 | 96 / 396 / 74 / 34 |
-| `st_makeline`, point and point | 1 M points | 0.10 | 0.07 | 0.06 | 0.09 | 0.155 | 0.67 | 0.45 | 63 / 269 / 42 / 41 |
-| `st_collect`, point and point | 1 M points | 0.10 | 0.06 | 0.05 | 0.09 | 0.242 | 0.56 | 0.25 | 64 / 289 / 44 / 40 |
-| `st_makepolygon`, `st_polygon` | 13 340 lines | 0.20 | 0.19 | 0.20 | 0.09 | 0.060 | 2.22 | 3.17 | 405 / 176 / 380 / 67 |
-| `st_collect_array` by group | 13 340 multipolygons | 0.24 | 0.24 | 0.24 | 0.14 | 0.076 | 1.71 | 3.16 | 574 / 467 / 574 / 105 |
-| `st_extent` by group | 13 340 multipolygons | 0.19 | 0.18 | 0.19 | 0.07 | 0.039 | 2.71 | 4.62 | 534 / 122 / 534 / 96 |
-| `st_geometryn`, `st_exteriorring`, `st_numinteriorrings` | 13 340 multipolygons | 0.12 | 0.10 | 0.10 | 0.08 | 0.048 | 1.25 | 2.08 | 237 / 172 / 232 / 79 |
+| `st_point`, `st_makepoint` (from numbers) | 1 M points | 0.03 | 0.02 | 0.02 | 0.08 | 0.233 | 0.25 | 0.09 | 62 / 274 / 32 / 39 |
+| `st_makeenvelope` (from numbers) | 1 M points | 0.16 | 0.08 | 0.06 | 0.11 | 0.264 | 0.55 | 0.30 | 89 / 396 / 74 / 34 |
+| `st_makeline`, point and point | 1 M points | 0.09 | 0.05 | 0.05 | 0.09 | 0.155 | 0.56 | 0.32 | 65 / 269 / 48 / 41 |
+| `st_collect`, point and point | 1 M points | 0.10 | 0.06 | 0.05 | 0.09 | 0.242 | 0.56 | 0.25 | 61 / 289 / 41 / 40 |
+| `st_makepolygon`, `st_polygon` | 13 340 lines | 0.20 | 0.20 | 0.21 | 0.09 | 0.060 | 2.33 | 3.33 | 402 / 176 / 372 / 67 |
+| `st_collect_array` by group | 13 340 multipolygons | 0.25 | 0.24 | 0.26 | 0.14 | 0.076 | 1.86 | 3.16 | 644 / 467 / 551 / 105 |
+| `st_extent` by group | 13 340 multipolygons | 0.11 | 0.10 | 0.08 | 0.07 | 0.039 | 1.14 | 2.56 | 345 / 122 / 316 / 96 |
+| `st_geometryn`, `st_exteriorring`, `st_numinteriorrings` | 13 340 multipolygons | 0.12 | 0.10 | 0.11 | 0.08 | 0.048 | 1.38 | 2.08 | 231 / 172 / 224 / 79 |
 | `st_pointn`, `st_startpoint`, `st_endpoint` | 13 340 lines | 0.03 | 0.03 | 0.03 | 0.06 | 0.034 | 0.50 | 0.88 | 109 / 101 / 109 / 79 |
-| `st_reverse` | 13 340 multipolygons | 0.16 | 0.15 | 0.15 | 0.12 | 0.066 | 1.25 | 2.27 | 354 / 208 / 364 / 99 |
-| `st_flipcoordinates`, `st_force2d` | 13 340 multipolygons | 0.25 | 0.23 | 0.21 | 0.10 | 0.059 | 2.10 | 3.90 | 579 / 198 / 431 / 90 |
-| `st_multi` | 13 340 lines | 0.10 | 0.10 | 0.10 | 0.08 | 0.034 | 1.25 | 2.94 | 213 / 140 / 207 / 62 |
-| `geo_to_multipolygon` | 13 340 multipolygons | 0.15 | 0.14 | 0.15 | 0.09 | 0.048 | 1.67 | 2.92 | 302 / 186 / 299 / 91 |
-| `st_geometrytype`, `st_dimension`, `st_srid` | 13 340 multipolygons | 0.04 | 0.05 | 0.04 | — | 0.034 | — | 1.47 | 147 / — / 149 / 85 |
+| `st_reverse` | 13 340 multipolygons | 0.16 | 0.16 | 0.15 | 0.12 | 0.066 | 1.25 | 2.42 | 365 / 208 / 355 / 99 |
+| `st_flipcoordinates`, `st_force2d` | 13 340 multipolygons | 0.26 | 0.23 | 0.21 | 0.10 | 0.059 | 2.10 | 3.90 | 575 / 198 / 419 / 90 |
+| `st_multi` | 13 340 lines | 0.10 | 0.10 | 0.10 | 0.08 | 0.034 | 1.25 | 2.94 | 225 / 140 / 219 / 62 |
+| `geo_to_multipolygon` | 13 340 multipolygons | 0.16 | 0.14 | 0.14 | 0.09 | 0.048 | 1.56 | 2.92 | 303 / 186 / 301 / 91 |
+| `st_geometrytype`, `st_dimension`, `st_srid` | 13 340 multipolygons | 0.04 | 0.04 | 0.04 | — | 0.034 | — | 1.18 | 149 / — / 149 / 85 |
 
 </details>
 
 | | |
 |---|---|
-| **Result** | Ahead of both on building geometries from numbers (1 million points in 0.02 s, against 0.08 s for DuckDB and 0.25 s for PostGIS; envelopes, lines, collections of two points), and on `st_pointn` against DuckDB.  Behind on the functions that write a new geometry of every row (`st_flipcoordinates`, `st_makepolygon`: 2 to 4 times) and on `st_extent`, `st_collect_array` by group. |
-| **Note** | `st_extent` by group takes 0.19 s, up from 0.12 s in the interim update, under patch 33.  Patch 34, pushed after this campaign, brings it back to 0.11 to 0.12 s in a separate measure. |
+| **Result** | Ahead of both on building geometries from numbers (1 million points in 0.02 s, against 0.08 s for DuckDB and 0.25 s for PostGIS; envelopes, lines, collections of two points), and on `st_pointn` against DuckDB.  Behind on the functions that write a new geometry of every row (`st_flipcoordinates`, `st_makepolygon`: 2 to 4 times) and on `st_collect_array` by group.  `st_extent` by group reads the boxes without copying the positions (`_gt_box`): 0.10 s on 2 threads instead of 0.18 s, level with DuckDB. |
 | **Where the time goes** | Mostly writing the BSUP output.  Parsing the library is no longer a fixed cost that counts: 0.01 s for `st.spq`, 0.03 s for the whole library (unused declarations are pruned, see [Engine](#engine)); DuckDB pays 0.05 s to start and load `spatial`. |
-| **Share of BSUP writing** | Copying the output of the query alone takes 65 to 92 % of the time of the functions that write geometries (21 to 41 MB of output: `st_reverse`, `st_flipcoordinates`, `st_makepolygon`, `st_multi`…) on 14 threads, and 3 to 11 % of those that write little (`st_extent`, `st_geometrytype`).  An upper bound: the copy includes reading and the start of the process. |
+| **Share of BSUP writing** | Copying the output of the query alone takes 62 to 93 % of the time of the functions that write geometries (21 to 41 MB of output: `st_reverse`, `st_flipcoordinates`, `st_makepolygon`, `st_multi`…) on 14 threads, and 6 to 12 % of those that write little (`st_extent`, `st_geometrytype`).  An upper bound: the copy includes reading and the start of the process. |
 | **For the Common uses** | Every accessor answers in under 0.3 s on 13 340 multipolygons.  The gap rarely matters to a person; it adds up in scripts that run many small queries. |
 
 ### Overlay and Build
@@ -305,15 +303,15 @@ Covers [geo_build](super-sql/multi-step/geo_build.md), [geo_overlay](super-sql/m
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo-build.sh -polygons`, round trip | 114 polygons | 1.44 | 1.43 | 1.43 | — | — | — | — | 32 / — / 32 / — |
-| `geo-build.sh -polygons`, round trip | 1 334 polygons | 5.16 | 5.02 | 5.01 | — | — | — | — | 224 / — / 212 / — |
-| `geo-overlay.sh` intersection | 114 polygons × 476 cells | 2.04 | 2.03 | 2.02 | — | — | — | — | 78 / — / 78 / — |
-| `geo-overlay.sh` union | 114 polygons × 476 cells | 1.40 | 1.40 | 1.42 | — | — | — | — | 78 / — / 79 / — |
-| `geo-overlay.sh` intersection | 1 334 polygons × 432 cells | 11.76 | 11.13 | 11.19 | — | — | — | — | 407 / — / 398 / — |
-| `geo-buffer.sh` 200 m | 114 polygons | 2.90 | 2.85 | 3.04 | — | — | — | — | 186 / — / 188 / — |
-| `geo-makevalid.sh` | 114 polygons | 1.88 | 1.92 | 1.94 | — | — | — | — | 70 / — / 70 / — |
-| `geo-subdivide.sh` 64 | 114 polygons | 10.08 | 10.18 | 10.17 | — | — | — | — | 71 / — / 69 / — |
-| `geo-concavehull.sh` 0.3 | 114 polygons | 18.53 | 16.73 | 16.23 | — | — | — | — | 214 / — / 184 / — |
+| `geo-build.sh -polygons`, round trip | 114 polygons | 1.40 | 1.39 | 1.40 | — | — | — | — | 32 / — / 32 / — |
+| `geo-build.sh -polygons`, round trip | 1 334 polygons | 5.12 | 5.04 | 4.99 | — | — | — | — | 233 / — / 223 / — |
+| `geo-overlay.sh` intersection | 114 polygons × 476 cells | 1.97 | 1.98 | 1.98 | — | — | — | — | 82 / — / 82 / — |
+| `geo-overlay.sh` union | 114 polygons × 476 cells | 1.36 | 1.36 | 1.38 | — | — | — | — | 82 / — / 81 / — |
+| `geo-overlay.sh` intersection | 1 334 polygons × 432 cells | 11.22 | 10.67 | 11.20 | — | — | — | — | 426 / — / 402 / — |
+| `geo-buffer.sh` 200 m | 114 polygons | 2.79 | 2.77 | 2.93 | — | — | — | — | 183 / — / 181 / — |
+| `geo-makevalid.sh` | 114 polygons | 1.85 | 1.88 | 1.86 | — | — | — | — | 69 / — / 69 / — |
+| `geo-subdivide.sh` 64 | 114 polygons | 9.63 | 9.71 | 9.67 | — | — | — | — | 72 / — / 71 / — |
+| `geo-concavehull.sh` 0.3 | 114 polygons | 18.51 | 16.65 | 16.23 | — | — | — | — | 206 / — / 175 / — |
 
 </details>
 
@@ -335,12 +333,12 @@ Covers [geo_validate](super-sql/operators/geo_validate.md) (with `geo_prepare_va
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_prepare_valid`, `geo_valid_pairs` | 1 334 multipolygons | 8.80 | 9.19 | 8.95 | — | — | — | — | 1 927 / — / 1 923 / — |
-| `geo_validate` | 1 334 multipolygons | 0.36 | 0.40 | 0.37 | — | — | — | — | 376 / — / 348 / — |
-| `geo_prepare_valid`, `geo_valid_pairs` | 1 446 multipolygons | 9.86 | 9.88 | 9.70 | — | — | — | — | 1 331 / — / 1 319 / — |
-| `geo_validate` | 1 446 multipolygons | 0.26 | 0.27 | 0.27 | — | — | — | — | 273 / — / 276 / — |
-| coverage simplification (`dp-poly.sh`), 0.001° | 114 polygons | 1.33 | 1.34 | 1.33 | — | — | — | — | 41 / — / 41 / — |
-| coverage simplification (`dp-poly.sh`), 0.001° | 1 334 multipolygons | 4.91 | 4.69 | 4.70 | — | — | — | — | 219 / — / 213 / — |
+| `geo_prepare_valid`, `geo_valid_pairs` | 1 334 multipolygons | 6.92 | 7.25 | 7.02 | — | — | — | — | 1 922 / — / 1 928 / — |
+| `geo_validate` | 1 334 multipolygons | 0.36 | 0.40 | 0.37 | — | — | — | — | 378 / — / 352 / — |
+| `geo_prepare_valid`, `geo_valid_pairs` | 1 446 multipolygons | 9.06 | 9.03 | 8.91 | — | — | — | — | 1 315 / — / 1 307 / — |
+| `geo_validate` | 1 446 multipolygons | 0.26 | 0.26 | 0.27 | — | — | — | — | 276 / — / 279 / — |
+| coverage simplification (`dp-poly.sh`), 0.001° | 114 polygons | 1.32 | 1.32 | 1.33 | — | — | — | — | 43 / — / 43 / — |
+| coverage simplification (`dp-poly.sh`), 0.001° | 1 334 multipolygons | 4.90 | 4.65 | 4.70 | — | — | — | — | 220 / — / 211 / — |
 
 </details>
 
@@ -348,7 +346,7 @@ Covers [geo_validate](super-sql/operators/geo_validate.md) (with `geo_prepare_va
 |---|---|
 | **Not compared** | `geo_validate` has another definition of validity than `ST_IsValid`; the coverage simplification uses another algorithm than theirs. |
 | **Where the time goes** | The preparation (`geo_prepare_valid`, `geo_valid_pairs`) holds most of the time and stays on one thread; the check itself is 0.3 to 0.4 s. |
-| **For the Common uses** | Checking the 1 334 municipalities: 9 s and 2 GB of memory at the peak, once per layer.  Simplifying them as a coverage: 5 s. |
+| **For the Common uses** | Checking the 1 334 municipalities: 7 s and 2 GB of memory at the peak, once per layer.  Simplifying them as a coverage: 5 s. |
 
 ### Reading Formats
 
@@ -356,28 +354,28 @@ Covers [WKT, SVG, KML, GML, Geohash](super-sql/functions/st_formats.md),
 [WKB, Polylines, Vector Tiles](super-sql/functions/st_binary.md) and
 [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md), on input.
 
-7 operations. Against DuckDB (4): 11.06 s against 0.58 s, ratio 16.57, memory 2.79. Against PostGIS (5): 11.43 s against 1.25 s, ratio 17.21, memory 4.45.
+7 operations. Against DuckDB (4): 11.12 s against 0.58 s, ratio 16.69, memory 2.79. Against PostGIS (5): 11.43 s against 1.25 s, ratio 17.02, memory 4.34.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_geomfromtext` | 13 340 WKT texts | 6.56 | 6.53 | 6.54 | 0.25 | 0.406 | 26.16 | 16.08 | 700 / 180 / 706 / 80 |
-| `st_geomfromgeojson` | 13 340 GeoJSON texts | 2.90 | 2.90 | 2.90 | 0.22 | 0.738 | 13.18 | 3.93 | 435 / 217 / 435 / 106 |
-| `st_geomfromwkb` | 500 WKB multipolygons | 0.79 | 0.85 | 0.81 | 0.06 | 0.010 | 13.50 | 85.00 | 165 / 59 / 165 / 24 |
-| `st_geomfromewkb` (hexadecimal) | 500 WKB multipolygons | 0.81 | 0.81 | 0.81 | 0.05 | 0.011 | 16.20 | 73.64 | 167 / 60 / 167 / 25 |
-| `st_linefromencodedpolyline` | 13 340 encoded polylines | 16.33 | 11.02 | 14.52 | — | — | — | — | 734 / — / 338 / — |
-| `st_pointfromgeohash` | 300 000 geohashes | 0.63 | 0.34 | 0.09 | — | 0.089 | — | 3.82 | 103 / — / 47 / 45 |
-| `geo_geoarrow_rows` (GeoParquet) | 13 340 multipolygons (GeoParquet) | 0.82 | 0.64 | 0.53 | — | — | — | — | 560 / — / 421 / — |
+| `st_geomfromtext` | 13 340 WKT texts | 6.56 | 6.56 | 6.59 | 0.25 | 0.406 | 26.36 | 16.16 | 703 / 180 / 703 / 80 |
+| `st_geomfromgeojson` | 13 340 GeoJSON texts | 2.89 | 2.91 | 2.89 | 0.22 | 0.738 | 13.14 | 3.94 | 435 / 217 / 435 / 106 |
+| `st_geomfromwkb` | 500 WKB multipolygons | 0.84 | 0.82 | 0.82 | 0.06 | 0.010 | 13.67 | 82.00 | 164 / 59 / 164 / 24 |
+| `st_geomfromewkb` (hexadecimal) | 500 WKB multipolygons | 0.80 | 0.81 | 0.82 | 0.05 | 0.011 | 16.40 | 73.64 | 167 / 60 / 167 / 25 |
+| `st_linefromencodedpolyline` | 13 340 encoded polylines | 16.44 | 11.05 | 14.70 | — | — | — | — | 760 / — / 339 / — |
+| `st_pointfromgeohash` | 300 000 geohashes | 0.63 | 0.33 | 0.09 | — | 0.089 | — | 3.71 | 101 / — / 42 / 45 |
+| `geo_geoarrow_rows` (GeoParquet) | 13 340 multipolygons (GeoParquet) | 0.83 | 0.64 | 0.53 | — | — | — | — | 551 / — / 399 / — |
 
 </details>
 
 | | |
 |---|---|
-| **Result** | Behind: `st_geomfromtext` 26 times DuckDB, `st_geomfromwkb` 14 times DuckDB and 85 times PostGIS.  `st_linefromencodedpolyline`: 16 s for 13 340 lines on 1 thread, 11 s on 2, 14 s on 14. |
+| **Result** | Behind: `st_geomfromtext` 26 times DuckDB, `st_geomfromwkb` 14 times DuckDB and 82 times PostGIS.  `st_linefromencodedpolyline`: 16 s for 13 340 lines on 1 thread, 11 s on 2, 14 s on 14. |
 | **Where the time goes** | The parser runs in SuperSQL, row by row, and gains nothing from the threads: the same time on 1, 2 and 14, except for the encoded polylines and geohashes. |
-| **For the Common uses** | A one-time cost at load: 13 340 multipolygons in WKT take 6.5 s; in GeoParquet, with [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md), 0.5 s.  Read a layer once and store it typed in BSUP (see [Queries on Typed Geometries](super-sql/typed-geometries.md)); the later queries never read the text again. |
+| **For the Common uses** | A one-time cost at load: 13 340 multipolygons in WKT take 6.6 s; in GeoParquet, with [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md), 0.5 s.  Read a layer once and store it typed in BSUP (see [Queries on Typed Geometries](super-sql/typed-geometries.md)); the later queries never read the text again. |
 
 ### Writing Formats
 
@@ -385,23 +383,23 @@ Covers [Output as Text](super-sql/functions/st_output.md), and on output the pag
 [WKT, SVG, KML, GML, Geohash](super-sql/functions/st_formats.md) and
 [WKB, Polylines, Vector Tiles](super-sql/functions/st_binary.md).
 
-10 operations. Against DuckDB (2): 0.97 s against 0.28 s, ratio 3.65, memory 2.24. Against PostGIS (9): 9.72 s against 1.03 s, ratio 9.80, memory 4.62.
+10 operations. Against DuckDB (2): 1.01 s against 0.28 s, ratio 3.82, memory 2.17. Against PostGIS (9): 9.74 s against 1.03 s, ratio 9.86, memory 4.69.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_astext` | 13 340 multipolygons | 1.06 | 0.79 | 0.47 | — | 0.118 | — | 6.69 | 468 / — / 405 / 88 |
-| `st_asewkt` | 13 340 multipolygons | 1.76 | 1.24 | 0.66 | — | 0.122 | — | 10.16 | 478 / — / 430 / 89 |
-| `st_asgeojson` | 13 340 multipolygons | 1.24 | 0.91 | 0.57 | 0.19 | 0.128 | 3.00 | 7.11 | 530 / 289 / 438 / 87 |
-| `st_assvg` | 13 340 multipolygons | 2.10 | 1.50 | 0.95 | — | 0.208 | — | 7.21 | 552 / — / 443 / 87 |
-| `st_askml` | 13 340 multipolygons | 1.91 | 1.35 | 0.76 | — | 0.128 | — | 10.55 | 543 / — / 452 / 89 |
-| `st_asgml` | 13 340 multipolygons | 1.95 | 1.37 | 0.76 | — | 0.140 | — | 9.79 | 640 / — / 461 / 89 |
-| `st_asbinary` | 13 340 multipolygons | 0.57 | 0.43 | 0.40 | 0.09 | 0.056 | 4.44 | 7.68 | 503 / 184 / 417 / 84 |
-| `st_ashexewkb` | 13 340 multipolygons | 0.81 | 0.64 | 0.55 | — | 0.102 | — | 6.27 | 756 / — / 643 / 91 |
-| `st_asencodedpolyline` | 1 334 lines | 2.34 | 1.49 | 1.66 | — | 0.031 | — | 48.06 | 73 / — / 60 / 33 |
-| `st_geohash` | 300 000 points | 0.62 | 0.34 | 0.10 | — | — | — | — | 110 / — / 52 / — |
+| `st_astext` | 13 340 multipolygons | 1.05 | 0.78 | 0.44 | — | 0.118 | — | 6.61 | 476 / — / 418 / 88 |
+| `st_asewkt` | 13 340 multipolygons | 1.74 | 1.24 | 0.66 | — | 0.122 | — | 10.16 | 463 / — / 412 / 89 |
+| `st_asgeojson` | 13 340 multipolygons | 1.24 | 0.90 | 0.58 | 0.19 | 0.128 | 3.05 | 7.03 | 503 / 289 / 446 / 87 |
+| `st_assvg` | 13 340 multipolygons | 2.10 | 1.51 | 0.96 | — | 0.208 | — | 7.26 | 569 / — / 452 / 87 |
+| `st_askml` | 13 340 multipolygons | 1.90 | 1.35 | 0.77 | — | 0.128 | — | 10.55 | 532 / — / 459 / 89 |
+| `st_asgml` | 13 340 multipolygons | 2.01 | 1.36 | 0.76 | — | 0.140 | — | 9.71 | 633 / — / 461 / 89 |
+| `st_asbinary` | 13 340 multipolygons | 0.57 | 0.45 | 0.43 | 0.09 | 0.056 | 4.78 | 8.04 | 496 / 184 / 431 / 84 |
+| `st_ashexewkb` | 13 340 multipolygons | 0.80 | 0.66 | 0.55 | — | 0.102 | — | 6.47 | 734 / — / 691 / 91 |
+| `st_asencodedpolyline` | 1 334 lines | 2.34 | 1.49 | 1.68 | — | 0.031 | — | 48.06 | 72 / — / 60 / 33 |
+| `st_geohash` | 300 000 points | 0.62 | 0.34 | 0.10 | — | — | — | — | 110 / — / 49 / — |
 
 </details>
 
@@ -424,19 +422,19 @@ these operators.  The SuperDB times of 13 operators, measured on 2026-12-26 on t
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_weights_contig` queen, `geo_weights_row` | 1 334 multipolygons | 0.13 | 0.13 | 0.13 | — | — | — | — | 183 / — / 182 / — |
-| `geo_weights_knn` 6, `geo_weights_row` | 300 000 points | 1.68 | 1.42 | 0.99 | — | — | — | — | 745 / — / 705 / — |
-| `geo_moran` | 1 334 multipolygons | 0.10 | 0.10 | 0.10 | — | — | — | — | 35 / — / 35 / — |
-| `geo_lisa` | 1 334 multipolygons | 0.08 | 0.08 | 0.08 | — | — | — | — | 42 / — / 42 / — |
-| `geo_gi_star` | 1 334 multipolygons | 0.07 | 0.07 | 0.07 | — | — | — | — | 31 / — / 31 / — |
-| `geo_geary` | 1 334 multipolygons | 0.09 | 0.09 | 0.09 | — | — | — | — | 40 / — / 40 / — |
-| `geo_moran`, 6 nearest | 300 000 points | 2.34 | 1.35 | 1.35 | — | — | — | — | 194 / — / 195 / — |
-| `geo_mean_center`, `geo_std_ellipse` | 300 000 points | 1.13 | 1.11 | 1.12 | — | — | — | — | 191 / — / 168 / — |
-| `geo_kde_bandwidth` | 300 000 points | 1.17 | 1.17 | 1.17 | — | — | — | — | 108 / — / 111 / — |
-| `geo_hex_bin` 0.05 | 300 000 points | 0.68 | 0.49 | 0.33 | — | — | — | — | 378 / — / 340 / — |
-| `geo_square_grid` 0.01 | 114 polygons | 0.03 | 0.03 | 0.03 | — | — | — | — | 38 / — / 38 / — |
-| `st_generatepoints` 20 | 1 334 multipolygons | 8.34 | 8.30 | 8.36 | — | — | — | — | 911 / — / 911 / — |
-| `geo_kest` | 300 000 points | 0.18 | 0.16 | 0.16 | — | — | — | — | 65 / — / 65 / — |
+| `geo_weights_contig` queen, `geo_weights_row` | 1 334 multipolygons | 0.13 | 0.13 | 0.13 | — | — | — | — | 183 / — / 183 / — |
+| `geo_weights_knn` 6, `geo_weights_row` | 300 000 points | 1.67 | 1.42 | 1.00 | — | — | — | — | 736 / — / 694 / — |
+| `geo_moran` | 1 334 multipolygons | 0.10 | 0.09 | 0.10 | — | — | — | — | 39 / — / 36 / — |
+| `geo_lisa` | 1 334 multipolygons | 0.08 | 0.08 | 0.08 | — | — | — | — | 41 / — / 42 / — |
+| `geo_gi_star` | 1 334 multipolygons | 0.07 | 0.07 | 0.07 | — | — | — | — | 30 / — / 30 / — |
+| `geo_geary` | 1 334 multipolygons | 0.09 | 0.09 | 0.09 | — | — | — | — | 44 / — / 40 / — |
+| `geo_moran`, 6 nearest | 300 000 points | 2.36 | 1.34 | 1.37 | — | — | — | — | 205 / — / 191 / — |
+| `geo_mean_center`, `geo_std_ellipse` | 300 000 points | 1.13 | 1.11 | 1.11 | — | — | — | — | 180 / — / 176 / — |
+| `geo_kde_bandwidth` | 300 000 points | 1.18 | 1.18 | 1.19 | — | — | — | — | 105 / — / 111 / — |
+| `geo_hex_bin` 0.05 | 300 000 points | 0.68 | 0.49 | 0.33 | — | — | — | — | 369 / — / 353 / — |
+| `geo_square_grid` 0.01 | 114 polygons | 0.02 | 0.02 | 0.02 | — | — | — | — | 32 / — / 32 / — |
+| `st_generatepoints` 20 | 1 334 multipolygons | 8.31 | 8.34 | 8.31 | — | — | — | — | 911 / — / 911 / — |
+| `geo_kest` | 300 000 points | 0.18 | 0.16 | 0.16 | — | — | — | — | 66 / — / 65 / — |
 
 </details>
 
@@ -472,11 +470,11 @@ each cycle, with the same method and the same check of the answers.
 <a id="engine"></a>
 | Item | Setting |
 |---|---|
-| SuperDB engine | `superdb/super` at `4d8853bce`, with patches 1 to 33 of the public branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) (commit [`0ab5c91ee`](https://github.com/gillesclement1/super/commit/0ab5c91ee)): the fixes proposed in [#7876](https://github.com/superdb/super/pull/7876) and [#7891](https://github.com/superdb/super/pull/7891); the engine items of [#7879](https://github.com/superdb/super/issues/7879) (`pack` and `unpack`, `map` with arguments, `reduce`, `range`, `values` and `where` on several threads, zone-map pruning through user functions, generic array primitives, pruning of unused library declarations, a BSUP writer that encodes column frames on several threads); then 24, a function of one argument evaluated once per distinct value; 25, `search_sorted`; 26, a lambda of arithmetic evaluated in one pass; 27, a fix of the type checker; 28, scopes in the semantic pass; 29, `unnest` gives its values a slice of rows at a time; 30, type lookup under the read lock; 31, the values of a function's memo evaluated on several threads; 32, `unnest` slices only long outputs; 33, a recursive function is not spread for its memo.  Patch 34 (a recursion spread one piece per thread) came after this campaign.  Threads are set with the environment variable `SUPER_THREADS` (1, 2, or 0 for one per core). |
+| SuperDB engine | `superdb/super` at `4d8853bce`, with patches 1 to 35 of the public branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) (commit [`08adb69da`](https://github.com/gillesclement1/super/commit/08adb69da)): the fixes proposed in [#7876](https://github.com/superdb/super/pull/7876) and [#7891](https://github.com/superdb/super/pull/7891); the engine items of [#7879](https://github.com/superdb/super/issues/7879) (`pack` and `unpack`, `map` with arguments, `reduce`, `range`, `values` and `where` on several threads, zone-map pruning through user functions, generic array primitives, pruning of unused library declarations, a BSUP writer that encodes column frames on several threads); then 24, a function of one argument evaluated once per distinct value; 25, `search_sorted`; 26, a lambda of arithmetic evaluated in one pass; 27, a fix of the type checker; 28, scopes in the semantic pass; 29, `unnest` gives its values a slice of rows at a time; 30, type lookup under the read lock; 31, the values of a function's memo evaluated on several threads; 32, `unnest` slices only long outputs; 33, a recursive function is not spread for its memo; 34, a recursion is spread one piece per thread; 35, the optimizer no longer lifts a filter past a `values` that computes its field with a function, so that field is no longer computed twice.  Threads are set with the environment variable `SUPER_THREADS` (1, 2, or 0 for one per core). |
 | Stored bounding box | not used in this campaign. |
 | DuckDB | 2.0.1, official macOS arm64 CLI, `spatial` extension; default settings (14 threads, 80 % memory limit), plus `geometry_always_xy = true`. |
 | PostGIS | PostgreSQL 19.0, PostGIS 3.7.0, in a Docker container limited to 14 CPUs and 6 GB; default settings (`max_parallel_workers_per_gather` 2); GiST indexes on the layers of the joins and of the nearest neighbours. |
-| Reference times | DuckDB and PostGIS measured again on 2026-12-26, same day, same machine, same data and same versions, just before SuperDB. |
+| Reference times | DuckDB and PostGIS measured on 2026-12-26, the same day as SuperDB and on the same machine, with the same data and the same versions. |
 | Rounds | 3 rounds of each system, median kept; DuckDB and PostGIS first, then SuperDB. |
 | SuperDB time | the whole `super` process: start-up, parsing of the library, reading the BSUP input, writing the BSUP output.  For the operators that need a preparation (`geo_relate`, `geo_de9im_staged`, `geo_knn`…), the whole chain, preparation included. |
 | DuckDB time | the whole CLI process, start-up and `LOAD spatial` included (0.05 s), output written to Parquet. |
@@ -516,7 +514,8 @@ At the end of each cycle:
 
 | Date | Change |
 |---|---|
-| 2026-12-26 | End of cycle: SuperDB, DuckDB and PostGIS measured the same day, on the same machine; engine `spatial-engine` with patches 1 to 33 (`0ab5c91ee`), library `main` (`6010b8c`).  Patch 32 fixes the setback of the nearest neighbours (ratio 1.07 against PostGIS); patch 33 fixes the `geo_area` operator on 14 threads; the planar rule beyond 360 now covers directions, linear referencing, `st_segmentize` and the measure operators. |
+| 2026-12-26 | End of cycle 7: engine `spatial-engine` with patches 1 to 35 (`08adb69da`), library `main` (`1778d8a`); DuckDB and PostGIS: the times of the same day as the line below.  `geo_point_on_surface` computes each row with one function (0.55 s to 0.24 s on 2 threads, no limit of 4 096 crossings per polygon); `st_extent` reads the boxes with `_gt_box` (0.18 s to 0.10 s); patch 34 fixes `st_extent` under patch 33; patch 35 stops a field computed by a function from being computed twice. |
+| 2026-12-26 | End of cycle 6: SuperDB, DuckDB and PostGIS measured the same day, on the same machine; engine `spatial-engine` with patches 1 to 33 (`0ab5c91ee`), library `main` (`6010b8c`).  Patch 32 fixes the setback of the nearest neighbours (ratio 1.07 against PostGIS); patch 33 fixes the `geo_area` operator on 14 threads; the planar rule beyond 360 now covers directions, linear referencing, `st_segmentize` and the measure operators. |
 | 2026-12-26 | Interim update, SuperDB only: engine `spatial-engine` with patches 1 to 31 (`4abd2a244`), library `main` (`31a3655`); DuckDB and PostGIS still from 2026-12-24, to be measured again the same day at the end of the cycle.  Predicates ahead of DuckDB; a setback on the nearest neighbours (patch 29, fixed by patch 32 after the campaign); measures on projected coordinates now planar. |
 | 2026-12-25 | SuperDB measured again: engine with the 27 patches of `spatial-engine` (`a2e40ec2f`), library `main` (`891f060`); DuckDB and PostGIS from 2026-12-24.  New family Preparation and simplification; SuperDB times of 13 statistics operators; share of BSUP writing for constructors, accessors and transformations. |
 | 2026-12-25 | The yellow colour now covers the ratios from 0.9 to 1.5 (close); red starts above 1.5. |
