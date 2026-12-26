@@ -43,7 +43,8 @@ The rules of a valid polygon are those of the [previous pages](adm-values.md#wha
 closed, with at least four positions, no edge that crosses another, every hole inside its shell.  The measures and
 the tests do not check them, for speed: on a bow tie, `st_area` returns 0 without an error, and on a ring that is
 not closed, the result is unreliable.  The constructors check the ring they build (`st_polygon` and
-`st_makepolygon` refuse a line that is not closed), but a polygon read from a file is taken as it is.  Check a layer once, when it comes in, rather than every query:
+`st_makepolygon` refuse a line that is not closed), and so do the readers of WKT and WKB, but a polygon read from
+GeoJSON is taken as it is.  Check a layer once, when it comes in, rather than every query:
 - [geo_validate](../super-sql/operators/geo_validate.md) checks every polygon of a layer and gives the reason of the
   first rule broken (`Ring is not closed`, `Self-intersection`, `Hole lies outside shell`…), as PostGIS's
   `ST_IsValidReason` does;
@@ -77,7 +78,10 @@ latitude (see [Understanding Distances, Areas and Units](units.md)).
 
 The exact tests of the extension work on integers, the coordinates rounded to a grid of 1e-7 degree, about 1 cm.
 Two positions closer than that are the same position; a point within a centimetre of a boundary is on it.  That is
-far below the accuracy of most open data, whose boundaries are often drawn to the metre or coarser.  The
+far below the accuracy of most open data, whose boundaries are often drawn to the metre or coarser.  The grid is in
+degrees: the operators that prepare a layer (`geo_prepare` and its kin) refuse a polygon or a line in projected
+coordinates, with an error that names it, rather than give a wrong answer; convert it with
+[st_transform](../super-sql/functions/st_transform.md) first.  The
 precision of the coordinates, the exactness of the tests and the accuracy of the measures are set side by side in
 [Precision](../super-sql/types.md#precision).
 

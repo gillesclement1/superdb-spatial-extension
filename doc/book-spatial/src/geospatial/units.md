@@ -18,8 +18,9 @@ which unit it answers, and when the answer can mislead.  The reference pages giv
 
 For data in longitude and latitude.  On projected coordinates, the rows that say "on the ellipsoid" or "geodesic"
 are computed in the plane instead, in the units of the projection, except `geo_knn` and `geo_intersection_area`:
-`geo_knn` (like `geo_dbscan` and `geo_voronoi`) refuses projected coordinates with an error, and
-`geo_intersection_area` expects longitude and latitude.
+`geo_knn` (like `geo_dbscan` and `geo_voronoi`) refuses projected coordinates with an error, and so does
+`geo_prepare_area`, which prepares the layers of `geo_intersection_area` (like the other operators that prepare a
+layer, for `geo_locate`, `geo_relate` and `geo_validate`).
 
 | Question | Use | Computed | Unit of the answer |
 |---|---|---|---|
@@ -31,7 +32,7 @@ are computed in the plane instead, in the units of the projection, except `geo_k
 | The nearest points | [geo_knn](../super-sql/operators/geo_knn.md) | geodesic; longitude and latitude only | metres |
 | How long is a line, how long is an outline? | [st_length](../super-sql/functions/st_measures.md), [st_perimeter](../super-sql/functions/st_measures.md) (holes included) | on the ellipsoid | metres |
 | How large is a polygon? | [st_area](../super-sql/functions/st_measures.md), [geo_area](../super-sql/operators/geo_area.md) for a layer | on the ellipsoid (Karney) | square metres (÷ 1e6 for km²) |
-| How much of a polygon lies in another? | [geo_intersection_area](../super-sql/operators/geo_intersection_area.md) | on the ellipsoid | square metres |
+| How much of a polygon lies in another? | [geo_intersection_area](../super-sql/operators/geo_intersection_area.md) | on the ellipsoid; longitude and latitude only | square metres |
 | In which direction? | [st_azimuth](../super-sql/functions/st_azimuth.md) | geodesic | radians, clockwise from north |
 | The area within a distance of a shape | [geo_buffer](../super-sql/multi-step/geo_buffer.md) | built in Québec Lambert | the distance is in metres on the ground |
 | Counts in hexagons | [geo_hex_bin](../super-sql/operators/geo_hex.md) | grid in Québec Lambert | the size is the area of a hexagon, in km² |

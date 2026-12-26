@@ -10,7 +10,7 @@ it, for a reader new to spatial data.
 | read a GeoJSON file from an open data portal as rows | `unnest features \| values {...properties, geometry}` | [From GeoJSON to a Layer](geospatial/geojson.md) |
 | read GeoParquet, Shapefile, GeoPackage, WKT, WKB | [Reading Data](super-sql/preparer/lire.md), [File Formats](super-sql/preparer/formats.md) | [From GeoJSON to a Layer](geospatial/geojson.md) |
 | turn a Québec civic address into a position | [geo_geocode](super-sql/operators/geo_geocode.md) | [Coordinates and Reference Systems](geospatial/coordinates.md) |
-| convert coordinates between longitude and latitude and a projection | [st_transform](super-sql/functions/st_transform.md) | [Coordinates and Reference Systems](geospatial/coordinates.md) |
+| convert coordinates between longitude and latitude and a projection, such as a projected layer before `geo_prepare` or `geo_knn`, which take degrees only | [st_transform](super-sql/functions/st_transform.md) | [Coordinates and Reference Systems](geospatial/coordinates.md) |
 | find the invalid polygons of a layer, and why | [geo_validate](super-sql/operators/geo_validate.md) | [Data Quality](geospatial/quality.md) |
 | repair them | [geo_makevalid](super-sql/multi-step/geo_makevalid.md) | [Data Quality](geospatial/quality.md) |
 | simplify a layer without opening gaps between neighbours | [geo_simplify](super-sql/operators/geo_simplify.md) | [Data Quality](geospatial/quality.md#fidelity-and-level-of-detail) |
