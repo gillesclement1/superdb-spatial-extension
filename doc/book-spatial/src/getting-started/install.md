@@ -11,11 +11,11 @@ with Homebrew, a pre-built binary or `go install`.
 
 >[!NOTE]
 > The library uses recent SuperSQL features, which the releases up to
-> v0.5.0 do not have: a release build refuses `geo.spq`.  The examples of
-> this book are checked with SuperDB built from `superdb/super-rs` at
-> `4d8853b` or later.  The Go build `e887166fd` also runs the library, but
-> reading FlatGeobuf is very slow there.  `get()`, used by the optional
-> `lib/geo-build-rec.spq`, needs the Go build `e887166fd` or later.
+> v0.5.0 do not have: a release build refuses `geo.spq`.  The library on
+> `main` needs the experimental engine described below; the Go build
+> `e887166fd`, which ran the library up to the release 2.0.0, does not have
+> its functions.  `get()`, used by the optional `lib/geo-build-rec.spq`,
+> needs the Go build `e887166fd` or later.
 
 >[!WARNING]
 > Since 2026-12-25 the library on `main` needs an experimental SuperDB engine: the Rust engine of `superdb/super`
@@ -30,7 +30,8 @@ with Homebrew, a pre-built binary or `go install`.
 
 ## Threads
 
-The experimental engine can run `values` and `where` on several threads.  It is off by default: the environment
+The experimental engine can run `values` and `where` on several threads; it also spreads the values a function
+keeps in its memo, the pieces of a recursion and the encoding of BSUP output.  It is off by default: the environment
 variable `SUPER_THREADS` turns it on and gives the number of threads (`0` for one per processor core, at most 16).
 Even then, a query stays on one thread when its first 2 048 rows took less than 2 ms, so small queries pay nothing.
 The results are the same as on one thread, and so is their order wherever one thread gives a defined order.  The

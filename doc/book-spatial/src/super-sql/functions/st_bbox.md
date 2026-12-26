@@ -353,6 +353,8 @@ else in the library writes it.  Once a layer is loaded with its boxes, these fun
 For `st_dwithin`, the box is grown by the distance, with margins on the safe side: 1 degree of latitude counted as
 110 000 m (it is never less than 110 574 m), and the margin in longitude computed on a sphere 1 % smaller than the
 mean radius, at the latitude of the box farthest from the equator; above 89° of latitude, longitude is not tested.
+These margins are in degrees: on projected coordinates (a coordinate beyond 360, see
+[st_* measures](st_measures.md)), `st_dwithin` does not read the box and computes every distance.
 A box whose west is greater than its east crosses the antimeridian (RFC 7946, section 5.2) and is read so.
 
 The answers do not change, errors included: `validation/bbox/validate.sh` compares 16 200 pairs on the predicates,

@@ -5,8 +5,8 @@ the [changelog on GitHub](https://github.com/gillesclement1/superdb-spatial-exte
 
 ## 2026-12-25: stored bounding box, threads, generic array primitives (needs the experimental engine)
 
-Not a release: this branch needs the experimental engine `4d8853bce+20patches` (see
-[Installation](getting-started/install.md)).
+Not a release: the library on `main` needs the experimental engine, `superdb/super` at `4d8853bce` with the patches
+of the branch `spatial-engine` (see [Installation](getting-started/install.md)).
 
 **New**
 - [st_addbbox, st_dropbbox and st_hasbbox](super-sql/functions/st_bbox.md#st_addbbox) store, remove and test the

@@ -146,7 +146,7 @@ A positive z marks a concentration of high values around the district (a hot spo
 
 ## Example: points
 
-[geo_mean_center](../operators/geo_centrography.md), [geo_std_ellipse](../operators/geo_centrography.md#geo_std_ellipse),
+[geo_mean_center](../operators/geo_centrography.md), [geo_std_ellipse](../operators/geo_centrography.md),
 [geo_kde](../operators/geo_kde.md) and [geo_clark_evans](../operators/geo_clark_evans.md) describe a set of
 points: where it is, how spread out and in which direction, where it is dense, and whether the points are closer
 to each other than chance would put them.  Their pages give an example each.

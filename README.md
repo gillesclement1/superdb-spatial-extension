@@ -11,7 +11,8 @@ and about ninety scalar functions named after their PostGIS counterparts (`st_ar
 `st_distance`, …).
 
 It is a library of SuperSQL functions and operators (`.spq` files): no native function, no external geometry
-library, nothing to compile. It runs on SuperDB built from `superdb/super-rs` at `4d8853b` or later (see below).
+library, nothing to compile. It runs on an experimental SuperDB engine: `superdb/super` at `4d8853bce` with the
+patches of the branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) (see below).
 Geometries are GeoJSON values or, since 2.0.0 (2026-12-23), their typed form (named types, `geo-types.spq`), longitude then latitude in
 degrees (WGS 84).
 
@@ -42,9 +43,11 @@ instead of bolting a geometry column type onto it:
 
 1. Install SuperDB's `super` command as described in the
    [SuperDB installation guide](https://superdb.org/getting-started/install.html). The library uses recent
-   SuperSQL features that are not in the releases up to v0.5.0: build `super` from `superdb/super-rs` at `4d8853b`
-   or later, the build the book's examples are checked with.  The Go build `e887166fd` also runs the library, but
-   reading FlatGeobuf is very slow there.
+   SuperSQL features that are not in the releases up to v0.5.0, and functions that are not yet in SuperDB: build
+   `super` from the branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine)
+   (`superdb/super` at `4d8853bce` with its patches, proposed in
+   [superdb/super#7879](https://github.com/superdb/super/issues/7879)).  On an official build, a query that calls
+   one of those functions stops with `no such function`; the last library that runs there is the release 2.0.0.
 2. Clone this repository, or copy the `lib/` directory anywhere.
 3. Include the library files a query needs with `super -I`, with the files they need (`lib/DEPENDS`, the column
    "Needs" below), in any order:

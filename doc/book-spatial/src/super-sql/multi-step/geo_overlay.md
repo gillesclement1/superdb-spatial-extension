@@ -31,7 +31,7 @@ rings.  Equivalents: PostGIS `ST_Intersection`, `ST_Difference`, `ST_Union` (and
 
 The four operations are the same machine with a different last rule.  Everything is SuperSQL: no native function,
 no GEOS, and every step is a query over whole layers (no loop over polygons, no recursive function); they run on
-SuperDB built from `superdb/super-rs` at `4d8853b` or later (see [Installation](../../getting-started/install.md)).
+the experimental SuperDB engine (see [Installation](../../getting-started/install.md)).
 
 **Why it is hard.**  Coordinates are integers on a grid of 1e-7 degree (about 1 cm): this is what makes every test
 exact.  But the point where two edges cross rarely falls on the grid, and rounding it moves both edges a little.
