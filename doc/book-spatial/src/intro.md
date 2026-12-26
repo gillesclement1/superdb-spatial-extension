@@ -39,9 +39,14 @@ Five ways in, depending on what you need:
 A spatial database usually stores a shape in a special column type,
 `geometry`, with its own functions and its own kind of index.
 [PostGIS](https://postgis.net/), the spatial extension of PostgreSQL, is the
-best-known example.  The SuperDB extension adds no such column type to the
-engine, no native function and no special index.  It works with three ideas
-instead, which the rest of the book follows:
+best-known example.  The special type exists for good reasons: the database
+can check a shape when it is stored, compute on it with fast native code (the
+GEOS library), and keep a tree of boxes beside the table so that a query on
+a region reads only the rows near it.
+
+The SuperDB extension adds no such column type to the engine, no native
+function and no special index.  It works with three ideas instead, which the
+rest of the book follows:
 * **Geometry as data.**  A geometry is an ordinary SuperDB value: a GeoJSON
   record, or the same coordinates in a value of a named type (`Polygon`,
   `Point`…) that the library declares in SuperSQL.  Its type can be written
@@ -54,6 +59,16 @@ instead, which the rest of the book follows:
 * **Spatial indexes as tables.**  A prepared layer is a set of ordinary tables
   of integer keys, and the spatial tests between layers are joins on equal
   keys (see [Joining on a Spatial Predicate](joins.md)).
+
+**What it means in practice.**  A layer is an ordinary file or table that any
+query can read, filter, join and write, with its geometry beside its other
+fields, and nothing to keep in step with it.  The work is visible: the
+filter by boxes, the preparation of a layer and the join on keys are written
+in the query rather than chosen by a planner.  In return, a shape is not
+checked when it is stored (check a layer once, with
+[geo_validate](super-sql/operators/geo_validate.md)), and some operations
+that are one function call in PostGIS take several queries here (the
+[multi-step operations](super-sql/multi-step/intro.md)).
 
 More than a hundred scalar functions carry the names of their
 [PostGIS counterparts](https://postgis.net/docs/reference.html) (`st_area`,

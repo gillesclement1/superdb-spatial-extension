@@ -8,10 +8,14 @@ tables or files, and queried many times afterwards with the entries of
 
 Each entry is marked by how it is called:
 
-- **operator**: a pipe stage (`op`), for work across whole layers in bulk;
+- **operator**: a stream operator, a pipe stage (`op`), for work across whole
+  layers in bulk;
 - **function**: a scalar function (`fn`), for one value at a time;
-- **multi-step**: a sequence of queries run by a script, for results that one
-  SuperSQL query cannot compute yet.
+- **multi-step**: a multi-step operation, a sequence of queries run by a driver
+  script, for results that one SuperSQL query cannot compute yet.
+
+(The five kinds of building blocks are set out in the
+[Introduction](../../intro.md#how-it-works).)
 
 | Section | What it does | PostGIS |
 |---|---|---|

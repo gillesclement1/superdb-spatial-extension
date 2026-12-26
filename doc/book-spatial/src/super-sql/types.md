@@ -8,9 +8,34 @@ types that the synopses of the operator and function pages refer to.
 
 ## Geometries
 
-A geometry is a [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946)
-geometry object, a record with a `type` string and its `coordinates`.  The
-names used in the synopses stand for these record types:
+A geometry has two forms, and every function and operator takes either.
+
+**The typed form**, recommended inside SuperDB: a value of a named type
+declared by `geo-types.spq`, whose kind is in the type itself, not in a
+field.  The constructors and the readers return it; a layer stored this way
+takes half the memory for polygons:
+
+| Named type | Definition |
+|---|---|
+| `Position`, `BBox` | `[float64]` |
+| `Point` | `{coordinates:Position, bbox?:BBox, foreign?:any}` |
+| `MultiPoint`, `LineString` | `{coordinates:[Position], bbox?:BBox, foreign?:any}` |
+| `MultiLineString`, `Polygon` | `{coordinates:[[Position]], bbox?:BBox, foreign?:any}` |
+| `MultiPolygon` | `{coordinates:[[[Position]]], bbox?:BBox, foreign?:any}` |
+| `GeometryCollection` | `{geometries:[Geometry], bbox?:BBox, foreign?:any}` |
+| `Geometry` | the union of the seven |
+
+`bbox` is the optional box of the geometry; `foreign` keeps the other
+members of the GeoJSON object (`crs`…), so that the round trip gives the
+input back.  See [Named Types](#named-types) and
+[Queries on Typed Geometries](typed-geometries.md).
+
+**The GeoJSON form**, for exchange: a
+[GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) geometry object, a
+record with a `type` string and its `coordinates`, as files and web pages
+carry it.  `geo_typed` and `geo_untyped` go from one form to the other.  In
+the GeoJSON form, the names used in the synopses stand for these record
+types:
 
 | Name in the synopses | Type |
 |---|---|

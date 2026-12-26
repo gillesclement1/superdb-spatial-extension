@@ -8,22 +8,26 @@ database: each step reads the tables the previous ones loaded, and the driver re
 The steps themselves are ordinary [operators](../operators/intro.md) declared by the library; the driver only
 orders them and loads their results.  That is why these pages document a command line rather than a pipe stage.
 
-**Under `super db` only, on the branch `main`.**  The steps of [geo_build](geo_build.md) and [geo_overlay](geo_overlay.md), and the operators they call, read tables of the database (geo_b*, geo_o*), always
-on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
-before it reads anything, and the first line of the error is
-
-```
-unknown argument "commit" in <file>.spq at line <n>, column <c>:
-```
-
-(the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
-current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
+A driver script runs on a SuperDB database of its own, created and removed for the run: give it a file in and a
+file out.
 
 | Operation | Driver | PostGIS equivalent | |
 |---|---|---|---|
 | [geo_overlay](geo_overlay.md) | `scripts/geo-overlay.sh` | `ST_Intersection`, `ST_Difference`, `ST_Union`, `ST_SymDifference` | polygon overlay, built as polygons |
 | [geo_buffer](geo_buffer.md) | `scripts/geo-buffer.sh` | `ST_Buffer` | the places within a distance of a geometry (D < 0: a polygon shrunk) |
 | [geo_build](geo_build.md) | `scripts/geo-build.sh` | `ST_BuildArea`, `ST_Polygonize` | polygons from oriented boundary segments |
+
+> [!NOTE]
+> **Under `super db` only, on the branch `main`.**  The steps of [geo_build](geo_build.md) and [geo_overlay](geo_overlay.md), and the operators they call, read tables of the database (geo_b*, geo_o*), always
+> on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
+> before it reads anything, and the first line of the error is
+>
+> ```
+> unknown argument "commit" in <file>.spq at line <n>, column <c>:
+> ```
+>
+> (the place of the first read of a table).  Before this rule, `super -c` read a file of the table's name in the
+> current directory instead, and reread it once per input row: wrong results ([Changes](../../changes.md)).
 
 **The form of the input.**  A driver gives its geometries in the form of its input: GeoJSON in, GeoJSON out (the
 rows of 1.x, byte for byte), typed in, typed out, never a mix in one output (a layer with any GeoJSON geometry gives
