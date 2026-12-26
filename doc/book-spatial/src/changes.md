@@ -2,6 +2,21 @@
 
 What each version brings, in short.  For each change, the measures, the edge cases and how it was checked are in
 the [changelog on GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/CHANGELOG.md).
+Version 2.0.0 is the only numbered release; the other changes are dated by the commit that brought them to `main`.
+
+## Results to Compute Again
+
+These defects gave wrong results **without an error**.  A result computed before the fix, in the situation of the
+second column, should be computed again; other results are not affected.
+
+| Results | Wrong when | Fixed on `main` | Versions affected |
+|---|---|---|---|
+| `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` of a point and a polygon | the polygon is in projected coordinates (metres) | [`842c884`](https://github.com/gillesclement1/superdb-spatial-extension/commit/842c884), 2026-12-25 | 2.0.0 and earlier |
+| `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin`, `st_distancesphere`, `st_closestpoint`, `st_shortestline` | the geometry is in projected coordinates | [`31a3655`](https://github.com/gillesclement1/superdb-spatial-extension/commit/31a3655), 2026-12-25 | 2.0.0 and earlier |
+| `st_azimuth`, `st_project`, `st_lineinterpolatepoint`, `st_linesubstring`, `st_linelocatepoint`, `st_segmentize`, and the operators `geo_area`, `geo_near_boxes`, `geo_point_distance` | the geometry is in projected coordinates | [`6010b8c`](https://github.com/gillesclement1/superdb-spatial-extension/commit/6010b8c), 2026-12-26 | 2.0.0 and earlier |
+| `geo_intersection_area`, `geo_area_shares` | a MultiPolygon's parts share an edge (areas many times too large), or overlap, or a polygon crosses the antimeridian; now right for shared edges, and an error for the other two | [`c2586ef`](https://github.com/gillesclement1/superdb-spatial-extension/commit/c2586ef), 2026-12-23 | earlier than 2.0.0 |
+| the operators that read prepared tables (weights, spatial index, nearest neighbours) | run under `super -c` in a directory holding files of the tables' names | [`d7c1e6a`](https://github.com/gillesclement1/superdb-spatial-extension/commit/d7c1e6a), 2026-12-23 | earlier than 2.0.0 |
+| [geo_weights_row](super-sql/operators/geo_weights.md), and every statistic computed from its weights | the weights are integers (they came out 0) | [`3ac5f9e`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3ac5f9e), 2026-12-22 | spatial statistics, lot 1, earlier than 2.0.0 |
 
 ## 2026-12-25: stored bounding box, threads, generic array primitives (needs the experimental engine)
 
@@ -45,22 +60,23 @@ on k nearest neighbours takes 0.30 s instead of 1.33 s, the standard deviational
 and the kernel bandwidth 0.28 s instead of 1.15 s, with the same results.  The bands of the polygons that the
 point-in-polygon predicates prepare take each edge's first and last band by `map`.
 
-**Fixed**
+**Fixed** (see [Results to Compute Again](#results-to-compute-again))
 - `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects` and `st_disjoint` of a point and a
   polygon in projected coordinates (metres, such as EPSG:32198) gave wrong answers without an error: on the 1e-7
   grid of degrees, the products of the exact test overflowed `int64`.  A polygon with a coordinate beyond 360 now
   has a grid of its own scale (the centimetre for metres), and the answers are exact; in longitude and latitude
-  they are the same as before (see [st_* predicates](super-sql/functions/st_predicates.md)).
+  they are the same as before (see [st_* predicates](super-sql/functions/st_predicates.md)).  Commit `842c884`,
+  2026-12-25.
 - The measures `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin`,
   `st_distancesphere`, `st_closestpoint` and `st_shortestline` on projected coordinates (metres, such as EPSG:32198)
   were geodesic on values taken for degrees, and wrong without an error.  A geometry with a coordinate beyond 360 is
   now measured in the plane, in the units of its coordinates, as PostGIS on `geometry`; in longitude and latitude the
   answers are the same as before.  Known limit: projected coordinates all within 360 are taken for degrees (see
-  [st_* measures](super-sql/functions/st_measures.md)).
+  [st_* measures](super-sql/functions/st_measures.md)).  Commit `31a3655`, 2026-12-25.
 - The same rule for what was still geodesic on projected coordinates: `st_azimuth`, `st_project`,
   `st_lineinterpolatepoint`, `st_linesubstring`, `st_linelocatepoint`, `st_segmentize` and the operators `geo_area`,
   `geo_near_boxes` and `geo_point_distance` are planar on a geometry with a coordinate beyond 360, as PostGIS on
-  `geometry`; in longitude and latitude the answers are the same as before.
+  `geometry`; in longitude and latitude the answers are the same as before.  Commit `6010b8c`, 2026-12-26.
 
 **Limits**: the zone maps do not prune on the elements of an array, so a filter on `bbox` reads every frame; layers
 are not sorted by a spatial key at load.  With a projected layer, the operators of intersection areas
@@ -94,7 +110,7 @@ small functions, where checking and typing each argument costs more than the com
 **Limits**: the typed form stays inside SuperDB; a page, a file or a model that expects GeoJSON gets it through
 `geo_untyped`.
 
-## Spatial statistics, lot 3, and two fixes
+## Spatial statistics, lot 3, and two fixes (2026-12-23, merged at `c2586ef`, part of 2.0.0)
 
 **New operators**, each checked against R (largest relative gap: 2e-10):
 - kriging and its cross-validation: [geo_krige_points, geo_krige_cv and geo_idw_cv](super-sql/operators/geo_krige.md)
@@ -103,11 +119,12 @@ small functions, where checking and typing each argument costs more than the com
 - the thin plate spline: [geo_tps_points](super-sql/operators/geo_tps.md) (fields).
 
 **What changes for existing queries**
-- **Tables of the database are read under `super db` only.**  The 68 operators that read prepared tables (weights,
+- **Tables of the database are read under `super db` only** (merged at `d7c1e6a`).  The 68 operators that read prepared tables (weights,
   spatial index, nearest neighbours) now read them on the branch `main`.  Under `super -c`, they stop with an error
   instead of giving wrong results.  Under `super db`, results are unchanged.
 - **geo_intersection_area and geo_area_shares give an error instead of a wrong area.**  This happens when the parts
-  of a polygon overlap, or when a polygon crosses the antimeridian.  Parts that only share an edge are measured right.
+  of a polygon overlap, or when a polygon crosses the antimeridian.  Parts that only share an edge are now measured
+  right; before, they gave areas many times too large.
   On valid layers, the areas are unchanged.
 - **The same results, to the bit, on every run.**  This now also holds for the parallel plan of `super db`.
 - **Bad inputs are refused.**  An identifier given twice, or a longitude or latitude out of range, gives one error
@@ -117,7 +134,7 @@ small functions, where checking and typing each argument costs more than the com
 
 **Limits**: kriging takes at most 300 points per target, and the spline at most 500 points.
 
-## Spatial statistics, lot 2
+## Spatial statistics, lot 2 (2026-12-22, on `main`, part of 2.0.0)
 
 **New operators**, each checked against R:
 - spdep: [geo_moran_mc, geo_lisa_perm](super-sql/operators/geo_moran_mc.md), [geo_geary](super-sql/operators/geo_geary.md),
@@ -132,5 +149,6 @@ small functions, where checking and typing each argument costs more than the com
 - **Planar operators take a projection in metres.**  Degrees (4326, 4269, 4617) and Web Mercator (3857) are refused.
 - **Infinite values are refused.**  +Inf, -Inf and values beyond ±1e150 give an error for their row, as NaN already
   did, in lot 1 too.  No statistic is NaN or infinite.
-- **[geo_weights_row](super-sql/operators/geo_weights.md) is fixed**: it gave 0 for integer weights.
+- **[geo_weights_row](super-sql/operators/geo_weights.md) is fixed** (`3ac5f9e`): it gave 0 for integer weights, since
+  lot 1.
 - **The same results, to the bit, on every run.**  Values move by 1e-11 at most from earlier versions.
