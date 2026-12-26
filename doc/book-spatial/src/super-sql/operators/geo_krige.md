@@ -33,7 +33,7 @@ with `set = list(idp = p)` for IDW).  No equivalent in PostGIS.
 | Units | `pred`, `residual`: the units of `v`; `var`: their square; `zscore`: no unit; `<maxdist>`: metres |
 | Coordinate assumption | points and targets in longitude and latitude, projected to `<epsg>` in metres; degrees and Web Mercator are refused |
 | Edge cases | a target with no point: `n` 0, `pred` and `var` null; two points at the same place, or a Gaussian model without nugget on very close points: the system is singular, an error for that target; a target at a data point: its value, `var` 0 |
-| Limitations | at most 300 points in the system of a target (give `<nmax>` or a smaller `<maxdist>`); a cost budget over all the targets, and more than 20,000,000 pairs to examine, are refused with one error |
+| Limitations | `<nmax>` an integer from 1 to 300, or null; at most 300 points in the system of a target (give `<nmax>` or a smaller `<maxdist>`); a cost budget over all the targets, and more than 20,000,000 pairs to examine, are refused with one error |
 | How to read the result | `var` says how sure the estimate is: small near the points, up to about twice the sill far from them.  In cross-validation, the mean of `zscore` should be near 0 and the mean of `zscore²` near 1 |
 | Related | [geo_variogram_fit](geo_variogram.md) for the model, [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
@@ -47,7 +47,8 @@ variance `var` says how sure the estimate is: small near the points, up to about
 The model is a variogram, usually the output of [geo_variogram_fit](geo_variogram.md) (its extra fields are
 ignored): `"Sph"`, `"Exp"` or `"Gau"`, nugget and psill at least 0 and not both 0, range above 0.
 
-The mean is estimated with the weights (ordinary kriging, gstat's `v ~ 1`).  Only the `<nmax>` nearest points
+The mean is estimated with the weights (ordinary kriging, gstat's `v ~ 1`).  `<nmax>` is an integer from 1 to 300,
+or null; another value is an error.  Only the `<nmax>` nearest points
 count (null: all), and only those within `<maxdist>` metres (null: no limit; a point at exactly `<maxdist>`
 counts); ties at the `<nmax>`-th distance go to the smaller `tid`.  `n` is the number of points used; a target
 with none gets `n` 0, `pred` and `var` null (gstat: NA).  The points and targets are projected to `<epsg>`, in

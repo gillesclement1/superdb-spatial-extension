@@ -7,7 +7,15 @@ coordinates from one EPSG code to another: the systems of Québec, and UTM
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 
-`st_transform` converts the positions of a geometry between longitude/latitude and the projected systems used in
+**What it is for.**  A position can be written in several systems: as longitude and latitude in degrees (EPSG:4326),
+or as x and y in metres on a flat map, a *projection* (see
+[Coordinates and Reference Systems](../../geospatial/coordinates.md)).  `st_transform` rewrites the same positions
+from one system to another; the place on the ground does not change.  Use it to measure or compute in metres in a
+plane (the statistics operators ask for a projection), to match a layer delivered in a projection, or to draw a map.
+For all of Québec, Québec Lambert (EPSG:32198); for local work, an MTM zone (3° wide) or a UTM zone (6° wide), where
+the distortion of the flat map is smallest.
+
+**Accuracy.**  `st_transform` converts the positions of a geometry between longitude/latitude and the projected systems used in
 Québec, or the zones of the Universal Transverse Mercator (UTM), in SuperSQL only (no PROJ); no other projection.  For
 the systems of Québec, it agrees with PROJ within a few nanometres on 15 000 points across Québec (south, Gaspésie,
 Îles-de-la-Madeleine, Nunavik): the transverse Mercator uses Krüger's series to the sixth order (Karney 2011), the
