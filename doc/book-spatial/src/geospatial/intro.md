@@ -31,11 +31,13 @@ rest follows from there.
    degrees are not metres; a flat map distorts the curved Earth, and a code names the system a coordinate is in.
 2. [Measuring on a Curved Earth](measuring.md): measured on the curved Earth or on a flat map; why the straight
    line of a map is not the shortest path; how an area depends on where it is measured; the units of the results.
-3. [Geometries as ADM Values](adm-values.md): points, lines and polygons written as SuperDB values, whose type
+3. [Understanding Distances, Areas and Units](units.md): the summary, question by question: which function,
+   which system, which unit, and when the answer can mislead.
+4. [Geometries as ADM Values](adm-values.md): points, lines and polygons written as SuperDB values, whose type
    says their kind; what makes a polygon valid.
-4. Relations: is a point in a polygon, do two polygons meet?  A page to come; until then, see
+5. Relations: is a point in a polygon, do two polygons meet?  A page to come; until then, see
    [Where Are You?](../getting-started/where-are-you.md).
-5. Boxes and indexes: filter by box, then refine.  A page to come; until then, see
+6. Boxes and indexes: filter by box, then refine.  A page to come; until then, see
    [Spatial Indexing the ADM Way](../spatial-indexing.md) and the map of
    [the bounding box functions](../super-sql/functions/st_bbox.md#filter-by-box-then-refine).
 

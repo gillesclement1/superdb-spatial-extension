@@ -93,4 +93,4 @@ See also: [Geodesy](../super-sql/functions/geo_geodesy.md) (`geo_geodesic`, the 
 [Azimuth and Projection](../super-sql/functions/st_azimuth.md); planar, geodesic and edge in the
 [Glossary](../glossary.md#computation).
 
-Next: [Geometries as ADM Values](adm-values.md).
+Next: [Understanding Distances, Areas and Units](units.md), the summary: which function, which system, which unit.

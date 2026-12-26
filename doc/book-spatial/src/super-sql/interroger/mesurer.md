@@ -1,7 +1,8 @@
 # Measuring
 
 How large, how long and how far.  Measures are in metres and square metres on the WGS 84 ellipsoid unless a
-page says otherwise.
+page says otherwise.  Which function to use, in which system and unit, and when the answer can mislead: see
+[Understanding Distances, Areas and Units](../../geospatial/units.md).
 
 **Under `super db` only, on the branch `main`.**  [geo_intersection_area, geo_area_shares, geo_length_in](../operators/geo_intersection_area.md) (and geo_crossings) read tables of the database (geo_acells, geo_aedges, geo_across, geo_bands, geo_boxes), always
 on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops

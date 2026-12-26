@@ -4,6 +4,7 @@
 - [Geospatial for SuperDB Developers](geospatial/intro.md)
     - [Coordinates and Reference Systems](geospatial/coordinates.md)
     - [Measuring on a Curved Earth](geospatial/measuring.md)
+    - [Understanding Distances, Areas and Units](geospatial/units.md)
     - [Geometries as ADM Values](geospatial/adm-values.md)
 - [Spatial Data in the Algebraic Data Model](adm.md)
     - [Differences with PostGIS](postgis.md)
