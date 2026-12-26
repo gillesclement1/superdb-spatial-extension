@@ -105,9 +105,8 @@ column.
 | WKT, EWKT | [st_geomfromtext, st_geomfromewkt](../functions/st_formats.md#st_geomfromtext) | [st_astext](../functions/st_output.md#st_astext), [st_asewkt](../functions/st_formats.md#st_asewkt) |
 | WKB, EWKB | [st_geomfromwkb, st_geomfromewkb](../functions/st_binary.md#st_geomfromwkb-st_geomfromewkb) | [st_asbinary, st_asewkb, st_ashexewkb](../functions/st_binary.md#st_asbinary-st_asewkb-st_ashexewkb) |
 
-For a whole layer, prefer GeoJSONSeq: the WKT and WKB readers parse in SuperSQL and are well behind the native
-readers of DuckDB and PostGIS (see [Reading Formats](../../benchmarks.md#reading-formats) in Benchmarks).  Read a
-layer once and store it in BSUP; the later queries never parse the text again.
+For a whole layer, prefer GeoJSONSeq: the WKT and WKB readers parse in SuperSQL, row by row, and are not optimised
+for speed.  Read a layer once and store it in BSUP; the later queries never parse the text again.
 
 ## Supported for Compatibility, Not Optimized
 
@@ -131,8 +130,7 @@ SuperDB's own Parquet reader.  For FlatGeobuf files, the `ogr2ogr` recipes above
 
 ## Speed of the Formats
 
-The speed of each function above, on input and on output, is in [Reading Formats](../../benchmarks.md#reading-formats)
-and [Writing Formats](../../benchmarks.md#writing-formats): for example, 13 340 multipolygons take 6.5 s in WKT with
-`st_geomfromtext`, and 0.53 s in GeoParquet with `geo_geoarrow_rows`.  Loading a whole file in each format (GeoJSONSeq
-against Shapefile, GeoPackage, FlatGeobuf and GeoParquet, conversion included) has not been measured yet: a short
-benchmark of the formats will come later, and this page will give its figures then.
+[Benchmarks](../../benchmarks.md#geojson-and-geojsonseq-reading-and-writing) compares GeoJSON and GeoJSONSeq only;
+the other formats are left out of the comparison: convert them with `ogr2ogr` (above).  Loading a whole file in each
+format (GeoJSONSeq against Shapefile, GeoPackage, FlatGeobuf and GeoParquet, conversion included) has not been
+measured yet.

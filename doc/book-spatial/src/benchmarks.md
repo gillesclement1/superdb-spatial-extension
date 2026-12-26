@@ -27,6 +27,9 @@ column **Compared** gives how many of the family's operations it rests on.  One 
 and a family: **ahead** below 0.9, **level** from 0.9 to 1.5 inclusive, **behind** above 1.5.  The totals add the
 times of those same operations.  The memory ratio is the geometric mean of the peak memory ratios.
 
+Reading and writing of formats other than GeoJSON and GeoJSONSeq are left out; convert them with `ogr2ogr` (see
+[File Formats](super-sql/preparer/formats.md)).
+
 ### Against DuckDB, 14 Threads Each
 
 | Family | Operations measured | Compared | SuperDB, 14 threads (s) | DuckDB, 14 threads (s) | Time ratio (geo. mean) | Memory ratio (geo. mean) | Ahead / level / behind |
@@ -39,10 +42,9 @@ times of those same operations.  The memory ratio is the geometric mean of the p
 | [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1.45</span> | 1.18 | 1.00 | 0.92 | 5/4/4 |
 | [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
-| [Reading formats](#reading-formats) | 7 | 4 | <span class="bm-behind">10.95</span> | 0.58 | 15.91 | 2.80 | 0/0/4 |
-| [Writing formats](#writing-formats) | 10 | 2 | <span class="bm-behind">0.98</span> | 0.28 | 3.70 | 2.14 | 0/0/2 |
+| [GeoJSON and GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) | 2 | 2 | <span class="bm-behind">3.44</span> | 0.41 | 6.26 | 1.81 | 0/0/2 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 107 | 41 | <span class="bm-level">19.70</span> | 19.79 | 1.16 | 1.72 | 19/10/12 |
+| **All** | 92 | 37 | <span class="bm-level">11.21</span> | 19.34 | 0.90 | 1.62 | 19/10/8 |
 
 Colour of the SuperDB time, from the time ratio of the row, on the same scale: <span class="bm-ahead">ahead, below
 0.9</span>, <span class="bm-level">level, 0.9 to 1.5</span>, <span class="bm-behind">behind, above 1.5</span>.
@@ -61,10 +63,9 @@ PostgreSQL runs a query on at most 2 parallel workers by default, so SuperDB run
 | [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1.53</span> | 1.33 | 1.23 | 2.43 | 5/1/8 |
 | [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
-| [Reading formats](#reading-formats) | 7 | 5 | <span class="bm-behind">11.29</span> | 1.19 | 17.31 | 4.50 | 0/0/5 |
-| [Writing formats](#writing-formats) | 10 | 9 | <span class="bm-behind">9.54</span> | 1.03 | 9.65 | 4.72 | 0/0/9 |
+| [GeoJSON and GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) | 2 | 2 | <span class="bm-behind">3.73</span> | 0.84 | 5.24 | 4.74 | 0/0/2 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 107 | 62 | <span class="bm-behind">42.65</span> | 71.32 | 1.67 | 3.01 | 19/13/30 |
+| **All** | 92 | 50 | <span class="bm-level">25.55</span> | 69.95 | 1.01 | 2.72 | 19/13/18 |
 
 In short:
 
@@ -73,9 +74,9 @@ In short:
 | Ahead of both | [Joins and relations](#joins-and-relations): ratio 0.24 against DuckDB (1 operation of 6 compared), 0.18 against PostGIS (2 of 6), 3 to 10 times faster on those operations; [Measures](#measures): ratio 0.65 against DuckDB (9 of 18), 0.73 against PostGIS (15 of 18) |
 | Ahead of DuckDB, level with PostGIS | [Predicates](#predicates): ratio 0.69 against DuckDB (6 of 7), 1.40 against PostGIS (7 of 7; 6 operations level, 1 behind) |
 | Level (ratio 0.9 to 1.5) | [Constructors and accessors](#constructors-and-accessors): 1.00 against DuckDB (13 of 14), 1.23 against PostGIS (14 of 14); [Transformations](#transformations): 0.98 (6 of 14) and 0.99 (8 of 14); [Neighbours and clusters](#neighbours-and-clusters) against PostGIS: 0.98 (2 of 3) |
-| Far behind | [Reading formats](#reading-formats): 15.91 against DuckDB (4 of 7), 17.31 against PostGIS (5 of 7); [Writing formats](#writing-formats): 3.70 against DuckDB (2 of 10), 9.65 against PostGIS (9 of 10) |
+| Behind | [GeoJSON and GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing): 6.26 against DuckDB (2 of 2), 5.24 against PostGIS (2 of 2) |
 | Not compared | [Overlay and build](#overlay-and-build), [Preparation and simplification](#preparation-and-simplification): the others refuse invalid input or use another algorithm; [Spatial statistics](#statistics): compared with R |
-| Memory | SuperDB uses more memory in most operations: 1.7 times DuckDB's and 3.0 times PostGIS's, in geometric mean |
+| Memory | SuperDB uses more memory in most operations: 1.6 times DuckDB's and 2.7 times PostGIS's, in geometric mean |
 
 ## Impact on Common Uses
 
@@ -350,66 +351,31 @@ Covers [geo_validate](super-sql/operators/geo_validate.md) (with `geo_prepare_va
 | **Where the time goes** | The preparation (`geo_prepare_valid`, `geo_valid_pairs`) holds most of the time and stays on one thread; the check itself is 0.3 to 0.4 s. |
 | **For the Common uses** | Checking the 1 334 municipalities: 7 s and 2 GB of memory at the peak, once per layer.  Simplifying them as a coverage: 5 s. |
 
-### Reading Formats
+### GeoJSON and GeoJSONSeq (Reading and Writing)
 
-Covers [WKT, SVG, KML, GML, Geohash](super-sql/functions/st_formats.md),
-[WKB, Polylines, Vector Tiles](super-sql/functions/st_binary.md) and
-[geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md), on input.
+Covers [st_geomfromgeojson](super-sql/functions/st_constructors.md#st_geomfromgeojson) on input and
+[st_asgeojson](super-sql/functions/st_output.md) on output: a GeoJSON text held in a field, to a geometry and back.
+A GeoJSON or GeoJSONSeq *file* is read by SuperDB's own JSON reader, with no parser in SuperSQL (see
+[GeoJSONSeq](super-sql/preparer/formats.md#geojsonseq)); reading and writing a whole GeoJSONSeq file has not been
+measured yet.
 
-7 operations. Against DuckDB (4): 10.95 s against 0.58 s, ratio 15.91, memory 2.80. Against PostGIS (5): 11.29 s against 1.19 s, ratio 17.31, memory 4.50.
+2 operations. Against DuckDB (2): 3.44 s against 0.41 s, ratio 6.26, memory 1.81. Against PostGIS (2): 3.73 s against 0.84 s, ratio 5.24, memory 4.74.
 
 <details>
 <summary>Every operation of the family</summary>
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_geomfromtext` | 13 340 WKT texts | 6.49 | 6.48 | 6.46 | 0.24 | 0.369 | 26.92 | 17.56 | 710 / 180 / 710 / 82 |
 | `st_geomfromgeojson` | 13 340 GeoJSON texts | 2.84 | 2.86 | 2.87 | 0.22 | 0.707 | 13.05 | 4.05 | 435 / 217 / 435 / 99 |
-| `st_geomfromwkb` | 500 WKB multipolygons | 0.79 | 0.81 | 0.81 | 0.06 | 0.010 | 13.50 | 81.00 | 164 / 59 / 165 / 22 |
-| `st_geomfromewkb` (hexadecimal) | 500 WKB multipolygons | 0.81 | 0.81 | 0.81 | 0.06 | 0.011 | 13.50 | 73.64 | 167 / 60 / 167 / 23 |
-| `st_linefromencodedpolyline` | 13 340 encoded polylines | 16.09 | 10.89 | 14.38 | — | — | — | — | 739 / — / 338 / — |
-| `st_pointfromgeohash` | 300 000 geohashes | 0.61 | 0.33 | 0.09 | — | 0.090 | — | 3.67 | 104 / — / 41 / 46 |
-| `geo_geoarrow_rows` (GeoParquet) | 13 340 multipolygons (GeoParquet) | 0.83 | 0.64 | 0.53 | — | — | — | — | 550 / — / 417 / — |
-
-</details>
-
-| | |
-|---|---|
-| **Result** | Behind: `st_geomfromtext` 27 times DuckDB, `st_geomfromwkb` 14 times DuckDB and 81 times PostGIS.  `st_linefromencodedpolyline`: 16 s for 13 340 lines on 1 thread, 11 s on 2, 14 s on 14. |
-| **Where the time goes** | The parser runs in SuperSQL, row by row, and gains nothing from the threads: the same time on 1, 2 and 14, except for the encoded polylines and geohashes. |
-| **For the Common uses** | A one-time cost at load: 13 340 multipolygons in WKT take 6.5 s; in GeoParquet, with [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md), 0.53 s.  Read a layer once and store it typed in BSUP (see [Queries on Typed Geometries](super-sql/typed-geometries.md)); the later queries never read the text again. |
-
-### Writing Formats
-
-Covers [Output as Text](super-sql/functions/st_output.md), and on output the pages of
-[WKT, SVG, KML, GML, Geohash](super-sql/functions/st_formats.md) and
-[WKB, Polylines, Vector Tiles](super-sql/functions/st_binary.md).
-
-10 operations. Against DuckDB (2): 0.98 s against 0.28 s, ratio 3.70, memory 2.14. Against PostGIS (9): 9.54 s against 1.03 s, ratio 9.65, memory 4.72.
-
-<details>
-<summary>Every operation of the family</summary>
-
-| Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_astext` | 13 340 multipolygons | 1.01 | 0.75 | 0.44 | — | 0.117 | — | 6.41 | 475 / — / 431 / 88 |
-| `st_asewkt` | 13 340 multipolygons | 1.69 | 1.21 | 0.64 | — | 0.119 | — | 10.17 | 485 / — / 413 / 88 |
 | `st_asgeojson` | 13 340 multipolygons | 1.19 | 0.87 | 0.57 | 0.19 | 0.128 | 3.00 | 6.80 | 474 / 290 / 439 / 86 |
-| `st_assvg` | 13 340 multipolygons | 2.03 | 1.45 | 0.94 | — | 0.214 | — | 6.78 | 540 / — / 443 / 88 |
-| `st_askml` | 13 340 multipolygons | 1.84 | 1.40 | 0.76 | — | 0.130 | — | 10.77 | 520 / — / 456 / 87 |
-| `st_asgml` | 13 340 multipolygons | 1.89 | 1.33 | 0.75 | — | 0.136 | — | 9.78 | 647 / — / 461 / 89 |
-| `st_asbinary` | 13 340 multipolygons | 0.57 | 0.43 | 0.41 | 0.09 | 0.054 | 4.56 | 7.96 | 515 / 184 / 429 / 88 |
-| `st_ashexewkb` | 13 340 multipolygons | 0.80 | 0.63 | 0.55 | — | 0.097 | — | 6.49 | 777 / — / 702 / 87 |
-| `st_asencodedpolyline` | 1 334 lines | 2.30 | 1.47 | 1.68 | — | 0.033 | — | 44.55 | 73 / — / 61 / 33 |
-| `st_geohash` | 300 000 points | 0.60 | 0.33 | 0.11 | — | — | — | — | 109 / — / 53 / — |
 
 </details>
 
 | | |
 |---|---|
-| **Result** | Behind: 3 to 11 times, and 45 times for `st_asencodedpolyline` (75 on 2026-12-25). |
-| **Where the time goes** | The LZ4 compression of the BSUP output dominates the time of these queries, which write large strings or bytes. |
-| **For the Common uses** | Writing a few thousand geometries as text is instant.  A whole layer of 13 340 multipolygons in GeoJSON takes 0.6 s, against 0.2 s for DuckDB. |
+| **Result** | Behind: `st_geomfromgeojson` 13 times DuckDB and 4 times PostGIS; `st_asgeojson` 3 and 7 times. |
+| **Where the time goes** | `st_geomfromgeojson` parses the text in SuperSQL, row by row, and gains nothing from the threads (the same time on 1, 2 and 14).  For `st_asgeojson`, the LZ4 compression of the BSUP output, which holds large strings, dominates. |
+| **For the Common uses** | A layer is read once from its GeoJSONSeq file and stored typed in BSUP (see [Queries on Typed Geometries](super-sql/typed-geometries.md)); the later queries never parse text again.  A whole layer of 13 340 multipolygons written as GeoJSON text takes 0.6 s, against 0.2 s for DuckDB. |
 
 <a id="statistics"></a>
 ### Spatial Statistics
@@ -494,7 +460,7 @@ each cycle, with the same method and the same check of the answers.
 | Point × polygon and point × line pairs | 50 000, each point paired with one municipality by a code |
 | A second polygon layer | 1 446 multipolygons, and 31 688 multilinestrings, against the 1 334 municipalities |
 | Overlay and build | 114 polygons with a grid of 476 cells; 1 334 polygons with a grid of 432 cells |
-| Text and binary inputs | 13 340 WKT and GeoJSON texts; 13 340 encoded polylines; 500 WKB multipolygons; 300 000 geohashes; 13 340 multipolygons in GeoParquet |
+| GeoJSON texts | 13 340 GeoJSON texts |
 
 <a id="update"></a>
 ## Keeping This Page Up to Date
@@ -507,8 +473,9 @@ At the end of each cycle:
 3. Update the **Result** and **Where the time goes** rows of each family; a cause is written only when it is measured.
 4. Add a line to the [log](#log).
 5. Keep the anchors: the pages of the book link to `#joins-and-relations`, `#predicates`,
-   `#neighbours-and-clusters`, `#measures`, `#transformations`, `#constructors-and-accessors`, `#reading-formats`,
-   `#writing-formats` and `#statistics`.
+   `#neighbours-and-clusters`, `#measures`, `#transformations`, `#constructors-and-accessors`,
+   `#geojson-and-geojsonseq-reading-and-writing` and `#statistics`.  Reading and writing of formats other than
+   GeoJSON and GeoJSONSeq stay out of the comparison.
 6. Classify each operation and colour the SuperDB time of the summary tables on the one scale of the
    [summary](#summary-by-family) (`bm-ahead` below 0.9, `bm-level` from 0.9 to 1.5 inclusive, `bm-behind` above 1.5;
    classes in `theme/benchmarks.css`), and give with each ratio the number of operations it rests on.
@@ -517,6 +484,7 @@ At the end of each cycle:
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | Reading and writing of formats other than GeoJSON and GeoJSONSeq left out of the comparison (convert them with `ogr2ogr`); the families Reading formats and Writing formats are replaced by GeoJSON and GeoJSONSeq (2 operations), and the totals are computed again without the others: 92 operations measured, 37 compared with DuckDB (ratio 0.90), 50 with PostGIS (1.01). |
 | 2026-12-26 | End of cycle 9: engine `spatial-engine` with patches 1 to 47 (`4474cbc51`), library `main` (`6f7119a`, `geo_area` by `map` in one fused pass); DuckDB and PostGIS measured again just before SuperDB, same day, same machine.  Measures 0.65 against DuckDB and 0.73 against PostGIS (`st_area` 0.67 s to 0.54 s on 1 thread).  The time of `st_azimuth` is bimodal from one run to the next: 0.14 or 0.56 s on 14 threads, with the engine of cycle 8 as with this one; its 0.58 s in this campaign is therefore not a regression. |
 | 2026-12-26 | End of cycle 8: engine `spatial-engine` with patches 1 to 42 (`49fde1b4a`), library `main` (`655ea4f`); DuckDB and PostGIS measured again just before SuperDB, same day, same machine.  The PostGIS ratios of this line come from that new measure of PostGIS: constructors and accessors go from 1.18 to 1.26 although SuperDB did not slow down (an A/B run of patches 35 and 42 agrees within 1 ms).  Measures ahead of both (0.67 against DuckDB, 0.72 against PostGIS) with patches 36 to 42. |
 | 2026-12-26 | End of cycle 7: engine `spatial-engine` with patches 1 to 35 (`08adb69da`), library `main` (`1778d8a`); DuckDB and PostGIS: the times of the same day as the line below.  `geo_point_on_surface` computes each row with one function (0.55 s to 0.24 s on 2 threads, no limit of 4 096 crossings per polygon); `st_extent` reads the boxes with `_gt_box` (0.18 s to 0.10 s); patch 34 fixes `st_extent` under patch 33; patch 35 stops a field computed by a function from being computed twice. |
