@@ -22,6 +22,16 @@ geo_point_distance  input:  {pid, fid, lon, lat, cy, x1, y1, x2, y2}       (a po
 
 Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalent: `ST_Distance(geog, geog)` for whole layers.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `d` in metres: the geodesic to the nearest point of the edges, found in a local plane; 0 inside; projected coordinates: the units of the projection, in the plane |
+| Coordinate assumption | each edge straight in longitude and latitude |
+| Edge cases | a point inside a polygon: 0 (even-odd rule) |
+| Limitations | the local plane can pick a point a little too far: up to 1.3 m within 7 km, 29 m within 130 km, on the municipal polygons of Québec |
+| Related | [st_distance](../functions/st_measures.md#st_distance) for one point and one polygon, more accurate |
+
 ## Description
 
 <a id="geo_point_distance"></a>For the distance from every point of a layer to the polygons of another, the

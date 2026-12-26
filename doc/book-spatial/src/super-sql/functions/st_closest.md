@@ -4,6 +4,15 @@
 
 distances on the sphere, nearest points
 
+| At a glance | |
+|---|---|
+| Input | a point and any geometry, GeoJSON or typed |
+| Output | `st_distancesphere`: float64; `st_closestpoint`: a Point; `st_shortestline`: a LineString |
+| Units | longitude and latitude: metres, on a sphere (`st_distancesphere`, 0.2 % short between Québec City and Montréal against the ellipsoid); projected coordinates: the units of the projection, in the plane |
+| Edge cases | two lines or two polygons: an error that points to the operators |
+| Limitations | a point against a line or a polygon reads every edge |
+| Related | [st_distance](st_measures.md#st_distance) on the ellipsoid, [geo_point_distance](../operators/geo_measures.md#geo_point_distance) for whole layers |
+
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (include all five).  The examples run in the
 `lib/` directory.
 

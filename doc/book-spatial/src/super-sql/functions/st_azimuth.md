@@ -4,6 +4,15 @@
 
 directions and destinations on the WGS 84 ellipsoid
 
+| At a glance | |
+|---|---|
+| Input | two Points (`st_azimuth`); a Point, a distance and an azimuth (`st_project`) |
+| Output | `st_azimuth`: float64; `st_project`: a Point |
+| Units | angles in radians, clockwise from north, in [0, 2π); distances in metres on the ellipsoid; projected coordinates: the units of the projection, angles clockwise from the y axis |
+| Edge cases | `st_azimuth` of a point and itself: null |
+| Limitations | nearly antipodal points (about 20,000 km apart) are less accurate (3e-4 degree) |
+| Related | [st_rotate](st_affine.md), whose angles turn counter-clockwise; [Understanding Distances, Areas and Units](../../geospatial/units.md) |
+
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in

@@ -24,6 +24,16 @@ geo_length_in          output: {a: int64, b: int64, m: float64}
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`.  PostGIS equivalents:
 `ST_Area(ST_Intersection(a, b)::geography)`, `ST_Length(ST_Intersection(line, polygon)::geography)`.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `m2` in square metres on the WGS 84 ellipsoid; `pa`, `pb` shares between 0 and 1; `m` in metres |
+| Coordinate assumption | longitude and latitude |
+| Edge cases | pairs whose boundaries only touch: 0; pairs that do not meet: no row; a polygon across the antimeridian, or whose parts overlap: an error in place of the row |
+| Limitations | runs under `super db`, on layers prepared once; polygons that overlap within a layer count the same land twice in the shares |
+| Related | [geo_area](geo_area.md) for the area of each polygon, [geo_overlay](../multi-step/geo_overlay.md) to build the intersections as polygons |
+
 ## Description
 
 `geo_intersection_area <la>, <lb>` gives, for every polygon `a` of layer `<la>` and `b` of layer `<lb>` whose
