@@ -29,6 +29,17 @@ Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  E
 `nb2listwdist` (type `"idw"`), `lag.listw`.  No equivalent in PostGIS (a self-join with `ST_Touches` or
 `ST_DWithin` gives the pairs, nothing more).
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `w`: 1 (binary), or `d^-alpha` with `d` in metres; `<d1>`, `<d2>`: metres; `lag`: the units of `v`; `nn`: a count |
+| Coordinate assumption | longitude and latitude: `geo_weights_contig` compares vertices on a grid of 1e-7 degree, `geo_weights_knn` and `geo_weights_dist` measure geodesic distances on the ellipsoid |
+| Edge cases | a unit without a row is an island (`lag` 0, `nn` 0); two points at the same place with `<alpha>` above 0: an error row (an infinite weight); a row whose weights sum to 0 keeps weights 0; a null value given to `geo_spatial_lag`: left out, given back as an error |
+| Limitations | `<k>` from 1 to 100, and the k nearest relation is not symmetric; polygons that touch along an edge without sharing its vertices are not neighbours; ties at the k-th distance are broken differently from spdep; with `geo_weights_dist`, the number of pairs grows as the square of the distance |
+| How to read the result | with row-standardised weights, `lag` is the mean of the neighbours' values; the statistics use the weights as stored, so build and standardise them on the units analysed |
+| Related | [Spatial Weights](../statistiques/weights.md), [geo_knn](geo_knn.md), [geo_moran, geo_lisa](geo_moran.md) |
+
 ## Description
 
 The weights live in one table, `geo_weights`, shared by every matrix of the database and sorted by `wid`:

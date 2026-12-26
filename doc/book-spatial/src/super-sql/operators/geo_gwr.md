@@ -21,6 +21,17 @@ Library: `geo-gw.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.
 `geo-points.spq`).  Equivalents in R: `GWmodel::gwr.basic(y ~ x1 + x2, data, bw, kernel, adaptive = FALSE)`, and
 `gwr.cv` and `gwr.aic`, the criteria `bw.gwr` minimises.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `<bw>`, `<bws>`: the units of `d`; `beta`: units of y per unit of each covariate; `yhat`, `residual`: the units of y; `t`, `stud_residual`, `local_r2`: no unit |
+| Coordinate assumption | the distances as given by the caller: planar in a projection as GWmodel, or geodesic |
+| Edge cases | a local regression with fewer points of weight above 0 than parameters, or with collinear covariates, is singular: one error per such point and nothing else; fewer than 4 data points, `x2` in some rows only, a `cid` without its own pair, or a null or NaN value: an error; in `geo_gwr_bw`, singular fits are counted in `singular`, and `cv`, `aicc` and `trs` are then null |
+| Limitations | a fixed bandwidth, one or two covariates; `<bws>` holds 1 to 200 bandwidths given by the caller (no golden-section search); every pair of weight above 0 must be in the input |
+| How to read the result | the map of a local slope shows where the relation is strong, weak or reversed |
+| Related | [geo_gwss](geo_gwss.md), [geo_idw](geo_idw.md) for the pairs, [Geographically Weighted Models](../statistiques/gw.md) |
+
 ## Description
 
 A global regression gives one slope for the whole territory.  GWR fits, at each data point, a regression of y on

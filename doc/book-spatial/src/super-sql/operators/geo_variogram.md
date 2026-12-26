@@ -20,6 +20,17 @@ Library: `geo-interp.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-
 `geo-points.spq` and `geo-pattern.spq`).  Equivalents in R: `gstat::variogram(v ~ 1, points, cutoff, width)` and
 `gstat::fit.variogram(v, vgm(psill, model, range, nugget))`.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `<cutoff>`, `<width>`, `dist`, `range`: metres; `gamma`, `nugget`, `psill`: the square of the units of `v`; `np`: a count of pairs |
+| Coordinate assumption | points in longitude and latitude, projected to `<epsg>` in metres; degrees and Web Mercator are refused |
+| Edge cases | empty bins are left out; a null, NaN or non-numeric coordinate or value: left out, given back as an error; for the fit, fewer than 3 bins, or a bin with `np` 0, `dist` 0 or a negative `gamma`: an error |
+| Limitations | more than 20,000,000 pairs to examine, or more than 10,000 bins, is an error; `at_limit` true: the best range is at an end of the search, the model does not suit these bins |
+| How to read the result | the range is the distance up to which a measure says something about its surroundings; the nugget is the difference between very close points, measure error included |
+| Related | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+
 ## Description
 
 The semivariogram says how different two measures are, on average, as a function of the distance between them:
@@ -28,8 +39,8 @@ difference between very close points, measure error included) to a sill, reached
 measures are no longer related.  It is the input of kriging, and a reading in itself: the distance up to which a
 measure says something about its surroundings.
 
-**geo_variogram** projects the points to `<epsg>` (a projection in metres, such as Quebec Lambert 32198: degrees are
-refused, as by the other planar operators), takes every pair within `<cutoff>` metres, and puts them in bins of `<width>`, as gstat: bin 0 holds the
+**geo_variogram** projects the points to `<epsg>` (a projection in metres, such as Quebec Lambert 32198: degrees and Web
+Mercator are refused, as by the other planar operators), takes every pair within `<cutoff>` metres, and puts them in bins of `<width>`, as gstat: bin 0 holds the
 distances from 0 to `<width>` (both included), bin k those above k × width up to (k + 1) × width.  `dist` is the
 mean distance of the pairs of the bin; empty bins are left out.  The pairs are found by a grid of cells of
 `<cutoff>`; more than 20,000,000 pairs to examine, or more than 10,000 bins, is an error.  A null, NaN or

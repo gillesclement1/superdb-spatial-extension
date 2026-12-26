@@ -22,6 +22,16 @@ Library: `geo-interp.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-
 maxdist)`.  PostGIS interpolates only to a raster (`ST_InterpolateRaster`, with GDAL's `invdist`); here the
 targets are any places: centroids of municipalities, hexagons, addresses.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `pred`: the units of `v`; `d` and `<maxdist>`: the caller's unit for `geo_idw`, metres for `geo_idw_points`; `n`: a count of points |
+| Coordinate assumption | `geo_idw`: the distances as given (planar in a projection, or geodesic from [geo_knn](geo_knn.md)); `geo_idw_points`: points and targets in longitude and latitude, projected to `<epsg>` in metres, degrees and Web Mercator refused |
+| Edge cases | a point at distance 0 gives its value (of several, the smaller `tid`); ties at the `<nmax>`-th distance go to the smaller `tid`; a target with no point used: a null `pred`; with `geo_idw`, a target without any row gives no row; a null, negative or NaN distance, or a value not a number: left out, given back as an error |
+| Limitations | more than 20,000,000 pairs is refused, with one error and no prediction (give `<maxdist>`, or lower it) |
+| Related | [geo_krige_points](geo_krige.md), [geo_tps_points](geo_tps.md), [Interpolation](../statistiques/interpolation.md) |
+
 ## Description
 
 `pred = Σ w_i v_i / Σ w_i`, with `w_i = d_i^-p`: the nearer a point, the more it weighs; `p = 2` is gstat's default,
@@ -37,7 +47,7 @@ The operator takes the distances as given, so that the caller chooses them: plan
 value that is not a number, is left out and given back as an error.
 
 **geo_idw_points** builds the pairs itself, from the points and the targets: it projects them to `<epsg>` (in
-metres, as [geo_kest](geo_kest.md): degrees are refused), and, with `<maxdist>`, pairs a target only with the points
+metres, as [geo_kest](geo_kest.md): degrees and Web Mercator are refused), and, with `<maxdist>`, pairs a target only with the points
 of the 9 cells around it on a grid of `<maxdist>` metres (a little more: 1 + 1e-9, so that rounding never puts a point at `<maxdist>` two cells away).  The others are beyond `<maxdist>`, so the predictions
 are the same, to the bit, as geo_idw's on every pair; every target gets a row, `n` 0 and a null `pred` when no
 point is near.

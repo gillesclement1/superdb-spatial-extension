@@ -25,6 +25,17 @@ Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-
 `spatstat.explore::density.ppp(X, sigma, kernel = "quartic", edge = FALSE)`, `bw.scott.iso`, `stats::bw.nrd0`.
 PostGIS has no kernel density (`ST_InterpolateRaster` interpolates values, it does not estimate a density).
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `<h>`: metres; `density`: points per km²; `d` of `geo_kde_sum`: metres; `sigma` and `h` of `geo_kde_bandwidth`: the units of `<srid>` (metres in a projection) |
+| Coordinate assumption | `geo_kde`: longitude and latitude, geodesic distances on the ellipsoid; `geo_kde_bandwidth`: in the plane of `<srid>` |
+| Edge cases | a centre with no point within `<h>`: density 0; in `geo_kde_sum`, a distance null, negative or not a number, or a weight not a number: an error row, left out; `geo_kde_bandwidth` with fewer than 2 points: an error |
+| Limitations | no edge correction: near the edge of the region, the density is lower than if the points went on beyond it; the bandwidth rules aim at one smooth bump, and blur clustered points |
+| How to read the result | a density is a smoothed count: its map depends on `<h>` as much as on the points, so choose the one that tells the story without inventing it |
+| Related | [geo_knn](geo_knn.md) to prepare the layer, [geo_hex](geo_hex.md) for centres, [Point Patterns](../statistiques/points.md) |
+
 ## Description
 
 The density at a centre is the sum, over the points within `<h>` metres, of the quartic kernel (Silverman's

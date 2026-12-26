@@ -18,6 +18,16 @@ output:  {id, events, pop, raw, eb, eb_local}
 Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  Equivalents in R: `spdep::EBest(events, pop)`
 (`family = "poisson"`) and `spdep::EBlocal(events, pop, nb)`.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `raw`, `eb`, `eb_local`: rates, events per person (multiply by 1,000 for rates per thousand) |
+| Edge cases | `pop` not above 0 or `events` below 0: an error, left out of the computation; no event at all: NaN, as in R; an island's local rate is its own |
+| Limitations | the weights of `<wid>` give the neighbourhood only, their values do not count; `EBlocal`'s option `geoda = TRUE` is not offered |
+| How to read the result | the estimates are for maps and rankings, not for totals: they no longer add up to the observed events |
+| Related | [geo_weights_*](geo_weights.md), [geo_gi, geo_gi_star](geo_gi.md), [Hot Spots and Rates](../statistiques/hotspots.md) |
+
 ## Description
 
 A village of 80 people with one case has a rate of 1.25 %, a city of 100 000 with 1 000 cases 1 %: the first rate

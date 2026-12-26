@@ -21,6 +21,16 @@ and `geo-points.spq`); the weights `<wid>` are in the table `geo_weights` ([geo_
 Equivalents in R: `spdep::moran.mc(x, listw, nsim, zero.policy = TRUE, alternative)` and
 `spdep::localmoran_perm(x, listw, nsim, zero.policy = TRUE)`.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `I`, `ii`: no unit; `z`: a z-score; `p_*`, `p`: p-values; `rank`: from 1 to `nsim + 1` |
+| Edge cases | an island has no simulation: its columns are null; all values equal: an error; weights that sum to 0 or less: refused by `geo_moran_mc`; a unit that is its own neighbour: refused by `geo_lisa_perm` |
+| Limitations | `nsim` from 1 to 9,999, `seed` an integer from 1; `geo_lisa_perm` refuses more than 500,000,000 draws (units × `nsim` × the largest number of neighbours); the p-values differ from R's by the Monte Carlo error, about `sqrt(p (1 - p) / nsim)` |
+| How to read the result | a p-value of 0 is not a certainty: read it as p < 1 / (nsim + 1).  The same seed gives the same p-values: record it with the result |
+| Related | [geo_moran, geo_lisa](geo_moran.md), [geo_emerging_hotspots](geo_emerging_hotspots.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+
 ## Description
 
 The p-values of [geo_moran and geo_lisa](geo_moran.md) assume that the statistic follows a normal distribution,

@@ -19,6 +19,16 @@ Library: `geo-gw.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.
 `geo-points.spq`).  Equivalent in R: `GWmodel::gwss(data, vars = c("x", "y"), kernel, adaptive = FALSE, bw)`.  No
 equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `<bw>`: the units of `d`; `mean_*`, `sd_*`: the units of the value; `var_*`: their square; `skew_*`, `cv_*`, `corr`, `spearman`: no unit |
+| Coordinate assumption | the distances as given by the caller, as for [geo_idw](geo_idw.md) |
+| Edge cases | a null where a value is undefined: the skewness of a constant, the cv of a mean of 0, the covariance of a single point; a null `cid` or `tid`, a negative distance, or a value that is not a number: left out, given back as an error |
+| Limitations | a fixed bandwidth only; `spearman` ranks over the whole data, not locally, as gwss |
+| Related | [geo_gwr](geo_gwr.md) for the kernels, [geo_lee](geo_lee.md), [Geographically Weighted Models](../statistiques/gw.md) |
+
 ## Description
 
 At each place cid, the values x (and y) of the data points tid count by a weight that falls with their distance d,

@@ -18,6 +18,17 @@ Library: `geo-pattern.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo
 and `geo-points.spq`).  Equivalents in R: `spatstat::Kest(X, r, correction = c("none", "border", "translate",
 "isotropic"))` and `Lest`.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `r`, `l_*`: metres; `area`, `theo` and the K columns: m² |
+| Coordinate assumption | points in longitude and latitude, projected to `<epsg>`, a projection in metres (32198, MTM, UTM); degrees (4326, 4269, 4617) and Web Mercator (3857) are refused.  The window: a rectangle in projected coordinates, or a Polygon or MultiPolygon in longitude and latitude |
+| Edge cases | points outside the window: errors, left out; `border` null when no point is at least r from the edge; `trans` and `iso` null for a polygon window and for r at or beyond half the diagonal of the rectangle |
+| Limitations | `<rmax>` above 0, `<nr>` from 1 to 1,000; more than 20,000,000 pairs to examine is refused: lower `<rmax>` |
+| How to read the result | K above `theo` (L above r): clustered at that distance; below: regular.  The window gives the density and hides the neighbours beyond its edge: the answer depends on it |
+| Related | [geo_quadrat_test](geo_quadrat_test.md), [geo_clark_evans](geo_clark_evans.md), [Point Patterns](../statistiques/points.md) |
+
 ## Description
 
 `K(r)` is the expected number of other points within `r` of a typical point, divided by the density of points.

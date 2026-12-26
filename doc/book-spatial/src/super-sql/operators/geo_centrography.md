@@ -24,6 +24,16 @@ Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-
 and the weights), on projected coordinates.  PostGIS has `ST_Centroid` of a collection (no weights), nothing for
 the spread.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `x`, `y`, `sdd`, `sigma_x`, `sigma_y`: the units of `<srid>` (metres in a projection such as 32198); `area`: their square; `theta`: degrees, clockwise; `lon`, `lat`: degrees |
+| Coordinate assumption | points in longitude and latitude, computed in the plane of `<srid>`, an EPSG code of [st_transform](../functions/st_transform.md) (4326 for degrees as they are); WGS 84 and NAD83 are taken as one datum |
+| Edge cases | fewer than 3 points, or weights summing to 2 or less: an error for the group; a missing, null, negative or non-numeric weight, or a null, NaN or non-numeric coordinate: an error for the row; `Σx'y'` 0 with `Σx'² < Σy'²`: `theta` 90 |
+| Limitations | over a whole province the projection's scale changes by up to 1 %: the spread is the spread on the map; the denominators `Σw - 2` and the √2 of the ellipse are aspace's and CrimeStat's, not ArcGIS's |
+| Related | [geo_kde](geo_kde.md), [st_geometricmedian](../functions/st_points.md), [Point Patterns](../statistiques/points.md) |
+
 ## Description
 
 The three operators give one row per group `g` (give every row the same `g` for one result), each point counting

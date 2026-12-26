@@ -19,6 +19,17 @@ Library: `geo-pattern.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo
 and `geo-points.spq`).  Equivalent in R: `spatstat::quadrat.test(X, nx, ny)` (method `"Chisq"`).  No equivalent
 in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `observed`, `expected`: counts of points; `area`: m²; `X2`, `residual`: no unit; `df`: degrees of freedom; `p`: two-sided, `p_clustered` and `p_regular` one-sided |
+| Coordinate assumption | as [geo_kest](geo_kest.md): points in longitude and latitude, projected to `<epsg>` in metres; degrees (4326, 4269, 4617) and Web Mercator (3857) are refused |
+| Edge cases | points outside the window: errors, left out; quadrats that do not meet the window: left out; fewer than 2 quadrats meeting it: an error |
+| Limitations | `<nx>` and `<ny>` integers from 1, at most 10,000 quadrats; the chi-squared approximation needs expected counts of about 5 or more: choose fewer quadrats otherwise |
+| How to read the result | a small `p_clustered`: more variation between quadrats than chance, clusters; a small `p_regular`: too even |
+| Related | [geo_kest](geo_kest.md), [The chi-squared distribution](../functions/geo_norm.md#the-chi-squared-distribution), [Point Patterns](../statistiques/points.md) |
+
 ## Description
 
 The box of the window (spatstat's `Frame(W)`) is cut in `nx` columns and `ny` rows of equal size; each quadrat is
@@ -32,7 +43,7 @@ sqrt(expected)`.  `i` counts the columns from the west and `j` the rows from the
 from the north).
 
 The projection, the window and the points outside it are as for [geo_kest](geo_kest.md): an EPSG in degrees
-(4326, 4269, 4617) is refused, once.  The approximation by
+(4326, 4269, 4617) or Web Mercator (3857, 900913) is refused, once.  The approximation by
 the chi-squared distribution needs expected counts of about 5 or more (spatstat warns below); choose fewer
 quadrats otherwise.
 

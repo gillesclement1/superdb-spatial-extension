@@ -17,6 +17,16 @@ output:  {v, n_v, jc, E, V, z, p_greater, p}       (one row per category)
 Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and `geo-stats.spq`).  Equivalent in R:
 `spdep::joincount.test(factor(v), listw, zero.policy = TRUE)` (nonfree sampling).  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `jc`, `E`: a sum of weights, the number of shared borders with binary weights; `z`: a z-score; `p_greater`: one-sided toward clustering, `p`: two-sided |
+| Edge cases | a category of a single unit: `jc` 0; NaN, null and records: errors; `"a"` and `"A"` are two categories, `1` and `1.0` too |
+| Limitations | use binary weights (`geo_weights_contig`) for the classical counts: standardised weights give a weighted count |
+| How to read the result | a positive `z` with a small `p_greater`: units of that category touch each other more than randomly placed categories with the same counts would |
+| Related | [geo_weights_*](geo_weights.md), [geo_moran, geo_lisa](geo_moran.md) for a numeric value, [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+
 ## Description
 
 For a categorical value (a land use, a party in the lead, above or below a threshold), the join count of a category

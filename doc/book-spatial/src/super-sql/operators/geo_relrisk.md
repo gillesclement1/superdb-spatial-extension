@@ -24,6 +24,17 @@ Library: `geo-relrisk.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo
 `relative` and `normalise`) and `spatstat::bw.relrisk(X, method)`, X a point pattern marked control and case.  No
 equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `<sigma>`, `hmin`, `hmax`, `h`: metres; `p`, `p_norm`: probabilities; `rr`, `rr_norm`: ratios, no unit |
+| Coordinate assumption | points and targets in longitude and latitude, projected to `<epsg>` in metres; degrees and Web Mercator are refused.  The window of `geo_relrisk_bw`: a rectangle in `<epsg>`, or a Polygon or MultiPolygon in longitude and latitude |
+| Edge cases | a place where the controls weigh nothing (no finite `rr`), or a target with no point within 8 `<sigma>`: an error for that place, the others computed; fewer than 2 points, or a single kind: an error; in `geo_relrisk_bw`, a point outside the window: an error, left out, and a `cv` that is not finite: null |
+| Limitations | more than 20,000,000 pairs is refused (about 4,400 points); `geo_relrisk_bw` tries 32 bandwidths from `hmin` to `hmax`: `at_limit` true means the range is too narrow |
+| How to read the result | `rr_norm` is 1 where the cases are as frequent as everywhere, above where they are more frequent |
+| Related | [geo_kde](geo_kde.md), [geo_kest](geo_kest.md), [Point Patterns](../statistiques/points.md) |
+
 ## Description
 
 Where are the cases more frequent than the controls?  With D_case and D_control the kernel densities of the two

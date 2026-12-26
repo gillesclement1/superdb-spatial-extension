@@ -19,6 +19,16 @@ Library: `geo-emerging.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `ge
 `geo-points.spq` and `geo-perm.spq`).  Equivalent in R: `sfdep::emerging_hotspot_analysis(x, .var, k, nsim,
 threshold)`, itself after ArcGIS Pro's Emerging Hot Spot Analysis.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `gi_star`: a z-score; `p_sim`: a permutation p-value; `tau`: Kendall's tau-b, from -1 to 1; `p_value`: two-sided |
+| Edge cases | an incomplete cube, an id twice at a time, fewer than 3 times or 3 places, a time whose values are all equal, a null id or time, or a value that is not a number: an error; when n / card ≤ L (few places, many lags), Gi* is null, and so are `tau` and `p_value` |
+| Limitations | `<k>` from 0 to the number of times - 1, `<nsim>` from 1 to 9,999, a seed from 1, a threshold in (0, 1); the weights `<wid>` give the neighbours only, their values are not used; the draws are with replacement, where sfdep draws without |
+| How to read the result | the class sums up the series of Gi* of a place; at a low threshold with few permutations, the class of a place on the edge changes with the draws |
+| Related | [geo_gi, geo_gi_star](geo_gi.md), [geo_moran_mc](geo_moran_mc.md) for the generator, [Hot Spots and Rates](../statistiques/hotspots.md) |
+
 ## Description
 
 For each place and each time, the space-time Getis-Ord Gi* says whether the place and its neighbours, now and at

@@ -21,6 +21,16 @@ Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`); th
 zero.policy = TRUE, alternative = "two.sided")` and `spdep::localmoran(x, listw, zero.policy = TRUE)`.  No
 equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `I`, `EI`, `ii`: no unit; `z_*`, `z`: z-scores; `p_*`, `p`: two-sided p-values; `n`, `n_islands`: counts of units |
+| Edge cases | units without a neighbour: counted in `n_islands`, left out of `n`; in `geo_lisa`, an island gives `ii` 0 and a null `z` and `p`; all values equal, or fewer than 4 units with a neighbour: an error; a variance of I not above 0: null `z` and `p`; a null or NaN value: left out, given back as an error, but still counted in its neighbours' row sums |
+| Limitations | the p-values assume the normal approximation, poor for few units or skewed values, and the local ones are not corrected for the number of tests; the weights are used as stored |
+| How to read the result | `I` above `EI`: similar values are neighbours, below: neighbours differ; HH and LL are clusters, HL and LH outliers.  A small p-value says the pattern is unlikely by chance, not that it is strong or matters |
+| Related | [geo_moran_mc, geo_lisa_perm](geo_moran_mc.md) for permutation p-values, [geo_geary](geo_geary.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+
 ## Description
 
 **`geo_moran`** measures whether the values of neighbours resemble each other: with `z` the values less their

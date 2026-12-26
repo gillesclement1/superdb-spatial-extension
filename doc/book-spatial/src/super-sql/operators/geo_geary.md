@@ -18,6 +18,15 @@ Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and 
 table `geo_weights` ([geo_weights_*](geo_weights.md)).  Equivalent in R: `spdep::geary.test(x, listw, randomisation,
 zero.policy = TRUE)`.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `C`, `EC`: no unit; `z_*`: z-scores; `p_*`: p-values, two-sided, and `p_*_greater` one-sided toward positive autocorrelation |
+| Edge cases | units without a neighbour: counted in `n_islands`, left out of `n`; all values equal, or fewer than 4 units with a neighbour: an error; weights that sum to 0 or less: refused; a null or NaN value: left out, given back as an error |
+| How to read the result | `C` below 1: neighbours resemble each other; above 1: they differ; `z` is positive for positive autocorrelation.  C is more sensitive than Moran's I to differences between close neighbours |
+| Related | [geo_moran, geo_lisa](geo_moran.md), [geo_weights_*](geo_weights.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+
 ## Description
 
 Where [Moran's I](geo_moran.md) multiplies the deviations of neighbours, Geary's C squares their differences:

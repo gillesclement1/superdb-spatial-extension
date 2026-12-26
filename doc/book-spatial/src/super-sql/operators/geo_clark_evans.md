@@ -18,6 +18,17 @@ Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-
 `geo-stats.spq`).  Equivalent in R: `spatstat.explore::clarkevans.test(X, correction = "none" | "Donnelly",
 alternative = "two.sided")` (asymptotic test).  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `d`, `d_obs`, `d_exp`, `<perimeter>`: metres; `<area>`: m²; `r`: no unit; `z`: a z-score; `p`: two-sided |
+| Coordinate assumption | the distances as given: geodesic from [geo_knn_others](geo_knn.md), or any other source; spatstat's, planar, differ by the scale of the projection |
+| Edge cases | duplicate points give distances of 0, which pull `r` down; fewer than 2 distances, or an area not above 0: an error; a distance null, negative or not a number: an error row, left out; `<perimeter>` null: the Donnelly columns are null |
+| Limitations | Donnelly's correction was fitted on squares and rectangles: for a long or ragged region, it is an approximation |
+| How to read the result | `r` below 1: clustered, near 1: random, above 1: regular (up to 2.15 for a hexagonal lattice).  The study area matters as much as the points: the same points in a larger region look more clustered |
+| Related | [geo_kest](geo_kest.md) for every distance, [geo_quadrat_test](geo_quadrat_test.md), [Point Patterns](../statistiques/points.md) |
+
 ## Description
 
 `d_obs` is the mean distance from each point to its nearest neighbour; `d_exp = 1 / (2 sqrt(n / A))` is its

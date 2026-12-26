@@ -19,6 +19,16 @@ Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  E
 zero.policy = TRUE)`, its `internals` attribute for `g`, `e_g` and `var_g`; `geo_gi_star` is `localG` on
 `include.self(nb)`.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `g`: a share of the total of the values, no unit; `z`: a z-score; `p`: two-sided p-value |
+| Edge cases | `z` and `p` null when the variance is 0: an island for `geo_gi`; for `geo_gi_star`, a unit whose neighbours are all the units; values all equal; a null or NaN value: left out, given back as an error, but still counted in its neighbours' row sums |
+| Limitations | the values should be positive counts or amounts: G is a share of their total |
+| How to read the result | a positive `z` is a hot spot (high values around the unit), a negative one a cold spot |
+| Related | [geo_weights_self](geo_weights.md) for `geo_gi_star` on standardised weights, [geo_emerging_hotspots](geo_emerging_hotspots.md), [Hot Spots and Rates](../statistiques/hotspots.md) |
+
 ## Description
 
 Gi compares the sum of the values around a unit with what the same weights would collect at random.  `geo_gi`

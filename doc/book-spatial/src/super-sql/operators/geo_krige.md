@@ -26,6 +26,17 @@ Library: `geo-krige.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-k
 targets, model, nmax, maxdist)` and `gstat::krige.cv(v ~ 1, points, model, nmax, maxdist)` (without a model and
 with `set = list(idp = p)` for IDW).  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `pred`, `residual`: the units of `v`; `var`: their square; `zscore`: no unit; `<maxdist>`: metres |
+| Coordinate assumption | points and targets in longitude and latitude, projected to `<epsg>` in metres; degrees and Web Mercator are refused |
+| Edge cases | a target with no point: `n` 0, `pred` and `var` null; two points at the same place, or a Gaussian model without nugget on very close points: the system is singular, an error for that target; a target at a data point: its value, `var` 0 |
+| Limitations | at most 300 points in the system of a target (give `<nmax>` or a smaller `<maxdist>`); a cost budget over all the targets, and more than 20,000,000 pairs to examine, are refused with one error |
+| How to read the result | `var` says how sure the estimate is: small near the points, up to about twice the sill far from them.  In cross-validation, the mean of `zscore` should be near 0 and the mean of `zscore²` near 1 |
+| Related | [geo_variogram_fit](geo_variogram.md) for the model, [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+
 ## Description
 
 **Kriging** estimates the value at a place from the points around it, as [geo_idw](geo_idw.md) does, but with

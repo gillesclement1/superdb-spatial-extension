@@ -17,6 +17,15 @@ output:  {n, L, EL, VL, z, p_greater, p}       (one row)
 Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and `geo-stats.spq`).  Equivalent in R:
 `spdep::lee.test(x, y, listw, zero.policy = TRUE)`.  No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `L`, `EL`: no unit; `z`: a z-score; `p_greater`: one-sided, `p`: two-sided |
+| Edge cases | units without a neighbour count in `n`, with a lag of 0; fewer than 4 units, x or y constant, or no unit with a neighbour: an error; a null, NaN or non-numeric x or y: left out, given back as an error |
+| How to read the result | `L` is high when the neighbourhoods where x is high are those where y is high; with x = y it measures the autocorrelation of one value |
+| Related | [geo_moran, geo_lisa](geo_moran.md), [geo_gwss](geo_gwss.md) for a local correlation, [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+
 ## Description
 
 Lee (2001) combines Pearson's correlation with Moran's I: the correlation of the spatial lags of x and y,

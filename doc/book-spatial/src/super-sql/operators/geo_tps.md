@@ -21,6 +21,17 @@ Library: `geo-tps.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn
 lambda = lambda, scale.type = "unscaled")` and its `predict` at the targets, `x` the points in the same projection.
 No equivalent in PostGIS.
 
+## At a Glance
+
+| | |
+|---|---|
+| Units | `pred`: the units of `v`; `<lambda>`: the units of the kernel K, with r in metres, from 0 to 1e300 |
+| Coordinate assumption | points and targets in longitude and latitude, projected to `<epsg>` in metres; degrees and Web Mercator are refused |
+| Edge cases | fewer than 3 points, or points on a line: an error; two points at the same place: a singular system when `<lambda>` is 0, smoothed together otherwise; a target at a data point: the fitted value there |
+| Limitations | the spline is global: more than 500 points, or more than 20,000,000 pairs of a target and a point, is refused; `<lambda>` is a parameter, not chosen by cross-validation as fields does |
+| How to read the result | `<lambda>` 0 passes through every point; the larger it is, the smoother the surface, down to the least squares plane of the points |
+| Related | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+
 ## Description
 
 The thin plate spline is the surface f that bends the least while following the points: it minimises
