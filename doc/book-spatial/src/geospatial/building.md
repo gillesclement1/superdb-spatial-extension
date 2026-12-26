@@ -41,8 +41,8 @@ extension builds buffers with a multi-step operation,
 whose page shows bands of 10 to 500 m along the Rivière Saint-Charles.
 
 A buffer is not needed to *select* what lies near: the predicate `st_dwithin(geometry, point, 100.0)` answers that
-directly, without building any shape (see the schools near the flood zones of Maniwaki on the
-[st_* predicates](../super-sql/functions/st_predicates.md) page).  Build the buffer when the band itself is the
+directly, without building any shape (see the schools near the flood zones of Maniwaki in the
+[case study](case-study.md)).  Build the buffer when the band itself is the
 result.
 
 ## Cutting and Combining Areas

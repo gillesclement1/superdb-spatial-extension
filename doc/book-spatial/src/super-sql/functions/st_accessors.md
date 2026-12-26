@@ -533,14 +533,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 
 ## The Kinds of Geometry, Typed
 
-![Four small maps, each beside the start of its typed SUP value: a school as a Point, one position [-71.2454,46.8132] with x the longitude and y the latitude; the Rivière Saint-Charles as a LineString of 45 positions; Saint-Aimé as a Polygon whose second ring is a hole, an enclave; Côte-Saint-Luc as a MultiPolygon of three parts](../../images/maps/geometry-types.svg)
-
-<small>Data: Localisation des établissements d'enseignement du réseau scolaire au Québec, Ministère de l'Éducation and Ministère de l'Enseignement supérieur (Government of Québec), via Données Québec, CC BY 4.0, location only; Géobase du réseau hydrographique du Québec (GRHQ) and Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0; Limites administratives de l'agglomération de Montréal, Ville de Montréal open data, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+*The figure of the four kinds is in [Geometries as ADM Values](../../geospatial/adm-values.md).*
 
 **A geometry is a value whose type says its kind.**  Every position is `[longitude, latitude]`, x first; a
 LineString is an array of positions, a Polygon an array of rings (the shell, then the holes), a MultiPolygon an
-array of polygons.  The accessors read those parts the same way in both forms, GeoJSON or typed.  Three of the
-geometries of the figure, on the extracts of `data/`:
+array of polygons.  The accessors read those parts the same way in both forms, GeoJSON or typed.  Three
+geometries of the extracts of `data/`:
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "

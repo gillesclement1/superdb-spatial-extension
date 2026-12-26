@@ -113,12 +113,14 @@ super -I geo-de9im.spq -s -c "
 {matrix:"212101212",touches:false,overlaps:true,intersects:true}
 ```
 
-The matrix of two overlapping squares, row by row, is drawn on the page [Types](../super-sql/types.md#de-9im-matrices);
-the municipalities that the Richelieu overlaps, on the page of the
+The matrix of two overlapping squares, row by row:
+
+![Two overlapping squares a and b, and their DE-9IM matrix 212101212: rows for the interior, boundary and exterior of a, columns for those of b](../images/de9im.svg)
+
+The municipalities that the Richelieu overlaps are mapped on the page of the
 [DE-9IM predicates](../super-sql/functions/geo9_predicates.md).
 
-See also: [st_* predicates](../super-sql/functions/st_predicates.md) (and the map of the schools in the flood
-zones of Maniwaki), [geo_locate](../super-sql/operators/geo_locate.md) for a layer of points against a layer of
+See also: [st_* predicates](../super-sql/functions/st_predicates.md), [geo_locate](../super-sql/operators/geo_locate.md) for a layer of points against a layer of
 polygons, [Locating and Relating](../super-sql/interroger/relations.md).
 
 Next: [Boxes, Indexes and Spatial Joins](boxes.md).

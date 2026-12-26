@@ -214,9 +214,7 @@ swallowed: 0
 
 ## Common uses
 
-![Three maps of the 73 municipalities of the lower Richelieu valley: the input, 5,839 vertices; simplified polygon by polygon at 500 m, where 265 segments of shared boundaries, in red, no longer match the neighbour's and open gaps and overlaps; simplified by geo_simplify at 500 m, 1,577 vertices, where every shared boundary stays shared](../../images/maps/simplify-richelieu.svg)
-
-<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: geometry, code and name only; generalised by the server and snapped to 1e-5°.</small>
+*The map of this example is in [Data Quality](../../geospatial/quality.md#fidelity-and-level-of-detail).*
 
 **Simplify without breaking shared boundaries.**  Two neighbours share a boundary; simplified one at a time, each
 keeps different vertices of it, and slivers open between them: gaps and overlaps.  `geo_simplify` cuts the layer

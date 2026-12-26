@@ -268,5 +268,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 
 ## See also
 
-- [accessors](st_accessors.md), [output as text](st_output.md); the figure of the four kinds and their typed values: [The Kinds of Geometry, Typed](st_accessors.md#the-kinds-of-geometry-typed)
+- [accessors](st_accessors.md), [output as text](st_output.md); the figure of the four kinds and their typed values: [Geometries as ADM Values](../../geospatial/adm-values.md); [The Kinds of Geometry, Typed](st_accessors.md#the-kinds-of-geometry-typed)
 - PostGIS [Geometry Constructors](https://postgis.net/docs/reference.html#Geometry_Constructors)

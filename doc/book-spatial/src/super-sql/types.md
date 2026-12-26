@@ -126,9 +126,8 @@ A [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM) matrix is a `string` of
 nine characters (`F`, `0`, `1`, `2`), in the order of PostGIS's
 `ST_Relate`, for instance `"FF2F11212"` for two polygons that touch.  The
 `geo9_*` predicates take such a string
-(see [geo_de9im_staged](operators/geo_de9im.md)).
-
-![Two overlapping squares a and b, and their DE-9IM matrix 212101212: rows for the interior, boundary and exterior of a, columns for those of b](../images/de9im.svg)
+(see [geo_de9im_staged](operators/geo_de9im.md)); how to read one is explained, with a drawing, in
+[The DE-9IM Matrix, Step by Step](../geospatial/relations.md#the-de-9im-matrix-step-by-step).
 
 ## Errors
 

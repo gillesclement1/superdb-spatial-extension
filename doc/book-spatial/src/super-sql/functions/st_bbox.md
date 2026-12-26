@@ -305,14 +305,9 @@ true
 
 ## Filter by Box, Then Refine
 
-![Map of the municipalities of Estrie around Sherbrooke and a disc of 15 km: 101 municipalities whose box misses the box of the disc are rejected by four comparisons; 18 boxes meet it; of those, 4 municipalities do not meet the disc, and 14 do](../../images/maps/bbox-filter-estrie.svg)
-
-<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: geometry, code and name only; generalised by the server.</small>
-
-**Filter by box, then refine.**  Four numbers per geometry, its box, answer most questions of the form "does it
-come near?" with four comparisons; the exact test, which reads every edge, runs only on the few that are left.
-Of the 119 municipalities of Estrie, 101 have a box that misses the box of a disc of 15 km around Sherbrooke; of
-the 18 candidates, 4 do not meet the disc and 14 do.  The query of the first step, on the extract of `data/`:
+The first step of a filter on boxes: the municipalities of Estrie whose box meets the box of a disc of 15 km around
+Sherbrooke, on the extract of `data/` (why filter by box first, and the map of this example: [Boxes, Indexes and
+Spatial Joins](../../geospatial/boxes.md)):
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "

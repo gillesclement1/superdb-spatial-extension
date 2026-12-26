@@ -194,7 +194,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 The first is the area on the WGS 84 ellipsoid; the second the planar area of the map, 0.9 % short, as `geo_area`
 measures projected coordinates in their own units.  Web Mercator would give 2,776,958 km²: see the map of
-[st_transform](../functions/st_transform.md#common-uses).
+[Coordinates and Reference Systems](../../geospatial/coordinates.md).
 
 ## See also
 

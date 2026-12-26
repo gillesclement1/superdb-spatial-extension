@@ -177,18 +177,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'
 
 ### Common uses
 
-![Map of Maniwaki: the flood zones of the BDZI (0–20 and 20–100 years) along the Gatineau and the Désert, and the schools of the MRC de La Vallée-de-la-Gatineau: 5 inside a zone, 3 within 100 m of one, 5 farther](../../images/maps/flood-schools-maniwaki.svg)
+*The map of this example, and what its answer says, are in [Case Study: Schools and Flood Zones](../../geospatial/case-study.md).*
 
-<small>Data: Base de données des zones à risque d'inondation (BDZI), Ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified. Not the official regulatory flood map; not endorsed by the Government of Québec.</small><br>
-<small>Data: Localisation des établissements d'enseignement du réseau scolaire au Québec, Ministère de l'Éducation and Ministère de l'Enseignement supérieur (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: location and type only.</small><br>
-<small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small><br>
-<small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
-
-Around Maniwaki, where the Rivière Désert meets the Gatineau, 5 of the 13 schools of the MRC in the frame stand
-inside a flood zone and 3 more within 100 m of one: the 5 share 2 buildings, both on the low ground of the
-confluence.  A school is in the MRC when one of its municipalities contains it; it is in a zone when the zone
-contains it (`st_contains`), near one when it is within 100 m (`st_dwithin`, metres on the ellipsoid).  The query
-of the map, on the extracts of `data/` (several schools of a building are counted one by one):
+**Schools in or near a flood zone.**  Around Maniwaki, a school is in the MRC when one of its municipalities
+contains it; it is in a zone when the zone contains it (`st_contains`), near one when it is within 100 m
+(`st_dwithin`, metres on the ellipsoid).  The query,
+on the extracts of `data/` (several schools of a building are counted one by one):
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "

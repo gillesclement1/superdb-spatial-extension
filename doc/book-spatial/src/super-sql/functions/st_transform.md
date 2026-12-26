@@ -151,17 +151,10 @@ error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 321
 
 *Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
 
-![Three maps of the administrative regions of Québec: longitude and latitude drawn as x and y, squashed north to south; Web Mercator, stretched to the north, where a circle of 200 km at 58° N is drawn 3.56 times too large; Québec Lambert, where the three circles of 200 km keep their size within 1.4 %. Nord-du-Québec measures 860,017 km² on the ellipsoid, 852,080 km² in Lambert and 2,776,958 km² in Web Mercator](../../images/maps/projections-regions-quebec.svg)
+*The map of this example, and how to read it, are in [Coordinates and Reference Systems](../../geospatial/coordinates.md).*
 
-<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: generalised by the server and snapped to 500 m in Québec Lambert.</small>
-
-**Degrees are angles, not metres.**  A degree of longitude is 77.5 km at 46° N and 59.1 km at 58° N, so a map
-drawn with longitude and latitude as x and y squashes Québec, and every projection has to choose what it bends.
-Web Mercator keeps the shapes of small things and inflates areas toward the pole: Nord-du-Québec comes out 3.2
-times too large.  Québec Lambert, made for the province, draws the three circles within 1.4 % of their true area
-and Nord-du-Québec 0.9 % too small.  Measure on the ellipsoid, in longitude and latitude (`st_area`, `st_length`, `st_distance`); project to draw,
-or to compute in metres in a plane (the statistics operators take an EPSG code for that).  The query of the areas
-of the map, on the extract of `data/` (stored in Québec Lambert):
+**The area of a region on the ellipsoid and on two maps.**  Nord-du-Québec, measured in longitude and latitude, in
+Québec Lambert and in Web Mercator, on the extract of `data/` (stored in Québec Lambert):
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -180,5 +173,4 @@ projection.  The circles are the rings of 72 points at 200 km from their centre 
 
 The map is drawn by [`scripts/maps/projections-regions.sh`](../../scripts/maps/projections-regions.sh) (`sh
 doc/book-spatial/src/scripts/maps/projections-regions.sh data map.svg` at the root of the repository), from the
-extract that [`scripts/maps/fetch.sh`](../../scripts/maps/fetch.sh) writes to `data/`.  For a first reading, see
-[Coordinates and Reference Systems](../../geospatial/coordinates.md).
+extract that [`scripts/maps/fetch.sh`](../../scripts/maps/fetch.sh) writes to `data/`.
