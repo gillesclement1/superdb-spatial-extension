@@ -16,13 +16,15 @@ see what the figures mean for the [Common uses](#impact-on-common-uses) of the b
 each cycle of engine and library work: each update adds a line to the [log](#log) and replaces the tables.
 
 The figures are observed, not guaranteed.  They are medians of 3 runs on one machine that was running other work at
-the same time.
+the same time.  The SuperDB and DuckDB times are those of the whole process, start-up and library included; the
+PostGIS times are those of the statement alone, in a running server (see [Method](#method)).
 
 ## Summary by Family
 
 **Ratio** = SuperDB time ÷ the other system's time, wall clock.  Below 1, SuperDB is faster.  Each ratio is the
-geometric mean over the operations of the family that both systems ran with the same answer on every row.  An
-operation counts as **ahead** below 0.8, **level** from 0.8 to 1.25, and **behind** above 1.25.  The totals add the
+geometric mean over the operations of the family that both systems ran with the same answer on every row; the
+column **Compared** gives how many of the family's operations it rests on.  One scale classifies both an operation
+and a family: **ahead** below 0.9, **level** from 0.9 to 1.5 inclusive, **behind** above 1.5.  The totals add the
 times of those same operations.  The memory ratio is the geometric mean of the peak memory ratios.
 
 ### Against DuckDB, 14 Threads Each
@@ -32,18 +34,18 @@ times of those same operations.  The memory ratio is the geometric mean of the p
 | [Joins and relations](#joins-and-relations) | 6 | 1 | <span class="bm-ahead">3.15</span> | 13.04 | 0.24 | 5.59 | 1/0/0 |
 | [Predicates](#predicates) | 7 | 6 | <span class="bm-ahead">0.41</span> | 0.61 | 0.69 | 2.38 | 5/1/0 |
 | [Neighbours and clusters](#neighbours-and-clusters) | 3 | 0 | — | — | — | — | — |
-| [Measures](#measures) | 18 | 9 | <span class="bm-ahead">1.97</span> | 3.25 | 0.65 | 2.26 | 5/3/1 |
-| [Transformations](#transformations) | 14 | 6 | <span class="bm-level">0.79</span> | 0.85 | 0.98 | 1.80 | 2/0/4 |
-| [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1.45</span> | 1.18 | 1.00 | 0.92 | 5/3/5 |
+| [Measures](#measures) | 18 | 9 | <span class="bm-ahead">1.97</span> | 3.25 | 0.65 | 2.26 | 6/3/0 |
+| [Transformations](#transformations) | 14 | 6 | <span class="bm-level">0.79</span> | 0.85 | 0.98 | 1.80 | 2/2/2 |
+| [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1.45</span> | 1.18 | 1.00 | 0.92 | 5/4/4 |
 | [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
 | [Reading formats](#reading-formats) | 7 | 4 | <span class="bm-behind">10.95</span> | 0.58 | 15.91 | 2.80 | 0/0/4 |
 | [Writing formats](#writing-formats) | 10 | 2 | <span class="bm-behind">0.98</span> | 0.28 | 3.70 | 2.14 | 0/0/2 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 107 | 41 | <span class="bm-level">19.70</span> | 19.79 | 1.16 | 1.72 | 18/7/16 |
+| **All** | 107 | 41 | <span class="bm-level">19.70</span> | 19.79 | 1.16 | 1.72 | 19/10/12 |
 
-Colour of the SuperDB time, from the time ratio of the row: <span class="bm-ahead">faster, below 0.9</span>,
-<span class="bm-level">close, 0.9 to 1.5</span>, <span class="bm-behind">slower, above 1.5</span>.
+Colour of the SuperDB time, from the time ratio of the row, on the same scale: <span class="bm-ahead">ahead, below
+0.9</span>, <span class="bm-level">level, 0.9 to 1.5</span>, <span class="bm-behind">behind, above 1.5</span>.
 
 ### Against PostGIS, SuperDB on 2 Threads
 
@@ -52,26 +54,26 @@ PostgreSQL runs a query on at most 2 parallel workers by default, so SuperDB run
 | Family | Operations measured | Compared | SuperDB, 2 threads (s) | PostGIS, ≤ 2 workers (s) | Time ratio (geo. mean) | Memory ratio (geo. mean) | Ahead / level / behind |
 |---|---:|---:|---:|---:|---:|---:|---|
 | [Joins and relations](#joins-and-relations) | 6 | 2 | <span class="bm-ahead">7.29</span> | 52.11 | 0.18 | 7.57 | 2/0/0 |
-| [Predicates](#predicates) | 7 | 7 | <span class="bm-level">1.18</span> | 0.96 | 1.40 | 3.29 | 0/1/6 |
+| [Predicates](#predicates) | 7 | 7 | <span class="bm-level">1.18</span> | 0.96 | 1.40 | 3.29 | 0/6/1 |
 | [Neighbours and clusters](#neighbours-and-clusters) | 3 | 2 | <span class="bm-level">5.52</span> | 5.59 | 0.98 | 10.34 | 0/2/0 |
 | [Measures](#measures) | 18 | 15 | <span class="bm-ahead">4.47</span> | 6.09 | 0.73 | 2.11 | 8/3/4 |
-| [Transformations](#transformations) | 14 | 8 | <span class="bm-level">1.83</span> | 3.03 | 0.99 | 2.17 | 4/0/4 |
-| [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1.53</span> | 1.33 | 1.23 | 2.43 | 4/2/8 |
+| [Transformations](#transformations) | 14 | 8 | <span class="bm-level">1.83</span> | 3.03 | 0.99 | 2.17 | 4/1/3 |
+| [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1.53</span> | 1.33 | 1.23 | 2.43 | 5/1/8 |
 | [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
 | [Reading formats](#reading-formats) | 7 | 5 | <span class="bm-behind">11.29</span> | 1.19 | 17.31 | 4.50 | 0/0/5 |
 | [Writing formats](#writing-formats) | 10 | 9 | <span class="bm-behind">9.54</span> | 1.03 | 9.65 | 4.72 | 0/0/9 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 107 | 62 | <span class="bm-behind">42.65</span> | 71.32 | 1.67 | 3.01 | 18/8/36 |
+| **All** | 107 | 62 | <span class="bm-behind">42.65</span> | 71.32 | 1.67 | 3.01 | 19/13/30 |
 
 In short:
 
 | Where SuperDB stands | Families |
 |---|---|
-| Ahead of both | [Joins and relations](#joins-and-relations): 3 to 10 times faster; [Measures](#measures): ratio 0.65 against DuckDB, 0.73 against PostGIS |
-| Ahead of DuckDB, close to PostGIS | [Predicates](#predicates): ratio 0.69 against DuckDB, 1.40 against PostGIS |
-| Close (ratio 0.9 to 1.5) | [Constructors and accessors](#constructors-and-accessors) (1.00 against DuckDB, 1.23 against PostGIS), [Transformations](#transformations) (0.98 and 0.99), [Neighbours and clusters](#neighbours-and-clusters) against PostGIS (0.98) |
-| Far behind | [Reading formats](#reading-formats) (16 to 17 times) and [Writing formats](#writing-formats) (4 to 10 times) |
+| Ahead of both | [Joins and relations](#joins-and-relations): ratio 0.24 against DuckDB (1 operation of 6 compared), 0.18 against PostGIS (2 of 6), 3 to 10 times faster on those operations; [Measures](#measures): ratio 0.65 against DuckDB (9 of 18), 0.73 against PostGIS (15 of 18) |
+| Ahead of DuckDB, level with PostGIS | [Predicates](#predicates): ratio 0.69 against DuckDB (6 of 7), 1.40 against PostGIS (7 of 7; 6 operations level, 1 behind) |
+| Level (ratio 0.9 to 1.5) | [Constructors and accessors](#constructors-and-accessors): 1.00 against DuckDB (13 of 14), 1.23 against PostGIS (14 of 14); [Transformations](#transformations): 0.98 (6 of 14) and 0.99 (8 of 14); [Neighbours and clusters](#neighbours-and-clusters) against PostGIS: 0.98 (2 of 3) |
+| Far behind | [Reading formats](#reading-formats): 15.91 against DuckDB (4 of 7), 17.31 against PostGIS (5 of 7); [Writing formats](#writing-formats): 3.70 against DuckDB (2 of 10), 9.65 against PostGIS (9 of 10) |
 | Not compared | [Overlay and build](#overlay-and-build), [Preparation and simplification](#preparation-and-simplification): the others refuse invalid input or use another algorithm; [Spatial statistics](#statistics): compared with R |
 | Memory | SuperDB uses more memory in most operations: 1.7 times DuckDB's and 3.0 times PostGIS's, in geometric mean |
 
@@ -507,8 +509,9 @@ At the end of each cycle:
 5. Keep the anchors: the pages of the book link to `#joins-and-relations`, `#predicates`,
    `#neighbours-and-clusters`, `#measures`, `#transformations`, `#constructors-and-accessors`, `#reading-formats`,
    `#writing-formats` and `#statistics`.
-6. Colour the SuperDB time of the summary tables from the ratio of the row (`bm-ahead` below 0.9, `bm-level` from
-   0.9 to 1.5, `bm-behind` above 1.5; classes in `theme/benchmarks.css`).
+6. Classify each operation and colour the SuperDB time of the summary tables on the one scale of the
+   [summary](#summary-by-family) (`bm-ahead` below 0.9, `bm-level` from 0.9 to 1.5 inclusive, `bm-behind` above 1.5;
+   classes in `theme/benchmarks.css`), and give with each ratio the number of operations it rests on.
 
 ## Log
 
