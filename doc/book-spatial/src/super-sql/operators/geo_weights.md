@@ -274,7 +274,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
     (from munis | values {id} | geo_weights_self 'mq_self')
     (from geo_weights | where wid == 'mq' | values {...this, wid:'mq_self'})
   | geo_weights_row | values {...this, wid:'mq_self_w'} | load geo_weights"
-super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_self_w' and i == 1 | values {j, w:round(w * 1000) / 1000}"
+super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_self_w' and i == 1 | values {j, w:round(w * 1000) / 1000} | sort j"
 ```
 ```mdtest-output
 {j:1,w:0.25}
