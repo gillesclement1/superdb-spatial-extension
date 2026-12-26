@@ -28,6 +28,7 @@ second column, should be computed again; other results are not affected.
 | `geo_intersection_area`, `geo_area_shares` | several layers were prepared by `geo_prepare_area` in one query (a ring could take the orientation of another layer's ring) | [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
 | [st_geomfromtext, st_geomfromewkt](super-sql/functions/st_formats.md#st_geomfromtext), [st_geomfromwkb, st_geomfromewkb](super-sql/functions/st_binary.md#st_geomfromwkb-st_geomfromewkb), and the area, length or tests computed from what they read | a ring is not closed, or has fewer than four positions; now an error | [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
 | any function of the library | the query declares a constant at its top level with the name of a field the library uses (`const b = …`); declare constants between parentheses ([Installation](getting-started/install.md#the-library)) | remedy documented in [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
+| `st_intersects`, `st_covers`, `st_disjoint` of a point and a polygon | the polygon is in projected coordinates and carries a stored bounding box (`st_addbbox`), and the point lies within a centimetre outside that box | [`6b265b8`](https://github.com/gillesclement1/superdb-spatial-extension/commit/6b265b8), 2026-12-26 | `main` from 2026-12-25 (`842c884`), not 2.0.0 |
 | `geo_intersection_area`, `geo_area_shares` | a MultiPolygon's parts share an edge (areas many times too large), or overlap, or a polygon crosses the antimeridian; now right for shared edges, and an error for the other two | [`c2586ef`](https://github.com/gillesclement1/superdb-spatial-extension/commit/c2586ef), 2026-12-23 | earlier than 2.0.0 |
 | the operators that read prepared datasets (weights, spatial index, nearest neighbours) | run under `super -c` in a directory holding files of the tables' names | [`d7c1e6a`](https://github.com/gillesclement1/superdb-spatial-extension/commit/d7c1e6a), 2026-12-23 | earlier than 2.0.0 |
 | [geo_weights_row](super-sql/operators/geo_weights.md), and every statistic computed from its weights | the weights are integers (they came out 0) | [`3ac5f9e`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3ac5f9e), 2026-12-22 | spatial statistics, lot 1, earlier than 2.0.0 |
@@ -62,6 +63,12 @@ second column, should be computed again; other results are not affected.
 - A constant declared at the top of a query (`const b = 1`) replaces the field of the same name inside the library,
   which shares the query's scope: `st_contains` could give a wrong answer.  Declare your constants between
   parentheses (see [Installation](getting-started/install.md#the-library)).
+- With a [stored bounding box](super-sql/functions/st_bbox.md#the-stored-bounding-box) on a polygon in projected
+  coordinates, the box test rounded the point and the box on the grid of 1e-7, while the exact test of projected
+  coordinates works to the centimetre: a point less than a centimetre outside the box was outside for the box test
+  and on the boundary for the exact test, and `st_intersects`, `st_covers` and `st_disjoint` answered differently
+  with and without `st_addbbox`.  The box test now uses the grid of the exact test.  The validation case of a
+  projected square and seven points around it gave 3 differences; it gives none.  Commit `6b265b8`.
 
 ## 2026-12-25: stored bounding box, threads, generic array primitives (needs the experimental engine)
 
