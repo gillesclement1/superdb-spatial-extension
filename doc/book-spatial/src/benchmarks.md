@@ -35,12 +35,12 @@ times of those same operations.  The memory ratio is the geometric mean of the p
 | [Measures](#measures) | 18 | 9 | <span class="bm-ahead">2.05</span> | 3.23 | 0.67 | 2.47 | 5/3/1 |
 | [Transformations](#transformations) | 14 | 6 | <span class="bm-level">0.88</span> | 0.86 | 1.08 | 1.78 | 2/1/3 |
 | [Constructors and accessors](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1.48</span> | 1.19 | 1.01 | 0.92 | 5/1/7 |
-| [Overlay and build](#overlay-and-build) | 0 | 0 | — | — | — | — | — |
+| [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
 | [Reading formats](#reading-formats) | 7 | 4 | <span class="bm-behind">11.42</span> | 0.57 | 17.40 | 2.80 | 0/0/4 |
 | [Writing formats](#writing-formats) | 10 | 2 | <span class="bm-behind">1.00</span> | 0.28 | 3.76 | 2.19 | 0/0/2 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 98 | 41 | <span class="bm-level">20.54</span> | 19.68 | 1.20 | 1.75 | 18/6/17 |
+| **All** | 107 | 41 | <span class="bm-level">20.54</span> | 19.68 | 1.20 | 1.75 | 18/6/17 |
 
 Colour of the SuperDB time, from the time ratio of the row: <span class="bm-ahead">faster, below 0.9</span>,
 <span class="bm-level">close, 0.9 to 1.5</span>, <span class="bm-behind">slower, above 1.5</span>.
@@ -57,12 +57,12 @@ PostgreSQL runs a query on at most 2 parallel workers by default, so SuperDB run
 | [Measures](#measures) | 18 | 15 | <span class="bm-ahead">4.54</span> | 6.09 | 0.72 | 2.22 | 7/5/3 |
 | [Transformations](#transformations) | 14 | 8 | <span class="bm-level">2.09</span> | 3.03 | 1.15 | 2.38 | 4/0/4 |
 | [Constructors and accessors](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1.56</span> | 1.33 | 1.26 | 2.46 | 4/1/9 |
-| [Overlay and build](#overlay-and-build) | 0 | 0 | — | — | — | — | — |
+| [Overlay and build](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Preparation and simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
 | [Reading formats](#reading-formats) | 7 | 5 | <span class="bm-behind">11.72</span> | 1.21 | 17.96 | 4.11 | 0/0/5 |
 | [Writing formats](#writing-formats) | 10 | 9 | <span class="bm-behind">9.91</span> | 1.02 | 10.17 | 4.73 | 0/0/9 |
 | [Spatial statistics](#statistics) | 13 | 0 | — | — | — | — | — |
-| **All** | 98 | 62 | <span class="bm-behind">44.32</span> | 68.98 | 1.73 | 3.08 | 17/9/36 |
+| **All** | 107 | 62 | <span class="bm-behind">44.32</span> | 68.98 | 1.73 | 3.08 | 17/9/36 |
 
 In short:
 
@@ -296,8 +296,6 @@ Covers [geo_build](super-sql/multi-step/geo_build.md), [geo_overlay](super-sql/m
 [geo_buffer](super-sql/multi-step/geo_buffer.md), [geo_makevalid](super-sql/multi-step/geo_makevalid.md),
 [geo_concavehull](super-sql/multi-step/geo_concavehull.md) and `geo-subdivide.sh` of [Lines](super-sql/functions/st_lines.md).
 
-Not measured at the end of cycle 8: the bench did not find the drivers in the copy of the library it used.  The figures below are those of the end of cycle 7, the same day (engine patches 1 to 35, library `1778d8a`).
-
 9 operations.
 
 <details>
@@ -305,15 +303,15 @@ Not measured at the end of cycle 8: the bench did not find the drivers in the co
 
 | Operation | Data | SuperDB 1 thread (s) | 2 threads (s) | 14 threads (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Peak MB: SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo-build.sh -polygons`, round trip | 114 polygons | 1.40 | 1.39 | 1.40 | — | — | — | — | 32 / — / 32 / — |
-| `geo-build.sh -polygons`, round trip | 1 334 polygons | 5.12 | 5.04 | 4.99 | — | — | — | — | 233 / — / 223 / — |
-| `geo-overlay.sh` intersection | 114 polygons × 476 cells | 1.97 | 1.98 | 1.98 | — | — | — | — | 82 / — / 82 / — |
-| `geo-overlay.sh` union | 114 polygons × 476 cells | 1.36 | 1.36 | 1.38 | — | — | — | — | 82 / — / 81 / — |
-| `geo-overlay.sh` intersection | 1 334 polygons × 432 cells | 11.22 | 10.67 | 11.20 | — | — | — | — | 426 / — / 402 / — |
-| `geo-buffer.sh` 200 m | 114 polygons | 2.79 | 2.77 | 2.93 | — | — | — | — | 183 / — / 181 / — |
-| `geo-makevalid.sh` | 114 polygons | 1.85 | 1.88 | 1.86 | — | — | — | — | 69 / — / 69 / — |
-| `geo-subdivide.sh` 64 | 114 polygons | 9.63 | 9.71 | 9.67 | — | — | — | — | 72 / — / 71 / — |
-| `geo-concavehull.sh` 0.3 | 114 polygons | 18.51 | 16.65 | 16.23 | — | — | — | — | 206 / — / 175 / — |
+| `geo-build.sh -polygons`, round trip | 114 polygons | 1.40 | 1.39 | 1.39 | — | — | — | — | 32 / — / 32 / — |
+| `geo-build.sh -polygons`, round trip | 1 334 polygons | 5.06 | 4.92 | 4.92 | — | — | — | — | 220 / — / 212 / — |
+| `geo-overlay.sh` intersection | 114 polygons × 476 cells | 2.00 | 1.96 | 2.04 | — | — | — | — | 81 / — / 80 / — |
+| `geo-overlay.sh` union | 114 polygons × 476 cells | 1.38 | 1.37 | 1.37 | — | — | — | — | 81 / — / 81 / — |
+| `geo-overlay.sh` intersection | 1 334 polygons × 432 cells | 11.28 | 10.78 | 11.41 | — | — | — | — | 407 / — / 401 / — |
+| `geo-buffer.sh` 200 m | 114 polygons | 2.82 | 2.83 | 2.96 | — | — | — | — | 176 / — / 178 / — |
+| `geo-makevalid.sh` | 114 polygons | 1.88 | 1.88 | 1.94 | — | — | — | — | 70 / — / 68 / — |
+| `geo-subdivide.sh` 64 | 114 polygons | 9.82 | 9.89 | 10.02 | — | — | — | — | 68 / — / 70 / — |
+| `geo-concavehull.sh` 0.3 | 114 polygons | 18.56 | 16.64 | 16.31 | — | — | — | — | 203 / — / 178 / — |
 
 </details>
 
@@ -321,7 +319,7 @@ Not measured at the end of cycle 8: the bench did not find the drivers in the co
 |---|---|
 | **Not compared** | GEOS refuses an invalid polygon of the data (TopologyException) in DuckDB and PostGIS, or uses another algorithm (buffer, repair, subdivision, concave hull). |
 | **Where the time goes** | These drivers run several queries in a row, each on one thread: the same time on 1, 2 and 14 threads. |
-| **For the Common uses** | Overlaying the 1 334 municipalities with a grid of 432 cells: 12 s.  A layer of a hundred polygons: 1.5 to 3 s for an overlay, a buffer or a repair; 10 s for a subdivision and 17 s for a concave hull. |
+| **For the Common uses** | Overlaying the 1 334 municipalities with a grid of 432 cells: 11 s.  A layer of a hundred polygons: 1.4 to 3 s for an overlay, a buffer or a repair; 10 s for a subdivision and 16 s for a concave hull. |
 
 ### Preparation and Simplification
 
@@ -516,7 +514,7 @@ At the end of each cycle:
 
 | Date | Change |
 |---|---|
-| 2026-12-26 | End of cycle 8: engine `spatial-engine` with patches 1 to 42 (`49fde1b4a`), library `main` (`655ea4f`); DuckDB and PostGIS measured again just before SuperDB, same day, same machine.  The PostGIS ratios of this line come from that new measure of PostGIS: constructors and accessors go from 1.18 to 1.26 although SuperDB did not slow down (an A/B run of patches 35 and 42 agrees within 1 ms).  Measures ahead of both (0.67 against DuckDB, 0.72 against PostGIS) with patches 36 to 42.  Overlay and build not measured (the figures of cycle 7 are kept). |
+| 2026-12-26 | End of cycle 8: engine `spatial-engine` with patches 1 to 42 (`49fde1b4a`), library `main` (`655ea4f`); DuckDB and PostGIS measured again just before SuperDB, same day, same machine.  The PostGIS ratios of this line come from that new measure of PostGIS: constructors and accessors go from 1.18 to 1.26 although SuperDB did not slow down (an A/B run of patches 35 and 42 agrees within 1 ms).  Measures ahead of both (0.67 against DuckDB, 0.72 against PostGIS) with patches 36 to 42. |
 | 2026-12-26 | End of cycle 7: engine `spatial-engine` with patches 1 to 35 (`08adb69da`), library `main` (`1778d8a`); DuckDB and PostGIS: the times of the same day as the line below.  `geo_point_on_surface` computes each row with one function (0.55 s to 0.24 s on 2 threads, no limit of 4 096 crossings per polygon); `st_extent` reads the boxes with `_gt_box` (0.18 s to 0.10 s); patch 34 fixes `st_extent` under patch 33; patch 35 stops a field computed by a function from being computed twice. |
 | 2026-12-26 | End of cycle 6: SuperDB, DuckDB and PostGIS measured the same day, on the same machine; engine `spatial-engine` with patches 1 to 33 (`0ab5c91ee`), library `main` (`6010b8c`).  Patch 32 fixes the setback of the nearest neighbours (ratio 1.07 against PostGIS); patch 33 fixes the `geo_area` operator on 14 threads; the planar rule beyond 360 now covers directions, linear referencing, `st_segmentize` and the measure operators. |
 | 2026-12-26 | Interim update, SuperDB only: engine `spatial-engine` with patches 1 to 31 (`4abd2a244`), library `main` (`31a3655`); DuckDB and PostGIS still from 2026-12-24, to be measured again the same day at the end of the cycle.  Predicates ahead of DuckDB; a setback on the nearest neighbours (patch 29, fixed by patch 32 after the campaign); measures on projected coordinates now planar. |
