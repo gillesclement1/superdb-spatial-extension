@@ -16,23 +16,17 @@ command, SuperSQL and its data formats, see the
 
 ## How to Read This Book
 
-Five ways in, depending on what you need:
-* **A first query**: [Getting Started](getting-started/intro.md) installs the
-  library and locates a point in a few areas.
-* **Spatial concepts**: [Geospatial for SuperDB Developers](geospatial/intro.md)
-  is a short path that explains, with maps, what spatial data is, how
-  positions and shapes are written, and how distances and areas are measured
-  on a curved Earth; [Spatial Data in the Algebraic Data Model](adm.md)
-  then shows how SuperDB holds them.
-* **Spatial data processing**: [Prepare and Build](super-sql/preparer/intro.md)
-  (read, check and build layers) and [Query](super-sql/interroger/intro.md)
-  (locate, relate, measure) each open with a table of the tasks they cover.
-* **Spatial analytics**: [Spatial Statistics](super-sql/statistiques/intro.md)
-  (autocorrelation, hot spots, point patterns, interpolation), for readers
-  who know these methods; each page names its R equivalent.
-* **Reference**: the function and operator pages, the
-  [Glossary](glossary.md), and, if you know PostGIS,
-  [Differences with PostGIS](postgis.md).
+Five ways in, depending on what you need; each is a short reading list, in
+order.  Wherever you start, [Find by Task](find-by-task.md) goes from a
+question to the entry that answers it.
+
+| Path | For | Read, in order |
+|---|---|---|
+| **A first query** | trying the extension in ten minutes | [Installation](getting-started/install.md), [Where Are You?](getting-started/where-are-you.md), [TL;DR](getting-started/tldr.md) |
+| **Spatial concepts** | developers new to spatial data | [Geospatial for SuperDB Developers](geospatial/intro.md), its ten pages from coordinates to the [case study](geospatial/case-study.md), then [Spatial Data in the Algebraic Data Model](adm.md) |
+| **Spatial data processing** | reading, checking, joining and building layers | [Prepare and Build](super-sql/preparer/intro.md), [Query](super-sql/interroger/intro.md), [Joining on a Spatial Predicate](joins.md), [Multi-step Operations](super-sql/multi-step/intro.md) |
+| **Spatial analytics** | readers who know the statistical methods | [Spatial Statistics](super-sql/statistiques/intro.md), then the family of the question; each page names its R equivalent |
+| **Reference** | looking up a function or a term | the [Function Reference](super-sql/functions/intro.md), the [operators](super-sql/operators/intro.md), the [Glossary](glossary.md), and, if you know PostGIS, [Differences with PostGIS](postgis.md) |
 
 ## How It Differs
 

@@ -1,6 +1,7 @@
 # Summary
 
 - [Introduction](intro.md)
+- [Find by Task](find-by-task.md)
 - [Geospatial for SuperDB Developers](geospatial/intro.md)
     - [Coordinates and Reference Systems](geospatial/coordinates.md)
     - [Measuring on a Curved Earth](geospatial/measuring.md)
