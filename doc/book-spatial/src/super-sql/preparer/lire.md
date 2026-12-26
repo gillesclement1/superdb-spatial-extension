@@ -4,6 +4,9 @@ Getting geometries into SuperDB in a shape the rest of the extension reads:
 GeoJSON values, or their typed form, in WGS 84 longitude and latitude (see [Types](../types.md) and
 [Queries on Typed Geometries](../typed-geometries.md)).
 
+Which file format to load, and the `ogr2ogr` commands that convert the others, are in
+[File Formats](formats.md).
+
 **Under `super db` only, on the branch `main`.**  [geo_geocode](../operators/geo_geocode.md) reads tables of the database (its tables gc_*), always
 on its branch `main` (`from <table>@main`).  They run only under `super db`; under `super -c` the query stops
 before it reads anything, and the first line of the error is

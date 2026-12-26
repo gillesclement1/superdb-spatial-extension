@@ -20,6 +20,7 @@
     - [Operators and Functions](super-sql/operators/intro.md)
         - [Function Reference](super-sql/functions/intro.md)
 - [Prepare and Build](super-sql/preparer/intro.md)
+    - [File Formats](super-sql/preparer/formats.md)
     - [Reading Data](super-sql/preparer/lire.md)
         - [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md)
         - [geo_from_geoarrow](super-sql/functions/geo_from_geoarrow.md)

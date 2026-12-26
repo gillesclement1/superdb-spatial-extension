@@ -141,7 +141,7 @@ PostGIS and in SuperDB, step by step.
 | `ST_Distance(geography)`, points to polygons | [geo_edge_rows, geo_near_boxes, geo_point_distance](super-sql/operators/geo_measures.md) |
 | `ST_Distance(geography)`, two points; the internals of `ST_Area(geography)` | [geo_geodesic, geo_edge_area](super-sql/functions/geo_geodesy.md) |
 | `ST_Multi`, `Box2D` | [geo_to_multipolygon, geo_bbox](super-sql/functions/geo_geometry.md), [geo_polygons](super-sql/operators/geo_utilities.md) |
-| `shp2pgsql`, `ogr2ogr` (loading) | [geo_from_geoarrow](super-sql/functions/geo_from_geoarrow.md), [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md) |
+| `shp2pgsql`, `ogr2ogr` (loading) | [File Formats](super-sql/preparer/formats.md) (`ogr2ogr` to GeoJSONSeq), [geo_from_geoarrow](super-sql/functions/geo_from_geoarrow.md), [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md) |
 | `ST_GeomFromGeoJSON`, `ST_Point`, `ST_MakeEnvelope`, … | [constructors](super-sql/functions/st_constructors.md) |
 | `ST_X`, `ST_GeometryType`, `ST_NPoints`, … | [accessors](super-sql/functions/st_accessors.md) |
 | `ST_Force2D`, `ST_FlipCoordinates`, `ST_Reverse` | [editors](super-sql/functions/st_editors.md) |
