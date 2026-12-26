@@ -33,6 +33,22 @@ Library: `geo-interp.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-
 
 ## Description
 
+First the picture.  The 81 weather stations of southern Québec in July 2026: for every pair, how far apart they are
+and how different their mean temperatures are; the pairs are grouped by distance, 40 km at a time, and each group
+gives one dot.
+
+![A chart of the semivariogram of the July 2026 mean temperatures of 81 stations: ten dots, one per bin of 40 km, rising from 1.26 °C² at 22 km to about 4.5 °C² at 381 km; the exponential model fitted to them starts at a nugget of 0.78 °C², rises, and levels off towards a sill of 4.66 °C²; its range parameter, 163 km, is marked](../../images/maps/variogram-july-stations.svg)
+
+<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licensed under the Environment and Climate Change Canada Data Servers End-use Licence. Accessed 2026-12-25. Not endorsed by Environment and Climate Change Canada.</small>
+
+What to look at: stations close together have similar temperatures (the low dots on the left); the difference grows
+with distance, then levels off.  The fitted curve gives three numbers: the **nugget** (0.78 °C², where the curve
+meets distance 0: what even very close stations differ by, measure error included), the **sill** (4.66 °C², the
+level it tends to: stations far apart are no more alike than any two), and the **range** (for the exponential
+model, the parameter 163 km, where the curve has covered 63 % of the way from the nugget to the sill; it is close
+to the sill at about three times that).  The script
+[variogram-stations.sh](../../scripts/maps/variogram-stations.sh) draws the chart from the data.
+
 The semivariogram says how different two measures are, on average, as a function of the distance between them:
 `gamma(h) = Σ (v_i - v_j)² / (2 np)` over the `np` pairs at about distance h.  It rises from the nugget (the
 difference between very close points, measure error included) to a sill, reached at the range: beyond it, the
