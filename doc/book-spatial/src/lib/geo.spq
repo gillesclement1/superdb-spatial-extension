@@ -369,81 +369,62 @@ op geo_near_boxes: (
 )
 
 -- Rows {pid, geometry} (Polygon or MultiPolygon) -> {pid, x, y}: a point inside each geometry, in SuperSQL,
--- operation for operation as GEOS InteriorPointArea (what PostGIS returns): for each polygon, the scan line sits halfway between the two vertex ordinates nearest the centre of
--- its box, and the point is the middle of the widest interior section of that line (a polygon the line does not cross
--- gives its first vertex, with width 0); for a MultiPolygon, the first polygon with the widest section wins. A null or
--- empty geometry, or a degenerate one whose polygons all have a single crossing, gives no row; a value that is not a
--- valid geometry, or another kind (a LineString: 1.x gave {x: null, y: null}), the row {pid, x, y} with the error
--- {message, on} in x and y (_gt_area_row). At most 4096 crossings of the scan line per polygon. The edges of a ring are formed by index (no
--- join on the vertices).
+-- operation for operation as GEOS InteriorPointArea (what PostGIS returns): for each polygon, the scan line sits
+-- halfway between the two vertex ordinates nearest the centre of its box, and the point is the middle of the widest
+-- interior section of that line (a polygon the line does not cross gives its first vertex, with width 0); for a
+-- MultiPolygon, the first polygon with the widest section wins. A null or empty geometry, or a degenerate one whose
+-- polygons all have a single crossing, gives no row; a value that is not a valid geometry, or another kind (a
+-- LineString: 1.x gave {x: null, y: null}), the row {pid, x, y} with the error {message, on} in x and y
+-- (_gt_area_row). Each geometry is computed by a function of its row (_geo_pos_one: map and reduce on its arrays, no
+-- join), so the rows spread over the threads.
 op geo_point_on_surface: (
   values {pid, g0:geometry, gt:_gt_in(geometry)}
   | values {pid, gt, e:_gt_area_row(g0, gt, "geo_point_on_surface")}
   | fork
     ( where is_error(e) | values {pid, x:e, y:e} )
-    ( where not is_error(e) | _geo_pos_rows )
+    ( where not is_error(e) | values {pid, r:_geo_pos_one(gt)} | where r is not null | values {pid, x:r.x, y:r.y} )
 )
-op _geo_pos_rows: (
-  values {g:pid, parts:_gt_polys(gt)}
-  | unnest part:=parts with g
-  -- (an empty polygon, or an empty part of a MultiPolygon: nothing to scan; 1.x gave {x: null, y: null})
-  | where len(part) > 0 and len(part[0]) > 0
-  | count {g, part, q}
-  | fork
-    ( values {g, q, fx:part[0][0][0]::float64, fy:part[0][0][1]::float64} )
-    ( _geo_pos_sections )
-  | left join as {P, S} on P.q = S.q
-  | values {g:P.g, q:P.q, w:coalesce(ok(S.w), 0.0), x:coalesce(ok(S.x), P.fx), y:coalesce(ok(S.y), P.fy)}
-  | where w >= 0.0
-  | _geo_pos_first_widest
-  | values {pid:g, x, y}
+-- the point of typed polygonal geometry g: {x, y}, or null (no polygon with a section)
+fn _geo_pos_one(gpo): ( _geo_pos_pick(map(_gt_polys(gpo), &_geo_pos_part)) )
+-- polygon p (its rings): {w, x, y} of its widest section, {w: 0, first vertex} if the line does not cross it, null if
+-- it crosses it once (an empty polygon: null too; 1.x gave {x: null, y: null})
+fn _geo_pos_part(gpp): (
+  len(gpp) == 0 or len(gpp[0]) == 0 ? null : _geo_pos_part2(gpp, map(reduce(gpp, &collect, 2), &_geo_pos_y))
 )
-
--- rows {g, q, w, ...} -> the first row of each group g with the largest w (the smallest q among them)
-op _geo_pos_first_widest: (
-  fork ( pass ) ( aggregate b:=max(w) by g )
-  | join as {R, B} on R.g = B.g
-  | where R.w == B.b
-  | values R
-  | fork ( pass ) ( aggregate m:=min(q) by g )
-  | join as {R, M} on R.g = M.g and R.q = M.m
-  | values R
+fn _geo_pos_y(gpy): ( gpy[1]::float64 )
+-- the scan line: halfway between the nearest ordinates below (or at) and above the centre of the box
+fn _geo_pos_part2(gp2, gp2y): ( _geo_pos_part3(gp2, gp2y, reduce(gp2y, &min), reduce(gp2y, &max)) )
+fn _geo_pos_part3(gp3, gp3y, gp3lo, gp3hi): (
+  _geo_pos_part4(gp3, (reduce(map(gp3y, &_geo_pos_lo, (gp3lo + gp3hi) / 2.0, gp3lo), &max)
+                       + reduce(map(gp3y, &_geo_pos_hi, (gp3lo + gp3hi) / 2.0, gp3hi), &min)) / 2.0)
 )
-
--- polygons {g, q, part} -> the widest section of each polygon's scan line {q, w, x, y} (w -1 when the line crosses
--- the polygon once: no section); polygons the line does not cross give no row
-op _geo_pos_sections: (
-  fork
-    -- the scan line: halfway between the nearest ordinates below (or at) and above the centre of the box
-    ( unnest ring:=part with q
-      | unnest p:=ring with q
-      | values {q, y:p[1]::float64}
-      | fork ( pass ) ( aggregate lo:=min(y), hi:=max(y) by q )
-      | join as {V, B} on V.q = B.q
-      | values {q:V.q, y:V.y, lo:B.lo, hi:B.hi, c:(B.lo + B.hi) / 2.0}
-      | aggregate lo2:=max(y <= c ? y : lo), hi2:=min(y > c ? y : hi) by q
-      | values {q, sy:(hi2 + lo2) / 2.0} )
-    -- the edges (p0, p1) of each ring, by index
-    ( unnest ring:=part with q
-      | values {q, ring, idx:[unnest ring[1:] | count {p:this, i} | values i - 1]}
-      | unnest i:=idx with q, ring
-      | values {q, x0:ring[i][0]::float64, y0:ring[i][1]::float64, x1:ring[i + 1][0]::float64, y1:ring[i + 1][1]::float64} )
-  | join as {S, E} on S.q = E.q
-  | values {q:S.q, sy:S.sy, x0:E.x0, y0:E.y0, x1:E.x1, y1:E.y1}
-  -- the edges that cross the line, as GEOS decides, and where
-  | where not ((y0 > sy and y1 > sy) or (y0 < sy and y1 < sy)) and y0 != y1
-          and not ((y0 == sy and y1 < sy) or (y1 == sy and y0 < sy))
-  | values {q, sy, x:x0 == x1 ? x0 : x0 + (sy - y0) / ((y1 - y0) / (x1 - x0))}
-  -- the widest section between consecutive crossings (the first among equals)
-  | aggregate xs:=collect(x), sy:=max(sy) by q
-  | values {q, sy, xs:[unnest xs | sort this]}
-  | unnest i:=(len(xs) < 2 ? [-1] : _GEO_IDX[0:len(xs) / 2]) with q, sy, xs
-  | values {g:q, q:i, w:i < 0 ? -1.0 : xs[2 * i + 1] - xs[2 * i], x:i < 0 ? 0.0 : (xs[2 * i] + xs[2 * i + 1]) / 2.0, y:sy}
-  | _geo_pos_first_widest
-  | values {q:g, w, x, y}
+fn _geo_pos_lo(gplo, gplc, gpll): ( gplo <= gplc ? gplo : gpll )
+fn _geo_pos_hi(gphi, gphc, gphh): ( gphi > gphc ? gphi : gphh )
+-- where each edge (by index, in each ring) crosses the scan line sy, as GEOS decides; +Inf for an edge that does not
+-- (a float rather than null: the lambda stays one fused pass over the edges)
+fn _geo_pos_part4(gp4, gp4sy): ( _geo_pos_part5(gp4, gp4sy, reduce(map(gp4, &_geo_pos_ring, gp4sy), &collect, 2)) )
+fn _geo_pos_ring(gpr, gprsy): ( map(pairs(gpr), &_geo_pos_x, gprsy) )
+fn _geo_pos_x(gpe, gpxs): (
+  _geo_pos_x2(gpe[0][0]::float64, gpe[0][1]::float64, gpe[1][0]::float64, gpe[1][1]::float64, gpxs)
 )
-
--- 0..2047, built at compile time and bound once: a literal list of 2,048 integers would be parsed again in
--- every query that loads this file, and a const is expanded again at each reference
-const _GEO_IDX_C = [unnest [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31] | values {h:this} | unnest l:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63] with h | values h * 64 + l]
-let _GEO_IDX = materialized (values _GEO_IDX_C)
+fn _geo_pos_x2(gpx0, gpy0, gpx1, gpy1, gpsy): (
+  not ((gpy0 > gpsy and gpy1 > gpsy) or (gpy0 < gpsy and gpy1 < gpsy)) and gpy0 != gpy1
+    and not ((gpy0 == gpsy and gpy1 < gpsy) or (gpy1 == gpsy and gpy0 < gpsy))
+    ? (gpx0 == gpx1 ? gpx0 : gpx0 + (gpsy - gpy0) / ((gpy1 - gpy0) / (gpx1 - gpx0))) : +Inf
+)
+-- the crossings in order, then the widest section between consecutive ones (the first among equals)
+fn _geo_pos_part5(gp5, gp5sy, gp5xs): ( _geo_pos_part6(gp5, gp5sy, [unnest gp5xs | where this < +Inf | sort this]) )
+fn _geo_pos_part6(gp6, gp6sy, gp6xs): (
+  len(gp6xs) == 0 ? {w:0.0, x:gp6[0][0][0]::float64, y:gp6[0][0][1]::float64}
+    : len(gp6xs) < 2 ? null
+    : _geo_pos_best(map(range(0, len(gp6xs) / 2), &_geo_pos_sec, gp6xs, gp6sy))
+)
+fn _geo_pos_sec(gpsi, gpsx, gpssy): (
+  {w:gpsx[2 * gpsi + 1] - gpsx[2 * gpsi], x:(gpsx[2 * gpsi] + gpsx[2 * gpsi + 1]) / 2.0, y:gpssy}
+)
+-- the first of the widest, nulls skipped
+fn _geo_pos_best(gpbs): ( _geo_pos_best2(gpbs, reduce(map(gpbs, &_geo_pos_w), &max)) )
+fn _geo_pos_w(gpw): ( gpw is null ? null : gpw.w )
+fn _geo_pos_best2(gpb2, gpb2m): ( gpb2[reduce(map(range(0, len(gpb2)), &_geo_pos_is, gpb2, gpb2m), &min)] )
+fn _geo_pos_is(gpii, gpia, gpim): ( gpia[gpii] is not null and gpia[gpii].w == gpim ? gpii : null )
+fn _geo_pos_pick(gpk): ( len(gpk) == 0 or reduce(map(gpk, &_geo_pos_w), &max) is null ? null : _geo_pos_best(gpk) )

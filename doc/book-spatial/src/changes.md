@@ -28,7 +28,10 @@ Not a release: this branch needs the experimental engine `4d8853bce+20patches` (
 
 **Performance**: with `SUPER_THREADS=2`, the point-in-polygon tests, areas, lengths and `st_dwithin` run 1.4 to 1.7
 times faster, for about the same CPU time; with a stored bbox, 50 000 points against the box of Montréal take 0.03 s
-instead of 2.15 s (see [Benchmarks](benchmarks.md#summary-by-family)).
+instead of 2.15 s (see [Benchmarks](benchmarks.md#summary-by-family)).  `geo_point_on_surface` computes each
+geometry by a function of its row instead of joins, so the rows spread over the threads: on 13 340 multipolygons,
+0.25 s instead of 0.55 s on 2 threads and 0.15 s instead of 0.51 s on 14, with the same points; the limit of 4,096
+crossings of the scan line per polygon is gone.
 
 **Fixed**
 - `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects` and `st_disjoint` of a point and a
