@@ -7,7 +7,9 @@ locating a point along a line, segmentizing, noding, splitting, merging and subd
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-lines.spq`.  The examples
 run in the `lib/` directory.  Measures along a line are geodesic, in metres on the WGS 84 ellipsoid, as
 [st_lineinterpolatepoint](st_linear_referencing.md) (PostGIS on `geography`); noding, splitting and merging are planar on the
-coordinates, as GEOS.
+coordinates, as GEOS.  On projected coordinates (a coordinate beyond 360 in absolute value, see
+[st_* measures](st_measures.md)), `st_linelocatepoint` and `st_segmentize` are planar, in the units of the
+coordinates, as PostGIS on `geometry`.
 
 | Function | Returns |
 |---|---|

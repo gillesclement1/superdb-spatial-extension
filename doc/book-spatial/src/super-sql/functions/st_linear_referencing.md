@@ -9,7 +9,9 @@ Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (in
 
 Fractions are of the geodesic length on the WGS 84 ellipsoid (`st_length`), as PostGIS 3.4 on `geography`; a
 point inside an edge lies on the geodesic between its ends.  `LineString` only.  The position is found by bisection
-on partial sums (a SuperSQL query has no running sum): a line of n positions costs O(n).
+on partial sums (a SuperSQL query has no running sum): a line of n positions costs O(n).  On projected coordinates
+(a coordinate of the line beyond 360 in absolute value, see [st_* measures](st_measures.md)), fractions are of the
+planar length and a point inside an edge lies on the segment, as PostGIS on `geometry`.
 
 Performance: every call measures every edge of the line with Vincenty's formula.  Fine for a few lines or a few
 thousand rows, slow on whole layers ([Benchmarks](../../benchmarks.md#transformations)).

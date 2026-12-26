@@ -332,8 +332,8 @@ fn _st_two_bad(tw0a, tw0b, twa, twb): (
 )
 fn _st_dsph_t(dst0a, dst0b, dsta, dstb): (
   is_error(_st_two_bad(dst0a, dst0b, dsta, dstb)) ? _st_two_bad(dst0a, dst0b, dsta, dstb)
-    : is(dstb, <Point>) ? (_st_projd2(dsta, dstb) ? _st_dist_ptp(dsta, dstb) : _st_sph_pt(dsta, dstb))
-    : is(dsta, <Point>) ? (_st_projd2(dsta, dstb) ? _st_dist_ptp(dstb, dsta) : _st_sph_pt(dstb, dsta))
+    : is(dstb, <Point>) ? (_geo_projd2(dsta, dstb) ? _st_dist_ptp(dsta, dstb) : _st_sph_pt(dsta, dstb))
+    : is(dsta, <Point>) ? (_geo_projd2(dsta, dstb) ? _st_dist_ptp(dstb, dsta) : _st_sph_pt(dstb, dsta))
     : _st_one_point_err("st_distancesphere")
 )
 
@@ -388,7 +388,7 @@ fn _st_cp(gcp1, pcp1): (
     : _st_cp2(_st_near_edge_l(_gt_lines(gcp1), pcp1.coordinates[0], pcp1.coordinates[1]))
 )
 fn _st_cp_pos(cpp): ( _gt_point(cpp[0], cpp[1]) )
--- in the plane (projected coordinates, _st_projd): the nearest position, or point of the nearest segment
+-- in the plane (projected coordinates, _geo_projd): the nearest position, or point of the nearest segment
 fn _st_cpp(pjgcq, pjpcq): ( _st_cpp2(pjgcq, pjpcq, pjpcq.coordinates[0]::float64, pjpcq.coordinates[1]::float64) )
 fn _st_cpp2(pjgc2, pjpc2, pjc2x, pjc2y): (
   is(pjgc2, <Point>) ? pjgc2
@@ -406,7 +406,7 @@ fn _st_cp2(ncp): ( _gt_point(ncp.qx, ncp.qy) )
 fn st_closestpoint(cpa, cpb): ( _st_cpt_t(cpa, _gt_in(cpa), _gt_in(cpb), cpb) )
 fn _st_cpt_t(cpt0a, cpta, cptb, cpt0b): (
   is_error(_st_two_bad(cpt0a, cpt0b, cpta, cptb)) ? _st_two_bad(cpt0a, cpt0b, cpta, cptb)
-    : is(cptb, <Point>) ? _gt_out(cpt0a, _st_projd2(cpta, cptb) ? _st_cpp(cpta, cptb) : _st_cp(cpta, cptb))
+    : is(cptb, <Point>) ? _gt_out(cpt0a, _geo_projd2(cpta, cptb) ? _st_cpp(cpta, cptb) : _st_cp(cpta, cptb))
     : is(cpta, <Point>) ? _gt_out(cpt0a, cpta)
     : _st_one_point_err("st_closestpoint")
 )
@@ -424,8 +424,9 @@ fn _st_sl_t2(sl20, sl20b, sl2p, sl2q): (
 -- Fractions are of the geodesic length on the WGS 84 ellipsoid (st_length), as PostGIS 3.4+ on geography; a point
 -- inside an edge lies on the geodesic between its ends (st_azimuth, then st_project).  LineString only.
 
--- geodesic lengths of the edges of a line
+-- geodesic lengths of the edges of a line (planar when pj: projected coordinates, _geo_projd)
 fn _st_lens(lnc): ( map(pairs(lnc), &_st_len_edge) )
+fn _st_lensk(lnkc, lnkpj): ( lnkpj ? _st_lenp_edges(lnkc) : _st_lens(lnkc) )
 -- the edge where the distance t falls, by bisection on partial sums: {i, r (metres into edge i)}
 fn _st_bs(bsa, bst, blo, bhi): ( bhi - blo <= 1 ? {i:blo, r:bst} : _st_bs2(bsa, bst, blo, bhi, (blo + bhi) / 2) )
 fn _st_bs2(b2a, b2t, b2lo, b2hi, b2m): ( _st_bs3(b2a, b2t, b2lo, b2hi, b2m, _st_sum(b2a[b2lo:b2m])) )
@@ -439,15 +440,25 @@ fn _st_along(ala, alb, alr, alel): (
     : _st_xy(_st_pj(ala[0]::float64, ala[1]::float64, alr,
                     _st_az(ala[0]::float64, ala[1]::float64, alb[0]::float64, alb[1]::float64)).coordinates)
 )
+-- the same in the plane: r units from a along the segment to b (length el)
+fn _st_alongp(pjala, pjalb, pjalr, pjalel): (
+  pjalel == 0.0 or pjalr <= 1e-9 ? [pjala[0]::float64, pjala[1]::float64]
+    : pjalr >= pjalel - 1e-9 ? [pjalb[0]::float64, pjalb[1]::float64]
+    : [pjala[0]::float64 + pjalr / pjalel * (pjalb[0]::float64 - pjala[0]::float64),
+       pjala[1]::float64 + pjalr / pjalel * (pjalb[1]::float64 - pjala[1]::float64)]
+)
 fn _st_lr_err(glr2, lrfname): ( error({message:concat(lrfname, ": a LineString of 2 positions or more expected"), on:glr2}) )
 -- the same check on g0 as given and g typed
 fn _st_lr_bad(glrb0, glrb, lrbf): (
   is_error(glrb) ? glrb : is(glrb, <LineString>) and len(glrb.coordinates) >= 2 ? null : _st_lr_err(glrb0, lrbf)
 )
--- position at fraction f of the geodesic length of line coordinates c, with its edge {p, i, r}
-fn _st_at(atc, atl, atf): ( _st_at2(atc, atl, _st_bs(atl, atf * _st_sum(atl), 0, len(atl))) )
-fn _st_at2(at2c, at2l, at2h): (
-  {p:_st_along(at2c[at2h.i], at2c[at2h.i + 1], at2h.r, at2l[at2h.i]), i:at2h.i, r:at2h.r}
+-- position at fraction f of the geodesic length of line coordinates c, with its edge {p, i, r}; in the plane when pj
+-- (projected coordinates, _geo_projd: the lengths l then planar, _st_lensk)
+fn _st_at(atc, atl, atf): ( _st_atk(atc, atl, atf, false) )
+fn _st_atk(atc, atl, atf, atpj): ( _st_at2(atc, atl, _st_bs(atl, atf * _st_sum(atl), 0, len(atl)), atpj) )
+fn _st_at2(at2c, at2l, at2h, at2pj): (
+  {p:at2pj ? _st_alongp(at2c[at2h.i], at2c[at2h.i + 1], at2h.r, at2l[at2h.i])
+     : _st_along(at2c[at2h.i], at2c[at2h.i + 1], at2h.r, at2l[at2h.i]), i:at2h.i, r:at2h.r}
 )
 -- PostGIS: ST_LineInterpolatePoint(line, fraction) on geography
 -- (either form: the result has the form of the line)
@@ -455,7 +466,8 @@ fn st_lineinterpolatepoint(gli, lif): ( _st_lip_t(gli, _gt_in(gli), lif) )
 fn _st_lip_t(glit0, glit, litf): (
   is_error(_st_lr_bad(glit0, glit, "st_lineinterpolatepoint")) ? _st_lr_bad(glit0, glit, "st_lineinterpolatepoint")
     : litf < 0.0 or litf > 1.0 ? error({message:"st_lineinterpolatepoint: fraction out of [0, 1]", on:litf})
-      : _gt_out(glit0, _st_cp_pos(_st_at(glit.coordinates, _st_lens(glit.coordinates), litf::float64).p))
+      : _gt_out(glit0, _st_cp_pos(_st_atk(glit.coordinates, _st_lensk(glit.coordinates, _geo_projd(glit)), litf::float64,
+                                          _geo_projd(glit)).p))
 )
 -- PostGIS: ST_LineSubstring(line, from, to) on geography: the part of the line between two fractions of its geodesic
 -- length (a Point when they are equal)
@@ -464,11 +476,12 @@ fn st_linesubstring(gls, lsf, lst): ( _st_lss_t(gls, _gt_in(gls), lsf, lst) )
 fn _st_lss_t(glst0, glst, lstf, lstt): (
   is_error(_st_lr_bad(glst0, glst, "st_linesubstring")) ? _st_lr_bad(glst0, glst, "st_linesubstring")
     : lstf < 0.0 or lstt > 1.0 or lstf > lstt ? error({message:"st_linesubstring: fractions must satisfy 0 <= from <= to <= 1", on:[lstf, lstt]})
-      : _gt_out(glst0, _st_lsub(glst.coordinates, _st_lens(glst.coordinates), lstf::float64, lstt::float64))
+      : _gt_out(glst0, _st_lsub(glst.coordinates, _st_lensk(glst.coordinates, _geo_projd(glst)), lstf::float64, lstt::float64,
+                                _geo_projd(glst)))
 )
-fn _st_lsub(lsuc, lsl, ls1, ls2): (
-  ls1 == ls2 ? _st_cp_pos(_st_at(lsuc, lsl, ls1).p)
-    : _st_lsub2(lsuc, _st_at(lsuc, lsl, ls1), _st_at(lsuc, lsl, ls2))
+fn _st_lsub(lsuc, lsl, ls1, ls2, lspj): (
+  ls1 == ls2 ? _st_cp_pos(_st_atk(lsuc, lsl, ls1, lspj).p)
+    : _st_lsub2(lsuc, _st_atk(lsuc, lsl, ls1, lspj), _st_atk(lsuc, lsl, ls2, lspj))
 )
 fn _st_lsub2(l2c, lsa, lsb): (
   cast({coordinates:[lsa.p, ...l2c[lsa.i + 1:lsb.i + 1], ...(lsb.r <= 1e-9 and lsb.i > lsa.i ? [] : [lsb.p])]}, <LineString>)

@@ -42,11 +42,14 @@ instead of 2.15 s (see [Benchmarks](benchmarks.md#summary-by-family)).
   now measured in the plane, in the units of its coordinates, as PostGIS on `geometry`; in longitude and latitude the
   answers are the same as before.  Known limit: projected coordinates all within 360 are taken for degrees (see
   [st_* measures](super-sql/functions/st_measures.md)).
+- The same rule for what was still geodesic on projected coordinates: `st_azimuth`, `st_project`,
+  `st_lineinterpolatepoint`, `st_linesubstring`, `st_linelocatepoint`, `st_segmentize` and the operators `geo_area`,
+  `geo_near_boxes` and `geo_point_distance` are planar on a geometry with a coordinate beyond 360, as PostGIS on
+  `geometry`; in longitude and latitude the answers are the same as before.
 
 **Limits**: the zone maps do not prune on the elements of an array, so a filter on `bbox` reads every frame; layers
-are not sorted by a spatial key at load.  With a projected layer, the linear referencing functions, `st_azimuth`,
-`st_project` and the measure operators (`geo_area`, `geo_point_distance`, ...) are still geodesic and expect longitude
-and latitude.
+are not sorted by a spatial key at load.  With a projected layer, the operators of intersection areas
+(`geo-area.spq`), `geo_knn` and the Voronoi neighbours are still geodesic and expect longitude and latitude.
 
 ## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 

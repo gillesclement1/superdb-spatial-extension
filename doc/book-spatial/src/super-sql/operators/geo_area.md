@@ -26,7 +26,9 @@ and a `geometry` (`Polygon` or `MultiPolygon`, GeoJSON or typed).  It outputs on
 As in PostGIS, the area is that of the surface enclosed by the outer rings,
 less that of the holes, measured on the ellipsoid rather than in the plane of
 the coordinates.  The value matches `ST_Area` of a `geography` with the
-default `use_spheroid = true`.
+default `use_spheroid = true`.  A geometry with a coordinate beyond 360 in absolute value (projected coordinates,
+metres of EPSG:32198 say) is measured in the plane, in the units of its coordinates, as `st_area` and PostGIS on
+`geometry` (see [st_* measures](../functions/st_measures.md)).
 
 Differences from PostGIS:
 - `geo_area` is an operator on a stream of rows, not a function of one value.

@@ -350,5 +350,20 @@ SUPER=$S sh "$B/../scripts/geo-overlay.sh" intersection "$T/d26a.json" "$T/d26b.
 P27='const sq = {type:"Polygon",coordinates:[[[-500000.0,200000.0],[-499000.0,200000.0],[-499000.0,201000.0],[-500000.0,201000.0],[-500000.0,200000.0]],[[-499800.0,200200.0],[-499700.0,200200.0],[-499700.0,200300.0],[-499800.0,200300.0],[-499800.0,200200.0]]]}
 const pt = {type:"Point",coordinates:[-498000.0,200500.0]}'
 $S $L -s -c "$P27 values {fix:'T27 measures on EPSG:32198', r:[st_area(sq), st_perimeter(sq), st_length({type:'LineString',coordinates:[[-500000.0,200000.0],[-497000.0,204000.0]]}), st_distance(sq, pt), st_distance(pt, sq), st_distancesphere(pt, sq), st_distance({type:'Point',coordinates:[-499750.0,200250.0]}, sq), st_distance({type:'Point',coordinates:[-499900.0,200500.0]}, sq)], w:[st_dwithin(sq, pt, 1000.0), st_dwithin(sq, pt, 999.0)], c:geo_untyped(st_closestpoint(sq, pt)).coordinates}"
+# T28: on projected coordinates, st_azimuth, st_project, the linear referencing functions, st_linelocatepoint,
+# st_segmentize, geo_area, geo_near_boxes and geo_point_distance were still geodesic; now planar (a coordinate beyond 360)
+P28='const t28l = {type:"LineString",coordinates:[[-500000.0,200000.0],[-499000.0,200000.0],[-499000.0,201000.0]]}
+const t28p = {type:"Point",coordinates:[-500000.0,200000.0]}'
+$S $L -s -c "$P28 values {fix:'T28 lines and directions on EPSG:32198', i:st_lineinterpolatepoint(t28l, 0.25).coordinates, s:st_linesubstring(t28l, 0.25, 0.75).coordinates, l:st_linelocatepoint(t28l, {type:'Point',coordinates:[-498900.0,200500.0]}), z:[st_azimuth(t28p, {type:'Point',coordinates:[-499000.0,201000.0]}), st_azimuth(t28p, {type:'Point',coordinates:[-500000.0,199000.0]})], p:st_project(t28p, 1000.0, pi() / 2.0).coordinates, g:len(st_segmentize(t28l, 400.0).coordinates)}"
+Q28='{type:"Polygon",coordinates:[[[-500000.0,200000.0],[-499000.0,200000.0],[-499000.0,201000.0],[-500000.0,201000.0],[-500000.0,200000.0]],[[-499800.0,200200.0],[-499700.0,200200.0],[-499700.0,200300.0],[-499800.0,200300.0],[-499800.0,200200.0]]]}'
+$S $L -o "$T/p28.bsup" -c "values {code:'sq', geometry:$Q28} | geo_polygons"
+$S $L -o "$T/e28.bsup" -c "geo_edge_rows" "$T/p28.bsup"
+$S $L -s -c "values {pid:1, geometry:$Q28} | geo_area | values {fix:'T28 geo_area on EPSG:32198', r:a}"
+$S $L -s -c "values {pid:1, lon:-498000.0, lat:200500.0}, {pid:2, lon:-499750.0, lat:200250.0}, {pid:3, lon:-499900.0, lat:200500.0}
+  | join (from '$T/p28.bsup' | values {fid, xmin, ymin, xmax, ymax}) as {P, B} on true
+  | values {...P, ...B} | geo_near_boxes
+  | join (from '$T/e28.bsup') as {N, E} on N.fid = E.fid
+  | values {pid:N.pid, fid:N.fid, lon:N.lon, lat:N.lat, cy:E.cy, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
+  | geo_point_distance | sort pid | aggregate d:=collect(d) | values {fix:'T28 geo_point_distance on EPSG:32198', r:d}"
 } > "$T/out.sup"
 if cmp -s "$T/out.sup" validation/fixes/expected.sup; then echo "fixes: same results"; else diff "$T/out.sup" validation/fixes/expected.sup | head -80; exit 1; fi

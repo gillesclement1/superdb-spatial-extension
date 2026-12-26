@@ -555,29 +555,13 @@ fn _st_lon_near(lnx, lnw, lne, lnd): (
 
 -- Projected coordinates: a geometry with a coordinate beyond 360 in absolute value (metres of a projection, say
 -- EPSG:32198) is measured in the plane, in the units of its coordinates, without an error: st_area, st_length,
--- st_perimeter, st_distance, st_dwithin, st_distancesphere, st_closestpoint, st_shortestline (the threshold of the
--- grid of the point-in-polygon tests, _st_lb_scale).  The rule is per geometry: one coordinate beyond 360 is enough;
--- for two geometries, either one.  Known limit: projected coordinates all within 360 (a small local frame) are
--- taken for degrees.
--- (the stored bbox when there is one: its corners hold the largest coordinates; its z, if any, is left out)
-fn _st_projd(pjgpj): ( _st_projd_b(_st_bbox_of(pjgpj), pjgpj) )
-fn _st_projd_b(pjgpjb, pjgpjg): (
-  pjgpjb is not null
-    ? greatest(abs(pjgpjb[0]::float64), abs(pjgpjb[1]::float64), abs(pjgpjb[len(pjgpjb) / 2]::float64),
-               abs(pjgpjb[len(pjgpjb) / 2 + 1]::float64)) > 360.0
-    : coalesce(reduce(map(_gt_pts(pjgpjg), &_st_absmax), &max), 0.0) > 360.0
-)
-fn _st_absmax(pjpam): ( greatest(abs(pjpam[0]::float64), abs(pjpam[1]::float64)) )
-fn _st_projd2(pjpj2a, pjpj2b): ( _st_projd(pjpj2a) or _st_projd(pjpj2b) )
--- planar area: each ring |shoelace| (from its first position, for precision), holes subtracted
-fn _st_area1p(pjgap): ( _gt_is_area(pjgap) ? coalesce(reduce(map(_gt_polys(pjgap), &_st_arp_poly), &sum, 2), 0.0) : 0.0 )
-fn _st_arp_poly(pjapp): ( [abs(_st_arp_ring(pjapp[0])), ...map(pjapp[1:], lambda aph: -1.0 * abs(_st_arp_ring(aph)))] )
-fn _st_arp_ring(pjapr): (
-  coalesce(reduce(map(pairs(pjapr), &_st_arp_edge, pjapr[0][0]::float64, pjapr[0][1]::float64), &sum), 0.0) / 2.0
-)
-fn _st_arp_edge(pjape, pjapx0, pjapy0): (
-  (pjape[0][0]::float64 - pjapx0) * (pjape[1][1]::float64 - pjapy0) - (pjape[1][0]::float64 - pjapx0) * (pjape[0][1]::float64 - pjapy0)
-)
+-- st_perimeter, st_distance, st_dwithin, st_distancesphere, st_closestpoint, st_shortestline, st_azimuth, st_project,
+-- the linear referencing functions and st_segmentize, and the operators geo_area, geo_near_boxes and
+-- geo_point_distance (the threshold of the grid of the point-in-polygon tests, _st_lb_scale; the test, _geo_projd, and
+-- the planar area, _geo_area1p, are in geo.spq).  The rule is per geometry: one coordinate beyond 360 is enough; for
+-- two geometries, either one.  Known limit: projected coordinates all within 360 (a small local frame) are taken for
+-- degrees.
+
 -- planar length of lines (or rings)
 fn _st_lenp(pjlsp): ( coalesce(reduce(map(pjlsp, &_st_lenp_edges), &sum, 2), 0.0) )
 fn _st_lenp_edges(pjlpr): ( map(pairs(pjlpr), &_st_lenp_edge) )
@@ -619,8 +603,8 @@ fn _st_nsp_isd(pjnii, pjnia, pjnim): ( pjnia[pjnii].d == pjnim ? pjnii : null )
 fn st_area(garea2): ( _st_area_t(garea2, _gt_in(garea2)) )
 fn _st_area_t(gar0, gart): (
   is_error(_st_tbad(gar0, gart, true)) ? _st_tbad(gar0, gart, true)
-    : _st_projd(gart)
-      ? (is(gart, <GeometryCollection>) ? _st_gc_sum([unnest gart.geometries | values _st_area1p(this)]) : _st_area1p(gart))
+    : _geo_projd(gart)
+      ? (is(gart, <GeometryCollection>) ? _st_gc_sum([unnest gart.geometries | values _geo_area1p(this)]) : _geo_area1p(gart))
     : is(gart, <GeometryCollection>) ? _st_gc_sum([unnest gart.geometries | values _st_area1(this)])
     : _st_area1(gart)
 )
@@ -648,7 +632,7 @@ fn _st_len_edge(lne): ( geo_geodesic(lne[0][0], lne[0][1], lne[1][0], lne[1][1])
 fn st_length(glen2): ( _st_length_t(glen2, _gt_in(glen2)) )
 fn _st_length_t(gle0, glet): (
   is_error(_st_tbad(gle0, glet, true)) ? _st_tbad(gle0, glet, true)
-    : _st_projd(glet)
+    : _geo_projd(glet)
       ? (is(glet, <GeometryCollection>) ? _st_gc_sum([unnest glet.geometries | values _st_length1p(this)]) : _st_length1p(glet))
     : is(glet, <GeometryCollection>) ? _st_gc_sum([unnest glet.geometries | values _st_length1(this)])
     : _st_length1(glet)
@@ -658,7 +642,7 @@ fn _st_length1(glen): ( _gt_is_line(glen) ? _st_len(_gt_lines(glen)) : 0.0 )
 fn st_perimeter(gper2): ( _st_perimeter_t(gper2, _gt_in(gper2)) )
 fn _st_perimeter_t(gpet0, gpet): (
   is_error(_st_tbad(gpet0, gpet, true)) ? _st_tbad(gpet0, gpet, true)
-    : _st_projd(gpet)
+    : _geo_projd(gpet)
       ? (is(gpet, <GeometryCollection>) ? _st_gc_sum([unnest gpet.geometries | values _st_perimeter1p(this)])
          : _st_perimeter1p(gpet))
     : is(gpet, <GeometryCollection>) ? _st_gc_sum([unnest gpet.geometries | values _st_perimeter1(this)])
@@ -673,8 +657,8 @@ fn _st_distance_t(dta0, dtb0, dta, dtb): (
     : is_error(_st_tbad(dtb0, dtb, false)) ? _st_tbad(dtb0, dtb, false)
     : _gt_npts(dta) == 0 ? _st_empty_err(dta0)
     : _gt_npts(dtb) == 0 ? _st_empty_err(dtb0)
-    : is(dtb, <Point>) ? (_st_projd2(dta, dtb) ? _st_dist_ptp(dta, dtb) : _st_dist_pt(dta, dtb))
-    : is(dta, <Point>) ? (_st_projd2(dta, dtb) ? _st_dist_ptp(dtb, dta) : _st_dist_pt(dtb, dta))
+    : is(dtb, <Point>) ? (_geo_projd2(dta, dtb) ? _st_dist_ptp(dta, dtb) : _st_dist_pt(dta, dtb))
+    : is(dta, <Point>) ? (_geo_projd2(dta, dtb) ? _st_dist_ptp(dtb, dta) : _st_dist_pt(dtb, dta))
     : _st_pair_err()
 )
 fn st_distancespheroid(dsa, dsb): ( st_distance(dsa, dsb) )
@@ -685,7 +669,7 @@ fn _st_dwithin_t(dwt0, dwu0, dwd, dwt, dwu): (
   not _st_dw_proj(dwt, dwu) and _st_dw_far(dwt, dwu, dwd) ? false : _st_distance_t(dwt0, dwu0, dwt, dwu) <= dwd
 )
 fn _st_dw_proj(pjdpja, pjdpjb): (
-  is_error(pjdpja) or is_error(pjdpjb) or pjdpja is null or pjdpjb is null ? false : _st_projd2(pjdpja, pjdpjb)
+  is_error(pjdpja) or is_error(pjdpjb) or pjdpja is null or pjdpjb is null ? false : _geo_projd2(pjdpja, pjdpjb)
 )
 fn _st_dw_far(dfa, dfb, dfd): (
   is_error(dfa) or is_error(dfb) or dfa is null or dfb is null or is_error(dfd >= 0.0) or not coalesce(dfd >= 0.0, false) ? false
@@ -698,11 +682,17 @@ fn _st_dw_far(dfa, dfb, dfd): (
 
 -- radians clockwise from north, in [0, 2 pi), of the geodesic from point aza to point azb at aza (PostGIS on geography;
 -- on geometry PostGIS is planar); null for the same point.  Vincenty's inverse, ten steps at most, as geo_geodesic.
+-- On projected coordinates (a coordinate of either point beyond 360, _geo_projd): planar, as PostGIS on geometry.
 fn st_azimuth(aza, azb): ( _st_azimuth_t(aza, azb, _gt_in(aza), _gt_in(azb)) )
 fn _st_azimuth_t(azt0, azu0, azt, azu): (
   is(azt, <Point>) and is(azu, <Point>) and len(azt.coordinates) > 0 and len(azu.coordinates) > 0
-    ? _st_az(azt.coordinates[0], azt.coordinates[1], azu.coordinates[0], azu.coordinates[1])
+    ? (_geo_projd2(azt, azu) ? _st_azp(azt.coordinates[0]::float64, azt.coordinates[1]::float64, azu.coordinates[0]::float64, azu.coordinates[1]::float64)
+       : _st_az(azt.coordinates[0], azt.coordinates[1], azu.coordinates[0], azu.coordinates[1]))
     : error({message:"st_azimuth: two points expected", on:{a:azt0, b:azu0}})
+)
+-- in the plane: atan2(dx, dy), clockwise from north (the y axis), in [0, 2 pi)
+fn _st_azp(pjazx1, pjazy1, pjazx2, pjazy2): (
+  pjazx1 == pjazx2 and pjazy1 == pjazy2 ? null : _st_az3(atan2(pjazx2 - pjazx1, pjazy2 - pjazy1))
 )
 fn _st_az(azx1, azy1, azx2, azy2): (
   azx1 == azx2 and azy1 == azy2 ? null : _st_az2(_geo_g_state(azx1, azy1, azx2, azy2))
@@ -713,12 +703,16 @@ fn _st_az3(azr): ( azr < 0.0 ? azr + 2.0 * pi() : azr )
 
 -- the point at pdist metres from point gpr along the geodesic that leaves it at azimuth paz (radians clockwise from
 -- north), as PostGIS on geography.  Vincenty's direct formula, ten steps at most; longitude brought into [-180, 180].
+-- On projected coordinates (a coordinate beyond 360, _geo_projd): planar, x + d sin(az), y + d cos(az), in the units of
+-- the coordinates, as PostGIS on geometry.
 fn st_project(gpr, pdist, paz): ( _st_project_t(gpr, _gt_in(gpr), pdist, paz) )
 fn _st_project_t(gprt0, gprt, pdt, pat): (
   is(gprt, <Point>) and len(gprt.coordinates) > 0
-    ? _gt_out(gprt0, _st_pj(gprt.coordinates[0], gprt.coordinates[1], pdt::float64, pat::float64))
+    ? _gt_out(gprt0, _geo_projd(gprt) ? _st_pjp(gprt.coordinates[0]::float64, gprt.coordinates[1]::float64, pdt::float64, pat::float64)
+                     : _st_pj(gprt.coordinates[0], gprt.coordinates[1], pdt::float64, pat::float64))
     : error({message:"st_project: a point expected", on:gprt0})
 )
+fn _st_pjp(pjpjx, pjpjy, pjpjd, pjpja): ( _gt_point(pjpjx + pjpjd * sin(pjpja), pjpjy + pjpjd * cos(pjpja)) )
 fn _st_pj(pjx, pjy, pjs, pja): ( _st_pj2(pjx, pjs, pja, atan((1.0 - GEO_F) * tan(pjy * pi() / 180.0))) )
 fn _st_pj2(pqx, pqs, pqa, pqu): (
   _st_pj3({x:pqx, s:pqs, sa:sin(pqa), ca:cos(pqa), sU:sin(pqu), cU:cos(pqu), s1:atan2(tan(pqu), cos(pqa))})

@@ -19,7 +19,9 @@ lengths and distances agree with PROJ's `geod` (GeographicLib's algorithm) withi
 as EPSG:32198, Québec Lambert) is measured in the plane, in the units of its coordinates, without an error:
 `st_area` (the shoelace formula), `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin`,
 and `st_distancesphere`, `st_closestpoint` and `st_shortestline` (st-extra.spq), as PostGIS on `geometry` in that
-SRID.  The rule is per geometry, as for the [point-in-polygon predicates](st_predicates.md): one coordinate beyond
+SRID; so are [st_azimuth and st_project](st_azimuth.md), the [linear referencing functions](st_linear_referencing.md),
+[st_linelocatepoint and st_segmentize](st_lines.md), and the operators [geo_area](../operators/geo_area.md),
+`geo_near_boxes` and [geo_point_distance](../operators/geo_measures.md#geo_point_distance).  The rule is per geometry, as for the [point-in-polygon predicates](st_predicates.md): one coordinate beyond
 360 (negative ones count, x = -500 000 say) is enough, and for two geometries either one.  In longitude and latitude
 the answers are the same as before.  Known limit: projected coordinates that all stay within 360 (a small local
 frame) are taken for degrees.

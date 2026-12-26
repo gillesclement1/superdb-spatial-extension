@@ -36,6 +36,10 @@ operators work on rows:
   a local plane, and measures the geodesic to it with the function [geo_geodesic](../functions/geo_geodesy.md#geo_geodesic): 0 inside
   (even-odd rule).
 
+On projected coordinates (a coordinate of the point or of the polygon beyond 360 in absolute value, see
+[st_* measures](../functions/st_measures.md)), `geo_near_boxes` and `geo_point_distance` do not scale the plane, and
+the distance is planar, in the units of the coordinates, as PostGIS on `geometry`.
+
 For a single point and polygon, [st_distance](../functions/st_measures.md#st_distance) gives the distance as a
 scalar, and a more accurate one: it finds the nearest point on the ellipsoid, where `geo_point_distance` uses a
 local plane, which can pick a point a little too far.  On 5 000 points against the municipal polygons of Québec,

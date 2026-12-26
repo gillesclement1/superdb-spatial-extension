@@ -116,6 +116,14 @@ CHANGES = [
      "1e300 squared); before, geodesic on a longitude taken modulo 360",
      lambda f, a, b, bad, nul, lin: f in ("distance", "dsphere", "dsphere2") and isinstance(a, (int, float))
                                and (b == "+Inf" or (isinstance(b, (int, float)) and b >= 9e15))),
+    ("the same point beyond 360 (1e300, 2^53 + 1): st_azimuth and st_project are planar too, in its units "
+     "(the azimuth towards (-71, 47) is 3 pi / 2, due west; the projected point moves by 1000 sin(1), 1000 cos(1)); "
+     "before, geodesic on a longitude taken modulo 360",
+     lambda f, a, b, bad, nul, lin: (f == "azimuth" and isinstance(b, (int, float)) and abs(b - 3 * math.pi / 2) < 1e-9)
+                               or (f == "project" and isinstance(b, dict) and isinstance(b.get("coordinates"), list)
+                                   and len(b["coordinates"]) == 2 and isinstance(b["coordinates"][0], (int, float))
+                                   and abs(b["coordinates"][0]) >= 9e15
+                                   and abs(b["coordinates"][1] - (2.0 + 1000.0 * math.cos(1.0))) < 1e-6)),
     ("an integer beyond 2^53 is a float64 now: its WKT is written as a float",
      lambda f, a, b, bad, nul, lin: f == "astext" and isinstance(a, str) and "9007199254740993" in a),
 ]

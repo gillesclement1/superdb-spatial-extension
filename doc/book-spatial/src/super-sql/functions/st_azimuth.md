@@ -14,6 +14,11 @@ PostGIS does on the `geography` type.  Against GeographicLib (PROJ's `geod`), th
 degree at mid-latitudes and the projected points within 1e-6 m at 250 km.  Nearly antipodal points (about 20,000 km apart)
 are less accurate (3e-4 degree), a known limit of Vincenty's method.
 
+On projected coordinates (a coordinate of a point beyond 360 in absolute value, see
+[st_* measures](st_measures.md)), both are planar, in the units of the coordinates, as PostGIS on `geometry`:
+`st_azimuth` is atan2(dx, dy), clockwise from the y axis, and `st_project` moves the point by d sin(azimuth),
+d cos(azimuth).
+
 | Function | Returns |
 |---|---|
 | [`st_azimuth`](#st_azimuth) | float64 |

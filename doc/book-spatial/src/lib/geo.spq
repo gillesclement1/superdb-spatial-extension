@@ -242,15 +242,41 @@ fn _gs_add(gsaa, gsab): ( gsaa is null ? gsab : gsab is null ? gsaa : gsaa + gsa
 -- affected; collect itself keeps its input order across batches)
 fn _gs_fsum(gfsa): ( gfsa is null ? null : _gs_sum([unnest gfsa | sort this]) )
 
+-- Projected coordinates: a geometry with a coordinate beyond 360 in absolute value (metres of a projection, say
+-- EPSG:32198) is measured in the plane, in the units of its coordinates (st_area, st_distance, ..., geo_area: see
+-- st.spq).  The rule is per geometry; for two geometries, either one.
+-- (the stored bbox when there is one: its corners hold the largest coordinates; its z, if any, is left out)
+fn _geo_projd(pjgpj): ( _geo_projd_b(pjgpj.bbox ?? null, pjgpj) )
+fn _geo_projd_b(pjgpjb, pjgpjg): (
+  pjgpjb is not null
+    ? greatest(abs(pjgpjb[0]::float64), abs(pjgpjb[1]::float64), abs(pjgpjb[len(pjgpjb) / 2]::float64),
+               abs(pjgpjb[len(pjgpjb) / 2 + 1]::float64)) > 360.0
+    : coalesce(reduce(map(_gt_pts(pjgpjg), &_geo_absmax), &max), 0.0) > 360.0
+)
+fn _geo_absmax(pjpam): ( greatest(abs(pjpam[0]::float64), abs(pjpam[1]::float64)) )
+fn _geo_projd2(pjpj2a, pjpj2b): ( _geo_projd(pjpj2a) or _geo_projd(pjpj2b) )
+-- planar area: each ring |shoelace| (from its first position, for precision), holes subtracted
+fn _geo_area1p(pjgap): ( _gt_is_area(pjgap) ? coalesce(reduce(map(_gt_polys(pjgap), &_geo_arp_poly), &sum, 2), 0.0) : 0.0 )
+fn _geo_arp_poly(pjapp): ( [abs(_geo_arp_ring(pjapp[0])), ...map(pjapp[1:], lambda aph: -1.0 * abs(_geo_arp_ring(aph)))] )
+fn _geo_arp_ring(pjapr): (
+  coalesce(reduce(map(pairs(pjapr), &_geo_arp_edge, pjapr[0][0]::float64, pjapr[0][1]::float64), &sum), 0.0) / 2.0
+)
+fn _geo_arp_edge(pjape, pjapx0, pjapy0): (
+  (pjape[0][0]::float64 - pjapx0) * (pjape[1][1]::float64 - pjapy0) - (pjape[1][0]::float64 - pjapx0) * (pjape[0][1]::float64 - pjapy0)
+)
+
 -- Rows {pid, geometry} (Polygon or MultiPolygon, either form) -> {pid, a}: the geodesic area in square metres (geo_edge_area, or
--- geo_edge_area_short under 0.01 degree). A null or empty geometry gives no row; a value that is not a valid geometry,
+-- geo_edge_area_short under 0.01 degree); planar, in the units of the coordinates, for a geometry with a coordinate
+-- beyond 360 (projected coordinates, as st_area). A null or empty geometry gives no row; a value that is not a valid geometry,
 -- or another kind, the row {pid, a: the error {message, on}} (_gt_area_row). The edges of a ring are formed by index.
 op geo_area: (
   values {pid, g0:geometry, gt:_gt_in(geometry)}
   | values {pid, gt, e:_gt_area_row(g0, gt, "geo_area")}
   | fork
     ( where is_error(e) | values {pid, a:e} )
-    ( where not is_error(e) | _geo_area_rows )
+    -- projected coordinates (a coordinate beyond 360, _geo_projd): the planar area, in the units of the coordinates
+    ( where not is_error(e) and _geo_projd(gt) | values {pid, a:_geo_area1p(gt)} )
+    ( where not is_error(e) and not _geo_projd(gt) | _geo_area_rows )
   -- in the order of pid, error rows included (then by the whole row: the same bytes on every run); the error in a,
   -- so that the output keeps its columns (a SQL JOIN on pid resolves them)
   | sort pid, this
@@ -295,20 +321,27 @@ op geo_edge_rows: (
 -- the closest point of the edges is found in a local plane where
 -- longitudes are scaled by the cosine of the latitude halfway between the point and the center of the polygon's box,
 -- then the geodesic from the point to it is measured (geo_geodesic).
+-- Projected coordinates (a coordinate of the point or of the polygon's edges beyond 360, as st_distance): the plane
+-- is not scaled and the distance is planar, in the units of the coordinates.
 op geo_point_distance: (
-  values {pid, fid, lon, lat, x1, y1, x2, y2, k:greatest(cos((lat + cy) / 2.0 * pi() / 180.0), 1e-6)}
+  fork
+    ( pass )
+    ( aggregate pjm:=max(greatest(abs(lon), abs(lat), abs(x1), abs(y1), abs(x2), abs(y2))) by pid, fid )
+  | join as {R, M} on R.pid = M.pid and R.fid = M.fid
+  | values {...R, pj:M.pjm > 360.0}
+  | values {pid, fid, lon, lat, x1, y1, x2, y2, pj, k:pj ? 1.0 : greatest(cos((lat + cy) / 2.0 * pi() / 180.0), 1e-6)}
   | values {...this, dx:(x2 - x1) * k, dy:y2 - y1, ex:(lon - x1) * k, ey:lat - y1}
   | values {...this, l:dx * dx + dy * dy}
   | values {...this, t:l > 0.0 ? greatest(0.0, least(1.0, (ex * dx + ey * dy) / l)) : 0.0}
-  | values {pid, fid, lon, lat, k, px:x1 + t * (x2 - x1), py:y1 + t * dy,
+  | values {pid, fid, lon, lat, k, pj, px:x1 + t * (x2 - x1), py:y1 + t * dy,
             c:(y2 > lat) != (y1 > lat) and lon < (x1 - x2) * (lat - y2) / (y1 - y2) + x2}
-  | values {pid, fid, lon, lat, px, py, c, d2:pow((px - lon) * k, 2.0) + pow(py - lat, 2.0)}
+  | values {pid, fid, lon, lat, px, py, c, pj, d2:pow((px - lon) * k, 2.0) + pow(py - lat, 2.0)}
   | fork
     ( pass )
     ( aggregate best:=min(d2), n:=sum(c ? 1 : 0) by pid, fid )
   | join as {P, B} on P.pid = B.pid and P.fid = B.fid
   | where P.d2 == B.best
-  | values {pid:P.pid, fid:P.fid, d:B.n % 2 == 1 ? 0.0 : geo_geodesic(P.lon, P.lat, P.px, P.py)}
+  | values {pid:P.pid, fid:P.fid, d:B.n % 2 == 1 ? 0.0 : P.pj ? sqrt(P.d2) : geo_geodesic(P.lon, P.lat, P.px, P.py)}
   | aggregate d:=min(d) by pid, fid
 )
 
@@ -318,8 +351,9 @@ op geo_point_distance: (
 -- its distance is at most the smallest, over the four sides, of the distance to the farther end of the side (ub); it
 -- is at least the distance to the box (lb). A polygon is kept when lb <= 2 × the smallest ub of the point: the factor
 -- 2 covers the gap between that plane and the geodesic.
+-- On projected coordinates (a coordinate of the point or of the box beyond 360) the plane is not scaled.
 op geo_near_boxes: (
-  values {...this, kk:cos(lat * pi() / 180.0)}
+  values {...this, kk:greatest(abs(lon), abs(lat), abs(xmin), abs(ymin), abs(xmax), abs(ymax)) > 360.0 ? 1.0 : cos(lat * pi() / 180.0)}
   | values {...this,
             lb:sqrt(pow(greatest(0.0, xmin - lon, lon - xmax) * kk, 2.0) + pow(greatest(0.0, ymin - lat, lat - ymax), 2.0)),
             c00:sqrt(pow((xmin - lon) * kk, 2.0) + pow(ymin - lat, 2.0)), c10:sqrt(pow((xmax - lon) * kk, 2.0) + pow(ymin - lat, 2.0)),

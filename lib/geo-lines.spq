@@ -14,11 +14,19 @@ fn st_linelocatepoint(lla, llp): ( _gl_llp_t(lla, _gt_in(lla), _gt_in(llp), llp)
 fn _gl_llp_t(gll0, gllt, gllq, gllq0): (
   is_error(_st_lr_bad(gll0, gllt, "st_linelocatepoint")) ? _st_lr_bad(gll0, gllt, "st_linelocatepoint")
     : gllq0 is null or is_error(gllq) or not is(gllq, <Point>) ? error({message:"st_linelocatepoint: a Point expected", on:gllq0})
-    : _gl_llp2(gllt.coordinates, gllq.coordinates, gllq0)
+    : _gl_llp2(gllt.coordinates, gllq.coordinates, gllq0, _geo_projd2(gllt, gllq))
 )
-fn _gl_llp2(gl2c, gl2p, gl2p0): (
+fn _gl_llp2(gl2c, gl2p, gl2p0, gl2pj): (
   len(gl2p) == 0 ? error({message:"st_linelocatepoint: a Point expected", on:gl2p0})
+    : gl2pj ? _gl_locatep(gl2c, _st_lenp_edges(gl2c), _gl_near_segi(gl2c, gl2p[0]::float64, gl2p[1]::float64))
     : _gl_locate(gl2c, _st_lens(gl2c), _st_near_edge_l([gl2c], gl2p[0], gl2p[1]))
+)
+-- in the plane (projected coordinates: a coordinate of the line or of the point beyond 360, _geo_projd): the nearest
+-- point of the segments of line c to (x, y), the first among equals, with its edge {d, qx, qy, i}
+fn _gl_near_segi(gnsc, gnsx, gnsy): ( _st_nsp_best(map(_st_eidx(gnsc), &_gl_nsi, gnsc, gnsx, gnsy)) )
+fn _gl_nsi(gnii, gnic, gnix, gniy): ( {..._st_nsp_seg([gnic[gnii], gnic[gnii + 1]], gnix, gniy), i:gnii} )
+fn _gl_locatep(glpc, glpl, glpe): (
+  _gl_locate2(_st_sum(glpl), _st_sum(glpl[0:glpe.i]) + _st_hyp(glpe.qx - glpc[glpe.i][0]::float64, glpe.qy - glpc[glpe.i][1]::float64))
 )
 fn _gl_locate(glc, gll, gle): ( _gl_locate2(_st_sum(gll), _st_sum(gll[0:gle.i]) + geo_geodesic(glc[gle.i][0], glc[gle.i][1], gle.qx, gle.qy)::float64) )
 fn _gl_locate2(glt, gld): ( glt == 0.0 ? 0.0 : least(1.0, gld / glt) )
@@ -35,20 +43,23 @@ fn _gl_seg_t(gsgt0, gsgt, sgtm): (
     : is_error(gsgt) ? gsgt
     : is(gsgt, <GeometryCollection>) ? error({message:"st_segmentize: unsupported geometry type", on:gsgt0})
     : is(gsgt, <Point>) or is(gsgt, <MultiPoint>) ? _gt_out(gsgt0, gsgt)
-    : is(gsgt, <LineString>) ? _gt_out(gsgt0, _gt_with(gsgt, _gl_seg(gsgt.coordinates, sgtm * 1.0)))
+    : is(gsgt, <LineString>) ? _gt_out(gsgt0, _gt_with(gsgt, _gl_seg(gsgt.coordinates, sgtm * 1.0, _geo_projd(gsgt))))
     : is(gsgt, <MultiLineString>) or is(gsgt, <Polygon>)
-      ? _gt_out(gsgt0, _gt_with(gsgt, [unnest [{a:gsgt.coordinates, m:sgtm * 1.0}] | unnest r:=a with m | values _gl_seg(r, m)]))
-    : _gt_out(gsgt0, _gt_with(gsgt, [unnest [{a:gsgt.coordinates, m:sgtm * 1.0}] | unnest p:=a with m
-                                     | values [unnest [{p, m}] | unnest r:=p with m | values _gl_seg(r, m)]]))
+      ? _gt_out(gsgt0, _gt_with(gsgt, [unnest [{a:gsgt.coordinates, m:sgtm * 1.0, pj:_geo_projd(gsgt)}] | unnest r:=a with m, pj
+                                       | values _gl_seg(r, m, pj)]))
+    : _gt_out(gsgt0, _gt_with(gsgt, [unnest [{a:gsgt.coordinates, m:sgtm * 1.0, pj:_geo_projd(gsgt)}] | unnest p:=a with m, pj
+                                     | values [unnest [{p, m, pj}] | unnest r:=p with m, pj | values _gl_seg(r, m, pj)]]))
 )
--- the positions of a line, each edge cut into pieces of at most m metres
-fn _gl_seg(gsc, gsm): (
+-- the positions of a line, each edge cut into pieces of at most m metres; on projected coordinates (pj, _geo_projd),
+-- planar pieces of at most m units of the coordinates, as PostGIS on geometry
+fn _gl_seg(gsc, gsm, gspj): (
   len(gsc) < 2 ? gsc
-    : [...[unnest [{c:gsc, m:gsm}] | unnest i:=_st_eidx(c) with c, m
-           | values {a:c[i], b:c[i + 1], m, el:geo_geodesic(c[i][0], c[i][1], c[i + 1][0], c[i + 1][1])::float64}
-           | values {a, b, el, n:el <= m ? 1 : ceil(el / m)::int64}
-           | unnest k:=_st_range(n) with a, b, el, n
-           | values k == 0 ? a : _st_along(a, b, el * k::float64 / n::float64, el)],
+    : [...[unnest [{c:gsc, m:gsm, pj:gspj}] | unnest i:=_st_eidx(c) with c, m, pj
+           | values {a:c[i], b:c[i + 1], m, pj,
+                     el:pj ? _st_lenp_edge([c[i], c[i + 1]]) : geo_geodesic(c[i][0], c[i][1], c[i + 1][0], c[i + 1][1])::float64}
+           | values {a, b, el, pj, n:el <= m ? 1 : ceil(el / m)::int64}
+           | unnest k:=_st_range(n) with a, b, el, pj, n
+           | values k == 0 ? a : pj ? _st_alongp(a, b, el * k::float64 / n::float64, el) : _st_along(a, b, el * k::float64 / n::float64, el)],
        gsc[len(gsc) - 1]]
 )
 
