@@ -166,6 +166,27 @@ super -I geo-types.spq -I geo.spq -s -c "from '$HOME/lacs.json' | values {pid:'a
 {pid:"all lakes",ha:741.}
 ```
 
+---
+
+**Measure on the ellipsoid, not on a map.**  Nord-du-Québec, from the extract of `data/` stored in Québec Lambert,
+given once in longitude and latitude and once as it is stored:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
+  from '../../../../data/sda/regions.jsonl'
+  | where st_contains(st_transform(geometry, 32198, 4326), st_point(-75.0, 52.0))
+  | values {pid:'lon, lat', geometry:st_transform(geometry, 32198, 4326)}, {pid:'Lambert', geometry}
+  | geo_area | values {pid, km2:round(a / 1e6)}"
+```
+```mdtest-output
+{pid:"Lambert",km2:852080.}
+{pid:"lon, lat",km2:860017.}
+```
+
+The first is the area on the WGS 84 ellipsoid; the second the planar area of the map, 0.9 % short, as `geo_area`
+measures projected coordinates in their own units.  Web Mercator would give 2,776,958 km²: see the map of
+[st_transform](../functions/st_transform.md#common-uses).
+
 ## See also
 
 - PostGIS [ST_Area](https://postgis.net/docs/ST_Area.html)

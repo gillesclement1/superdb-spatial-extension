@@ -1,6 +1,10 @@
 # Summary
 
 - [Introduction](intro.md)
+- [Geospatial for SuperDB Developers](geospatial/intro.md)
+    - [Coordinates and Reference Systems](geospatial/coordinates.md)
+    - [Measuring on a Curved Earth](geospatial/measuring.md)
+    - [Geometries as ADM Values](geospatial/adm-values.md)
 - [Spatial Data in the Algebraic Data Model](adm.md)
     - [Differences with PostGIS](postgis.md)
     - [Joining on a Spatial Predicate](joins.md)
@@ -73,6 +77,7 @@
         - [geo_components, geo_cluster_intersecting, geo-kmeans.sh](super-sql/operators/geo_cluster.md)
     - [Reading Geometries](super-sql/interroger/lire.md)
         - [Accessors](super-sql/functions/st_accessors.md)
+        - [Typed and GeoJSON Forms](super-sql/functions/geo_types.md)
         - [Bounding Box](super-sql/functions/st_bbox.md)
         - [Output as Text](super-sql/functions/st_output.md)
 - [Spatial Statistics](super-sql/statistiques/intro.md)

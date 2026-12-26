@@ -303,6 +303,41 @@ false
 true
 ```
 
+## Filter by Box, Then Refine
+
+![Map of the municipalities of Estrie around Sherbrooke and a disc of 15 km: 101 municipalities whose box misses the box of the disc are rejected by four comparisons; 18 boxes meet it; of those, 4 municipalities do not meet the disc, and 14 do](../../images/maps/bbox-filter-estrie.svg)
+
+<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: geometry, code and name only; generalised by the server.</small>
+
+**Filter by box, then refine.**  Four numbers per geometry, its box, answer most questions of the form "does it
+come near?" with four comparisons; the exact test, which reads every edge, runs only on the few that are left.
+Of the 119 municipalities of Estrie, 101 have a box that misses the box of a disc of 15 km around Sherbrooke; of
+the 18 candidates, 4 do not meet the disc and 14 do.  The query of the first step, on the extract of `data/`:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
+  values {ring:[unnest _st_range(73) | values st_project(st_point(-71.89, 45.40), 15000.0, (this % 72) * 5.0 * pi() / 180.0).coordinates]}
+  | values {w:{type:'Polygon', coordinates:[ring]}, side:'w'}
+  | join (from '../../../../data/sda/estrie.jsonl') as {q, m} on true
+  | values {box_meets:st_xmin(m.geometry) <= st_xmax(q.w) and st_xmax(m.geometry) >= st_xmin(q.w)
+                      and st_ymin(m.geometry) <= st_ymax(q.w) and st_ymax(m.geometry) >= st_ymin(q.w)}
+  | aggregate municipalities:=count() by box_meets | sort box_meets"
+```
+```mdtest-output
+{box_meets:false,municipalities:101}
+{box_meets:true,municipalities:18}
+```
+
+The exact test of two polygons is not a scalar here (`st_intersects` takes a point and a polygon): the map runs
+it on the candidates with the DE-9IM matrix of each pair ([geo_de9im_staged](../operators/geo_de9im.md), read by
+`geo9_intersects`).  For "within a distance" questions, `st_expand` grows the box first (by degrees: a
+degree of latitude is about 111 km, a degree of longitude 78 km at 45.4° N), then
+[st_dwithin](st_measures.md#st_dwithin) refines.  The prepared tables of
+the operators do the same at the scale of a layer: boxes and cells first, exact tests after (see
+[Spatial Indexing the ADM Way](../../spatial-indexing.md) and [Joining on a Spatial Predicate](../../joins.md)).
+The map is drawn by [`scripts/maps/bbox-estrie.sh`](../../scripts/maps/bbox-estrie.sh) (`sh
+doc/book-spatial/src/scripts/maps/bbox-estrie.sh data map.svg` at the root of the repository).
+
 ## The Stored Bounding Box
 
 A geometry may carry its bounding box in the member `bbox` that GeoJSON defines (RFC 7946, section 5), the field

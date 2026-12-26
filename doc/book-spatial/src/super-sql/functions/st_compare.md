@@ -51,6 +51,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 About 0.005°, some 400 m: too coarse for a test "within 100 m of a watercourse".  Compare versions of a layer this way before choosing a scale.
 
+In metres, project both geometries first (`st_transform(g, 4326, 32198)`): the map of
+[geo_simplify](../operators/geo_simplify.md#common-uses) measures that way the worst distance between each
+municipality and its simplified outline, at 100 m and 500 m.
+
 ## st_maxdistance, st_longestline
 
 ```

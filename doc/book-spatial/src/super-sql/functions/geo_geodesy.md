@@ -105,6 +105,44 @@ super -I geo-types.spq -I geo.spq -s -c "
 The casts `::float64` tell the type checker that the results are numbers before they are added or divided.
 The sphere gives the same area within a fraction of a square metre on such short edges, which is why [geo_area](../operators/geo_area.md) uses it for them.
 
+---
+
+![Two maps of southern Québec, Québec Lambert and Web Mercator, with the centres of the regions of Montréal, Côte-Nord and Nord-du-Québec. From Montréal to Côte-Nord, the geodesic and the straight segment of the Lambert map are within 0.9 km; on the Mercator map the straight segment passes 13 km from the geodesic, shown in an inset. Toward Nord-du-Québec, almost due north, both segments follow the geodesic](../../images/maps/geodesic-montreal-regions.svg)
+
+<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: generalised by the server and snapped to 500 m in Québec Lambert.</small>
+
+**The straight line of a map is not the shortest path.**  The shortest path between two points on the ellipsoid
+is the geodesic; a map draws it straight only along a meridian, or nearly so in a projection made for the region.
+From the centre of Montréal to that of Côte-Nord (904 km, heading 43°), the straight segment of the Lambert map
+stays within 0.9 km of the geodesic; that of Web Mercator, a line of constant heading, bows 13 km away and is
+0.5 km longer on the ground.  Toward Nord-du-Québec, almost due north, both maps draw the geodesic straight.  The
+lengths measured on the maps differ more than the paths: 901 km on the Lambert map, 1,363 km on the Mercator map.
+The query of the first pair, on the extract of `data/`:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
+  from '../../../../data/sda/regions.jsonl'
+  | values {g:st_transform(geometry, 32198, 4326), c:st_transform(st_centroid(geometry), 32198, 4326)}
+  | where st_contains(g, st_point(-73.57, 45.50)) or st_contains(g, st_point(-66.38, 50.21))
+  | sort st_y(c) | aggregate p:=collect(c) | values {a:p[0], b:p[1]}
+  | values {ellipsoid_km:round(st_distance(a, b)) / 1000, sphere_km:round(st_distancesphere(a, b)) / 1000,
+            geodesic_km:round(geo_geodesic(st_x(a), st_y(a), st_x(b), st_y(b))) / 1000,
+            heading:round(st_azimuth(a, b) * 180 / pi()),
+            lambert_map_km:round(st_distance(st_transform(a, 4326, 32198), st_transform(b, 4326, 32198))) / 1000,
+            mercator_map_km:round(st_distance(st_transform(a, 4326, 3857), st_transform(b, 4326, 3857))) / 1000}"
+```
+```mdtest-output
+{ellipsoid_km:904.409,sphere_km:903.015,geodesic_km:904.409,heading:43.,lambert_map_km:901.036,mercator_map_km:1362.758}
+```
+
+A region is the one that contains a known point (Montréal, Sept-Îles); its centre is the centroid of its outline
+in Québec Lambert.  `st_distance` of two points and `geo_geodesic` are the same geodesic distance; the sphere of
+`st_distancesphere` is 1.4 km short here.  The geodesic of the map is drawn by `st_project` from Montréal, in the
+direction `st_azimuth` gives, every 9 km.  The map is drawn by
+[`scripts/maps/geodesic-regions.sh`](../../scripts/maps/geodesic-regions.sh) (`sh
+doc/book-spatial/src/scripts/maps/geodesic-regions.sh data map.svg` at the root of the repository).  For a first
+reading, see [Measuring on a Curved Earth](../../geospatial/measuring.md).
+
 ## See also
 
 - [geo_area](../operators/geo_area.md), [st_distance, st_area](st_measures.md), [distance to polygons](../operators/geo_measures.md)

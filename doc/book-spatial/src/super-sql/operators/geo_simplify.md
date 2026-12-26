@@ -212,6 +212,50 @@ crossings: 0
 swallowed: 0
 ```
 
+## Common uses
+
+![Three maps of the 73 municipalities of the lower Richelieu valley: the input, 5,839 vertices; simplified polygon by polygon at 500 m, where 265 segments of shared boundaries, in red, no longer match the neighbour's and open gaps and overlaps; simplified by geo_simplify at 500 m, 1,577 vertices, where every shared boundary stays shared](../../images/maps/simplify-richelieu.svg)
+
+<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: geometry, code and name only; generalised by the server and snapped to 1e-5°.</small>
+
+**Simplify without breaking shared boundaries.**  Two neighbours share a boundary; simplified one at a time, each
+keeps different vertices of it, and slivers open between them: gaps and overlaps.  `geo_simplify` cuts the layer
+into chains and simplifies each shared chain once, so both neighbours keep the same vertices.  On the 73
+municipalities of the lower Richelieu valley, at 100 m and 500 m, no segment of a shared boundary breaks; polygon by
+polygon, 309 and 265 do, and the overlaps grow from 66 ha to 369 ha and 2,850 ha.  The worst Hausdorff distance
+between a municipality and its outline stays at the tolerance either way.  The summary of the map's script:
+
+```mdtest-command dir=lib
+sh ../scripts/maps/simplify-richelieu.sh ../../../../data /dev/null 2>&1 >/dev/null
+```
+```mdtest-output
+{mode:"input",polygons:73,vertices:5839,overlaps_ha:66.4,overlapping_pairs:121}
+{mode:"recipe",tol:1,vertices:5823,worst_m:1.,broken:0,overlaps_ha:66.3,crossings:575,swallowed:0}
+{mode:"naive",tol:100,vertices:2629,worst_m:100.,broken:309,overlaps_ha:368.9,crossings:13,swallowed:5}
+{mode:"naive",tol:500,vertices:1099,worst_m:500.,broken:265,overlaps_ha:2850.4,crossings:10,swallowed:8}
+{mode:"recipe",tol:100,vertices:2886,worst_m:100.,broken:0,overlaps_ha:80.4,crossings:219,swallowed:12}
+{mode:"recipe",tol:500,vertices:1577,worst_m:499.,broken:0,overlaps_ha:64.2,crossings:114,swallowed:13}
+```
+
+How to read it:
+- `broken`: the simplified segments that run along a boundary shared in the input and that the neighbour does not
+  have; each opens a gap or an overlap.  The naive way moves the grid coordinates of each polygon apart before
+  `geo_dp_degrees`, so that every ring is simplified alone, as `ST_Simplify` does;
+- `overlaps_ha`: the area covered by two municipalities ([geo_intersection_area](geo_intersection_area.md) of the
+  result against itself).  The input already overlaps, in 121 pairs, where the map service generalised neighbours
+  separately; those boundaries are not shared vertex for vertex, so the recipe simplifies each side on its own
+  there too;
+- `crossings` and `swallowed`: the repair checks of the recipe.  At 1 m, where nearly nothing is simplified,
+  `geo_dp_conflicts` already finds 575 segments that cross or touch another: they come from the overlaps of the
+  input, not from the simplification.  The map shows the rounds and the rebuild, without the repair loop; the
+  segments that swallow a ring (12 and 13) are what that loop simplifies again.  For the naive way the checks see
+  each polygon alone.
+
+The map is drawn by [`scripts/maps/simplify-richelieu.sh`](../../scripts/maps/simplify-richelieu.sh) (`sh
+doc/book-spatial/src/scripts/maps/simplify-richelieu.sh data map.svg` at the root of the repository), from the
+extract that [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) writes to `data/`.  For the
+worst distance, see [st_hausdorffdistance](../functions/st_compare.md#st_hausdorffdistance).
+
 ## See also
 
 - PostGIS [ST_Simplify](https://postgis.net/docs/ST_Simplify.html),

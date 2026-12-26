@@ -100,6 +100,9 @@ error:
 | `geo_coords(g)` | the coordinates of a geometry that is not a collection; an error for a collection |
 | `geo_parts(g)` | the parts, each in the form of `g`: the members of a collection, the points, lines or polygons of a Multi kind, a single geometry as itself |
 
+Their reference, with `geo_typed_as` and the functions for Features, is on the page
+[Typed and GeoJSON Forms](functions/geo_types.md).
+
 ```mdtest-command dir=lib
 super -I geo-types.spq -s -c "values {fid, kind:geo_kind(geometry), parts:len(geo_parts(geometry)), first:geo_coords(geo_parts(geometry)[0])}" ~/typed.bsup
 ```

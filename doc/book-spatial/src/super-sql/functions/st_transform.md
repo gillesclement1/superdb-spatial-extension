@@ -134,3 +134,39 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 ```mdtest-output
 error({message:"st_transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)",on:2154})
 ```
+
+## Common uses
+
+*Speed at scale: [Measures](../../benchmarks.md#measures) in Benchmarks.*
+
+![Three maps of the administrative regions of Québec: longitude and latitude drawn as x and y, squashed north to south; Web Mercator, stretched to the north, where a circle of 200 km at 58° N is drawn 3.56 times too large; Québec Lambert, where the three circles of 200 km keep their size within 1.4 %. Nord-du-Québec measures 860,017 km² on the ellipsoid, 852,080 km² in Lambert and 2,776,958 km² in Web Mercator](../../images/maps/projections-regions-quebec.svg)
+
+<small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: generalised by the server and snapped to 500 m in Québec Lambert.</small>
+
+**Degrees are angles, not metres.**  A degree of longitude is 77.5 km at 46° N and 59.1 km at 58° N, so a map
+drawn with longitude and latitude as x and y squashes Québec, and every projection has to choose what it bends.
+Web Mercator keeps the shapes of small things and inflates areas toward the pole: Nord-du-Québec comes out 3.2
+times too large.  Québec Lambert, made for the province, draws the three circles within 1.4 % of their true area
+and Nord-du-Québec 0.9 % too small.  Measure on the ellipsoid, in longitude and latitude (`st_area`, `st_length`, `st_distance`); project to draw,
+or to compute in metres in a plane (the statistics operators take an EPSG code for that).  The query of the areas
+of the map, on the extract of `data/` (stored in Québec Lambert):
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
+  from '../../../../data/sda/regions.jsonl'
+  | values {g:st_transform(geometry, 32198, 4326), lam:geometry}
+  | where st_contains(g, st_point(-75.0, 52.0))
+  | values {ellipsoid_km2:round(st_area(g) / 1e6), lambert_km2:round(st_area(lam) / 1e6), mercator_km2:round(st_area(st_transform(g, 4326, 3857)) / 1e6)}"
+```
+```mdtest-output
+{ellipsoid_km2:860017.,lambert_km2:852080.,mercator_km2:2776958.}
+```
+
+On projected coordinates (a coordinate beyond 360), `st_area` is planar, in the units of the coordinates, as
+PostGIS on `geometry`: the same function measures the ellipsoid in longitude and latitude and the map in a
+projection.  The circles are the rings of 72 points at 200 km from their centre (`st_project`).
+
+The map is drawn by [`scripts/maps/projections-regions.sh`](../../scripts/maps/projections-regions.sh) (`sh
+doc/book-spatial/src/scripts/maps/projections-regions.sh data map.svg` at the root of the repository), from the
+extract that [`scripts/maps/fetch.sh`](../../scripts/maps/fetch.sh) writes to `data/`.  For a first reading, see
+[Coordinates and Reference Systems](../../geospatial/coordinates.md).

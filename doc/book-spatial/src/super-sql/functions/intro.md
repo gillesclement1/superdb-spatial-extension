@@ -48,6 +48,7 @@ Scalar helpers of the library, used on their own or with the [operators](../oper
 
 | Category | Functions | Library |
 |---|---|---|
+| [Typed and GeoJSON Forms](geo_types.md) | `geo_typed`, `geo_untyped`, `geo_typed_as`, `geo_typed_feature`, `geo_untyped_feature`, `geo_typed_collection`, `geo_untyped_collection`, `geo_kind`, `geo_coords`, `geo_parts`, `geo_foreign` | `geo-types.spq` |
 | [Geodesy](geo_geodesy.md) | `geo_geodesic`, `geo_edge_area`, `geo_edge_area_short` | `geo.spq` |
 | [Polygon Helpers](geo_geometry.md) | `geo_to_multipolygon`, `geo_bbox` | `geo.spq` |
 | [DE-9IM Predicates](geo9_predicates.md) | `geo9_intersects`, `geo9_disjoint`, `geo9_touches`, `geo9_overlaps`, `geo9_equals`, `geo9_within`, `geo9_contains`, `geo9_covers`, `geo9_coveredby`, `geo9_containsproperly` | `geo-de9im.spq` |

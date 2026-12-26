@@ -57,6 +57,10 @@ To try it, start with [Getting Started](getting-started/intro.md).  How it
 compares with PostGIS, function by function, is in
 [Differences with PostGIS](postgis.md).
 
+New to geospatial data?  [Geospatial for SuperDB Developers](geospatial/intro.md)
+explains coordinates, measures on a curved Earth and geometries as values, in
+three short pages with maps.
+
 >[!NOTE]
 > The extension is a working prototype.  It is not part of SuperDB, and its
 > names and signatures may still change.

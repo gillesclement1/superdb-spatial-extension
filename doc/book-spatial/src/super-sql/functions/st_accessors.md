@@ -531,6 +531,41 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 {name:"Rivière Saint-Charles",closed:false}
 ```
 
+## The Kinds of Geometry, Typed
+
+![Four small maps, each beside the start of its typed SUP value: a school as a Point, one position [-71.2454,46.8132] with x the longitude and y the latitude; the Rivière Saint-Charles as a LineString of 45 positions; Saint-Aimé as a Polygon whose second ring is a hole, an enclave; Côte-Saint-Luc as a MultiPolygon of three parts](../../images/maps/geometry-types.svg)
+
+<small>Data: Localisation des établissements d'enseignement du réseau scolaire au Québec, Ministère de l'Éducation and Ministère de l'Enseignement supérieur (Government of Québec), via Données Québec, CC BY 4.0, location only; Géobase du réseau hydrographique du Québec (GRHQ) and Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0; Limites administratives de l'agglomération de Montréal, Ville de Montréal open data, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
+
+**A geometry is a value whose type says its kind.**  Every position is `[longitude, latitude]`, x first; a
+LineString is an array of positions, a Polygon an array of rings (the shell, then the holes), a MultiPolygon an
+array of polygons.  The accessors read those parts the same way in both forms, GeoJSON or typed.  Three of the
+geometries of the figure, on the extracts of `data/`:
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
+  fork
+    ( from '../../../../data/grhq/saint-charles.jsonl' | sort -r st_length(geometry) | head 1 | values geometry )
+    ( from '../../../../data/sda/richelieu.jsonl' | where name == 'Saint-Aimé' | values geometry )
+    ( from '../../../../data/montreal/admin.jsonl' | where name == 'Côte-Saint-Luc' | values st_transform(geometry, 32198, 4326) )
+  | values {g:this, p:geo_kind(this) == 'LineString' ? st_startpoint(this) : st_startpoint(st_exteriorring(st_geometryn(this, 1)))}
+  | values {type:st_geometrytype(g), parts:st_numgeometries(g), positions:st_npoints(g),
+            holes:geo_kind(g) == 'Polygon' ? st_numinteriorrings(g) : null,
+            x_lon:round(st_x(p) * 1e4) / 1e4, y_lat:round(st_y(p) * 1e4) / 1e4}
+  | sort type"
+```
+```mdtest-output
+{type:"ST_LineString",parts:1,positions:45,holes:null,x_lon:-71.248,y_lat:46.8149}
+{type:"ST_MultiPolygon",parts:3,positions:249,holes:null,x_lon:-73.6827,y_lat:45.4633}
+{type:"ST_Polygon",parts:1,positions:57,holes:1,x_lon:-72.9195,y_lat:45.9244}
+```
+
+The Point is the school nearest to the first position of the river (the extract has no name, by design).  The
+figure is drawn by [`scripts/maps/types-figure.sh`](../../scripts/maps/types-figure.sh) (`sh
+doc/book-spatial/src/scripts/maps/types-figure.sh data map.svg` at the root of the repository).  For the typed
+form and its accessors `geo_kind`, `geo_coords` and `geo_parts`, see [Typed and GeoJSON Forms](geo_types.md); for
+a first reading, [Geometries as ADM Values](../../geospatial/adm-values.md).
+
 ## In SQL
 
 The same functions in a SQL query, on this file:
