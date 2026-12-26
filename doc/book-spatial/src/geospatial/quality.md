@@ -82,4 +82,4 @@ See also: [What Makes a Polygon Valid](adm-values.md#what-makes-a-polygon-valid)
 [Queries on Typed Geometries](../super-sql/typed-geometries.md) (errors kept as values, never a lost row),
 [Errors](../super-sql/types.md#errors).
 
-Next: the [SuperSQL Extension](../super-sql/intro.md), or the [Function Reference](../super-sql/functions/intro.md).
+Next: [Case Study: Schools and Flood Zones](case-study.md).

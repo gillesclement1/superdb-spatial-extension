@@ -44,6 +44,8 @@ rest follows from there.
 8. [Building Geometries](building.md): a point that stands for a polygon, buffers, overlays, enclosing shapes.
 9. [Data Quality](quality.md): structure, validity and fidelity; generalised layers, simplification and
    tolerance; the precision of the computations.
+10. [Case Study: Schools and Flood Zones](case-study.md): the ideas of the path on three layers of Quebec open
+    data, from the question to what the answer does not say.
 
 The assumptions that change a result when they are wrong (the order of the coordinates, the reference system,
 the units, the validity of a polygon, which pairs of shapes a test takes) are set apart in boxes titled

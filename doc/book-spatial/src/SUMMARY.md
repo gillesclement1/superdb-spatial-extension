@@ -11,6 +11,7 @@
     - [Boxes, Indexes and Spatial Joins](geospatial/boxes.md)
     - [Building Geometries](geospatial/building.md)
     - [Data Quality](geospatial/quality.md)
+    - [Case Study: Schools and Flood Zones](geospatial/case-study.md)
 - [Spatial Data in the Algebraic Data Model](adm.md)
     - [Differences with PostGIS](postgis.md)
     - [Joining on a Spatial Predicate](joins.md)
