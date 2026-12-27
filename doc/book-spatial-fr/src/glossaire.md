@@ -86,6 +86,14 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | geocoding | géocodage | |
 | linear referencing | référencement linéaire | |
 | azimuth | azimut | |
+| winding (of a ring) | sens de parcours | sens horaire, sens antihoraire |
+| standard parallels | parallèles standards | |
+| false easting, false northing | fausse abscisse, fausse ordonnée | |
+| authalic sphere | sphère authalique | |
+| rasterization, scanline | conversion en mode matriciel, ligne de balayage | |
+| noding, snap rounding | découpage aux nœuds, arrondi par alignement | |
+| sliver, gap, bow tie | languette, interstice, nœud papillon | |
+| directory | dossier | |
 
 ## Jointures et index
 
@@ -146,6 +154,14 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | p-value | valeur p | |
 | relative risk | risque relatif | |
 | chi-squared distribution | loi du khi-deux | |
+| standard deviational ellipse, mean centre, standard distance | ellipse de l'écart type, centre moyen, distance standard | |
+| nugget, sill, range | effet de pépite, palier, portée | les champs `nugget`, `psill`, `range` restent en code |
+| intercept, standard errors | ordonnée à l'origine, erreurs types | |
+| leave-one-out | validation croisée par exclusion | |
+| one-sided, two-sided | unilatéral, bilatéral | |
+| outlier | valeur aberrante | |
+| complete spatial randomness | hasard spatial complet | |
+| empirical Bayes rate | taux bayésien empirique | |
 
 ## Rubriques du livre
 
