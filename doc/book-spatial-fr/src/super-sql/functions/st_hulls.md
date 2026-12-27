@@ -6,7 +6,7 @@ l'enveloppe convexe, le plus petit cercle englobant, le plus petit rectangle d'o
 inscrit dans un polygone
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq`.  Les exemples
-s'exécutent dans le répertoire `lib/`.  Les cinq calculent dans le plan, en degrés, comme PostGIS sur `geometry` en
+s'exécutent dans le dossier `lib/`.  Les cinq calculent dans le plan, en degrés, comme PostGIS sur `geometry` en
 EPSG:4326.
 
 | Nom | Genre | Renvoie |

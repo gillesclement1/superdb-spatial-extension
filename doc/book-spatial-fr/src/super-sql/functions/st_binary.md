@@ -5,7 +5,7 @@
 WKB et EWKB, polylignes encodées, géométries des tuiles vectorielles
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-formats.spq`.  Les exemples
-s'exécutent dans le répertoire `lib/`.  Pour WKT, EWKT, GeoJSON, KML, GML, SVG et geohash, voir les formats texte
+s'exécutent dans le dossier `lib/`.  Pour WKT, EWKT, GeoJSON, KML, GML, SVG et geohash, voir les formats texte
 ([WKT, SVG, KML, GML, Geohash](st_formats.md)) et la [Sortie en texte](st_output.md) ; pour des tuiles entières et des
 fichiers FlatGeobuf, les [opérateurs](../operators/geo_formats.md).
 
@@ -124,7 +124,7 @@ PostGIS : `ST_AsMVTGeom(ST_Transform(geom, 3857), box, extent, buffer, true)`.
 
 `g` (longitude, latitude) dans les coordonnées entières de la tuile : projetée en Web Mercator, découpée selon la boîte
 élargie de `buffer` unités de tuile, y vers le bas, positions arrondies, positions répétées écartées, morceaux qui
-disparaissent écartés, anneaux extérieurs de superficie positive en coordonnées de tuile (le sens d'enroulement de la
+disparaissent écartés, anneaux extérieurs de superficie positive en coordonnées de tuile (le sens de parcours de la
 spécification) et trous de superficie négative.  `null` quand il ne reste rien.  Les lignes vont ensuite à
 [geo_asmvt](../operators/geo_formats.md#geo_asmvt).
 

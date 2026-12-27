@@ -5,7 +5,7 @@
 des polygones à partir de lignes, des collections, l'étendue
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq).  Les exemples
-s'exécutent dans le répertoire `lib/`.
+s'exécutent dans le dossier `lib/`.
 
 `st_collect_array` et `st_extent` prennent un tableau : SuperSQL n'a pas d'agrégat défini par l'utilisateur.  Employez-les
 après `aggregate … collect(g)`, ou en SQL sur `array_agg(g)` ; pour l'étendue d'une grande couche, les `min` et `max`

@@ -5,7 +5,7 @@
 entrée et sortie en texte, geohash
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq).  Les exemples
-s'exécutent dans le répertoire `lib/`.
+s'exécutent dans le dossier `lib/`.
 
 Les nombres s'écrivent sous la forme du plus court décimal qui se relit en le même float64, en notation fixe, avec au plus
 15 décimales (PostGIS 3.1 et versions suivantes).  Les fonctions dotées d'une option que PostGIS passe en argument

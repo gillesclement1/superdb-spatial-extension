@@ -31,7 +31,7 @@ Les hexagones sont à pointe en haut, d'une superficie de `<s>` km², sur une gr
 du Québec (EPSG:32198, voir [Projections](../functions/st_transform.md) ; d'autres projections s'ajouteront peu à peu à
 `st_transform`, voir [Projections prises en charge](../functions/st_transform.md#supported-projections)).  Cette projection
 est conforme, non équivalente : la superficie au sol d'un hexagone varie donc avec la latitude : exactement `<s>` km² à 46° N
-et à 60° N (les parallèles d'échelle conservée), 0,4 % de moins à 45° N, jusqu'à 1,5 % de plus près de 53° N, 1,1 % de moins
+et à 60° N (les parallèles standards), 0,4 % de moins à 45° N, jusqu'à 1,5 % de plus près de 53° N, 1,1 % de moins
 à 62° N (le facteur d'échelle surfacique d'EPSG:32198 selon PROJ).  L'origine de la grille est le (0 ; 0) de la projection :
 un hexagone garde donc son `id` d'une exécution à l'autre, et
 toutes les couches regroupées à la même taille partagent les mêmes hexagones.
@@ -123,7 +123,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 1.003
 ```
 
-1,003, et non 1 : à 46,8° N, entre les parallèles d'échelle conservée, le facteur d'échelle de la projection est 0,9985, et
+1,003, et non 1 : à 46,8° N, entre les parallèles standards, le facteur d'échelle de la projection est 0,9985, et
 un hexagone couvre donc 0,3 % de terrain de plus.
 
 ## Usages courants {#common-uses}

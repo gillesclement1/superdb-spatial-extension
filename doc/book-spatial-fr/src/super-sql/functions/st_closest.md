@@ -14,7 +14,7 @@ les distances sur la sphère, les points les plus proches
 | Voir aussi | [st_distance](st_measures.md#st_distance) sur l'ellipsoïde, [geo_point_distance](../operators/geo_measures.md#geo_point_distance) pour des couches entières |
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq).  Les exemples
-s'exécutent dans le répertoire `lib/`.
+s'exécutent dans le dossier `lib/`.
 
 `st_distancesphere` mesure sur la sphère, comme PostGIS (les autres mesures de cette bibliothèque sont sur l'ellipsoïde
 WGS 84 : [st_distance](st_measures.md#st_distance)).  Comme `st_distance`, ces fonctions prennent un point contre une

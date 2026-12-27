@@ -5,7 +5,7 @@
 changer les positions d'une géométrie
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre).  Les exemples s'exécutent dans le
-répertoire `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
+dossier `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
 (voir [Types](../types.md) et [Requêtes sur les géométries typées](../typed-geometries.md)) ; les noms s'écrivent
 seulement en minuscules (`st_area`, pas `ST_Area`) : les fonctions utilisateur de SuperSQL sont sensibles à la casse.
 
@@ -98,7 +98,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 ```
 
 Seul l'ordre des positions change : la longueur et la forme restent les mêmes.  Sur le carré (id 1), l'anneau tournerait
-dans le sens horaire, à l'encontre du sens d'enroulement de la RFC 7946 (anneaux extérieurs dans le sens antihoraire).
+dans le sens horaire, à l'encontre du sens de parcours de la RFC 7946 (anneaux extérieurs dans le sens antihoraire).
 
 ## Voir aussi {#see-also}
 

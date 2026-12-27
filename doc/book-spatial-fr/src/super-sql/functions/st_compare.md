@@ -5,7 +5,7 @@
 la distance de Hausdorff, la distance de Fréchet, la plus grande distance et la plus longue ligne entre deux géométries
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-compare.spq`.  Les exemples
-s'exécutent dans le répertoire `lib/`.  Calcul planaire, dans les unités des coordonnées (des degrés), comme PostGIS sur
+s'exécutent dans le dossier `lib/`.  Calcul planaire, dans les unités des coordonnées (des degrés), comme PostGIS sur
 `geometry` en EPSG:4326.  Ces fonctions comparent chaque sommet d'une géométrie à l'autre : O(n m) pour n et m positions,
 pour des géométries d'au plus quelques milliers de positions chacune.
 

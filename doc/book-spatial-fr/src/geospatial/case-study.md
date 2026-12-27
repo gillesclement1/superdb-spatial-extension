@@ -4,7 +4,7 @@
 inondable, ou près d'une telle zone?  La réponse emploie trois couches de données ouvertes du Québec, publiées sur
 Données Québec, et les idées des pages précédentes l'une après l'autre : les couches comme lignes, une jointure sur une
 relation plutôt que sur une clé, une distance en mètres, une superficie sur l'ellipsoïde.  Les extraits sont dans le
-répertoire `data/` du dépôt ; les requêtes ci-dessous s'exécutent sur eux tels quels.
+dossier `data/` du dépôt ; les requêtes ci-dessous s'exécutent sur eux tels quels.
 
 ## Les trois couches {#the-three-layers}
 

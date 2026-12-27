@@ -2,7 +2,7 @@
 
 *Opérateurs*
 
-Le centre d'un ensemble de points, sa dispersion (distance standard) et sa direction (ellipse d'écart type)
+Le centre d'un ensemble de points, sa dispersion (distance standard) et sa direction (ellipse de l'écart type)
 
 ## Synopsis {#synopsis}
 
@@ -112,7 +112,7 @@ lieux sont deux fois et demie plus dispersés le long du fleuve qu'en travers.
 
 *La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-![Carte de la Capitale-Nationale : les écoles publiques de langue française de ses cinq centres de services scolaires, avec le centre moyen et l'ellipse d'écart type de chacun ; l'ellipse de Charlevoix s'étire sur 62 km le long du fleuve, celles de Québec sont petites et se chevauchent, montrées dans un encart](../../images/maps/schools-ellipses-capitale-nationale.svg)
+![Carte de la Capitale-Nationale : les écoles publiques de langue française de ses cinq centres de services scolaires, avec le centre moyen et l'ellipse de l'écart type de chacun ; l'ellipse de Charlevoix s'étire sur 62 km le long du fleuve, celles de Québec sont petites et se chevauchent, montrées dans un encart](../../images/maps/schools-ellipses-capitale-nationale.svg)
 
 <small>Données : Localisation des établissements d'enseignement du réseau scolaire au Québec, ministère de l'Éducation et ministère de l'Enseignement supérieur (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié : emplacement et ordre d'enseignement seulement ; les territoires des centres de services scolaires proviennent du même service.</small>
 

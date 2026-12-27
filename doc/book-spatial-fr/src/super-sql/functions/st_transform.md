@@ -5,7 +5,7 @@
 les coordonnées d'un code EPSG à un autre : les systèmes du Québec, et UTM
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq).  Les exemples
-s'exécutent dans le répertoire `lib/`.
+s'exécutent dans le dossier `lib/`.
 
 **À quoi elle sert.**  Une position peut s'écrire dans plusieurs systèmes : en longitude et latitude, en degrés
 (EPSG:4326), ou en x et y, en mètres, sur une carte plane, une *projection* (voir

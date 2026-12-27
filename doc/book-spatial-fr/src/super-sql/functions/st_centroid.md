@@ -5,7 +5,7 @@
 le centre de masse d'une géométrie
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre).  Les exemples s'exécutent dans le
-répertoire `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
+dossier `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
 (voir [Types](../types.md) et [Requêtes sur les géométries typées](../typed-geometries.md)) ; les noms s'écrivent
 seulement en minuscules (`st_area`, pas `ST_Area`) : les fonctions utilisateur de SuperSQL sont sensibles à la casse.
 
@@ -30,7 +30,7 @@ st_centroid(g geometry) -> Point
 PostGIS : `ST_Centroid(geom)`.
 
 Le centroïde des parties de plus haute dimension : pondéré par la superficie pour les polygones (trous soustraits, quel que
-soit le sens d'enroulement), par la longueur pour les lignes (les milieux des segments), la moyenne des positions pour les
+soit le sens de parcours), par la longueur pour les lignes (les milieux des segments), la moyenne des positions pour les
 points.  Un polygone de superficie nulle se rabat sur ses anneaux pris comme des lignes, une ligne de longueur nulle sur ses
 positions ; une géométrie vide donne null.  Chaque anneau est sommé à partir de sa première position, ce qui préserve les
 chiffres des petits polygones éloignés de l'origine.
