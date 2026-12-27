@@ -39,17 +39,17 @@ La lecture et l'écriture des formats autres que GeoJSON et GeoJSONSeq sont excl
 
 | Famille | Opérations mesurées | Comparées | SuperDB, 14 fils (s) | DuckDB, 14 fils (s) | Rapport des temps (moy. géo.) | Rapport de mémoire (moy. géo.) | En avance / à égalité / en retard |
 |---|---:|---:|---:|---:|---:|---:|---|
-| [Jointures et relations](#joins-and-relations) | 6 | 1 | <span class="bm-ahead">3.46</span> | 13.82 | 0.25 | 4.13 | 1/0/0 |
-| [Prédicats](#predicates) | 7 | 6 | <span class="bm-ahead">0.39</span> | 0.66 | 0.61 | 2.35 | 5/1/0 |
+| [Jointures et relations](#joins-and-relations) | 6 | 1 | <span class="bm-ahead">3,46</span> | 13,82 | 0,25 | 4,13 | 1/0/0 |
+| [Prédicats](#predicates) | 7 | 6 | <span class="bm-ahead">0,39</span> | 0,66 | 0,61 | 2,35 | 5/1/0 |
 | [Voisins et grappes](#neighbours-and-clusters) | 3 | 0 | — | — | — | — | — |
-| [Mesures](#measures) | 18 | 9 | <span class="bm-ahead">1.52</span> | 3.45 | 0.58 | 2.25 | 7/1/1 |
-| [Transformations](#transformations) | 14 | 6 | <span class="bm-level">0.84</span> | 0.90 | 1.00 | 1.75 | 2/2/2 |
-| [Constructeurs et accesseurs](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1.45</span> | 1.20 | 0.96 | 0.89 | 5/4/4 |
+| [Mesures](#measures) | 18 | 9 | <span class="bm-ahead">1,52</span> | 3,45 | 0,58 | 2,25 | 7/1/1 |
+| [Transformations](#transformations) | 14 | 6 | <span class="bm-level">0,84</span> | 0,90 | 1,00 | 1,75 | 2/2/2 |
+| [Constructeurs et accesseurs](#constructors-and-accessors) | 14 | 13 | <span class="bm-level">1,45</span> | 1,20 | 0,96 | 0,89 | 5/4/4 |
 | [Superposition et construction](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Préparation et simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
-| [GeoJSON et GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) | 2 | 2 | <span class="bm-behind">3.54</span> | 0.45 | 5.82 | 1.84 | 0/0/2 |
+| [GeoJSON et GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) | 2 | 2 | <span class="bm-behind">3,54</span> | 0,45 | 5,82 | 1,84 | 0/0/2 |
 | [Statistique spatiale](#statistics) | 13 | 0 | — | — | — | — | — |
-| **Toutes** | 92 | 37 | <span class="bm-ahead">11.20</span> | 20.48 | 0.84 | 1.58 | 20/8/9 |
+| **Toutes** | 92 | 37 | <span class="bm-ahead">11,20</span> | 20,48 | 0,84 | 1,58 | 20/8/9 |
 
 Couleur du temps de SuperDB, d'après le rapport des temps de la ligne, sur la même échelle : <span class="bm-ahead">en
 avance, sous 0,9</span>, <span class="bm-level">à égalité, de 0,9 à 1,5</span>, <span class="bm-behind">en retard,
@@ -61,17 +61,17 @@ PostgreSQL exécute une requête sur au plus 2 processus parallèles par défaut
 
 | Famille | Opérations mesurées | Comparées | SuperDB, 2 fils (s) | PostGIS, ≤ 2 processus (s) | Rapport des temps (moy. géo.) | Rapport de mémoire (moy. géo.) | En avance / à égalité / en retard |
 |---|---:|---:|---:|---:|---:|---:|---|
-| [Jointures et relations](#joins-and-relations) | 6 | 2 | <span class="bm-ahead">7.92</span> | 44.37 | 0.21 | 6.90 | 2/0/0 |
-| [Prédicats](#predicates) | 7 | 7 | <span class="bm-level">1.16</span> | 1.05 | 1.22 | 3.44 | 0/6/1 |
-| [Voisins et grappes](#neighbours-and-clusters) | 3 | 2 | <span class="bm-ahead">3.49</span> | 5.89 | 0.59 | 10.45 | 2/0/0 |
-| [Mesures](#measures) | 18 | 15 | <span class="bm-ahead">4.23</span> | 6.42 | 0.69 | 2.08 | 8/5/2 |
-| [Transformations](#transformations) | 14 | 8 | <span class="bm-level">1.89</span> | 3.23 | 0.99 | 2.21 | 4/1/3 |
-| [Constructeurs et accesseurs](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1.55</span> | 1.42 | 1.18 | 2.50 | 4/2/8 |
+| [Jointures et relations](#joins-and-relations) | 6 | 2 | <span class="bm-ahead">7,92</span> | 44,37 | 0,21 | 6,90 | 2/0/0 |
+| [Prédicats](#predicates) | 7 | 7 | <span class="bm-level">1,16</span> | 1,05 | 1,22 | 3,44 | 0/6/1 |
+| [Voisins et grappes](#neighbours-and-clusters) | 3 | 2 | <span class="bm-ahead">3,49</span> | 5,89 | 0,59 | 10,45 | 2/0/0 |
+| [Mesures](#measures) | 18 | 15 | <span class="bm-ahead">4,23</span> | 6,42 | 0,69 | 2,08 | 8/5/2 |
+| [Transformations](#transformations) | 14 | 8 | <span class="bm-level">1,89</span> | 3,23 | 0,99 | 2,21 | 4/1/3 |
+| [Constructeurs et accesseurs](#constructors-and-accessors) | 14 | 14 | <span class="bm-level">1,55</span> | 1,42 | 1,18 | 2,50 | 4/2/8 |
 | [Superposition et construction](#overlay-and-build) | 9 | 0 | — | — | — | — | — |
 | [Préparation et simplification](#preparation-and-simplification) | 6 | 0 | — | — | — | — | — |
-| [GeoJSON et GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) | 2 | 2 | <span class="bm-behind">3.91</span> | 0.92 | 5.16 | 4.72 | 0/0/2 |
+| [GeoJSON et GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) | 2 | 2 | <span class="bm-behind">3,91</span> | 0,92 | 5,16 | 4,72 | 0/0/2 |
 | [Statistique spatiale](#statistics) | 13 | 0 | — | — | — | — | — |
-| **Toutes** | 92 | 50 | <span class="bm-level">24.15</span> | 63.29 | 0.94 | 2.75 | 20/14/16 |
+| **Toutes** | 92 | 50 | <span class="bm-level">24,15</span> | 63,29 | 0,94 | 2,75 | 20/14/16 |
 
 En bref :
 
@@ -106,12 +106,12 @@ et [geo_intersection_area](super-sql/operators/geo_intersection_area.md) (avec `
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_locate` (point dans un polygone) | 1 M de points × 1 334 polygones | 8.79 | 8.70 | 8.57 | — | — | — | — | 1 663 / — / 1 698 / — |
-| `geo_relate` (intersecte, est dans) | 1 446 × 1 334 polygones | 3.41 | 3.60 | 3.46 | 13.82 | 10.88 | 0.25 | 0.33 | 1 339 / 324 / 1 346 / 246 |
-| `geo_de9im_staged` (matrices) | 1 446 × 1 334 polygones | 3.85 | 4.32 | 4.13 | — | 33.49 | — | 0.13 | 1 628 / — / 1 486 / 171 |
-| `geo_intersection_area` | 1 446 × 1 334 polygones | 8.95 | 9.06 | 8.71 | — | — | — | — | 1 628 / — / 1 486 / — |
-| `geo_area_shares` | 1 446 × 1 334 polygones | 8.96 | 8.97 | 8.70 | — | — | — | — | 1 628 / — / 1 486 / — |
-| `geo_length_in` | 31 688 lignes × 1 334 polygones | 6.17 | 6.46 | 6.27 | — | — | — | — | 1 628 / — / 1 486 / — |
+| `geo_locate` (point dans un polygone) | 1 M de points × 1 334 polygones | 8,79 | 8,70 | 8,57 | — | — | — | — | 1 663 / — / 1 698 / — |
+| `geo_relate` (intersecte, est dans) | 1 446 × 1 334 polygones | 3,41 | 3,60 | 3,46 | 13,82 | 10,88 | 0,25 | 0,33 | 1 339 / 324 / 1 346 / 246 |
+| `geo_de9im_staged` (matrices) | 1 446 × 1 334 polygones | 3,85 | 4,32 | 4,13 | — | 33,49 | — | 0,13 | 1 628 / — / 1 486 / 171 |
+| `geo_intersection_area` | 1 446 × 1 334 polygones | 8,95 | 9,06 | 8,71 | — | — | — | — | 1 628 / — / 1 486 / — |
+| `geo_area_shares` | 1 446 × 1 334 polygones | 8,96 | 8,97 | 8,70 | — | — | — | — | 1 628 / — / 1 486 / — |
+| `geo_length_in` | 31 688 lignes × 1 334 polygones | 6,17 | 6,46 | 6,27 | — | — | — | — | 1 628 / — / 1 486 / — |
 
 </details>
 
@@ -136,13 +136,13 @@ Couvre les [Prédicats](super-sql/functions/st_predicates.md) (`st_intersects`, 
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_intersects`, point × polygone | 50 000 paires point × polygone | 0.11 | 0.08 | 0.07 | 0.12 | 0.064 | 0.58 | 1.25 | 206 / 76 / 161 / 45 |
-| `st_contains`, point × polygone | 50 000 paires point × polygone | 0.10 | 0.07 | 0.06 | 0.12 | 0.064 | 0.50 | 1.09 | 204 / 75 / 166 / 45 |
-| `st_within`, point × polygone | 50 000 paires point × polygone | 0.10 | 0.07 | 0.07 | 0.12 | 0.060 | 0.58 | 1.17 | 203 / 74 / 168 / 52 |
-| `st_covers`, point × polygone | 50 000 paires point × polygone | 0.10 | 0.07 | 0.06 | 0.12 | 0.064 | 0.50 | 1.09 | 212 / 76 / 165 / 46 |
-| `st_disjoint`, point × polygone | 50 000 paires point × polygone | 0.10 | 0.07 | 0.07 | 0.12 | 0.063 | 0.58 | 1.11 | 208 / 76 / 165 / 45 |
-| `st_dwithin`, point × polygone, 1 000 m | 50 000 paires point × polygone | 0.99 | 0.75 | 0.51 | — | 0.709 | — | 1.06 | 381 / — / 225 / 49 |
-| `st_isclosed`, `st_isempty` | 13 340 lignes | 0.07 | 0.05 | 0.06 | 0.06 | 0.025 | 1.00 | 2.00 | 109 / 100 / 107 / 48 |
+| `st_intersects`, point × polygone | 50 000 paires point × polygone | 0,11 | 0,08 | 0,07 | 0,12 | 0,064 | 0,58 | 1,25 | 206 / 76 / 161 / 45 |
+| `st_contains`, point × polygone | 50 000 paires point × polygone | 0,10 | 0,07 | 0,06 | 0,12 | 0,064 | 0,50 | 1,09 | 204 / 75 / 166 / 45 |
+| `st_within`, point × polygone | 50 000 paires point × polygone | 0,10 | 0,07 | 0,07 | 0,12 | 0,060 | 0,58 | 1,17 | 203 / 74 / 168 / 52 |
+| `st_covers`, point × polygone | 50 000 paires point × polygone | 0,10 | 0,07 | 0,06 | 0,12 | 0,064 | 0,50 | 1,09 | 212 / 76 / 165 / 46 |
+| `st_disjoint`, point × polygone | 50 000 paires point × polygone | 0,10 | 0,07 | 0,07 | 0,12 | 0,063 | 0,58 | 1,11 | 208 / 76 / 165 / 45 |
+| `st_dwithin`, point × polygone, 1 000 m | 50 000 paires point × polygone | 0,99 | 0,75 | 0,51 | — | 0,709 | — | 1,06 | 381 / — / 225 / 49 |
+| `st_isclosed`, `st_isempty` | 13 340 lignes | 0,07 | 0,05 | 0,06 | 0,06 | 0,025 | 1,00 | 2,00 | 109 / 100 / 107 / 48 |
 
 </details>
 
@@ -165,9 +165,9 @@ Couvre [geo_knn](super-sql/operators/geo_knn.md), [geo_dbscan](super-sql/operato
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_knn`, 8 plus proches | 20 000 × 300 000 points | 2.15 | 1.68 | 1.47 | — | 2.96 | — | 0.57 | 883 / — / 886 / 87 |
-| `geo_knn_others`, 8 plus proches | 300 000 points | 2.38 | 1.81 | 1.54 | — | 2.92 | — | 0.62 | 910 / — / 922 / 86 |
-| `geo_dbscan`, 300 m, 5 points | 300 000 points | 3.74 | 2.51 | 2.44 | — | — | — | — | 2 266 / — / 2 208 / — |
+| `geo_knn`, 8 plus proches | 20 000 × 300 000 points | 2,15 | 1,68 | 1,47 | — | 2,96 | — | 0,57 | 883 / — / 886 / 87 |
+| `geo_knn_others`, 8 plus proches | 300 000 points | 2,38 | 1,81 | 1,54 | — | 2,92 | — | 0,62 | 910 / — / 922 / 86 |
+| `geo_dbscan`, 300 m, 5 points | 300 000 points | 3,74 | 2,51 | 2,44 | — | — | — | — | 2 266 / — / 2 208 / — |
 
 </details>
 
@@ -195,24 +195,24 @@ la [Boîte englobante](super-sql/functions/st_bbox.md) ainsi que `st_x`, `st_y` 
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_area` (opérateur, géodésique) | 13 340 multipolygones | 0.96 | 0.73 | 0.39 | 0.84 | 0.605 | 0.46 | 1.21 | 698 / 122 / 374 / 87 |
-| `st_area` | 13 340 multipolygones | 0.57 | 0.38 | 0.29 | 0.85 | 0.564 | 0.34 | 0.67 | 479 / 126 / 217 / 83 |
-| `st_perimeter` | 13 340 multipolygones | 0.87 | 0.55 | 0.24 | 0.84 | 0.506 | 0.29 | 1.09 | 451 / 126 / 211 / 95 |
-| `st_length` | 13 340 lignes | 0.55 | 0.36 | 0.20 | 0.49 | 0.337 | 0.41 | 1.07 | 305 / 101 / 125 / 81 |
-| `st_npoints`, `st_numgeometries` | 13 340 multipolygones | 0.06 | 0.06 | 0.06 | 0.07 | 0.045 | 0.86 | 1.33 | 180 / 126 / 180 / 88 |
-| `st_centroid` | 13 340 multipolygones | 0.16 | 0.12 | 0.09 | 0.09 | 0.055 | 1.00 | 2.18 | 339 / 126 / 202 / 81 |
-| `st_envelope`, `st_xmin`, `st_ymax` | 13 340 multipolygones | 0.22 | 0.18 | 0.13 | — | — | — | — | 379 / — / 188 / — |
-| `geo_bbox` | 13 340 multipolygones | 0.13 | 0.10 | 0.08 | 0.11 | — | 0.73 | — | 287 / 130 / 189 / — |
-| `geo_point_on_surface` (opérateur) | 13 340 multipolygones | 0.30 | 0.21 | 0.14 | 0.09 | 0.067 | 1.56 | 3.13 | 379 / 152 / 211 / 75 |
-| `st_x`, `st_y` | 1 M de points | 0.02 | 0.03 | 0.03 | 0.07 | 0.145 | 0.43 | 0.21 | 43 / 146 / 28 / 31 |
-| `st_distance`, point × polygone | 50 000 paires point × polygone | 1.00 | 0.76 | 0.51 | — | — | — | — | 380 / — / 226 / — |
-| `st_distancesphere`, point × point | 1 M de points | 0.13 | 0.13 | 0.13 | — | 0.195 | — | 0.67 | 36 / — / 31 / 61 |
-| `st_distancesphere`, point × anneau | 50 000 paires point × ligne | 0.31 | 0.19 | 0.18 | — | 1.19 | — | 0.16 | 233 / — / 107 / 51 |
-| `st_azimuth`, `st_project` | 1 M de points | 0.61 | 0.38 | 0.14 | — | 0.389 | — | 0.98 | 192 / — / 64 / 58 |
-| `st_closestpoint` | 50 000 paires point × ligne | 0.74 | 0.43 | 0.44 | — | 0.891 | — | 0.48 | 351 / — / 160 / 41 |
-| `st_shortestline` | 50 000 paires point × ligne | 0.74 | 0.45 | 0.57 | — | 0.867 | — | 0.52 | 432 / — / 178 / 50 |
-| `st_maxdistance` | 50 000 paires point × polygone | 0.05 | 0.04 | 0.04 | — | 0.272 | — | 0.15 | 108 / — / 89 / 46 |
-| `st_hausdorffdistance` | 1 334 paires de lignes | 0.18 | 0.17 | 0.20 | — | 0.295 | — | 0.58 | 138 / — / 137 / 36 |
+| `geo_area` (opérateur, géodésique) | 13 340 multipolygones | 0,96 | 0,73 | 0,39 | 0,84 | 0,605 | 0,46 | 1,21 | 698 / 122 / 374 / 87 |
+| `st_area` | 13 340 multipolygones | 0,57 | 0,38 | 0,29 | 0,85 | 0,564 | 0,34 | 0,67 | 479 / 126 / 217 / 83 |
+| `st_perimeter` | 13 340 multipolygones | 0,87 | 0,55 | 0,24 | 0,84 | 0,506 | 0,29 | 1,09 | 451 / 126 / 211 / 95 |
+| `st_length` | 13 340 lignes | 0,55 | 0,36 | 0,20 | 0,49 | 0,337 | 0,41 | 1,07 | 305 / 101 / 125 / 81 |
+| `st_npoints`, `st_numgeometries` | 13 340 multipolygones | 0,06 | 0,06 | 0,06 | 0,07 | 0,045 | 0,86 | 1,33 | 180 / 126 / 180 / 88 |
+| `st_centroid` | 13 340 multipolygones | 0,16 | 0,12 | 0,09 | 0,09 | 0,055 | 1,00 | 2,18 | 339 / 126 / 202 / 81 |
+| `st_envelope`, `st_xmin`, `st_ymax` | 13 340 multipolygones | 0,22 | 0,18 | 0,13 | — | — | — | — | 379 / — / 188 / — |
+| `geo_bbox` | 13 340 multipolygones | 0,13 | 0,10 | 0,08 | 0,11 | — | 0,73 | — | 287 / 130 / 189 / — |
+| `geo_point_on_surface` (opérateur) | 13 340 multipolygones | 0,30 | 0,21 | 0,14 | 0,09 | 0,067 | 1,56 | 3,13 | 379 / 152 / 211 / 75 |
+| `st_x`, `st_y` | 1 M de points | 0,02 | 0,03 | 0,03 | 0,07 | 0,145 | 0,43 | 0,21 | 43 / 146 / 28 / 31 |
+| `st_distance`, point × polygone | 50 000 paires point × polygone | 1,00 | 0,76 | 0,51 | — | — | — | — | 380 / — / 226 / — |
+| `st_distancesphere`, point × point | 1 M de points | 0,13 | 0,13 | 0,13 | — | 0,195 | — | 0,67 | 36 / — / 31 / 61 |
+| `st_distancesphere`, point × anneau | 50 000 paires point × ligne | 0,31 | 0,19 | 0,18 | — | 1,19 | — | 0,16 | 233 / — / 107 / 51 |
+| `st_azimuth`, `st_project` | 1 M de points | 0,61 | 0,38 | 0,14 | — | 0,389 | — | 0,98 | 192 / — / 64 / 58 |
+| `st_closestpoint` | 50 000 paires point × ligne | 0,74 | 0,43 | 0,44 | — | 0,891 | — | 0,48 | 351 / — / 160 / 41 |
+| `st_shortestline` | 50 000 paires point × ligne | 0,74 | 0,45 | 0,57 | — | 0,867 | — | 0,52 | 432 / — / 178 / 50 |
+| `st_maxdistance` | 50 000 paires point × polygone | 0,05 | 0,04 | 0,04 | — | 0,272 | — | 0,15 | 108 / — / 89 / 46 |
+| `st_hausdorffdistance` | 1 334 paires de lignes | 0,18 | 0,17 | 0,20 | — | 0,295 | — | 0,58 | 138 / — / 137 / 36 |
 
 </details>
 
@@ -238,20 +238,20 @@ les [Enveloppes et formes englobantes](super-sql/functions/st_hulls.md) ainsi qu
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_transform` 4326 → 32198, points | 300 000 points | 0.04 | 0.04 | 0.04 | 0.09 | 0.069 | 0.44 | 0.58 | 39 / 104 / 31 / 87 |
-| `st_transform` 4326 → 32198, polygones | 13 340 multipolygones | 0.25 | 0.22 | 0.18 | 0.42 | 0.167 | 0.43 | 1.32 | 528 / 210 / 433 / 108 |
-| `st_translate` | 13 340 multipolygones | 0.22 | 0.20 | 0.23 | 0.11 | 0.061 | 2.09 | 3.28 | 461 / 189 / 336 / 93 |
-| `st_rotate` | 13 340 multipolygones | 0.14 | 0.13 | 0.14 | 0.10 | 0.059 | 1.40 | 2.20 | 476 / 190 / 368 / 100 |
-| `st_affine` | 13 340 multipolygones | 0.19 | 0.17 | 0.17 | 0.11 | 0.067 | 1.55 | 2.54 | 454 / 197 / 347 / 86 |
-| `st_snaptogrid` 0.001 | 13 340 multipolygones | 1.09 | 0.84 | 0.72 | — | — | — | — | 614 / — / 420 / — |
-| `st_expand` | 13 340 multipolygones | 0.10 | 0.08 | 0.08 | 0.07 | — | 1.14 | — | 283 / 129 / 183 / — |
-| `st_clipbybox2d` | 13 340 multipolygones | 2.40 | 1.54 | 1.45 | — | — | — | — | 445 / — / 263 / — |
-| `st_segmentize` 500 m | 1 334 multipolygones | 0.99 | 0.99 | 0.99 | — | — | — | — | 143 / — / 133 / — |
-| `st_lineinterpolatepoint` | 13 340 lignes | 0.58 | 0.39 | 0.22 | — | 0.914 | — | 0.43 | 317 / — / 129 / 83 |
-| `st_linesubstring` | 13 340 lignes | 0.65 | 0.46 | 0.28 | — | 1.22 | — | 0.38 | 359 / — / 178 / 84 |
-| `st_linelocatepoint` | 50 000 paires point × ligne | 0.37 | 0.28 | 0.30 | — | 0.679 | — | 0.41 | 211 / — / 132 / 58 |
-| `st_convexhull` | 1 334 multipolygones | 5.47 | 3.62 | 4.19 | — | — | — | — | 710 / — / 691 / — |
-| `st_orientedenvelope`, `st_minimumboundingcircle` | 1 334 multipolygones | 11.62 | 7.40 | 8.60 | — | — | — | — | 966 / — / 780 / — |
+| `st_transform` 4326 → 32198, points | 300 000 points | 0,04 | 0,04 | 0,04 | 0,09 | 0,069 | 0,44 | 0,58 | 39 / 104 / 31 / 87 |
+| `st_transform` 4326 → 32198, polygones | 13 340 multipolygones | 0,25 | 0,22 | 0,18 | 0,42 | 0,167 | 0,43 | 1,32 | 528 / 210 / 433 / 108 |
+| `st_translate` | 13 340 multipolygones | 0,22 | 0,20 | 0,23 | 0,11 | 0,061 | 2,09 | 3,28 | 461 / 189 / 336 / 93 |
+| `st_rotate` | 13 340 multipolygones | 0,14 | 0,13 | 0,14 | 0,10 | 0,059 | 1,40 | 2,20 | 476 / 190 / 368 / 100 |
+| `st_affine` | 13 340 multipolygones | 0,19 | 0,17 | 0,17 | 0,11 | 0,067 | 1,55 | 2,54 | 454 / 197 / 347 / 86 |
+| `st_snaptogrid` 0,001 | 13 340 multipolygones | 1,09 | 0,84 | 0,72 | — | — | — | — | 614 / — / 420 / — |
+| `st_expand` | 13 340 multipolygones | 0,10 | 0,08 | 0,08 | 0,07 | — | 1,14 | — | 283 / 129 / 183 / — |
+| `st_clipbybox2d` | 13 340 multipolygones | 2,40 | 1,54 | 1,45 | — | — | — | — | 445 / — / 263 / — |
+| `st_segmentize` 500 m | 1 334 multipolygones | 0,99 | 0,99 | 0,99 | — | — | — | — | 143 / — / 133 / — |
+| `st_lineinterpolatepoint` | 13 340 lignes | 0,58 | 0,39 | 0,22 | — | 0,914 | — | 0,43 | 317 / — / 129 / 83 |
+| `st_linesubstring` | 13 340 lignes | 0,65 | 0,46 | 0,28 | — | 1,22 | — | 0,38 | 359 / — / 178 / 84 |
+| `st_linelocatepoint` | 50 000 paires point × ligne | 0,37 | 0,28 | 0,30 | — | 0,679 | — | 0,41 | 211 / — / 132 / 58 |
+| `st_convexhull` | 1 334 multipolygones | 5,47 | 3,62 | 4,19 | — | — | — | — | 710 / — / 691 / — |
+| `st_orientedenvelope`, `st_minimumboundingcircle` | 1 334 multipolygones | 11,62 | 7,40 | 8,60 | — | — | — | — | 966 / — / 780 / — |
 
 </details>
 
@@ -275,20 +275,20 @@ les [Éditeurs](super-sql/functions/st_editors.md) et [Collections et étendue](
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_point`, `st_makepoint` (à partir de nombres) | 1 M de points | 0.03 | 0.02 | 0.02 | 0.08 | 0.246 | 0.25 | 0.08 | 62 / 274 / 32 / 39 |
-| `st_makeenvelope` (à partir de nombres) | 1 M de points | 0.15 | 0.08 | 0.05 | 0.09 | 0.281 | 0.56 | 0.28 | 100 / 397 / 78 / 34 |
-| `st_makeline`, point et point | 1 M de points | 0.10 | 0.06 | 0.05 | 0.08 | 0.167 | 0.62 | 0.36 | 62 / 270 / 49 / 42 |
-| `st_collect`, point et point | 1 M de points | 0.10 | 0.06 | 0.05 | 0.09 | 0.228 | 0.56 | 0.26 | 66 / 292 / 46 / 41 |
-| `st_makepolygon`, `st_polygon` | 13 340 lignes | 0.20 | 0.20 | 0.21 | 0.09 | 0.064 | 2.33 | 3.12 | 399 / 181 / 388 / 64 |
-| `st_collect_array` par groupe | 13 340 multipolygones | 0.25 | 0.25 | 0.26 | 0.14 | 0.070 | 1.86 | 3.57 | 631 / 490 / 551 / 106 |
-| `st_extent` par groupe | 13 340 multipolygones | 0.10 | 0.10 | 0.09 | 0.07 | 0.046 | 1.29 | 2.17 | 331 / 126 / 315 / 93 |
-| `st_geometryn`, `st_exteriorring`, `st_numinteriorrings` | 13 340 multipolygones | 0.13 | 0.11 | 0.11 | 0.09 | 0.050 | 1.22 | 2.20 | 213 / 184 / 211 / 74 |
-| `st_pointn`, `st_startpoint`, `st_endpoint` | 13 340 lignes | 0.03 | 0.03 | 0.03 | 0.07 | 0.033 | 0.43 | 0.91 | 112 / 101 / 112 / 76 |
-| `st_reverse` | 13 340 multipolygones | 0.17 | 0.17 | 0.16 | 0.12 | 0.057 | 1.33 | 2.98 | 356 / 209 / 355 / 88 |
-| `st_flipcoordinates`, `st_force2d` | 13 340 multipolygones | 0.21 | 0.18 | 0.17 | 0.11 | 0.063 | 1.55 | 2.86 | 411 / 209 / 324 / 86 |
-| `st_multi` | 13 340 lignes | 0.10 | 0.10 | 0.10 | 0.08 | 0.035 | 1.25 | 2.86 | 214 / 146 / 225 / 62 |
-| `geo_to_multipolygon` | 13 340 multipolygones | 0.16 | 0.15 | 0.15 | 0.09 | 0.045 | 1.67 | 3.33 | 302 / 186 / 302 / 100 |
-| `st_geometrytype`, `st_dimension`, `st_srid` | 13 340 multipolygones | 0.04 | 0.04 | 0.04 | — | 0.036 | — | 1.11 | 149 / — / 149 / 73 |
+| `st_point`, `st_makepoint` (à partir de nombres) | 1 M de points | 0,03 | 0,02 | 0,02 | 0,08 | 0,246 | 0,25 | 0,08 | 62 / 274 / 32 / 39 |
+| `st_makeenvelope` (à partir de nombres) | 1 M de points | 0,15 | 0,08 | 0,05 | 0,09 | 0,281 | 0,56 | 0,28 | 100 / 397 / 78 / 34 |
+| `st_makeline`, point et point | 1 M de points | 0,10 | 0,06 | 0,05 | 0,08 | 0,167 | 0,62 | 0,36 | 62 / 270 / 49 / 42 |
+| `st_collect`, point et point | 1 M de points | 0,10 | 0,06 | 0,05 | 0,09 | 0,228 | 0,56 | 0,26 | 66 / 292 / 46 / 41 |
+| `st_makepolygon`, `st_polygon` | 13 340 lignes | 0,20 | 0,20 | 0,21 | 0,09 | 0,064 | 2,33 | 3,12 | 399 / 181 / 388 / 64 |
+| `st_collect_array` par groupe | 13 340 multipolygones | 0,25 | 0,25 | 0,26 | 0,14 | 0,070 | 1,86 | 3,57 | 631 / 490 / 551 / 106 |
+| `st_extent` par groupe | 13 340 multipolygones | 0,10 | 0,10 | 0,09 | 0,07 | 0,046 | 1,29 | 2,17 | 331 / 126 / 315 / 93 |
+| `st_geometryn`, `st_exteriorring`, `st_numinteriorrings` | 13 340 multipolygones | 0,13 | 0,11 | 0,11 | 0,09 | 0,050 | 1,22 | 2,20 | 213 / 184 / 211 / 74 |
+| `st_pointn`, `st_startpoint`, `st_endpoint` | 13 340 lignes | 0,03 | 0,03 | 0,03 | 0,07 | 0,033 | 0,43 | 0,91 | 112 / 101 / 112 / 76 |
+| `st_reverse` | 13 340 multipolygones | 0,17 | 0,17 | 0,16 | 0,12 | 0,057 | 1,33 | 2,98 | 356 / 209 / 355 / 88 |
+| `st_flipcoordinates`, `st_force2d` | 13 340 multipolygones | 0,21 | 0,18 | 0,17 | 0,11 | 0,063 | 1,55 | 2,86 | 411 / 209 / 324 / 86 |
+| `st_multi` | 13 340 lignes | 0,10 | 0,10 | 0,10 | 0,08 | 0,035 | 1,25 | 2,86 | 214 / 146 / 225 / 62 |
+| `geo_to_multipolygon` | 13 340 multipolygones | 0,16 | 0,15 | 0,15 | 0,09 | 0,045 | 1,67 | 3,33 | 302 / 186 / 302 / 100 |
+| `st_geometrytype`, `st_dimension`, `st_srid` | 13 340 multipolygones | 0,04 | 0,04 | 0,04 | — | 0,036 | — | 1,11 | 149 / — / 149 / 73 |
 
 </details>
 
@@ -312,15 +312,15 @@ Couvre [geo_build](super-sql/multi-step/geo_build.md), [geo_overlay](super-sql/m
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo-build.sh -polygons`, aller-retour | 114 polygones | 1.56 | 1.57 | 1.61 | — | — | — | — | 32 / — / 32 / — |
-| `geo-build.sh -polygons`, aller-retour | 1 334 polygones | 5.52 | 5.41 | 5.40 | — | — | — | — | 222 / — / 223 / — |
-| `geo-overlay.sh` intersection | 114 polygones × 476 cellules | 2.28 | 2.18 | 2.21 | — | — | — | — | 75 / — / 76 / — |
-| `geo-overlay.sh` union | 114 polygones × 476 cellules | 1.57 | 1.52 | 1.62 | — | — | — | — | 75 / — / 76 / — |
-| `geo-overlay.sh` intersection | 1 334 polygones × 432 cellules | 11.70 | 11.32 | 11.65 | — | — | — | — | 400 / — / 412 / — |
-| `geo-buffer.sh` 200 m | 114 polygones | 3.15 | 2.93 | 3.10 | — | — | — | — | 179 / — / 181 / — |
-| `geo-makevalid.sh` | 114 polygones | 1.99 | 2.03 | 1.97 | — | — | — | — | 69 / — / 70 / — |
-| `geo-subdivide.sh` 64 | 114 polygones | 10.84 | 10.84 | 10.52 | — | — | — | — | 71 / — / 68 / — |
-| `geo-concavehull.sh` 0.3 | 114 polygones | 18.99 | 16.72 | 16.71 | — | — | — | — | 212 / — / 185 / — |
+| `geo-build.sh -polygons`, aller-retour | 114 polygones | 1,56 | 1,57 | 1,61 | — | — | — | — | 32 / — / 32 / — |
+| `geo-build.sh -polygons`, aller-retour | 1 334 polygones | 5,52 | 5,41 | 5,40 | — | — | — | — | 222 / — / 223 / — |
+| `geo-overlay.sh` intersection | 114 polygones × 476 cellules | 2,28 | 2,18 | 2,21 | — | — | — | — | 75 / — / 76 / — |
+| `geo-overlay.sh` union | 114 polygones × 476 cellules | 1,57 | 1,52 | 1,62 | — | — | — | — | 75 / — / 76 / — |
+| `geo-overlay.sh` intersection | 1 334 polygones × 432 cellules | 11,70 | 11,32 | 11,65 | — | — | — | — | 400 / — / 412 / — |
+| `geo-buffer.sh` 200 m | 114 polygones | 3,15 | 2,93 | 3,10 | — | — | — | — | 179 / — / 181 / — |
+| `geo-makevalid.sh` | 114 polygones | 1,99 | 2,03 | 1,97 | — | — | — | — | 69 / — / 70 / — |
+| `geo-subdivide.sh` 64 | 114 polygones | 10,84 | 10,84 | 10,52 | — | — | — | — | 71 / — / 68 / — |
+| `geo-concavehull.sh` 0,3 | 114 polygones | 18,99 | 16,72 | 16,71 | — | — | — | — | 212 / — / 185 / — |
 
 </details>
 
@@ -342,12 +342,12 @@ Couvre [geo_validate](super-sql/operators/geo_validate.md) (avec `geo_prepare_va
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_prepare_valid`, `geo_valid_pairs` | 1 334 multipolygones | 7.19 | 7.39 | 7.05 | — | — | — | — | 1 917 / — / 1 955 / — |
-| `geo_validate` | 1 334 multipolygones | 0.37 | 0.40 | 0.40 | — | — | — | — | 374 / — / 344 / — |
-| `geo_prepare_valid`, `geo_valid_pairs` | 1 446 multipolygones | 9.24 | 9.34 | 9.04 | — | — | — | — | 1 263 / — / 1 255 / — |
-| `geo_validate` | 1 446 multipolygones | 0.27 | 0.27 | 0.27 | — | — | — | — | 261 / — / 265 / — |
-| simplification de couverture (`dp-poly.sh`), 0.001° | 114 polygones | 1.37 | 1.38 | 1.37 | — | — | — | — | 42 / — / 42 / — |
-| simplification de couverture (`dp-poly.sh`), 0.001° | 1 334 multipolygones | 4.99 | 4.75 | 4.79 | — | — | — | — | 213 / — / 204 / — |
+| `geo_prepare_valid`, `geo_valid_pairs` | 1 334 multipolygones | 7,19 | 7,39 | 7,05 | — | — | — | — | 1 917 / — / 1 955 / — |
+| `geo_validate` | 1 334 multipolygones | 0,37 | 0,40 | 0,40 | — | — | — | — | 374 / — / 344 / — |
+| `geo_prepare_valid`, `geo_valid_pairs` | 1 446 multipolygones | 9,24 | 9,34 | 9,04 | — | — | — | — | 1 263 / — / 1 255 / — |
+| `geo_validate` | 1 446 multipolygones | 0,27 | 0,27 | 0,27 | — | — | — | — | 261 / — / 265 / — |
+| simplification de couverture (`dp-poly.sh`), 0,001° | 114 polygones | 1,37 | 1,38 | 1,37 | — | — | — | — | 42 / — / 42 / — |
+| simplification de couverture (`dp-poly.sh`), 0,001° | 1 334 multipolygones | 4,99 | 4,75 | 4,79 | — | — | — | — | 213 / — / 204 / — |
 
 </details>
 
@@ -372,8 +372,8 @@ fichier GeoJSONSeq entier seront mesurées ensuite (la ligne **GeoJSONSeq, fichi
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `st_asgeojson` | 13 340 multipolygones | 1.25 | 0.91 | 0.57 | 0.20 | 0.130 | 2.85 | 7.00 | 506 / 293 / 445 / 87 |
-| `st_geomfromgeojson` | 13 340 textes GeoJSON | 2.97 | 3.00 | 2.97 | 0.25 | 0.790 | 11.88 | 3.80 | 435 / 223 / 435 / 100 |
+| `st_asgeojson` | 13 340 multipolygones | 1,25 | 0,91 | 0,57 | 0,20 | 0,130 | 2,85 | 7,00 | 506 / 293 / 445 / 87 |
+| `st_geomfromgeojson` | 13 340 textes GeoJSON | 2,97 | 3,00 | 2,97 | 0,25 | 0,790 | 11,88 | 3,80 | 435 / 223 / 435 / 100 |
 
 </details>
 
@@ -398,19 +398,19 @@ que ci-dessus :
 
 | Opération | Données | SuperDB 1 fil (s) | 2 fils (s) | 14 fils (s) | DuckDB (s) | PostGIS (s) | ÷ DuckDB | ÷ PostGIS | Pic en Mo : SuperDB 14 / DuckDB / SuperDB 2 / PostGIS |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `geo_weights_contig` queen, `geo_weights_row` | 1 334 multipolygones | 0.14 | 0.14 | 0.14 | — | — | — | — | 167 / — / 167 / — |
-| `geo_weights_knn` 6, `geo_weights_row` | 300 000 points | 1.47 | 1.10 | 0.85 | — | — | — | — | 802 / — / 764 / — |
-| `geo_moran` | 1 334 multipolygones | 0.06 | 0.05 | 0.05 | — | — | — | — | 42 / — / 38 / — |
-| `geo_lisa` | 1 334 multipolygones | 0.08 | 0.08 | 0.08 | — | — | — | — | 50 / — / 45 / — |
-| `geo_gi_star` | 1 334 multipolygones | 0.06 | 0.07 | 0.07 | — | — | — | — | 37 / — / 33 / — |
-| `geo_geary` | 1 334 multipolygones | 0.05 | 0.05 | 0.05 | — | — | — | — | 46 / — / 43 / — |
-| `geo_moran`, 6 plus proches | 300 000 points | 1.31 | 0.27 | 0.27 | — | — | — | — | 210 / — / 200 / — |
-| `geo_mean_center`, `geo_std_ellipse` | 300 000 points | 0.42 | 0.40 | 0.40 | — | — | — | — | 213 / — / 211 / — |
-| `geo_kde_bandwidth` | 300 000 points | 0.27 | 0.28 | 0.28 | — | — | — | — | 155 / — / 155 / — |
-| `geo_hex_bin` 0.05 | 300 000 points | 0.50 | 0.38 | 0.28 | — | — | — | — | 358 / — / 405 / — |
-| `geo_square_grid` 0.01 | 114 polygones | 0.02 | 0.02 | 0.02 | — | — | — | — | 32 / — / 32 / — |
-| `st_generatepoints` 20 | 1 334 multipolygones | 7.67 | 7.72 | 7.72 | — | — | — | — | 895 / — / 895 / — |
-| `geo_kest` | 300 000 points | 0.12 | 0.09 | 0.09 | — | — | — | — | 67 / — / 67 / — |
+| `geo_weights_contig` queen, `geo_weights_row` | 1 334 multipolygones | 0,14 | 0,14 | 0,14 | — | — | — | — | 167 / — / 167 / — |
+| `geo_weights_knn` 6, `geo_weights_row` | 300 000 points | 1,47 | 1,10 | 0,85 | — | — | — | — | 802 / — / 764 / — |
+| `geo_moran` | 1 334 multipolygones | 0,06 | 0,05 | 0,05 | — | — | — | — | 42 / — / 38 / — |
+| `geo_lisa` | 1 334 multipolygones | 0,08 | 0,08 | 0,08 | — | — | — | — | 50 / — / 45 / — |
+| `geo_gi_star` | 1 334 multipolygones | 0,06 | 0,07 | 0,07 | — | — | — | — | 37 / — / 33 / — |
+| `geo_geary` | 1 334 multipolygones | 0,05 | 0,05 | 0,05 | — | — | — | — | 46 / — / 43 / — |
+| `geo_moran`, 6 plus proches | 300 000 points | 1,31 | 0,27 | 0,27 | — | — | — | — | 210 / — / 200 / — |
+| `geo_mean_center`, `geo_std_ellipse` | 300 000 points | 0,42 | 0,40 | 0,40 | — | — | — | — | 213 / — / 211 / — |
+| `geo_kde_bandwidth` | 300 000 points | 0,27 | 0,28 | 0,28 | — | — | — | — | 155 / — / 155 / — |
+| `geo_hex_bin` 0,05 | 300 000 points | 0,50 | 0,38 | 0,28 | — | — | — | — | 358 / — / 405 / — |
+| `geo_square_grid` 0,01 | 114 polygones | 0,02 | 0,02 | 0,02 | — | — | — | — | 32 / — / 32 / — |
+| `st_generatepoints` 20 | 1 334 multipolygones | 7,67 | 7,72 | 7,72 | — | — | — | — | 895 / — / 895 / — |
+| `geo_kest` | 300 000 points | 0,12 | 0,09 | 0,09 | — | — | — | — | 67 / — / 67 / — |
 
 </details>
 
@@ -495,9 +495,9 @@ mesurés de nouveau dans la même fenêtre chaque fois.
 
 | Campagne | Moteur | Charge médiane |
 |---|---|---|
-| cycle 9 | [`4474cbc51`](https://github.com/gillesclement1/super/commit/4474cbc51), correctifs 1 à 47 | 2.8 |
-| cycle 10 | [`76bab2344`](https://github.com/gillesclement1/super/commit/76bab2344), correctifs 1 à 50 | 5.3 |
-| cycle 11 | [`ec3c2faca`](https://github.com/gillesclement1/super/commit/ec3c2faca), correctifs 1 à 52 | 6.1 |
+| cycle 9 | [`4474cbc51`](https://github.com/gillesclement1/super/commit/4474cbc51), correctifs 1 à 47 | 2,8 |
+| cycle 10 | [`76bab2344`](https://github.com/gillesclement1/super/commit/76bab2344), correctifs 1 à 50 | 5,3 |
+| cycle 11 | [`ec3c2faca`](https://github.com/gillesclement1/super/commit/ec3c2faca), correctifs 1 à 52 | 6,1 |
 
 ### Données {#data}
 
