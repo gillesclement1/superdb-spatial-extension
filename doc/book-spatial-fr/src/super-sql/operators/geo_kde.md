@@ -145,8 +145,8 @@ pondérée.
 
 ![Carte de Montréal en hexagones de 0,25 km² : la densité des commerces est la plus forte, plus de 200 par km², autour de la Plaza Saint-Hubert et sur le Plateau, forte au centre-ville, le long des grandes rues de l'est et dans les centres commerciaux de l'Ouest-de-l'Île](../../images/map-kde-shops.svg)
 
-> Données cartographiques d'OpenStreetMap, © les contributeurs d'OpenStreetMap, disponibles sous l'Open Database
-> License (ODbL) 1.0 — <https://www.openstreetmap.org/copyright>. Extraites le 2026-12-25. Emplacements des commerces
+> Données cartographiques d'OpenStreetMap, © les contributeurs d'OpenStreetMap, disponibles sous la licence Open
+> Database License (ODbL) 1.0 — <https://www.openstreetmap.org/copyright>. Extraites le 2026-12-25. Emplacements des commerces
 > (`shop=*`) agrégés (regroupés en hexagones de 0,01 km²) pour l'estimation de densité par noyau et le regroupement. Le
 > jeu de données dérivé dans `data/osm/` est sous licence ODbL 1.0 (<https://opendatacommons.org/licenses/odbl/1-0/>).<br>
 > Fond de carte : données ouvertes de la Ville de Montréal — *Limites administratives de l'agglomération de Montréal
@@ -240,7 +240,7 @@ Les mêmes commerces au centre de la ville, avec trois largeurs de bande :
 
 ![Trois cartes du centre de Montréal, la densité par noyau des mêmes commerces avec h = 250 m, 1 km et 3 km : à 250 m, de nombreuses taches nettes, la plus dense au centre-ville (1 352 commerces par km²) ; à 1 km, des zones plus larges, la plus dense à la Plaza Saint-Hubert (299 par km²) ; à 3 km, une seule bosse lisse entre les deux (113 par km²)](../../images/maps/kde-bandwidths-montreal.svg)
 
-<small>Données cartographiques d'OpenStreetMap, © les contributeurs d'OpenStreetMap, disponibles sous l'Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright. Extraites le 2026-12-25. Le jeu de données dérivé dans `data/osm/` est sous licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).</small><br>
+<small>Données cartographiques d'OpenStreetMap, © les contributeurs d'OpenStreetMap, disponibles sous la licence Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright. Extraites le 2026-12-25. Le jeu de données dérivé dans `data/osm/` est sous licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).</small><br>
 <small>Limites : données ouvertes de la Ville de Montréal, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié pour l'affichage ; non approuvé par la Ville de Montréal.</small>
 
 Ce qu'il faut regarder : le lieu le plus dense se déplace avec la largeur de bande, du centre-ville (250 m) à la Plaza

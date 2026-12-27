@@ -130,7 +130,7 @@ un hexagone couvre donc 0,3 % de terrain de plus.
 
 ![Carte de l'île de Montréal : les commerces d'OpenStreetMap comptés en hexagones de 0,25 km², plus foncés au centre-ville, le long du Plateau et de Rosemont, et aux centres commerciaux de l'Ouest-de-l'Île](../../images/maps/shops-hex-montreal.svg)
 
-<small>Données cartographiques d'OpenStreetMap, © les contributeurs d'OpenStreetMap, disponibles sous la licence Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright. Extraites le 2026-12-25. Le jeu de données dérivé de `data/osm/` est sous licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).</small><br>
+<small>Données cartographiques d'OpenStreetMap, © les contributeurs d'OpenStreetMap, disponibles sous la licence Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright. Extraites le 2026-12-25. Le jeu de données dérivé dans `data/osm/` est sous licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).</small><br>
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 

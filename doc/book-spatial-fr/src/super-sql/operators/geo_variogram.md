@@ -27,7 +27,7 @@ Bibliothèque : `geo-interp.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq
 | Unités | `<cutoff>`, `<width>`, `dist`, `range` : mètres ; `gamma`, `nugget`, `psill` : le carré des unités de `v` ; `np` : un nombre de paires |
 | Hypothèse sur les coordonnées | points en longitude et latitude, projetés en `<epsg>` en mètres ; les degrés et Web Mercator sont refusés |
 | Cas limites | les classes vides sont omises ; une coordonnée ou une valeur nulle, NaN ou non numérique : omise, rendue comme une erreur ; pour l'ajustement, moins de 3 classes, ou une classe dont `np` vaut 0, `dist` vaut 0 ou `gamma` est négatif : une erreur |
-| Limites | plus de 20 000 000 de paires à examiner, ou plus de 10 000 classes, donnent une erreur ; `at_limit` vrai : la meilleure portée est à une extrémité de la recherche, le modèle ne convient pas à ces classes |
+| Limites | plus de 20 000 000 de paires à examiner, ou plus de 10 000 classes, donnent une erreur ; `at_limit` vrai : la meilleure portée est à une extrémité de la recherche, le modèle ne convient pas à ces classes |
 | Lire le résultat | la portée est la distance jusqu'à laquelle une mesure renseigne sur son voisinage ; l'effet de pépite est la différence entre des points très proches, erreur de mesure comprise |
 | Voir aussi | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
@@ -39,7 +39,7 @@ chaque groupe donne un point.
 
 ![Graphique du semi-variogramme des températures moyennes de juillet 2026 de 81 stations : dix points, un par classe de 40 km, qui montent de 1,26 °C² à 22 km jusqu'à environ 4,5 °C² à 381 km ; le modèle exponentiel ajusté à ces points part d'un effet de pépite de 0,78 °C², monte, puis se stabilise vers un palier de 4,66 °C² ; son paramètre de portée, 163 km, est indiqué](../../images/maps/variogram-july-stations.svg)
 
-<small>Données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly). Contient de l'information visée par la Licence d'utilisation finale des serveurs de données d'Environnement et Changement climatique Canada. Consulté le 2026-12-25. Environnement et Changement climatique Canada n'approuve pas ce produit.</small>
+<small>Source des données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly). Contient de l'information sous la licence d'utilisation finale du serveur de données d'Environnement et Changement climatique Canada (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_fr.md). Consulté le 2026-12-25. Environnement et Changement climatique Canada n'approuve pas ce produit.</small>
 
 Ce qu'il faut regarder : les stations proches les unes des autres ont des températures semblables (les points bas, à
 gauche) ; l'écart augmente avec la distance, puis se stabilise.  La courbe ajustée donne trois nombres : l'**effet de
@@ -61,7 +61,7 @@ Québec 32198 : les degrés et Web Mercator sont refusés, comme par les autres
 à moins de `<cutoff>` mètres et la place dans des classes de largeur `<width>`, comme gstat : la classe 0 contient les
 distances de 0 à `<width>` (les deux incluses), la classe k celles au-delà de k × width jusqu'à (k + 1) × width.
 `dist` est la distance moyenne des paires de la classe ; les classes vides sont omises.  Les paires sont trouvées par
-une grille de cellules de `<cutoff>` ; plus de 20 000 000 de paires à examiner, ou plus de 10 000 classes, donnent une
+une grille de cellules de `<cutoff>` ; plus de 20 000 000 de paires à examiner, ou plus de 10 000 classes, donnent une
 erreur.  Une coordonnée ou une valeur nulle, NaN ou non numérique est omise et rendue comme une erreur.
 
 **geo_variogram_fit** ajuste `gamma(h) = nugget + psill × f(h / range)` aux classes, avec les modèles de gstat

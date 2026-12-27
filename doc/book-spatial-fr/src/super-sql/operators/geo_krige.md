@@ -33,7 +33,7 @@ avec `set = list(idp = p)` pour l'IDW).  Aucun équivalent dans PostGIS.
 | Unités | `pred`, `residual` : les unités de `v` ; `var` : leur carré ; `zscore` : sans unité ; `<maxdist>` : mètres |
 | Hypothèse sur les coordonnées | points et cibles en longitude et latitude, projetés en `<epsg>` en mètres ; les degrés et Web Mercator sont refusés |
 | Cas limites | une cible sans point : `n` 0, `pred` et `var` null ; deux points au même endroit, ou un modèle gaussien sans effet de pépite sur des points très proches : le système est singulier, une erreur pour cette cible ; une cible sur un point de données : sa valeur, `var` 0 |
-| Limites | `<nmax>` un entier de 1 à 300, ou null ; au plus 300 points dans le système d'une cible (donnez `<nmax>` ou un `<maxdist>` plus petit) ; un budget de coût sur l'ensemble des cibles, et plus de 20 000 000 de paires à examiner, sont refusés avec une seule erreur |
+| Limites | `<nmax>` un entier de 1 à 300, ou null ; au plus 300 points dans le système d'une cible (donnez `<nmax>` ou un `<maxdist>` plus petit) ; un budget de coût sur l'ensemble des cibles, et plus de 20 000 000 de paires à examiner, sont refusés avec une seule erreur |
 | Lire le résultat | `var` dit à quel point l'estimation est sûre : petite près des points, jusqu'à environ deux fois le palier loin d'eux.  En validation croisée, la moyenne de `zscore` devrait être près de 0 et la moyenne de `zscore²` près de 1 |
 | Voir aussi | [geo_variogram_fit](geo_variogram.md) pour le modèle, [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
@@ -82,10 +82,10 @@ donnez `nmax`, ou un `maxdist` plus petit) ; il est résolu seul, par blocs, en
 nombre à la fois (0,03 s à 75 points, 0,14 s à 150, de 0,5 à 0,9 s à 300 ; la revue a mesuré 0,66 s par cible
 à 300), et non le coût des sous-requêtes.  Une cible coûte aussi une part fixe, qui domine pour un petit n (1,25 ms
 par cible à 30 points, 10,8 ms à 75, 68 ms à 150, 0,54 s à 300).  Le travail est donc borné par un coût de n³ +
-120 000 par cible (une cible sans point ne coûte rien) : la somme sur les cibles au plus 20 000 000 000, au-delà
+120 000 par cible (une cible sans point ne coûte rien) : la somme sur les cibles au plus 20 000 000 000, au-delà
 de laquelle l'opérateur donne une seule erreur et aucune prédiction (d'emblée sans `maxdist`, avant que les voisinages soient
 construits).  Les pires cas permis, mesurés : 136 054 cibles de 30 points, 158 s et 1,2 Go ; 737 cibles de 300
-points, 381 s et 250 Mo (52 335 cibles de 64 points sont permises).  Au-delà de 20 000 000 de paires cible-point à examiner, la requête est refusée, comme par
+points, 381 s et 250 Mo (52 335 cibles de 64 points sont permises).  Au-delà de 20 000 000 de paires cible-point à examiner, la requête est refusée, comme par
 geo_idw_points ; près de cette limite, la mémoire atteint 4,4 Go (mesuré : 4 470 points et 4 470 cibles, `nmax` 1).
 Le modèle est divisé par son palier avant la construction des systèmes, et la variance multipliée en retour : la même
 prédiction, et aucun dépassement de capacité, vers le bas ou vers le haut, quel que soit le palier (de 1e-310 à 1e150).  Mesuré sur les 1 334 centroïdes municipaux du Québec (un champ synthétique), avec un modèle exponentiel :
@@ -218,9 +218,9 @@ de 0,76).  gstat : `krige.cv(z ~ 1, s, m)` et `krige.cv(z ~ 1, s, set = list(id
 
 ![Carte du sud du Québec en hexagones de 100 km² : la température moyenne de juillet 2026 dépasse 21 °C dans la plaine de Montréal et en remontant la vallée du Saint-Laurent, de 19 à 21 °C sur la plus grande partie du sud, et moins de 17 °C sur l'estuaire et dans les hautes terres au nord de Québec ; les zones éloignées de toute station sont laissées en blanc](../../images/map-krige-july-temperature.svg)
 
-> Données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly). Contient de l'information
-> visée par la Licence d'utilisation finale des serveurs de données d'Environnement et Changement climatique Canada
-> (<https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md>). Consulté le 2026-12-25. Modifications :
+> Source des données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly). Contient de
+> l'information sous la licence d'utilisation finale du serveur de données d'Environnement et Changement climatique Canada
+> (<https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_fr.md>). Consulté le 2026-12-25. Modifications :
 > températures moyennes mensuelles de juillet 2026, moyenne des stations situées au même endroit ; surface interpolée par krigeage
 > ordinaire et regroupée en hexagones de 100 km². Environnement et Changement climatique Canada n'approuve pas ce produit.<br>
 > Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du

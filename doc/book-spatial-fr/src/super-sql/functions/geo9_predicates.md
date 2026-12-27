@@ -47,8 +47,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.sp
 
 ![Carte de la basse vallée du Richelieu, de Chambly à Sorel-Tracy : les 18 municipalités que la rivière chevauche sont ombrées, de Chambly et Carignan à Saint-Joseph-de-Sorel ; chaque paire a la matrice 212101212, aucune ne touche simplement la rivière](../../images/maps/municipalities-de9im-richelieu.svg)
 
-<small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
-<small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
+<small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
+<small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
 Quelles municipalités le Richelieu touche-t-il ou traverse-t-il, de Chambly au Saint-Laurent?  La rivière est formée de trois
 plans d'eau de la GRHQ, les municipalités sont celles du SDA ; [geo_de9im](../operators/geo_de9im.md) donne la
