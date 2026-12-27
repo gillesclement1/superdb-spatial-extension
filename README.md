@@ -2,12 +2,12 @@
 
 A spatial extension for [SuperDB](https://superdb.org), written entirely in SuperSQL.
 
-**Documentation: [the SuperDB Spatial Extension book](https://gillesclement1.github.io/superdb-spatial-extension/)**
+**Documentation: [the SuperDB Spatial Extension book](https://gillesclement1.github.io/superdb-spatial-extension/) (also [in French](https://gillesclement1.github.io/superdb-spatial-extension/fr/))**
 
 The extension adds geometric operations comparable to part of PostGIS: geodesic areas and distances on the
 WGS 84 ellipsoid, exact point in polygon, relations and DE-9IM matrices of polygon layers, areas of intersection,
 validity, simplification, rasterization, polygon overlay (intersection, difference, union, symmetric difference), buffers,
-and about ninety scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
+and more than a hundred scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
 `st_distance`, …).
 
 It is a library of SuperSQL functions and operators (`.spq` files): no native function, no external geometry
@@ -142,6 +142,17 @@ Build it:
 ```sh
 cd doc/book-spatial
 mdbook build      # or: mdbook serve, then http://localhost:3000
+```
+
+The French version, `doc/book-spatial-fr/` (online under [`/fr/`](https://gillesclement1.github.io/superdb-spatial-extension/fr/)),
+has the same pages under the same file names, so a link in the top bar of each page leads to its twin in the other
+language. Its maps, `lib/` and `scripts/` are those of the English book, copied before each build; its lexicon is
+`src/glossaire.md`. When an English page changes, translate the change, then run the checks of
+`doc/book-spatial-fr/outils/livre_fr.py` (anchors, links, twins):
+
+```sh
+sh doc/book-spatial-fr/partage.sh
+mdbook build doc/book-spatial-fr
 ```
 
 Every example (`mdtest-command` blocks) is run and its output compared by the runner in `runner/`, which uses
