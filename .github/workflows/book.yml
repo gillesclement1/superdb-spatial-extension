@@ -26,7 +26,9 @@ jobs:
       - name: Build the book
         run: mdbook build doc/book-spatial -d "$RUNNER_TEMP/site"
       - name: Build the French book
-        run: mdbook build doc/book-spatial-fr -d "$RUNNER_TEMP/site/fr"
+        run: |
+          sh doc/book-spatial-fr/partage.sh
+          mdbook build doc/book-spatial-fr -d "$RUNNER_TEMP/site/fr"
       - name: Check the internal links of both books
         run: python3 doc/book-spatial-fr/outils/livre_fr.py liens "$RUNNER_TEMP/site"
       - name: Check that every page switches to its twin in the other language
