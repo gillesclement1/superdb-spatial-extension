@@ -209,4 +209,4 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {n:20,d_obs:770.,d_exp:1259.,r:0.61,p:0.0009}
 ```
 
-The sites are about three times closer to each other than random sites would be, and p is very small: they cluster.
+The sites are about 1.6 times closer to each other than random sites would be (R = 0.61), and p is very small: they cluster.

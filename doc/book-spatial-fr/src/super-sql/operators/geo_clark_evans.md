@@ -212,5 +212,5 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {n:20,d_obs:770.,d_exp:1259.,r:0.61,p:0.0009}
 ```
 
-Les terrains sont environ trois fois plus proches les uns des autres que des terrains placés au hasard, et p est très
+Les terrains sont environ 1,6 fois plus proches les uns des autres que des terrains placés au hasard (R = 0,61), et p est très
 petit : ils se regroupent.
