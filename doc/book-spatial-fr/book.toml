@@ -1,0 +1,14 @@
+[book]
+authors = ["Gilles Clément, Conseil Stratégique, Inc."]
+language = "fr"
+src = "src"
+title = "Mon extension spatiale pour SuperDB"
+
+[output.html.fold]
+enable = true
+
+[output.html]
+additional-css = ["theme/benchmarks.css"]
+no-section-label = true
+git-repository-url = "https://github.com/gillesclement1/superdb-spatial-extension"
+edit-url-template = "https://github.com/gillesclement1/superdb-spatial-extension/edit/main/doc/book-spatial-fr/{path}"

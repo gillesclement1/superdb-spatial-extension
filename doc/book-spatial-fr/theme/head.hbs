@@ -1,0 +1,23 @@
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "48b140ed72474b0ebf096c0f86cfaecf"}'></script><!-- End Cloudflare Web Analytics -->
+<!-- Bascule de langue : la jumelle anglaise de chaque page a le même chemin, un niveau plus haut. -->
+<meta name="twin-root" content="{{path_to_root}}../">
+<meta name="twin-page" content="{{path}}">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var root = document.querySelector('meta[name="twin-root"]').content;
+  var page = document.querySelector('meta[name="twin-page"]').content.replace(/\.md$/, '.html');
+  if (page === 'glossaire.html') page = 'glossary.html';
+  var a = document.createElement('a');
+  a.href = root + page;
+  a.textContent = 'English';
+  a.lang = 'en';
+  a.hreflang = 'en';
+  a.title = 'Read this page in English';
+  a.setAttribute('aria-label', 'Read this page in English');
+  a.className = 'icon-button lang-switch';
+  a.style.cssText = 'font-size:1.4rem;font-weight:600;padding:0 .6rem;text-decoration:none;width:auto;';
+  a.addEventListener('click', function () { a.href = a.href.split('#')[0] + location.hash; });
+  var bar = document.querySelector('.left-buttons');
+  if (bar) bar.appendChild(a);
+});
+</script>

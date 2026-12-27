@@ -1,4 +1,5 @@
-# Builds the book (doc/book-spatial) with mdBook and publishes it on GitHub Pages at each push to main.
+# Builds the book (doc/book-spatial) and its French version (doc/book-spatial-fr, published under fr/) with mdBook
+# and publishes both on GitHub Pages at each push to main.
 name: book
 on:
   push:
@@ -24,6 +25,12 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Build the book
         run: mdbook build doc/book-spatial -d "$RUNNER_TEMP/site"
+      - name: Build the French book
+        run: mdbook build doc/book-spatial-fr -d "$RUNNER_TEMP/site/fr"
+      - name: Check the internal links of both books
+        run: python3 doc/book-spatial-fr/outils/livre_fr.py liens "$RUNNER_TEMP/site"
+      - name: Check that every page switches to its twin in the other language
+        run: python3 doc/book-spatial-fr/outils/livre_fr.py jumelles "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,159 @@
+# Lexique anglais-français
+
+Ce lexique fixe les mots de la version française du livre. Il suit la terminologie des normes ISO/TC 211 dans leur
+version française (ISO 19107 schéma spatial, ISO 19109 schéma d'application, ISO 19111 référencement par coordonnées,
+ISO 19157 qualité des données) et le [Grand dictionnaire terminologique](https://vitrine.oqlf.gouv.qc.ca/) de l'Office
+québécois de la langue française. Le sens de chaque terme dans le livre est donné au [Glossaire](glossary.md).
+
+Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et de champs, les valeurs de `type` du GeoJSON
+(`Point`, `LineString`, `Polygon`…) et les sorties de commandes restent tels quels.
+
+## Données
+
+| Anglais | Français | Remarque |
+|---|---|---|
+| geometry | géométrie | objet géométrique (ISO 19107) |
+| Point, LineString, Polygon, MultiPoint, MultiLineString, MultiPolygon, GeometryCollection | inchangés | noms de types ; en prose : point, ligne, polygone, multipoint, multiligne, multipolygone, collection de géométries |
+| line, polyline | ligne, polyligne | |
+| position | position | *direct position* : position directe (ISO 19107) |
+| coordinates | coordonnées | |
+| vertex | sommet | |
+| edge | arête | |
+| segment, line segment | segment | |
+| ring | anneau | *LinearRing* reste en anglais |
+| shell, hole | anneau extérieur, trou | *interior ring* : anneau intérieur |
+| empty geometry | géométrie vide | |
+| layer | couche | |
+| feature | entité | entité géographique (ISO 19109) |
+| feature collection, dataset | collection d'entités, jeu de données | |
+| attribute | attribut | |
+| record | enregistrement | valeur record de SuperSQL |
+| field | champ | |
+| row, column | ligne, colonne | |
+| named type | type nommé | |
+| typed form, GeoJSON form | forme typée, forme GeoJSON | |
+| identifier | identifiant | |
+
+## Systèmes de référence et unités
+
+| Anglais | Français | Remarque |
+|---|---|---|
+| coordinate reference system (CRS) | système de référence de coordonnées (SRC) | ISO 19111 |
+| reference system | système de référence | |
+| datum, geodetic reference frame | référentiel géodésique | *datum* dans les anciennes éditions d'ISO 19111 |
+| ellipsoid | ellipsoïde | |
+| projection, map projection | projection, projection cartographique | |
+| projected coordinates | coordonnées projetées | |
+| coordinate conversion, coordinate transformation | conversion de coordonnées, transformation de coordonnées | la transformation change de référentiel |
+| longitude, latitude, altitude | longitude, latitude, altitude | |
+| degree, metre, square metre | degré, mètre, mètre carré | |
+| area | superficie | *area* d'une géométrie ; *aire* en contexte mathématique |
+| length, perimeter | longueur, périmètre | |
+| EPSG code, SRID | code EPSG, SRID | |
+
+## Calcul
+
+| Anglais | Français | Remarque |
+|---|---|---|
+| planar | planaire | calcul sur x et y dans un plan |
+| geodesic | géodésique | adjectif et nom |
+| great-circle arc | arc de grand cercle | |
+| grid of 1e-7 degree | grille de 1e-7 degré | |
+| exact, exact test | exact, test exact | |
+| candidate | candidat | paire candidate |
+| bounding box | boîte englobante | *minimum bounding rectangle* : rectangle englobant minimal |
+| stored bounding box | boîte englobante enregistrée | |
+| envelope | enveloppe | OGC SF |
+| convex hull, concave hull | enveloppe convexe, enveloppe concave | |
+| boundary, interior, exterior | frontière, intérieur, extérieur | ISO 19107 |
+| DE-9IM matrix | matrice DE-9IM | |
+| predicate | prédicat | |
+| spatial relation | relation spatiale | |
+| contains, within, intersects, touches, crosses, overlaps, disjoint | contient, est dans, intersecte, touche, croise, chevauche, disjoint | en prose seulement |
+| valid, validity | valide, validité | |
+| tolerance | tolérance | |
+| precision, accuracy, resolution | précision, exactitude, résolution | *positional accuracy* : exactitude de position (ISO 19157) |
+| buffer | zone tampon | l'opérateur reste `geo_buffer` |
+| overlay | superposition | |
+| union, intersection, difference | union, intersection, différence | |
+| centroid | centroïde | |
+| simplify, simplification | simplifier, simplification | |
+| snap | aligner (sur la grille) | |
+| clip | découper | |
+| tessellation | pavage | |
+| hexagonal bins | hexagones de regroupement | |
+| Voronoi diagram, Delaunay triangulation | diagramme de Voronoï, triangulation de Delaunay | |
+| geocoding | géocodage | |
+| linear referencing | référencement linéaire | |
+| azimuth | azimut | |
+
+## Jointures et index
+
+| Anglais | Français | Remarque |
+|---|---|---|
+| spatial join | jointure spatiale | |
+| spatial index | index spatial | |
+| prepared datasets, prepared tables | jeux de données préparés, tables préparées | |
+| zone map | carte de zones | *zone map* entre parenthèses à la première mention |
+| spatial key | clé spatiale | |
+| space-filling curve | courbe de remplissage | Z-order : ordre Z ; Hilbert, geohash inchangés |
+| frame (of a BSUP file) | trame | |
+| working table | table de travail | |
+| nearest neighbours | plus proches voisins | |
+| cluster, clustering | grappe, regroupement | |
+
+## SuperSQL et SuperDB
+
+| Anglais | Français | Remarque |
+|---|---|---|
+| library | bibliothèque | |
+| the SuperDB spatial extension | mon extension spatiale pour SuperDB | toujours sous cette forme ; ensuite « l'extension » |
+| scalar function | fonction scalaire | |
+| stream operator | opérateur de flux | |
+| pipe, pipeline stage | pipeline, étape du pipeline | |
+| query | requête | |
+| multi-step operation | opération en plusieurs étapes | |
+| driver script | script pilote | |
+| database | base de données | |
+| lake, pool | lac, bassin | anciens noms SuperDB |
+| null, empty, error, missing | null, vide, erreur, absent | |
+| error value | valeur d'erreur | |
+| release, version | version | |
+| benchmark | banc d'essai | |
+| throughput, latency | débit, latence | |
+| speed-up | accélération | |
+| TL;DR | En bref | |
+| Getting Started | Premiers pas | |
+
+## Statistique spatiale
+
+| Anglais | Français | Remarque |
+|---|---|---|
+| spatial statistics | statistique spatiale | |
+| spatial weights | pondérations spatiales | matrice de pondérations spatiales |
+| spatial lag | décalage spatial | |
+| spatial autocorrelation | autocorrélation spatiale | |
+| hot spot, cold spot | point chaud, point froid | |
+| emerging hot spot | point chaud émergent | |
+| point pattern | semis de points | |
+| kernel density estimation | estimation de densité par noyau | |
+| bandwidth | largeur de bande | |
+| inverse distance weighting | pondération par l'inverse de la distance | |
+| kriging, variogram | krigeage, variogramme | |
+| thin-plate spline | spline de plaque mince | |
+| geographically weighted regression | régression géographiquement pondérée | |
+| permutation test | test par permutation | |
+| p-value | valeur p | |
+| relative risk | risque relatif | |
+| chi-squared distribution | loi du khi-deux | |
+
+## Rubriques du livre
+
+| Anglais | Français | Remarque |
+|---|---|---|
+| At a glance | En un coup d'œil | tableau de tête des pages de référence |
+| Input / Output, Units, Coordinate assumption, Edge cases, Limits, Related | Entrée / Sortie, Unités, Hypothèse sur les coordonnées, Cas limites, Limites, Voir aussi | rubriques de ce tableau |
+| Key assumption | Hypothèse clé | encadré |
+| Kind (operator, function, multi-step) | Genre (opérateur, fonction, plusieurs étapes) | colonne des tableaux d'entrées |
+| New, Changed, Improved, Fixed | Nouveau, Modifié, Amélioré, Corrigé | journal des changements |
+| Synopsis: input, output, loads | Synopsis : entrée, sortie, charge | étiquettes des blocs Synopsis, traduites ; les arguments restent en code |
