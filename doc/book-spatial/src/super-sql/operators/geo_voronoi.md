@@ -192,7 +192,7 @@ that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) wr
 
 ![Map of southern Québec: the 139 Delaunay triangles of the 81 weather stations of the kriging map, drawn as outlines: small triangles around Montréal and Québec City, where the stations are dense; long thin triangles across the empty north and the Gulf](../../images/maps/stations-delaunay-july.svg)
 
-<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licensed under the Environment and Climate Change Canada Data Servers End-use Licence (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md). Accessed 2026-12-25. Changes: the stations with monthly means for July 2026, stations at the same place counted once. Not endorsed by Environment and Climate Change Canada.</small><br>
+<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md). Accessed 2026-12-25. Changes: the stations with monthly means for July 2026, stations at the same place counted once. Not endorsed by Environment and Climate Change Canada.</small><br>
 <small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
 
 **geo_delaunay: triangulating the weather stations.**  The 81 stations of the map of

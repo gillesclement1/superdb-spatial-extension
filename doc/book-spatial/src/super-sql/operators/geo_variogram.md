@@ -39,7 +39,7 @@ gives one dot.
 
 ![A chart of the semivariogram of the July 2026 mean temperatures of 81 stations: ten dots, one per bin of 40 km, rising from 1.26 °C² at 22 km to about 4.5 °C² at 381 km; the exponential model fitted to them starts at a nugget of 0.78 °C², rises, and levels off towards a sill of 4.66 °C²; its range parameter, 163 km, is marked](../../images/maps/variogram-july-stations.svg)
 
-<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licensed under the Environment and Climate Change Canada Data Servers End-use Licence. Accessed 2026-12-25. Not endorsed by Environment and Climate Change Canada.</small>
+<small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada (<https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md>). Accessed 2026-12-25. Not endorsed by Environment and Climate Change Canada.</small>
 
 What to look at: stations close together have similar temperatures (the low dots on the left); the difference grows
 with distance, then levels off.  The fitted curve gives three numbers: the **nugget** (0.78 °C², where the curve
