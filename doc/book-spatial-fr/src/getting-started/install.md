@@ -28,6 +28,45 @@ avec Homebrew, un binaire précompilé ou `go install`.
 > `no such function`, et ne donne aucun résultat faux.  La dernière bibliothèque qui s'exécute sur une compilation officielle est la version
 > [2.0.0](https://github.com/gillesclement1/superdb-spatial-extension/commit/ece70fc).
 
+## Construire le moteur expérimental {#building-the-experimental-engine}
+
+Le moteur se construit à partir des sources, avec `cargo`, l'outil de Rust ; la première fois prend quelques minutes.
+
+1. Installez Rust (version stable) avec [rustup](https://rustup.rs), et Git.
+2. Récupérez la branche et construisez `super` :
+
+   ```sh
+   git clone --branch spatial-engine https://github.com/gillesclement1/super.git superdb-spatial-engine
+   cd superdb-spatial-engine
+   cargo build --release -p super
+   ```
+
+   La commande est `target/release/super`. Placez-la en tête de votre `PATH`, ou copiez-la dans un dossier de votre
+   `PATH` (`make install-superust` la copie sous le nom `superust`, à côté d'un `super` officiel).
+3. Vérifiez-la, depuis le dossier `lib/` de ce dépôt : la requête ci-dessous a besoin des fonctions du moteur et
+   affiche `84786180.`
+
+   ```sh
+   super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+   ```
+
+**Mettre à jour.** La branche suit le `main` de SuperDB et elle est rebasée quand SuperDB avance : mettez-la à jour
+par une réinitialisation plutôt que par une fusion, puis reconstruisez :
+
+```sh
+cd superdb-spatial-engine
+git fetch origin
+git reset --hard origin/spatial-engine
+cargo build --release -p super
+```
+
+Quand SuperDB accepte un correctif, celui-ci quitte la branche ; quand ils seront tous acceptés, une version
+officielle de SuperDB fera tourner la bibliothèque, et cette section disparaîtra. La page
+[Bancs d'essai](../benchmarks.md) donne le commit exact des mesures.
+
+**Lancer les tests.** Le README du dépôt décrit ses vérifications : `sh validation/run-all.sh` les lance toutes, et
+l'exécuteur de `doc/book-spatial/runner` fait tourner chaque exemple de ce livre et compare sa sortie.
+
 ## Fils d'exécution {#threads}
 
 Le moteur expérimental peut exécuter `values` et `where` sur plusieurs fils d'exécution ; il répartit aussi les valeurs

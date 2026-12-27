@@ -28,6 +28,45 @@ with Homebrew, a pre-built binary or `go install`.
 > error, and gives no wrong result.  The last library that runs on an official build is the release
 > [2.0.0](https://github.com/gillesclement1/superdb-spatial-extension/commit/ece70fc).
 
+## Building the Experimental Engine
+
+The engine is built from source with Rust's `cargo`; it takes a few minutes the first time.
+
+1. Install Rust (stable) with [rustup](https://rustup.rs), and Git.
+2. Get the branch and build `super`:
+
+   ```sh
+   git clone --branch spatial-engine https://github.com/gillesclement1/super.git superdb-spatial-engine
+   cd superdb-spatial-engine
+   cargo build --release -p super
+   ```
+
+   The command is `target/release/super`.  Put it first in your `PATH`, or copy it to a directory of your `PATH`
+   (`make install-superust` copies it as `superust`, next to an official `super`).
+3. Check it, from the `lib/` directory of this repository: the query below needs the engine's functions and prints
+   `84786180.`
+
+   ```sh
+   super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+   ```
+
+**Updating.**  The branch follows SuperDB's `main` and is rebased when SuperDB moves, so update it with a reset rather
+than a merge, then build again:
+
+```sh
+cd superdb-spatial-engine
+git fetch origin
+git reset --hard origin/spatial-engine
+cargo build --release -p super
+```
+
+When a patch is accepted in SuperDB, it leaves the branch; when they all are, an official build of SuperDB will run
+the library and this section will go away.  The [Benchmarks](../benchmarks.md) page names the exact commit it was
+measured with.
+
+**Running the tests.**  The repository's checks are described in its README: `sh validation/run-all.sh` runs every
+check, and the runner in `doc/book-spatial/runner` runs every example of this book and compares its output.
+
 ## Threads
 
 The experimental engine can run `values` and `where` on several threads; it also spreads the values a function
