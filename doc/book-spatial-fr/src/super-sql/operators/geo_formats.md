@@ -1,4 +1,85 @@
-<!-- traduction : à faire -->
-# geo_asmvt, geo_asflatgeobuf, geo_fromflatgeobuf
+# geo_asmvt, geo_asflatgeobuf, geo_fromflatgeobuf {#geo_asmvt-geo_asflatgeobuf-geo_fromflatgeobuf}
 
-Cette page n'est pas encore traduite. Lisez la [version anglaise](../../../super-sql/operators/geo_formats.html).
+*Opérateurs*
+
+Tuiles vectorielles et fichiers FlatGeobuf
+
+## Synopsis {#synopsis}
+
+```
+geo_asmvt NAME, EXTENT, GEOM          entrée: lignes {GEOM, autres champs}     sortie: {mvt: bytes}
+geo_asflatgeobuf NAME, GEOM           entrée: lignes {GEOM, autres champs}     sortie: {fgb: bytes}
+geo_fromflatgeobuf FIELD              entrée: lignes {FIELD: bytes}            sortie: une ligne par entité {champs, geometry}
+```
+
+Bibliothèque : `geo-formats.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`).  `GEOM` et
+`FIELD` sont des noms de champs, en chaînes.  Équivalents dans PostGIS : les agrégats `ST_AsMVT(row, name, extent, geom_name)` et
+`ST_AsFlatGeobuf(row, false, geom_name)`, et `ST_FromFlatGeobuf`.  Pour écrire les octets dans un fichier : `values hex(mvt)`
+donne les chiffres hexadécimaux.
+
+## geo_asmvt {#geo_asmvt}
+
+*Opérateur*
+
+Toutes les lignes dans une seule couche `NAME` d'une tuile vectorielle Mapbox (spécification 2.1) : la géométrie dans `GEOM`,
+tirée de [st_asmvtgeom](../functions/st_binary.md#st_asmvtgeom) (les lignes où elle est `null` sont écartées) ; chaque autre
+champ de premier niveau est une propriété, string, float64, int64 ou bool, sans les valeurs `null`.  Une tuile de plusieurs
+couches est la concaténation des octets de chacune.  Les tuiles ne sont pas compressées.  Relue par GDAL : les mêmes entités,
+propriétés et positions.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', geom:st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256)} | geo_asmvt 'places', 4096, 'geom'"
+```
+```mdtest-output
+{mvt:0x1a2c78020a06706c61636573120c120200001801220409b81e021a046e616d6522090a075175c3a9626563288020}
+```
+
+Décodée, la tuile contient une entité ponctuelle de propriété `name` « Québec », en (1948 ; 1) sur la grille de 4096 ;
+GDAL la relit à environ (-71,19999 ; 46,80000).  Les positions sont alignées sur cette grille : au niveau de zoom 10, une unité
+vaut environ 9,6 mètres Web Mercator ; la tuile garde donc la position à ce pas près, et non à la précision de l'entrée.
+
+## geo_asflatgeobuf {#geo_asflatgeobuf}
+
+*Opérateur*
+
+Toutes les lignes dans un seul fichier FlatGeobuf (version 3), sans index spatial : la géométrie dans `GEOM`, en longitude
+et latitude EPSG:4326, en deux dimensions ; chaque autre champ de premier niveau dont les valeurs sont des scalaires devient
+une colonne : int64 (Long), float64 (Double, aussi quand int64 et float64 se mélangent), bool, string, tout autre scalaire
+écrit sous forme de texte ; les records et les tableaux imbriqués sont écartés.  Comparé à GDAL, qui le relit, sur 121
+géométries des sept types et des colonnes des quatre genres : les mêmes géométries et les mêmes valeurs.
+
+On écrit d'habitude les FlatBuffers à partir de la fin ; ici, chaque table est écrite vers l'avant : sa vtable d'abord, puis
+une case de 8 octets par champ, puis ses enfants, chaque morceau sur 8 octets.
+
+## geo_fromflatgeobuf {#geo_fromflatgeobuf}
+
+*Opérateur*
+
+Une ligne par entité du fichier FlatGeobuf contenu dans `FIELD` : ses colonnes comme champs (sans les valeurs `null`), et
+`geometry`.  Chaque type de colonne est lu (de byte à double ; string, JSON et date-heure en chaînes ; binaire en bytes) ;
+l'index spatial, s'il existe, est sauté ; les positions ont une troisième valeur quand le fichier a un Z.  Les positions
+sont lues telles qu'elles sont écrites : le SRC du fichier n'est pas vérifié et rien n'est reprojeté.  Les entités se suivent
+dans le fichier ; les trouver demande donc un parcours : au plus 1 024 entités par fichier et 64 propriétés par entité (pour
+un fichier plus gros, utilisez `ogr2ogr -f GeoJSONSeq` et lisez le résultat).  Comparé à GDAL sur un fichier qu'il a écrit
+avec un index spatial (120 entités, huit colonnes), et sur un fichier 3D : les mêmes entités.
+
+```mdtest-command dir=lib
+super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', pop:549459, geometry:st_point(-71.2, 46.8)}, {name:'Lévis', pop:149683, geometry:st_point(-71.18, 46.75)} | geo_asflatgeobuf 'places', 'geometry' | geo_fromflatgeobuf 'fgb'"
+```
+```mdtest-output
+type Position=[float64]
+type BBox=[float64]
+type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
+{name:"Québec",pop:549459,geometry:{coordinates:[-71.2,46.8]}::Point}
+{name:"Lévis",pop:149683,geometry:{coordinates:[-71.18,46.75]}::Point}
+```
+
+L'aller-retour rend les lignes avec les mêmes valeurs et les mêmes types (`pop` reste int64, les accents survivent) :
+l'écriture et la lecture concordent.  Il ne montre pas que d'autres outils lisent le fichier de la même façon (la comparaison
+avec GDAL ci-dessus le montre), et ce que l'écriture écarte n'est pas restauré : une altitude ou un champ imbriqué est perdu.
+
+## Voir aussi {#see-also}
+
+- [WKB, polylignes, tuiles vectorielles](../functions/st_binary.md)
+- PostGIS [ST_AsMVT](https://postgis.net/docs/ST_AsMVT.html), [ST_AsFlatGeobuf](https://postgis.net/docs/ST_AsFlatGeobuf.html),
+  [ST_FromFlatGeobuf](https://postgis.net/docs/ST_FromFlatGeobuf.html)
