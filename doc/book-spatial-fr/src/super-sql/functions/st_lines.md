@@ -233,7 +233,7 @@ PostGIS : `ST_Subdivide(geom, max_vertices)`.
 
 Comme PostGIS, le script coupe en deux toute géométrie de plus de `M` positions (`M` ≥ 5), au milieu de sa boîte et
 en travers de son plus long côté. Il recommence sur chaque moitié, jusqu'à ce qu'aucun morceau ne dépasse `M`
-positions. Les demi-boîtes découpent les lignes ([st_clipbybox2d](st_editors.md)) ; pour les polygones, la
+positions. Les demi-boîtes découpent les lignes ([st_clipbybox2d](st_affine.md#st_clipbybox2d)) ; pour les polygones, la
 [superposition](../multi-step/geo_overlay.md) calcule leur intersection avec les demi-boîtes, si bien que les morceaux
 sont des polygones valides sur la grille de 1e-7 degré. Un morceau formé de plusieurs parties donne un morceau par
 partie. PostGIS choisit ses coupes un peu autrement : les morceaux diffèrent, mais leur union reste la même. Sur

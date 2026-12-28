@@ -49,8 +49,8 @@ the spread is the spread on the map.
   distance to it), and the area of that circle, π sdd².
 - **`geo_std_ellipse`**: the axes of the dispersion, after aspace (Yuill's ellipse, as CrimeStat computes it): with
   `x'` and `y'` the deviations from the centre, `tan θ = (Σx'² - Σy'² + sqrt((Σx'² - Σy'²)² + 4 (Σx'y')²)) / (2
-  Σx'y')` (θ in degrees, 0 to 180), then `sigma_x = √2 sqrt((Σx'² cos²θ - 2 Σx'y' sin θ cos θ + Σy'² sin²θ) / (Σw
-  - 2))` and `sigma_y` likewise; `theta` is aspace's angle (clockwise, in degrees), `major` the longer axis,
+  Σx'y')` (θ in degrees, 0 to 180), then
+  `sigma_x = √2 sqrt((Σx'² cos²θ - 2 Σx'y' sin θ cos θ + Σy'² sin²θ) / (Σw - 2))` and `sigma_y` likewise; `theta` is aspace's angle (clockwise, in degrees), `major` the longer axis,
   `area` π sigma_x sigma_y.  `geometry` is aspace's outline (360 positions, turned by 90 - θ degrees), back in
   longitude and latitude, the last position made equal to the first.
 

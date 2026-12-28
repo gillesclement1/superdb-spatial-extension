@@ -216,7 +216,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 Le script [`scripts/maps/flood-schools.sh`](../../scripts/maps/flood-schools.sh) trace la carte (`sh
 doc/book-spatial/src/scripts/maps/flood-schools.sh data map.svg` à la racine du dépôt), à partir des extraits que
 [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) télécharge dans `data/`. Le SVG lui-même
-provient de `st_assvg` (voir [Sortie en texte](st_output.md)).
+provient de `st_assvg` (voir [WKT, SVG, KML, GML, geohash](st_formats.md#st_assvg)).
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 

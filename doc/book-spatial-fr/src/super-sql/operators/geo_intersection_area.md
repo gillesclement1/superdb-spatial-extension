@@ -81,13 +81,13 @@ Différences avec PostGIS :
   arêtes partagées coupent celles de l'autre polygone, dont les morceaux suivent alors d'autres géodésiques : 28 600 m²
   sur 2 548 km² dans les tests.) Les vérifications suivantes renvoient une valeur d'erreur à la place d'une ligne :
   - l'antiméridien : l'opérateur refuse un polygone qui atteint à la fois -180 et 180 degrés de longitude (et y est
-    donc découpé en parties), avec l'erreur `geo_intersection_area : polygon b reaches both -180 and 180 degrees of longitude (cut at the
-    antimeridian) : not supported`. Dans le plan de la longitude et de la latitude, ses deux côtés restent séparés, et
+    donc découpé en parties), avec l'erreur `geo_intersection_area: polygon b reaches both -180 and 180 degrees of longitude (cut at the
+    antimeridian): not supported`. Dans le plan de la longitude et de la latitude, ses deux côtés restent séparés, et
     la superficie serait fausse (`geo_length_in` ne fait pas cette vérification) ;
   - la profondeur : le long de la frontière de a, les croisements de la frontière de b alternent entre entrée et
     sortie, à partir de la profondeur que `_geo_plocate` trouve à l'une des extrémités de ses arêtes (et de même pour
     b par rapport à a). Des parties qui se chevauchent, ou une partie donnée deux fois, rompent cette alternance :
-    `geo_intersection_area : depth 2 or -1 in polygon b (crossings that do not alternate between entering
+    `geo_intersection_area: depth 2 or -1 in polygon b (crossings that do not alternate between entering
     and leaving)` (la paire, la couche et le fid figurent dans son `on`) ; `geo_length_in` fait la même vérification ;
   - l'excédent : une superficie de a ∩ b qui dépasse celle du plus petit polygone de plus de 1 % et de plus de 1 m²
     (`a`, `b`, `m2`, `area_a` et `area_b` figurent dans son `on`). Le seuil de 1 % laisse de la marge aux longues

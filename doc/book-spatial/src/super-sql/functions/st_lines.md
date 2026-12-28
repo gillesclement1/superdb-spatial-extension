@@ -219,7 +219,7 @@ PostGIS: `ST_Subdivide(geom, max_vertices)`.
 
 A geometry with more than `M` positions (`M` ≥ 5) is cut in two at the middle of its box, across its longer side,
 and each half again, until every piece has at most `M` positions, as PostGIS does.  Lines are clipped by the half
-boxes ([st_clipbybox2d](st_editors.md)); polygons are intersected with them by the [overlay](../multi-step/geo_overlay.md),
+boxes ([st_clipbybox2d](st_affine.md#st_clipbybox2d)); polygons are intersected with them by the [overlay](../multi-step/geo_overlay.md),
 so the pieces are valid polygons on the 1e-7 degree grid.  A piece made of several parts gives one piece per part.
 PostGIS chooses its cuts a little differently, so the pieces differ, not their union.  On 20 random star-shaped
 polygons of 200 to 2 000 positions, with `M` = 64: 3 165 valid pieces of at most 64 positions, their areas adding

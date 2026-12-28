@@ -148,7 +148,10 @@ The French version, `doc/book-spatial-fr/` (online under [`/fr/`](https://gilles
 has the same pages under the same file names, so a link in the top bar of each page leads to its twin in the other
 language. Its maps, `lib/` and `scripts/` are those of the English book, copied before each build; its lexicon is
 `src/glossaire.md`. When an English page changes, translate the change, then run the checks of
-`doc/book-spatial-fr/outils/livre_fr.py` (anchors, links, twins):
+`doc/book-spatial-fr/outils/livre_fr.py` (anchors, links, twins). The English book is the technical reference; the
+French book is a faithful adaptation in natural French, equivalent in meaning but not sentence for sentence. Language
+fixes (grammar, register, literal turns) change the French only; clarity, teaching order, technical ambiguities,
+titles, structure and code examples change both books, which keep the same pages, anchors, examples and lexicon:
 
 ```sh
 sh doc/book-spatial-fr/partage.sh

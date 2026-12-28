@@ -33,6 +33,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | named type | type nommé | |
 | typed form, GeoJSON form | forme typée, forme GeoJSON | |
 | identifier | identifiant | |
+| `fid`, `pid`, `tid` | inchangés | noms de champs : identifiants d'entité, de point, de point cible |
 
 ## Systèmes de référence et unités
 
@@ -50,6 +51,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | area | superficie | *area* d'une géométrie ; *aire* en contexte mathématique |
 | length, perimeter | longueur, périmètre | |
 | EPSG code, SRID | code EPSG, SRID | |
+| WGS 84, NAD83(CSRS) | WGS 84, NAD83(SCRS) | SCRS : Système canadien de référence spatiale |
 
 ## Calcul
 

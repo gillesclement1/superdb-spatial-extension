@@ -207,7 +207,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 The map is drawn by [`scripts/maps/flood-schools.sh`](../../scripts/maps/flood-schools.sh) (`sh
 doc/book-spatial/src/scripts/maps/flood-schools.sh data map.svg` at the root of the repository), from the extracts
 that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) downloads and writes to `data/`; the
-SVG itself comes from `st_assvg` (see [Output](st_output.md)).
+SVG itself comes from `st_assvg` (see [WKT, SVG, KML, GML, geohash](st_formats.md#st_assvg)).
 
 *Speed at scale: [Predicates](../../benchmarks.md#predicates) in Benchmarks.*
 
