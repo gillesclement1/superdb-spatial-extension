@@ -1,9 +1,9 @@
 # Migrer vers la 2.0 {#migrating-to-20}
 
-La version 2.0.0 de l'extension spatiale pour SuperDB (2026-12-23) donne à chaque genre de géométrie son propre
-type nommé (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`,
+La version 2.0.0 de l'extension spatiale pour SuperDB (2026-12-23) attribue à chaque genre de géométrie son
+propre type nommé (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`,
 `GeometryCollection`, déclarés dans `geo-types.spq`). Une géométrie prend désormais l'une de deux formes : la forme
-GeoJSON, comme auparavant, et la forme typée, où le genre est inscrit dans le type de la valeur (voir
+GeoJSON, comme auparavant, et la forme typée, où le genre de géométrie est inscrit dans le type de la valeur (voir
 [Requêtes sur les géométries typées](super-sql/typed-geometries.md)).
 
 Chaque fonction et chaque opérateur acceptent l'une ou l'autre forme. Une géométrie calculée à partir d'un argument
@@ -15,25 +15,25 @@ GeoJSON reste accepté en entrée.
 Une requête sur des couches GeoJSON produit le même JSON qu'auparavant. Voici les cas qui peuvent exiger une
 intervention :
 
-| Situation | 1.x | 2.0 | Que faire |
+| Situation | 1.x | 2.0 | Action requise |
 |---|---|---|---|
-| une commande énumère à la main les fichiers de la bibliothèque | `-I geo.spq -I geo-rel.spq -I st.spq` | arrêt sur `no such type name: "Polygon"` | ajouter `-I geo-types.spq` ([plus bas](#one-more-file--i-geo-typesspq)) |
+| une commande énumère explicitement les fichiers de la bibliothèque | `-I geo.spq -I geo-rel.spq -I st.spq` | arrêt sur `no such type name: "Polygon"` | ajouter `-I geo-types.spq` ([plus bas](#one-more-file--i-geo-typesspq)) |
 | un constructeur ou un lecteur (`st_point`, `st_geomfromtext`, `geo_hex_bin`…) | forme GeoJSON | forme typée | rien à l'intérieur de SuperDB ; `geo_untyped` ou `st_asgeojson` là où le GeoJSON quitte SuperDB ([plus bas](#what-the-constructors-return)) |
 | une requête lit `geometry.type` | le genre | ce champ n'existe pas dans la forme typée | `geo_kind(geometry)`, valable sur les deux formes |
 | sorties attendues en SUP | `[0,0]` | `[0.,0.]` pour une géométrie calculée à partir de GeoJSON | mettre à jour les sorties attendues ; la sortie JSON ne change pas |
 | une géométrie de mauvaise profondeur, des chaînes, des null, une position trop courte | un résultat, ou un échec plus loin | l'erreur `geo_typed: not a valid …` | un test qui vérifie un message d'erreur doit vérifier le nouveau |
-| un opérateur de table ou un script pilote rencontre une géométrie non valide | la ligne est écartée | la ligne est conservée, avec l'erreur pour valeur | filtrer avec `is_error`, ou réparer d'abord |
+| un opérateur de table ou un script de pilotage rencontre une géométrie non valide | la ligne est écartée | la ligne est conservée, avec l'erreur pour valeur | filtrer avec `is_error`, ou réparer d'abord |
 | `geo-overlay.sh` avec un côté sans polygone | arrêt sur `empty transaction` | le résultat de l'autre côté seul, code de sortie 0 | rien |
 
-**Scripts et tests.** Seules la première et la troisième ligne du tableau peuvent briser un script. Un test, lui,
-peut échouer à cause des sorties attendues en SUP, des messages d'erreur, ou des lignes que la 1.x écartait et qui
-sortent désormais. Le détail suit.
+**Scripts et tests.** Seules la première et la troisième ligne du tableau peuvent provoquer l'échec d'un script.
+Un test, en revanche, peut échouer à cause des sorties attendues en SUP, des messages d'erreur, ou des lignes que la
+1.x écartait et qui figurent désormais dans la sortie. Les sections suivantes en donnent le détail.
 
 ## Un fichier de plus : `-I geo-types.spq` {#one-more-file--i-geo-typesspq}
 
 Presque tous les fichiers exigent désormais `geo-types.spq` : `geo.spq`, `st.spq`, et donc presque tout ce qui les
-emploie, `geo-stats.spq` et `geo-points.spq` compris (voir `lib/DEPENDS`). Une commande qui énumère ses fichiers à
-la main doit ajouter une option, à n'importe quelle place parmi les autres :
+emploie, `geo-stats.spq` et `geo-points.spq` compris (voir `lib/DEPENDS`). Une commande qui énumère ses fichiers
+explicitement doit ajouter une option, à n'importe quelle place parmi les autres :
 
 ```text
 super -I geo.spq -I geo-rel.spq -I st.spq ...                    # 1.x
@@ -52,7 +52,7 @@ fn st_area(garea2): ( _st_area_t(garea2, _gt_in(garea2)) )
                                          ~~~~~~~~~~~~~~
 ```
 
-`scripts/geo-lib.sh`, qu'emploient les scripts pilotes, lit `lib/DEPENDS` et ne demande donc aucun changement.
+`scripts/geo-lib.sh`, qu'emploient les scripts de pilotage, lit `lib/DEPENDS` et ne demande donc aucun changement.
 
 ## L'aller-retour {#the-round-trip}
 
@@ -78,15 +78,15 @@ super -I geo-types.spq -j -c "values {...this, geometry:geo_untyped(geometry)}" 
 `geo_untyped_feature` et `geo_untyped_collection` les réécrivent en GeoJSON. Parquet et Arrow n'acceptent que la
 forme GeoJSON (voir [Parquet et Arrow](super-sql/typed-geometries.md#parquet-and-arrow)).
 
-## Ce qui change {#what-changes}
+## Changements de comportement {#what-changes}
 
 * **Sortie SUP** : une géométrie calculée à partir d'un argument GeoJSON a des coordonnées float64, affichées
   `[0.,0.]` là où la 1.x affichait `[0,0]`. La sortie JSON reste la même.
 * **Les entrées non valides sont refusées plus tôt** : des coordonnées de mauvaise profondeur, des chaînes, des
   booléens, des null, ou une position de moins de 2 nombres (`[]` ou `[x]` dans une ligne ou un anneau, `[x]` comme
   Point ; `[]` reste le point vide) provoquent, dans chaque fonction, l'erreur « geo_typed : not a valid Polygon »
-  ou un message semblable. La 1.x, elle, calculait quelque chose ou échouait plus loin. Un script qui teste un
-  message d'erreur doit donc tester le nouveau.
+  ou un message semblable. La 1.x produisait alors un résultat, ou échouait à une étape ultérieure. Un script qui teste
+  un message d'erreur doit donc tester le nouveau.
 * **Une bbox mal formée fait refuser la géométrie** : la règle est plus stricte que celle de PostGIS, qui ignore la
   bbox. Une bbox `null` est traitée comme absente, qu'elle appartienne à une géométrie, à une Feature ou à une
   FeatureCollection.
@@ -107,14 +107,14 @@ forme GeoJSON (voir [Parquet et Arrow](super-sql/typed-geometries.md#parquet-and
   (ou `geometries`), puis `bbox`, puis les membres étrangers, quel que soit leur ordre dans l'argument
   (`{"type":"Point","bbox":[...],"coordinates":[...]}` revient avec `bbox` après `coordinates`). Les lecteurs JSON
   ne dépendent pas de cet ordre.
-* **Les scripts pilotes de `scripts/`** renvoient la forme de leur entrée : GeoJSON en entrée, GeoJSON en sortie,
-  octet pour octet comme la 1.x en JSON (en BSUP, `geo-subdivide.sh` garde des coordonnées float64) ; typé en
+* **Les scripts de pilotage du dossier `scripts/`** renvoient la forme de leur entrée : GeoJSON en entrée, GeoJSON en
+  sortie, octet pour octet comme la 1.x en JSON (en BSUP, `geo-subdivide.sh` garde des coordonnées float64) ; typé en
   entrée, typé en sortie ; jamais de mélange dans une même sortie (une couche qui compte au moins une géométrie
   GeoJSON donne du GeoJSON).
-  Une règle vaut pour chaque script pilote : aucune ligne ne disparaît sans signal. Une géométrie null ou absente,
-  non valide, ou d'un genre que le script pilote ne traite pas, ressort avec sa ligne et l'erreur, alors que la 1.x
-  l'écartait : `{fid, geometry: the error}` pour `geo-makevalid.sh` (Polygon et MultiPolygon seulement),
-  `geo-buffer.sh` (sauf GeometryCollection), `geo-subdivide.sh` (tout genre), `geo-concavehull.sh` (ni
+  Une règle s'applique à chaque script de pilotage : aucune ligne n'est écartée sans signalement. Une géométrie null ou
+  absente, non valide, ou d'un genre que le script de pilotage ne traite pas, est restituée avec sa ligne et l'erreur,
+  alors que la 1.x l'écartait : `{fid, geometry: the error}` pour `geo-makevalid.sh` (Polygon et MultiPolygon
+  seulement), `geo-buffer.sh` (sauf GeometryCollection), `geo-subdivide.sh` (tout genre), `geo-concavehull.sh` (ni
   GeometryCollection, ni géométrie vide) ; `{g, geometry: the error}` pour `geo-build.sh -polygons` (Polygon et
   MultiPolygon non vides) ; `{a, geometry: the error}` (`{b, …}` pour B) pour `geo-overlay.sh` (Polygon et
   MultiPolygon seulement), après les résultats, par côté et par fid.
@@ -154,7 +154,7 @@ dont elle pourrait reprendre la forme. Dans la 2.0, les constructeurs et les lec
 `geo_from_geoarrow`), ainsi que les opérateurs qui construisent des géométries à partir de nombres (`geo_hex_bin`,
 `geo_square_grid`, `geo_build_polygons`, `geo_dp_rebuild`, qui reconstruit les polygones simplifiés à partir des
 sommets conservés, …), renvoient la forme typée ; la 1.x renvoyait la forme GeoJSON. Les coordonnées ne changent
-pas : seul le genre passe du champ au type :
+pas : seul le genre de géométrie passe d'un champ au type de la valeur :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
@@ -195,4 +195,4 @@ fonctions qui prennent une géométrie renvoient toujours la forme de leur argum
   résultat, et non une erreur, comme dans la 1.x.
 * `geo-subdivide.sh` échoue après 30 découpes sur un carré troué, comme dans la 1.x.
 * `geo-overlay.sh difference` écarte un polygone non valide (un nœud papillon) dont le résultat sort vide, comme
-  dans la 1.x : exécutez `geo-makevalid.sh` avant la superposition.
+  dans la 1.x : exécutez `geo-makevalid.sh` avant la superposition spatiale.

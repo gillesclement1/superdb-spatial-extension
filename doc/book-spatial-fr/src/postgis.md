@@ -1,38 +1,39 @@
 # Différences avec PostGIS {#differences-with-postgis}
 
-PostGIS fait référence en SQL spatial, et l'extension spatiale pour SuperDB reprend ses noms partout où elle le
-peut. Les différences tiennent au [modèle de données algébrique](adm.md) (dans le livre de SuperDB :
-[The Algebraic Data Model](https://superdb.org/adm.html)) et au moteur vectoriel de SuperDB.
+PostGIS constitue la référence du SQL spatial, et l'extension spatiale pour SuperDB reprend ses noms chaque fois
+que possible. Les différences tiennent au [modèle de données algébrique](adm.md) (dans le livre de SuperDB :
+[The Algebraic Data Model](https://superdb.org/adm.html)) et au moteur d'exécution vectorisée de SuperDB.
 
 ## En résumé {#in-short}
 
-**Les géométries sont des valeurs, et non un type géométrique.** Une géométrie est une géométrie GeoJSON lue comme
-un enregistrement SuperDB, par exemple
-`{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}`. Les coordonnées sont la
-longitude et la latitude en degrés (WGS 84). Les positions NAD83 sont lues comme des positions WGS 84, ce qui
-entraîne au Québec un écart d'au plus 1,5 m environ (voir [st_transform](super-sql/functions/st_transform.md)). Il
-n'y a pas de SRID : `st_setsrid` ne fait rien, et `st_srid` renvoie 4326.
-[`st_transform`](super-sql/functions/st_transform.md) convertit les positions vers les projections employées au
-Québec, et inversement. Les mesures et les tests de point dans un polygone acceptent aussi des coordonnées
-projetées : ils les reconnaissent à une coordonnée supérieure à 360 en valeur absolue, et les traitent dans le
-plan, dans leurs unités (voir
-[Dans quel système est une géométrie ?](geospatial/coordinates.md#which-system-is-a-geometry-in)). Les autres
-fonctions attendent la longitude et la latitude. D'autres projections s'ajouteront peu à peu, par ordre de
-priorité : voir [Projections prises en charge](super-sql/functions/st_transform.md#supported-projections).
+**Les géométries sont des valeurs ordinaires, et non un type de données spécialisé.** Une géométrie est une géométrie
+GeoJSON lue comme un enregistrement SuperDB, par exemple
+`{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}`, ou, depuis la version 2.0, les
+mêmes coordonnées dans une valeur d'un type nommé (la forme typée). Les coordonnées sont la longitude et la latitude en
+degrés (WGS 84). Les positions NAD83 sont lues comme des positions WGS 84, ce qui entraîne au Québec un écart d'au plus
+1,5 m environ (voir [st_transform](super-sql/functions/st_transform.md)). Il n'y a pas de SRID : `st_setsrid` est sans
+effet, et `st_srid` renvoie 4326. [`st_transform`](super-sql/functions/st_transform.md) convertit les positions vers les
+projections employées au Québec, et inversement. Les mesures et les tests de point dans un polygone acceptent aussi des
+coordonnées projetées : ils les reconnaissent à une coordonnée supérieure à 360 en valeur absolue, et les traitent dans
+le plan, dans leurs unités (voir
+[Dans quel système est une géométrie ?](geospatial/coordinates.md#which-system-is-a-geometry-in)). Les autres fonctions
+attendent la longitude et la latitude. D'autres projections sont envisagées et seront ajoutées progressivement, par
+ordre de priorité : voir [Projections prises en charge](super-sql/functions/st_transform.md#supported-projections).
 
-**Beaucoup d'opérations sont des opérateurs sur des lignes, et non des fonctions scalaires.** PostGIS écrit
-`ST_Area(geom)` pour une valeur. L'extension, elle, emploie un opérateur comme
+**De nombreuses opérations sont des opérateurs de flux, et non des fonctions scalaires.** PostGIS écrit
+`ST_Area(geom)` pour une valeur. L'extension emploie plutôt un opérateur comme
 [`geo_area`](super-sql/operators/geo_area.md), qui transforme un flux de lignes `{pid, geometry}` en lignes
 `{pid, a}`. C'est un [opérateur](https://superdb.org/super-sql/declarations/operators.html) défini par
-l'utilisateur, qui prend place dans un [pipeline](https://superdb.org/super-sql/queries.html) SuperSQL à côté des
-[opérateurs](https://superdb.org/super-sql/operators/intro.html) intégrés. Le travail que PostGIS confie à un
-index GiST (trouver le polygone qui contient un point, les paires de polygones qui se touchent) passe ici par des
-jointures sur des clés de grille : le moteur vectoriel traite ainsi en bloc chaque ligne de chaque polygone.
+l'utilisateur, qui prend place dans un [pipeline de traitement](https://superdb.org/super-sql/queries.html) SuperSQL à
+côté des [opérateurs](https://superdb.org/super-sql/operators/intro.html) intégrés. Le travail que PostGIS confie à un
+index GiST (trouver le polygone qui contient un point, les paires de polygones qui se touchent) repose ici sur des
+jointures sur des clés de grille : le moteur d'exécution vectorisée traite ainsi en bloc chaque ligne de chaque
+polygone.
 
 **Certaines opérations exigent une base de données.** Les prédicats entre couches commencent par *préparer* chaque
 couche sous forme de tables d'une [base de données SuperDB](https://superdb.org/database/intro.html) : arêtes,
-bandes à plusieurs niveaux, boîtes. Cette étape équivaut à la construction d'un index, une fois par couche (voir
-[Les jeux de données préparés comme index spatial](#prepared-datasets-as-a-spatial-index)). Les requêtes
+bandes à plusieurs niveaux, rectangles englobants. Cette étape équivaut à la construction d'un index, une fois par
+couche (voir [Les jeux de données préparés comme index spatial](#prepared-datasets-as-a-spatial-index)). Les requêtes
 suivantes lisent ces tables.
 
 **Les prédicats sont exacts sur une grille.** Les coordonnées sont arrondies à une grille de 1e-7 degré (environ
@@ -48,30 +49,31 @@ calculent dans le plan, comme avec `geometry` dans ce SRID. Une différence deme
 à un polygone, `st_distance` traite chaque arête comme un segment droit en longitude et en latitude, là où
 `geography` suit une géodésique (voir [st_distance](super-sql/functions/st_measures.md#st_distance)). Les
 prédicats, eux, calculent dans le plan en longitude et en latitude, comme PostGIS sur `geometry` avec le SRID 4326.
-Il en va de même pour les fonctions qui travaillent dans le plan des coordonnées (boîte englobante, `st_expand`,
+Il en va de même pour les fonctions qui opèrent dans le plan des coordonnées (rectangle englobant, `st_expand`,
 transformations affines, `st_snaptogrid`) : elles reçoivent et renvoient des degrés. Les angles s'expriment en
 radians.
 
 ## Les jeux de données préparés comme index spatial {#prepared-datasets-as-a-spatial-index}
 
-Dans PostGIS, `CREATE INDEX … USING GIST (geom)` construit un arbre R des boîtes englobantes, et le planificateur
-s'en sert de lui-même dès qu'une requête teste `ST_Intersects` ou `ST_Contains`. Les opérateurs de préparation de
-l'extension ([geo_prepare](super-sql/operators/geo_prepare.md), `geo_prepare_locate`, `geo_prepare_area`,
-`geo_prepare_valid`) jouent le même rôle, mais autrement :
-- **une grille au lieu d'un arbre.** Les boîtes, les arêtes et les bandes reçoivent des clés dans une grille à
-  plusieurs niveaux. Les opérateurs trouvent les candidats par des jointures sur des clés égales, que SuperDB
+Dans PostGIS, `CREATE INDEX … USING GIST (geom)` construit un arbre R des rectangles englobants, et le planificateur
+de requêtes l'exploite automatiquement dès qu'une requête teste `ST_Intersects` ou `ST_Contains`. Les opérateurs de
+préparation de l'extension ([geo_prepare](super-sql/operators/geo_prepare.md), `geo_prepare_locate`, `geo_prepare_area`,
+`geo_prepare_valid`) jouent le même rôle, selon un autre principe :
+- **une grille au lieu d'un arbre.** Les rectangles englobants, les arêtes et les bandes reçoivent des clés dans une
+  grille à plusieurs niveaux. Les opérateurs trouvent les candidats par des jointures sur des clés égales, que SuperDB
   exécute comme des jointures par hachage sur des colonnes d'entiers ;
 - **une géométrie déjà décomposée.** Chaque polygone est enregistré sous forme d'arêtes, découpées en cellules et
-  en bandes, à coordonnées entières : les tests suivants ne lisent aucune géométrie et n'analysent rien ;
+  en bandes, à coordonnées entières : les tests ultérieurs ne relisent aucune géométrie et n'effectuent aucune analyse
+  syntaxique ;
 - **aucune mise à jour automatique.** Ces tables sont des tables ordinaires, construites par une requête : après
-  toute modification d'une couche, préparez-la de nouveau. Rien n'est implicite non plus : la requête appelle
+  toute modification d'une couche, préparez-la de nouveau. Aucune étape n'est implicite non plus : la requête appelle
   elle-même l'opérateur qui les lit (`geo_locate 'regions'`), là où PostGIS choisirait l'index pour un simple
   `JOIN … ON ST_Contains(…)`.
 
 ## Des fonctions scalaires aux noms de PostGIS {#scalar-functions-with-postgis-names}
 
 Les [fonctions](super-sql/functions/intro.md) de `st.spq` et de `st-extra.spq` portent les noms de PostGIS :
-constructeurs, accesseurs, éditeurs, boîte englobante, mesures, azimut et projection, centroïde, prédicats, sortie
+constructeurs, accesseurs, éditeurs, rectangle englobant, mesures, azimut et projection, centroïde, prédicats, sortie
 en texte ; projections pour le Québec, collections, points les plus proches, référencement linéaire,
 transformations affines, entrée WKT, SVG, KML, GML et geohash. Nous avons fait les choix suivants :
 - **minuscules seulement** (`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont
@@ -82,10 +84,10 @@ transformations affines, entrée WKT, SVG, KML, GML et geohash. Nous avons fait 
 - **le même nom, mais pas toujours le même comportement** : une fonction garde le nom de ce qu'elle calcule, mais
   elle peut accepter moins d'entrées. Les prédicats scalaires (`st_intersects`, `st_contains`, …) prennent un point
   et un point, ou un point et un polygone, là où PostGIS accepte n'importe quelle paire ;
-- **des fonctions scalaires seulement là où elles coûtent peu** : une géométrie seule, ou un point contre une
-  géométrie (coût linéaire en nombre d'arêtes). Les relations polygone × polygone, la validité, les intersections
-  et la simplification restent des [opérateurs](super-sql/operators/intro.md) sur des tables ; les prédicats
-  scalaires renvoient une erreur qui oriente vers eux ;
+- **des fonctions scalaires uniquement pour les opérations peu coûteuses** : une géométrie seule, ou un point
+  comparé à une géométrie (coût linéaire en nombre d'arêtes). Les relations polygone × polygone, la validité, les
+  intersections et la simplification restent des [opérateurs](super-sql/operators/intro.md) sur des tables ; les
+  prédicats scalaires renvoient une erreur qui oriente vers eux ;
 - **sortie en texte en deux dimensions** : `st_astext` et `st_asgeojson` abandonnent sans avertissement une
   troisième coordonnée, que PostGIS conserve ([Sortie en texte](super-sql/functions/st_output.md)).
 
@@ -96,9 +98,9 @@ from points | join (from regions) as {P, M} on st_within(P.p, M.g) | aggregate n
 ```
 
 Toutefois, SuperDB exécute une jointure dont la condition n'est pas une égalité sous forme de boucle imbriquée :
-chaque point est testé contre chaque polygone, et chaque test lit toutes les arêtes du polygone. Tester d'abord les
-boîtes englobantes réserve le test exact aux seules paires candidates, à condition de l'écrire comme une expression
-conditionnelle (`<boxes> ? st_within(…) : false`, avec les boîtes tirées de
+chaque point est comparé à chaque polygone, et chaque test lit toutes les arêtes du polygone. Tester d'abord les
+rectangles englobants réserve le test exact aux seules paires candidates, à condition de l'écrire comme une expression
+conditionnelle (`<boxes> ? st_within(…) : false`, avec les rectangles englobants obtenus par
 [geo_bbox](super-sql/functions/geo_geometry.md#geo_bbox)) : le `and` vectoriel, lui, évalue ses deux côtés sur
 chaque ligne. Pour des couches entières, [geo_locate](super-sql/operators/geo_locate.md) joint plutôt sur des clés
 de grille. [Joindre sur un prédicat spatial](joins.md) présente les mêmes requêtes dans PostGIS et dans SuperDB,
@@ -123,25 +125,25 @@ de grille. [Joindre sur un prédicat spatial](joins.md) présente les mêmes req
 | `ST_ClusterDBSCAN`, `ST_ClusterWithin` | [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md) |
 | `ST_ClusterIntersecting`, `ST_ClusterIntersectingWin`, `ST_ClusterKMeans` | [geo_cluster_intersecting, geo-kmeans.sh](super-sql/operators/geo_cluster.md) |
 | `ST_VoronoiPolygons`, `ST_DelaunayTriangles` | [geo_voronoi, geo_delaunay](super-sql/operators/geo_voronoi.md) |
-| `ST_HexagonGrid` avec un compte par cellule | [geo_hex_bin](super-sql/operators/geo_hex.md) |
+| `ST_HexagonGrid` avec un décompte par cellule | [geo_hex_bin](super-sql/operators/geo_hex.md) |
 | `ST_SquareGrid`, `ST_GeometricMedian`, `ST_GeneratePoints` (avec une graine) | [geo_square_grid, st_geometricmedian, st_generatepoints](super-sql/functions/st_points.md) |
-| aucun : pondérations spatiales, I de Moran, LISA (analytique et par permutation), C de Geary, comptes de jointures, L de Lee, IDW vers des lieux quelconques (PostGIS : vers un matriciel seulement), le variogramme et son ajustement, statistiques et régression géographiquement pondérées, points chauds émergents, Gi* de Getis-Ord, taux bayésiens empiriques, centrographie, densité par noyau, Clark-Evans, K et L de Ripley, test des quadrats (spdep, spatstat et aspace de R) | [Statistique spatiale](super-sql/statistiques/intro.md) |
+| aucun : pondérations spatiales, I de Moran, LISA (analytique et par permutation), C de Geary, comptages des jointures, L de Lee, IDW vers des lieux quelconques (PostGIS : vers une grille matricielle seulement), le variogramme et son ajustement, statistiques et régression géographiquement pondérées, points chauds émergents, Gi* de Getis-Ord, taux bayésiens empiriques, centrographie, densité par noyau, Clark-Evans, K et L de Ripley, test des quadrats (spdep, spatstat et aspace de R) | [Statistique spatiale](super-sql/statistiques/intro.md) |
 | `ST_PointOnSurface` | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md) |
 | `ST_Distance(geography)`, des points aux polygones | [geo_edge_rows, geo_near_boxes, geo_point_distance](super-sql/operators/geo_measures.md) |
-| `ST_Distance(geography)`, deux points ; les rouages de `ST_Area(geography)` | [geo_geodesic, geo_edge_area](super-sql/functions/geo_geodesy.md) |
+| `ST_Distance(geography)`, deux points ; les calculs internes de `ST_Area(geography)` | [geo_geodesic, geo_edge_area](super-sql/functions/geo_geodesy.md) |
 | `ST_Multi`, `Box2D` | [geo_to_multipolygon, geo_bbox](super-sql/functions/geo_geometry.md), [geo_polygons](super-sql/operators/geo_utilities.md) |
 | `shp2pgsql`, `ogr2ogr` (chargement) | [Formats de fichiers](super-sql/preparer/formats.md) (`ogr2ogr` vers GeoJSONSeq), [geo_from_geoarrow](super-sql/functions/geo_from_geoarrow.md), [geo_geoarrow_rows](super-sql/operators/geo_geoarrow.md) |
 | `ST_GeomFromGeoJSON`, `ST_Point`, `ST_MakeEnvelope`, … | [Constructeurs](super-sql/functions/st_constructors.md) |
 | `ST_X`, `ST_GeometryType`, `ST_NPoints`, … | [Accesseurs](super-sql/functions/st_accessors.md) |
 | `ST_Force2D`, `ST_FlipCoordinates`, `ST_Reverse` | [Éditeurs](super-sql/functions/st_editors.md) |
-| `ST_XMin`, `ST_Envelope`, `ST_Expand`, … | [Boîte englobante](super-sql/functions/st_bbox.md) |
+| `ST_XMin`, `ST_Envelope`, `ST_Expand`, … | [Rectangle englobant](super-sql/functions/st_bbox.md) |
 | `ST_Area`, `ST_Length`, `ST_Distance`, `ST_DWithin`, … | [Mesures](super-sql/functions/st_measures.md) |
 | `ST_Azimuth`, `ST_Project` | [Azimut et projection](super-sql/functions/st_azimuth.md) |
 | `ST_Centroid` | [Centroïde](super-sql/functions/st_centroid.md) |
 | `ST_ConvexHull`, `ST_MinimumBoundingRadius`, `ST_MinimumBoundingCircle`, `ST_OrientedEnvelope`, `ST_MaximumInscribedCircle` | [Enveloppes et formes englobantes](super-sql/functions/st_hulls.md) |
 | `ST_MakeValid` (polygones) | [geo_makevalid](super-sql/multi-step/geo_makevalid.md) |
 | `ST_ConcaveHull` (sans trous) | [geo_concavehull](super-sql/multi-step/geo_concavehull.md) |
-| `ST_Intersects`, `ST_Contains`, `ST_Covers`, … (un point contre un point ou un polygone) | [Prédicats](super-sql/functions/st_predicates.md) |
+| `ST_Intersects`, `ST_Contains`, `ST_Covers`, … (un point et un point ou un polygone) | [Prédicats](super-sql/functions/st_predicates.md) |
 | `ST_AsText`, `ST_AsGeoJSON` | [Sortie en texte](super-sql/functions/st_output.md) |
 | `ST_Transform` (projections du Québec : EPSG 3857, 32198, 6622, 32183–32190, 2945–2952 ; UTM : 32601–32660, 32701–32760, 26901–26923, NAD83(CSRS) fuseaux 7N–22N) | [st_transform](super-sql/functions/st_transform.md) |
 | `ST_Polygon`, `ST_Collect`, `ST_Extent`, `ST_NumPoints` | [Collections et emprise](super-sql/functions/st_collections.md) |
@@ -155,15 +157,15 @@ de grille. [Joindre sur un prédicat spatial](joins.md) présente les mêmes req
 | `ST_SnapToGrid`, `ST_Translate`, `ST_Scale`, `ST_Rotate`, `ST_Affine`, `ST_ClipByBox2D` | [Affinités, grille et découpage](super-sql/functions/st_affine.md) |
 | `ST_GeomFromText`, `ST_GeomFromEWKT`, `ST_AsEWKT`, `ST_AsSVG`, `ST_AsKML`, `ST_AsGML`, `ST_GeoHash`, `ST_PointFromGeoHash` | [WKT, SVG, KML, GML, Geohash](super-sql/functions/st_formats.md) |
 
-## Non offert {#not-available}
+## Fonctionnalités non disponibles {#not-available}
 
-L'extension n'offre pas les projections autres que celles employées au Québec et UTM. `ST_Transform` connaît
-WGS 84, NAD83, NAD83(CSRS), Web Mercator, la conique conforme de Lambert du Québec, les fuseaux MTM 3 à 10 et les
-fuseaux UTM, sans changement de référentiel géodésique ; d'autres projections s'ajouteront peu à peu (voir
-[Projections prises en charge](super-sql/functions/st_transform.md#supported-projections)). L'entrée WKT et EWKT,
-elle, est offerte par [`st_geomfromtext`](super-sql/functions/st_formats.md#st_geomfromtext).
+L'extension ne prend pas en charge d'autres projections que celles employées au Québec et les fuseaux UTM.
+`ST_Transform` prend en charge WGS 84, NAD83, NAD83(CSRS), Web Mercator, la conique conforme de Lambert du Québec, les
+fuseaux MTM 3 à 10 et les fuseaux UTM, sans changement de référentiel géodésique ; d'autres projections sont envisagées
+(voir [Projections prises en charge](super-sql/functions/st_transform.md#supported-projections)). L'entrée WKT et EWKT
+est en revanche prise en charge par [`st_geomfromtext`](super-sql/functions/st_formats.md#st_geomfromtext).
 
-Elle n'offre pas non plus les constructions qui bâtissent une nouvelle géométrie à partir d'autres, hormis la
-superposition de polygones et la zone tampon : `ST_Union` ou `ST_Intersection` n'existent pas comme fonctions
-scalaires sur deux géométries, car les [opérations en plusieurs étapes](super-sql/multi-step/intro.md) travaillent
+Elle ne fournit pas non plus les fonctions qui construisent une nouvelle géométrie à partir d'autres géométries,
+hormis la superposition spatiale de polygones et la zone tampon : `ST_Union` ou `ST_Intersection` n'existent pas comme
+fonctions scalaires sur deux géométries, car les [opérations en plusieurs étapes](super-sql/multi-step/intro.md) opèrent
 sur des couches entières.

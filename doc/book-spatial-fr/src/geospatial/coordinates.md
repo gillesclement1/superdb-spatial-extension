@@ -4,7 +4,7 @@
 l'ouest de Greenwich, de -180 à 180 degrés ; la latitude, l'angle au nord ou au sud de l'équateur, de -90 à 90. La
 ville de Québec se trouve à environ 71,21° O et 46,81° N, ce qui s'écrit `[-71.21, 46.81]` : x est la longitude et y la
 latitude, dans cet ordre, comme en GeoJSON (RFC 7946). Beaucoup de cartes Web affichent l'ordre inverse,
-« 46.81, -71.21 ». Lu dans cet ordre, le point tombe en Antarctique, et aucune erreur ne le signale :
+« 46.81, -71.21 ». Interprété dans cet ordre, le point se trouve en Antarctique, et aucune erreur ne le signale :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -20,8 +20,8 @@ entre deux points de l'Antarctique, soit 267 km.
 
 > [!IMPORTANT]
 > **Hypothèse clé : l'ordre des coordonnées.** Une position s'écrit `[longitude, latitude]`, x puis y, en degrés.
-> Rien ne le vérifie : des nombres inversés qui restent entre -90 et 90 forment encore une position valide, ailleurs
-> sur la Terre. Vérifiez l'ordre une fois pour toutes, à l'entrée des données.
+> Cet ordre n'est pas vérifié : des nombres inversés qui restent entre -90 et 90 forment encore une position valide,
+> ailleurs sur la Terre. Vérifiez l'ordre une fois pour toutes, à l'entrée des données.
 
 ## Les degrés ne sont pas des mètres {#degrees-are-not-metres}
 
@@ -41,13 +41,14 @@ super -I geo-types.spq -I geo.spq -s -c "
 ```
 
 Traiter la longitude et la latitude comme des x et des y en mètres fausse donc toute distance ou toute superficie, et
-l'erreur varie d'une latitude à l'autre. L'extension mesure plutôt en mètres, sur un modèle de la forme de la Terre
-(voir plus bas et à la page suivante).
+l'erreur varie d'une latitude à l'autre. C'est pourquoi l'extension effectue ses mesures en mètres, sur un
+modèle de la forme de la Terre (voir plus bas et à la page suivante).
 
 ## Une carte plane d'une Terre courbe {#a-flat-map-of-a-curved-earth}
 
 La Terre est courbe, mais une carte est plane. Convertir des coordonnées géographiques en coordonnées planes introduit
-donc des déformations, et chaque projection préserve des propriétés différentes. Voyons trois idées, une à la fois :
+donc des déformations, et chaque projection préserve des propriétés différentes. Trois notions permettent de
+comprendre ces déformations :
 
 - **La forme de la Terre.** Pour calculer à partir de la longitude et de la latitude, on modélise la Terre par un
   *ellipsoïde* : une sphère légèrement aplatie aux pôles (d'environ 21 km sur 6 378). Le GPS utilise l'ellipsoïde
@@ -56,8 +57,8 @@ donc des déformations, et chaque projection préserve des propriétés différe
   *géographiques* : deux angles mesurés sur l'ellipsoïde. Une *projection* est une formule qui les convertit en
   coordonnées *projetées*, un x et un y en mètres sur un plan, comme sur une carte papier.
 - **Toute projection déforme quelque chose.** Un plan ne peut conserver à la fois toutes les propriétés d'une surface
-  courbe. Une projection conserve les formes (les angles), mais gonfle les superficies vers les pôles ; une autre
-  conserve à peu près les superficies ou les distances, mais seulement dans la région pour laquelle on l'a conçue.
+  courbe. Une projection conserve les formes (les angles), mais exagère les superficies à l'approche des pôles ; une
+  autre conserve à peu près les superficies ou les distances, mais seulement dans la région pour laquelle on l'a conçue.
 
 ## Des noms pour les systèmes de référence : les codes EPSG {#names-for-reference-systems-epsg-codes}
 
@@ -69,7 +70,7 @@ codes reviennent dans ce livre :
   qu'à l'équateur ;
 - **32198**, la conique conforme de Lambert du Québec : un plan en mètres conçu pour la province ; il conserve les
   formes et, au Québec, ses superficies et ses distances s'écartent de quelques pour cent au plus de celles du terrain
-  (voir la carte ci-dessous). Les fuseaux MTM et UTM sont d'autres plans du même genre.
+  (voir la carte ci-dessous). Les fuseaux MTM et UTM sont d'autres systèmes projetés du même type.
 
 > [!NOTE]
 > Les données officielles du Québec utilisent NAD83(SCRS) (EPSG:4617), un système de référence qui s'écarte d'environ
@@ -77,23 +78,23 @@ codes reviennent dans ce livre :
 
 ## Les trois systèmes côte à côte {#the-three-systems-side-by-side}
 
-Les mêmes régions administratives du Québec, dessinées dans chacun des trois systèmes, résument les idées précédentes.
-Remarquez d'abord ceci : les trois cercles ont tous un rayon de 200 km au sol. Toute variation de leur taille ou de
-leur forme sur une carte révèle donc la déformation propre à cette carte.
+Les mêmes régions administratives du Québec, dessinées dans chacun des trois systèmes, illustrent les notions
+précédentes. Un point de repère : les trois cercles ont tous un rayon de 200 km au sol. Toute variation de leur taille
+ou de leur forme sur une carte révèle donc la déformation propre à cette carte.
 
 ![Trois cartes des régions administratives du Québec : la longitude et la latitude dessinées comme x et y, écrasées du nord au sud ; Web Mercator, étiré vers le nord, où un cercle de 200 km situé à 58° N paraît 3,56 fois trop grand ; la conique conforme de Lambert du Québec, où les trois cercles de 200 km gardent leur taille à 1,4 % près. Le Nord-du-Québec mesure 860 017 km² sur l'ellipsoïde, 852 080 km² en Lambert et 2 776 958 km² en Web Mercator](../images/maps/projections-regions-quebec.svg)
 
 <small>Données : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié : généralisé par le serveur et aligné sur une grille de 500 m en conique conforme de Lambert du Québec.</small>
 
-Dessinées comme x et y, la longitude et la latitude élargissent les cercles de plus en plus à mesure qu'on monte vers
-le nord : un degré de longitude y rétrécit, mais le dessin lui conserve la même largeur. Web Mercator garde les cercles
-ronds, mais les gonfle, jusqu'à 3,56 fois à 58° N. La conique conforme de Lambert du Québec conserve leur taille à
+Dessinées comme x et y, la longitude et la latitude élargissent les cercles d'autant plus qu'ils sont situés au
+nord : un degré de longitude y rétrécit, mais le dessin lui conserve la même largeur. Web Mercator garde les cercles
+ronds, mais les agrandit, jusqu'à 3,56 fois à 58° N. La conique conforme de Lambert du Québec conserve leur taille à
 1,4 % près. Les superficies suivent la même logique : le Nord-du-Québec mesure 860 017 km² sur l'ellipsoïde,
 852 080 km² sur la carte de Lambert et 2 776 958 km² sur la carte de Mercator. La page de
 [st_transform](../super-sql/functions/st_transform.md#common-uses) présente la requête et la méthode.
 
-`st_transform` convertit une géométrie d'un système à un autre : l'endroit au sol ne bouge pas, seuls ses nombres
-changent. La fonction prend les deux codes en arguments :
+`st_transform` convertit une géométrie d'un système à un autre : l'emplacement au sol reste le même ;
+seules ses coordonnées changent. La fonction prend les deux codes en arguments :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -118,12 +119,13 @@ extérieure aux nombres permet de trancher.
 
 > [!IMPORTANT]
 > **Hypothèse clé : le système de référence de coordonnées.** Une géométrie de l'extension ne porte aucun système de
-> référence, et `st_srid` répond toujours 4326. L'extension déduit la façon de lire une géométrie de ses seuls
-> nombres. Si une coordonnée dépasse 360 en valeur absolue, elle tient la géométrie pour projetée et la mesure dans le
-> plan, dans l'unité de ses coordonnées. Sinon, elle la lit comme une longitude et une latitude en degrés, et la mesure
-> sur l'ellipsoïde. Des coordonnées projetées qui restent toutes sous 360 (par exemple un petit repère local en mètres)
-> sont donc lues comme des degrés, sans aucune erreur. Conservez vos données en longitude et en latitude, ou dans une
-> projection aux grandes coordonnées, et indiquez dans votre propre code le système de chaque couche.
+> référence, et `st_srid` renvoie toujours 4326. L'extension déduit l'interprétation d'une géométrie de ses
+> seules coordonnées. Si une coordonnée dépasse 360 en valeur absolue, elle tient la géométrie pour projetée et la
+> mesure dans le plan, dans l'unité de ses coordonnées. Sinon, elle la lit comme une longitude et une latitude en
+> degrés, et la mesure sur l'ellipsoïde. Des coordonnées projetées qui restent toutes sous 360 (par exemple un petit
+> repère local en mètres) sont donc lues comme des degrés, sans qu'aucune erreur ne soit signalée. Conservez vos données
+> en longitude et en latitude, ou dans une projection aux grandes coordonnées, et indiquez dans votre propre code le
+> système de chaque couche.
 
 Prenons deux points distants de 100 m, d'abord dans un petit repère local, puis en Lambert du Québec :
 
@@ -139,8 +141,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 Le repère local donne 11 132 km, car l'extension lit ses coordonnées comme 100 degrés de longitude le long de
 l'équateur. En Lambert du Québec, les coordonnées dépassent 360, et la réponse est juste.
 
-`st_transform` se fie de la même façon à son premier code. Passez un point en degrés à
-`st_transform(g, 32198, 4326)` : la fonction le situe à quelques mètres de l'origine de la conique conforme de Lambert
+`st_transform` se fie de la même façon à son premier code. Si on lui passe un point en degrés,
+`st_transform(g, 32198, 4326)` situe ce point à quelques mètres de l'origine de la conique conforme de Lambert
 du Québec et le renvoie près de 44° N, 68,5° O, au large du Maine, sans erreur. `st_setsrid` n'y change rien : la
 fonction renvoie son entrée telle quelle et ne peut donc ni déclarer ni convertir un système.
 

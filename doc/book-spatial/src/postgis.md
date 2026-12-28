@@ -10,7 +10,8 @@ SuperDB's vector engine.
 
 **Geometries are values, not a geometry type.**  A geometry is a GeoJSON
 geometry read as a SuperDB record, for instance
-`{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}`.
+`{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}`,
+or, since 2.0, the same coordinates in a value of a named type (the typed form).
 Coordinates are longitude and latitude in degrees (WGS 84; NAD83 positions
 are read as WGS 84 ones, a difference of about 1.5 m at most in Québec, see
 [st_transform](super-sql/functions/st_transform.md)).  There is no SRID: `st_setsrid` does

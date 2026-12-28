@@ -5,22 +5,22 @@
   plan ;
 - le calcul *géodésique* suit la surface courbe de l'ellipsoïde (WGS 84, présenté à la page précédente).
 
-L'extension choisit d'après les coordonnées elles-mêmes. Elle mesure la longitude et la latitude de façon géodésique,
-en mètres ; elle mesure dans le plan les coordonnées projetées, comme les mètres de la conique conforme de Lambert du
-Québec. L'encadré [système de référence de coordonnées](coordinates.md#which-system-is-a-geometry-in) de la page
-précédente expose cette règle et sa limite.
+L'extension détermine le mode de calcul d'après les coordonnées elles-mêmes. Elle
+mesure la longitude et la latitude de façon géodésique, en mètres ; elle mesure dans le plan les coordonnées projetées,
+comme les mètres de la conique conforme de Lambert du Québec. L'encadré [système de référence de
+coordonnées](coordinates.md#which-system-is-a-geometry-in) de la page précédente expose cette règle et sa limite.
 
 Les tests de position relèvent d'une autre logique : un point se trouve-t-il dans un polygone, deux polygones se
 rencontrent-ils ? Ces tests restent planaires, même en longitude et en latitude : l'extension trace chaque arête de
 polygone en ligne droite entre ses deux positions, comme sur la première carte de la page précédente.
 
 > [!NOTE]
-> Si vous connaissez PostGIS : les mesures en longitude et en latitude se comportent comme celles de son type
+> Pour les utilisateurs de PostGIS : les mesures en longitude et en latitude se comportent comme celles de son type
 > `geography`, et les tests de position comme ceux de son type `geometry` en SRID 4326.
 
 ## Distances {#distances}
 
-Mesurons la distance de Québec à Montréal, sur l'ellipsoïde puis sur une sphère :
+La requête suivante mesure la distance de Québec à Montréal, sur l'ellipsoïde puis sur une sphère :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -33,7 +33,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 ```
 
 `st_distance` et `geo_geodesic` calculent la géodésique sur l'ellipsoïde (formule de Vincenty). `st_distancesphere`
-utilise une sphère, un modèle plus simple, et trouve ici 0,2 % de moins.
+utilise une sphère, un modèle plus simple, et obtient ici une valeur inférieure de 0,2 %.
 
 Entre un point et une ligne ou un polygone, `st_distance` mesure la distance jusqu'au point le plus proche des arêtes,
 et renvoie 0 si le point est à l'intérieur du polygone. La fonction traite chaque arête comme le segment droit qui
@@ -57,7 +57,8 @@ Mercator, pour 904 km au sol. La page [Géodésie](../super-sql/functions/geo_g
 
 ## Superficies {#areas}
 
-Calculons la superficie d'un carré de 0,1 degré de côté à 46,8° N, sur l'ellipsoïde puis sur deux cartes :
+La requête suivante calcule la superficie d'un carré de 0,1 degré de côté à 46,8° N, sur l'ellipsoïde puis sur deux
+cartes :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -71,18 +72,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 Sur l'ellipsoïde, `st_area` (ou l'opérateur `geo_area`, pour des couches entières) additionne la superficie située
 sous chaque arête, traitée comme une géodésique (méthode de Karney). Sur une carte, la superficie est planaire : la
-conique conforme de Lambert du Québec trouve ici 0,3 % de moins, et Web Mercator plus du double. L'écart de Mercator
-grandit vers le nord : sur la carte de la page précédente, il multiplie la superficie du Nord-du-Québec par 3,2.
+conique conforme de Lambert du Québec donne ici une valeur inférieure de 0,3 %, et Web Mercator une valeur plus de deux
+fois supérieure. L'écart de Mercator augmente vers le nord : sur la carte de la page précédente, il multiplie la
+superficie du Nord-du-Québec par 3,2.
 
-D'où la règle : **mesurez en longitude et en latitude, sur l'ellipsoïde ; projetez pour dessiner ou pour calculer dans
-un plan**. Les opérateurs de statistique acceptent un code EPSG à cette fin.
+D'où la règle suivante : **mesurez en longitude et en latitude, sur l'ellipsoïde ; projetez pour dessiner ou pour
+calculer dans un plan**. Les opérateurs de statistique acceptent un code EPSG à cette fin.
 
 > [!IMPORTANT]
 > **Hypothèse clé : les unités.** L'unité d'un résultat découle des coordonnées de l'entrée. En longitude et en
 > latitude, on obtient des **mètres** et des **mètres carrés** mesurés sur l'ellipsoïde. En coordonnées projetées, on
 > obtient les **unités de la projection**, mesurées dans le plan (Web Mercator donne des mètres de carte, et non des
-> mètres au sol). Les fonctions qui opèrent sur les coordonnées elles-mêmes (boîtes, déplacements, grilles) travaillent
-> en **degrés**. Les angles s'expriment en radians. La page suivante donne l'unité de chaque fonction.
+> mètres au sol). Les fonctions qui opèrent sur les coordonnées elles-mêmes (rectangles englobants, translations,
+> grilles) opèrent en **degrés**. Les angles s'expriment en radians. La page suivante donne l'unité de chaque fonction.
 
 Voir aussi : [Géodésie](../super-sql/functions/geo_geodesy.md) (`geo_geodesic`, les superficies sous les arêtes),
 [Mesures](../super-sql/functions/st_measures.md) (`st_area`, `st_length`, `st_distance`),
