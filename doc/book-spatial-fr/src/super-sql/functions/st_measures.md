@@ -2,46 +2,48 @@
 
 *Fonctions*
 
-superficies, longueurs et distances en mètres, sur l'ellipsoïde WGS 84
+Superficies, longueurs et distances en mètres, sur l'ellipsoïde WGS 84
 
 | En un coup d'œil | |
 |---|---|
 | Entrée | une géométrie (`st_area`, `st_length`, `st_perimeter`) ou deux (`st_distance`, `st_distancespheroid`, `st_dwithin`), GeoJSON ou typées |
 | Sortie | float64 ; `st_dwithin` : bool |
 | Unités | longitude et latitude : mètres et mètres carrés, sur l'ellipsoïde ; coordonnées projetées : les unités de la projection, dans le plan |
-| Hypothèse sur les coordonnées | une coordonnée qui dépasse 360 en valeur absolue signale des coordonnées projetées ; un petit repère local qui reste sous 360 est lu en degrés |
+| Hypothèse sur les coordonnées | une coordonnée supérieure à 360 en valeur absolue indique des coordonnées projetées ; un petit repère local dont les coordonnées restent inférieures à 360 est interprété en degrés |
 | Cas limites | une géométrie null : l'erreur `st: null geometry` ; une géométrie vide : 0 pour la superficie, la longueur et le périmètre, l'erreur `st: empty geometry` pour une distance ; une valeur qui n'est pas une géométrie : l'erreur de `geo_typed` ; la superficie d'un point ou d'une ligne, la longueur d'un polygone : 0 |
-| Limites | aucune vérification de validité : un polygone qui se recoupe peut donner, sans erreur, une superficie fausse ([Qualité des données](../../geospatial/quality.md)) |
+| Limites | aucune vérification de validité : un polygone qui s'auto-intersecte peut produire, sans erreur, une superficie erronée ([Qualité des données](../../geospatial/quality.md)) |
 | Voir aussi | [geo_area](../operators/geo_area.md) pour une couche, [geo_point_distance](../operators/geo_measures.md#geo_point_distance) pour mesurer chaque point par rapport à chaque polygone, [Comprendre les distances, les superficies et les unités](../../geospatial/units.md) |
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
-dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
-et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
-(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
+dans le répertoire `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
+et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent uniquement en minuscules
+(`st_area`, et non `ST_Area`), car les noms des fonctions définies par l'utilisateur sont sensibles à la casse en
+SuperSQL.
 
-En longitude et en latitude, les mesures sont géodésiques et s'expriment en mètres, comme avec le type `geography` de
-PostGIS (`ST_Area(g::geography)`) ; elles ne se font jamais dans le plan des coordonnées ni en degrés. Les coordonnées
-projetées, elles, se mesurent dans le plan (voir plus bas). Les superficies suivent l'algorithme de Karney (comme
-GeographicLib) ; les longueurs et les distances entre deux points, la formule inverse de Vincenty. Sur des données
-réelles, les superficies concordent avec GeographicLib à 1e-7 près. Les longueurs et les distances concordent avec
-`geod` de PROJ (qui applique l'algorithme de GeographicLib) à environ 10 µm près, jusqu'à 2 800 km (voir
+En longitude et latitude, les mesures sont géodésiques et s'expriment en mètres, comme avec le type `geography` de
+PostGIS (`ST_Area(g::geography)`) ; elles ne sont jamais calculées dans le plan des coordonnées ni en degrés. Les
+coordonnées projetées, en revanche, sont mesurées dans le plan (voir plus bas). Les superficies suivent l'algorithme de
+Karney (comme GeographicLib) ; les longueurs et les distances entre deux points, la formule inverse de Vincenty. Sur des
+données réelles, les superficies concordent avec GeographicLib à 1e-7 près. Les longueurs et les distances concordent
+avec `geod` de PROJ (qui applique l'algorithme de GeographicLib) à environ 10 µm près, jusqu'à 2 800 km (voir
 [geo_geodesic](geo_geodesy.md)).
 
-**Coordonnées projetées.** Une géométrie dont une coordonnée dépasse 360 en valeur absolue est exprimée en mètres
-d'une projection, comme EPSG:32198, la conique conforme de Lambert du Québec. Les fonctions la mesurent alors dans le
-plan, dans l'unité de ses coordonnées, sans erreur, comme le fait PostGIS avec le type `geometry` dans ce SRID. Cette
+**Coordonnées projetées.** Une géométrie dont une coordonnée dépasse 360 en valeur absolue est considérée comme
+exprimée en mètres dans une projection, comme EPSG:32198, la projection conique conforme de Lambert du Québec. Les
+fonctions la mesurent alors dans le plan, dans l'unité de ses coordonnées, sans erreur, comme le fait PostGIS avec le
+type `geometry` dans ce SRID. Cette
 règle vaut pour `st_area` (formule du lacet), `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`,
 `st_dwithin`, ainsi que pour `st_distancesphere`, `st_closestpoint` et `st_shortestline` (st-extra.spq). Elle vaut
 aussi pour [st_azimuth et st_project](st_azimuth.md), les [fonctions de référencement
 linéaire](st_linear_referencing.md), [st_linelocatepoint et st_segmentize](st_lines.md), et pour les opérateurs
 [geo_area](../operators/geo_area.md), `geo_near_boxes` et [geo_point_distance](../operators/geo_measures.md#geo_point_distance).
-La règle s'applique à chaque géométrie, comme pour les [prédicats point dans polygone](st_predicates.md) : une seule
-coordonnée au-delà de 360 suffit (les valeurs négatives comptent, par exemple x = -500 000) et, pour deux géométries,
-l'une ou l'autre suffit. En longitude et en latitude, les réponses ne changent pas. Limite connue : des coordonnées
-projetées qui restent toutes sous 360 (un petit repère local) sont prises pour des degrés.
+La règle s'applique à chaque géométrie, comme pour les [prédicats point dans polygone](st_predicates.md) : une seule
+coordonnée au-delà de 360 suffit (en valeur absolue, par exemple x = -500 000) et, pour deux géométries, il suffit que
+l'une ou l'autre remplisse cette condition. En longitude et latitude, les résultats sont inchangés. Limite connue :
+des coordonnées projetées toutes inférieures à 360 (un petit repère local) sont interprétées comme des degrés.
 
-Prenons un carré de 1 km percé d'un trou de 100 m, dans EPSG:32198. Calculons sa superficie, son périmètre (trous
-compris, comme dans PostGIS) et sa distance à un point situé 1 km plus à l'est :
+Soit un carré de 1 km de côté percé d'un trou de 100 m, dans EPSG:32198. La requête calcule sa superficie, son
+périmètre (trous compris, comme dans PostGIS) et sa distance à un point situé 1 km plus à l'est :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'Polygon',coordinates:[[[-500000.,200000.],[-499000.,200000.],[-499000.,201000.],[-500000.,201000.],[-500000.,200000.]],[[-499800.,200200.],[-499700.,200200.],[-499700.,200300.],[-499800.,200300.],[-499800.,200200.]]]} | values [st_area(this), st_perimeter(this), st_distance(this, st_point(-498000., 200500.)), st_distance(this, st_point(-499750., 200250.))]"
@@ -51,8 +53,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'
 ```
 
 `st_distance` est une fonction scalaire : elle mesure la distance entre un point et un autre point, une ligne ou un
-polygone, en un temps proportionnel au nombre d'arêtes. Pour mesurer chaque point d'une couche par rapport à chaque
-polygone d'une autre couche, employez plutôt les opérateurs
+polygone, en un temps proportionnel au nombre d'arêtes. Pour mesurer la distance entre chaque point d'une couche et
+chaque polygone d'une autre couche, employez plutôt les opérateurs de flux
 ([geo_point_distance](../operators/geo_measures.md#geo_point_distance)).
 
 | Fonction | Renvoie |
@@ -64,8 +66,9 @@ polygone d'une autre couche, employez plutôt les opérateurs
 | [`st_distancespheroid`](#st_distancespheroid) | float64 |
 | [`st_dwithin`](#st_dwithin) | bool |
 
-Les usages courants ci-dessous lisent un petit fichier de formes de la région de Québec, tracées à main levée : un
-tronçon de la rivière Saint-Charles, un lac, un parc et des points (écoles, terrains contaminés, stations météo).
+Les usages courants ci-dessous lisent un petit fichier de géométries de la région de Québec, tracées à main levée : un
+tronçon de la rivière Saint-Charles, un lac, un parc et des points (écoles, terrains contaminés, stations
+météorologiques).
 
 ```mdtest-input formes.json
 {"name":"Rivière Saint-Charles","g":{"type":"LineString","coordinates":[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}}
@@ -89,9 +92,9 @@ st_area(g geometry) -> float64
 
 PostGIS : `ST_Area(geog)`.
 
-Renvoie la superficie d'un polygone ou d'un multipolygone en m², trous soustraits. Elle vaut 0 pour les points, les
-lignes et les géométries vides ; pour une GeometryCollection, c'est la somme des superficies de ses membres. Le sens de
-parcours des anneaux n'a aucune importance.
+Renvoie la superficie d'un polygone ou d'un multipolygone en m², trous déduits. Elle vaut 0 pour les points, les
+lignes et les géométries vides ; pour une GeometryCollection, elle est égale à la somme des superficies de ses
+membres. Le sens de parcours des anneaux est indifférent.
 
 Exemple :
 
@@ -104,9 +107,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_are
 
 ### Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-Calculons la superficie du parc en km² :
+Superficie du parc, en km² :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Parc national de la Jacques-Cartier' | values {name, km2:round(st_area(g) / 1e6)}"
@@ -124,8 +127,8 @@ st_length(g geometry) -> float64
 PostGIS : `ST_Length(geog)`.
 
 Renvoie la longueur géodésique d'une ligne ou d'une multiligne, en mètres. Elle vaut 0 pour les points et les
-polygones (comme avec le type `geography` de PostGIS) ; pour une GeometryCollection, c'est la somme des longueurs de
-ses membres.
+polygones (comme avec le type `geography` de PostGIS) ; pour une GeometryCollection, elle est égale à la somme des
+longueurs de ses membres.
 
 Exemple :
 
@@ -138,9 +141,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_leng
 
 ### Usages courants {#common-uses-1}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-Calculons la longueur du tronçon de rivière, en km :
+Longueur du tronçon de rivière, en km :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values {name, km:round(st_length(g) / 10) / 100}"
@@ -158,7 +161,7 @@ st_perimeter(g geometry) -> float64
 PostGIS : `ST_Perimeter(geog)`.
 
 Renvoie la longueur des anneaux d'un polygone ou d'un multipolygone, en mètres, trous compris. Elle vaut 0 pour les
-points et les lignes ; pour une GeometryCollection, c'est la somme des périmètres de ses membres.
+points et les lignes ; pour une GeometryCollection, elle est égale à la somme des périmètres de ses membres.
 
 Exemple :
 
@@ -171,10 +174,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_peri
 
 ### Usages courants {#common-uses-2}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-Calculons la longueur du rivage du lac, en km, et son rapport à la superficie (un rivage long pour la taille du lac
-signale un contour irrégulier) :
+Longueur du rivage du lac, en km, et son rapport à la superficie (un rivage long relativement à la taille du lac
+indique un contour irrégulier) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values {name, shore_km:round(st_perimeter(g) / 10) / 100, m_per_ha:round(st_perimeter(g) / (st_area(g) / 1e4))}"
@@ -193,22 +196,22 @@ PostGIS : `ST_Distance(geog, geog)`.
 
 Renvoie la distance en mètres entre un point et l'une des géométries suivantes : un autre point (distance
 géodésique), un MultiPoint (distance à son point le plus proche), une ligne ou un polygone (0 si le point est à
-l'intérieur). Employez-la pour un point à la fois. Deux lignes ou deux polygones produisent une erreur, tout comme une
+l'intérieur). Elle traite un point à la fois. Deux lignes ou deux polygones produisent une erreur, tout comme une
 GeometryCollection ou une géométrie vide.
 
-Méthode : pour une ligne ou un polygone, la fonction cherche d'abord sur la sphère les arêtes susceptibles de porter
-le point le plus proche, avec des bornes qui couvrent l'écart avec l'ellipsoïde. Elle cherche ensuite, sur
-l'ellipsoïde, le point le plus proche de chacune de ces arêtes. Elle part du pied de la perpendiculaire sur la sphère,
-applique une correction dans le repère de la géodésique qui mène au point, puis un pas de sécante. Elle mesure enfin
-la géodésique jusqu'à ce point. Sur 5 000 points situés jusqu'à 2 100 km des polygones municipaux du Québec, la
-distance concorde à 0,01 mm près avec le minimum de la géodésique calculé par force brute le long des arêtes (`geod` de
-PROJ).
+Méthode : pour une ligne ou un polygone, la fonction recherche d'abord sur la sphère les arêtes susceptibles de contenir
+le point le plus proche, avec des bornes qui tiennent compte de l'écart entre la sphère et l'ellipsoïde. Elle recherche
+ensuite, sur l'ellipsoïde, le point le plus proche sur chacune de ces arêtes. Elle part du pied de la perpendiculaire
+sur la sphère, applique une correction dans le repère de la géodésique qui mène au point, puis une itération de la
+méthode de la sécante. Elle mesure enfin la géodésique jusqu'à ce point. Sur 5 000 points situés jusqu'à 2 100 km des
+polygones municipaux du Québec, la distance concorde à 0,01 mm près avec le minimum de la géodésique calculé par force
+brute le long des arêtes (`geod` de PROJ).
 
-Coût : quelques géodésiques (Vincenty) pour chaque arête qui peut être la plus proche. Cela représente une ou deux
-arêtes pour un point voisin de la géométrie, mais des dizaines pour un point situé à des centaines de kilomètres face
-à une longue frontière.
+Coût : quelques calculs de géodésiques (Vincenty) pour chaque arête susceptible d'être la plus proche, soit une ou
+deux arêtes pour un point proche de la géométrie, mais des dizaines pour un point situé à des centaines de kilomètres
+d'une longue frontière.
 
-Différence avec PostGIS : une arête est le segment droit qui relie ses extrémités en longitude et en latitude, alors
+Différence avec PostGIS : une arête est le segment de droite qui relie ses extrémités en longitude et latitude, alors
 que PostGIS, avec le type `geography`, la traite comme une géodésique. Sur des arêtes ordinaires, les distances
 concordent à 0,03 % près ; sur de très longues arêtes dans le Nord (des dizaines de kilomètres), l'écart atteint 0,8 %.
 
@@ -221,8 +224,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_dis
 [13481.54151419765,5558.4689215959315]
 ```
 
-Mesurons maintenant la distance entre un point et une longue arête éloignée : la ville de Québec et le méridien 79,5° O
-entre 46° N et 52° N (à peu près la frontière avec l'Ontario) :
+Distance entre un point et une longue arête éloignée : la ville de Québec et le méridien 79,5° O entre 46° N et
+52° N (approximativement la frontière avec l'Ontario) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_distance(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-79.5,46.0],[-79.5,52.0]]})"
@@ -233,9 +236,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 
 ### Usages courants {#common-uses-3}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**À quelle distance de la rivière se trouve chaque école ?** Les écoles les plus proches viennent en premier :
+**À quelle distance de la rivière se trouve chaque école ?** Les écoles les plus proches figurent en premier :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -269,9 +272,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 
 ### Usages courants {#common-uses-4}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-Calculons la distance entre les deux stations météo, en km :
+Distance entre les deux stations météorologiques, en km :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -292,10 +295,10 @@ PostGIS : `ST_DWithin(geog, geog, d)`.
 
 Renvoie vrai si `st_distance(a, b) <= d` mètres.
 
-Supposons qu'un argument soit un point et l'autre une ligne ou un polygone qui porte sa boîte englobante (le membre
-`bbox` qu'ajoute [st_addbbox](st_bbox.md#st_addbbox)). La fonction agrandit cette boîte de marges prudentes ; si le
-point se trouve à plus de `d` de la boîte, elle répond faux sans calculer la distance. Le résultat reste le même (voir
-[La boîte englobante enregistrée](st_bbox.md#the-stored-bounding-box)).
+Lorsqu'un argument est un point et l'autre une ligne ou un polygone muni de son rectangle englobant enregistré (le
+membre `bbox` qu'ajoute [st_addbbox](st_bbox.md#st_addbbox)), la fonction agrandit ce rectangle de marges prudentes ;
+si le point se trouve à plus de `d` du rectangle, elle renvoie faux sans calculer la distance. Le résultat est
+identique (voir [Le rectangle englobant enregistré](st_bbox.md#the-stored-bounding-box)).
 
 Exemple :
 
@@ -308,9 +311,9 @@ true
 
 ### Usages courants {#common-uses-5}
 
-*La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
+*Performances à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-**Quels terrains contaminés se trouvent à moins de 100 m d'un cours d'eau ?** Le test porte sur chaque terrain :
+**Quels terrains contaminés se trouvent à moins de 100 m d'un cours d'eau ?** Le test s'applique à chaque terrain :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -323,12 +326,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 
 Le terrain 3 se trouve à environ 40 m de la rivière, et le terrain 4 à environ 1,3 km. Pour comparer tous les
 terrains d'une couche à tous les cours d'eau, calculez les distances avec
-[geo_point_distance](../operators/geo_measures.md#geo_point_distance), ou tracez une seule fois les zones tampons de
-100 m avec [geo_buffer](../multi-step/geo_buffer.md).
+[geo_point_distance](../operators/geo_measures.md#geo_point_distance), ou construisez une seule fois les zones tampons
+de 100 m avec [geo_buffer](../multi-step/geo_buffer.md).
 
 ---
 
-Cherchons les écoles situées à moins de 500 m de la rivière, une largeur de zone tampon courante :
+Écoles situées à moins de 500 m de la rivière, une largeur de zone tampon courante :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -359,13 +362,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,m2:0.,m:0.}
 ```
 
-Chaque mesure donne 0 pour les types qu'elle ne mesure pas : une seule requête peut donc parcourir, sans filtre, des
-lignes de types variés (c'est `st_perimeter`, et non `st_length`, qui mesure les anneaux du carré). En revanche, un 0
-ne permet pas de distinguer un point d'un polygone vide. Enfin, un `g` null produit l'erreur `st: null geometry` dans
-sa ligne, là où PostGIS renvoie NULL.
+Chaque mesure renvoie 0 pour les types géométriques auxquels elle ne s'applique pas : une même requête peut donc
+traiter, sans filtre, des lignes de types variés (c'est `st_perimeter`, et non `st_length`, qui mesure les anneaux du
+carré). En revanche, la valeur 0 ne permet pas de distinguer un point d'un polygone vide. Enfin, un `g` null produit
+l'erreur `st: null geometry` dans sa ligne, là où PostGIS renvoie NULL.
 
 ## Voir aussi {#see-also}
 
-- [geo_area](../operators/geo_area.md) : la superficie d'une couche entière
+- [geo_area](../operators/geo_area.md) : la superficie d'une couche entière
 - [st_azimuth, st_project](st_azimuth.md)
 - PostGIS : [Measurement Functions](https://postgis.net/docs/reference.html#Measurement_Functions)

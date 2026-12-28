@@ -143,7 +143,8 @@ that [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) wr
 
 Use these operators to summarise where a set of points is and how spread out: the centre of the charging
 stations of a city, and whether it moves from year to year.  The mean centre is a point; the standard distance a
-radius (about two thirds of the points within it when they are spread evenly); the ellipse also gives the
+radius (about two thirds of the points within it when they follow a roughly normal distribution around the
+centre); the ellipse also gives the
 direction of the spread.
 
 ```mdtest-input bornes.json

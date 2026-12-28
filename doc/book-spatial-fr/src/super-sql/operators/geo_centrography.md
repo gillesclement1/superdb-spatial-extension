@@ -2,7 +2,7 @@
 
 *Opérateurs*
 
-Calculent le centre d'un ensemble de points, sa dispersion (distance standard) et son orientation (ellipse de l'écart type)
+Calculent le centre d'un ensemble de points, sa dispersion (distance standard) et l'orientation de cette dispersion (ellipse de l'écart type)
 
 ## Synopsis {#synopsis}
 
@@ -22,28 +22,29 @@ geo_std_ellipse:   {g, n, x, y, lon, lat, sigma_x, sigma_y, theta, major: "x" | 
 Bibliothèque : `geo-points.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
 `st-extra.spq` et `geo-stats.spq`). Équivalents R : `aspace::calc_mnc`, `calc_sdd` et `calc_sde` (avec
 `weighted = TRUE` et les poids), sur des coordonnées projetées. PostGIS offre `ST_Centroid` appliquée à une collection
-(sans poids), mais rien pour la dispersion.
+(sans pondération), mais aucune fonction de mesure de la dispersion.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
 | Unités | `x`, `y`, `sdd`, `sigma_x`, `sigma_y` : les unités de `<srid>` (des mètres dans une projection comme 32198) ; `area` : leur carré ; `theta` : degrés, sens horaire ; `lon`, `lat` : degrés |
-| Hypothèse sur les coordonnées | points en longitude et en latitude, traités dans le plan de `<srid>`, un code EPSG de [st_transform](../functions/st_transform.md) (4326 pour garder les degrés tels quels) ; WGS 84 et NAD83 sont confondus en un même référentiel géodésique |
+| Hypothèse sur les coordonnées | points en longitude et latitude, traités dans le plan de `<srid>`, un code EPSG pris en charge par [st_transform](../functions/st_transform.md) (4326 pour conserver les degrés tels quels) ; WGS 84 et NAD83 sont assimilés à un même référentiel géodésique |
 | Cas limites | moins de 3 points, ou des poids dont la somme vaut 2 ou moins : une erreur pour le groupe ; un poids absent, null, négatif ou non numérique, ou une coordonnée null, NaN ou non numérique : une erreur pour la ligne ; `Σx'y'` nul avec `Σx'² < Σy'²` : `theta` vaut 90 |
-| Limites | à l'échelle d'une province, l'échelle de la projection varie jusqu'à 1 % : la dispersion mesurée est celle de la carte ; les dénominateurs `Σw - 2` et le √2 de l'ellipse suivent aspace et CrimeStat, et non ArcGIS |
+| Limites | à l'échelle d'une province, le facteur d'échelle de la projection varie jusqu'à 1 % : la dispersion mesurée est celle de la carte ; les dénominateurs `Σw - 2` et le facteur √2 de l'ellipse suivent aspace et CrimeStat, et non ArcGIS |
 | Voir aussi | [geo_kde](geo_kde.md), [st_geometricmedian](../functions/st_points.md), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
-Les trois opérateurs produisent une ligne par groupe `g` ; donnez le même `g` à toutes les lignes pour obtenir un
-seul résultat. Chaque point compte selon son poids `w` (1.0 par défaut). Les calculs se font dans le plan du SRC
-projeté `<srid>`, un code EPSG de [st_transform](../functions/st_transform.md) : 32198 pour la conique conforme de
-Lambert du Québec, un fuseau UTM ou MTM, ou 4326 pour garder les degrés tels quels. `x` et `y` s'expriment dans ce
-SRC ; `lon` et `lat` donnent le même point en degrés. Comme st_transform, la projection confond WGS 84 et NAD83 en un
-même référentiel géodésique. PROJ décale WGS 84 d'environ 25 cm par rapport à NAD83 au Québec, mais donne les mêmes
-coordonnées à partir de NAD83 (EPSG:4269). À l'échelle d'une province, l'échelle de la projection varie jusqu'à 1 % :
-la dispersion mesurée est donc celle de la carte.
+Les trois opérateurs produisent une ligne par groupe `g` ; pour obtenir un seul résultat, attribuez le même `g` à
+toutes les lignes. Chaque point est pondéré par son poids `w` (1.0 par défaut). Les calculs s'effectuent dans le plan
+du système de référence de coordonnées projeté `<srid>`, un code EPSG pris en charge par
+[st_transform](../functions/st_transform.md) : 32198 pour la projection conique conforme de Lambert du Québec, un
+fuseau UTM ou MTM, ou 4326 pour conserver les degrés tels quels. `x` et `y` s'expriment dans ce système ; `lon` et
+`lat` donnent le même point en degrés. Comme st_transform, la projection assimile WGS 84 et NAD83 à un même
+référentiel géodésique. PROJ décale WGS 84 d'environ 25 cm par rapport à NAD83 au Québec, mais produit les mêmes
+coordonnées à partir de NAD83 (EPSG:4269). À l'échelle d'une province, le facteur d'échelle de la projection varie
+jusqu'à 1 % : la dispersion mesurée est donc celle de la carte.
 
 - **`geo_mean_center`** : calcule la moyenne pondérée des coordonnées.
 - **`geo_std_distance`** : calcule le rayon `sdd = sqrt(Σ w d² / (Σ w - 2))` autour du centre pondéré (`d` étant la
@@ -53,14 +54,14 @@ la dispersion mesurée est donc celle de la carte.
   Σx'y')` (θ en degrés, de 0 à 180), puis `sigma_x = √2 sqrt((Σx'² cos²θ - 2 Σx'y' sin θ cos θ + Σy'² sin²θ) /
   (Σw - 2))`, et `sigma_y` de la même façon. `theta` est l'angle d'aspace (en degrés, dans le sens horaire), `major`
   désigne le grand axe et `area` vaut π sigma_x sigma_y. `geometry` est le contour d'aspace (360 positions, tourné
-  de 90 - θ degrés), ramené en longitude et en latitude ; sa dernière position est rendue égale à la première.
+  de 90 - θ degrés), reconverti en longitude et latitude ; sa dernière position est rendue égale à la première.
 
-Les dénominateurs `Σw - 2` (n - 2 sans poids) et le √2 de l'ellipse sont des choix d'aspace et de CrimeStat.
-ArcGIS divise par n et n'applique pas de √2 : pour comparer, multipliez par `sqrt((n - 2) / n)` et divisez sigma par
-√2. Un groupe de moins de 3 points, ou dont la somme des poids vaut 2 ou moins, produit une erreur pour tout le
-groupe. Un poids absent, null, négatif ou non numérique, ou une coordonnée null, NaN ou non numérique (une longitude
-en texte, par exemple), produit une erreur pour la ligne. Quand `Σx'y'` vaut 0 et que `Σx'² < Σy'²`, tan θ vaut 0 / 0 :
-aspace échoue alors, tandis que l'extension fixe θ à 90.
+Les dénominateurs `Σw - 2` (n - 2 sans pondération) et le facteur √2 de l'ellipse sont des choix d'aspace et de
+CrimeStat. ArcGIS divise par n et n'applique pas de facteur √2 : pour comparer les résultats, multipliez par `sqrt((n -
+2) / n)` et divisez sigma par √2. Un groupe de moins de 3 points, ou dont la somme des poids vaut 2 ou moins, produit
+une erreur pour tout le groupe. Un poids absent, null, négatif ou non numérique, ou une coordonnée null, NaN ou non
+numérique (une longitude en texte, par exemple), produit une erreur pour la ligne. Lorsque `Σx'y'` vaut 0 et que `Σx'² <
+Σy'²`, tan θ vaut 0 / 0 : aspace échoue alors, tandis que l'extension fixe θ à 90.
 
 ## Exemples {#examples}
 
@@ -81,8 +82,8 @@ aspace échoue alors, tandis que l'extension fixe θ à 90.
 {"tid":12,"nom":"Saint-Augustin","lon":-71.4500,"lat":46.7400,"w":1}
 ```
 
-Prenons douze lieux de Québec, pondérés par exemple par leur nombre de visiteurs. Calculons leur centre, sans
-pondération puis avec pondération, dans la conique conforme de Lambert du Québec :
+Soit douze lieux de Québec, pondérés par exemple par leur nombre de visiteurs. La requête calcule leur centre, sans
+pondération puis avec pondération, dans la projection conique conforme de Lambert du Québec :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:'unweighted', lon, lat, w:1.0}, {g:'weighted', lon, lat, w:w * 1.0} | geo_mean_center 32198 | values {g, n, w_sum, x:round(x), y:round(y), lon:round(lon * 1e5) / 1e5, lat:round(lat * 1e5) / 1e5}" ~/lieux.json
@@ -94,7 +95,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ---
 
-Calculons ensuite la distance standard et l'ellipse :
+La requête suivante calcule la distance standard et l'ellipse :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:0, lon, lat, w:1.0} | geo_std_distance 32198 | values {sdd:round(sdd), km2:round(area / 1e4) / 100}" ~/lieux.json
@@ -106,25 +107,26 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 ```
 
 R donne les mêmes nombres avec `calc_sdd(points = xy)` et `calc_sde(points = xy)`, où `xy` contient les coordonnées
-projetées par `sf::st_transform(…, 32198)` à partir de NAD83 : sdd 7 760,73 m ; sigma 3 994,66 et 10 222,56 m ;
+projetées par `sf::st_transform(…, 32198)` à partir de NAD83 : sdd 7 760,73 m ; sigma 3 994,66 et 10 222,56 m ;
 θ 66,83°. Le grand axe (`sigma_y`, tourné de 66,8° dans le sens horaire à partir du nord) suit le fleuve, de
-Saint-Augustin à Beauport : les lieux sont deux fois et demie plus dispersés le long du fleuve qu'en travers.
+Saint-Augustin à Beauport : la dispersion des lieux est deux fois et demie plus grande le long du fleuve que
+perpendiculairement à celui-ci.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de la Capitale-Nationale : les écoles publiques de langue française de ses cinq centres de services scolaires, avec le centre moyen et l'ellipse de l'écart type de chacun ; l'ellipse de Charlevoix s'étire sur 62 km le long du fleuve, celles de Québec sont petites et se chevauchent, montrées dans un encart](../../images/maps/schools-ellipses-capitale-nationale.svg)
 
 <small>Données : Localisation des établissements d'enseignement du réseau scolaire au Québec, ministère de l'Éducation et ministère de l'Enseignement supérieur (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié : emplacement et ordre d'enseignement seulement ; les territoires des centres de services scolaires proviennent du même service.</small>
 
-La carte montre les écoles de chaque centre de services scolaires de la Capitale-Nationale (écoles publiques de
-langue française, du préscolaire au secondaire). Les trois centres de Québec ont de petites ellipses qui se
-chevauchent, à l'image du quadrillage des quartiers de la ville. Celles de Portneuf et de Charlevoix s'étirent sur des
-dizaines de kilomètres ; celle de Charlevoix longe le fleuve (θ 44°, 62 km sur 20 km), là où se trouvent ses
-villages. Une école appartient au centre dont le territoire la contient (`st_contains`). La carte trace l'ellipse sur
-une largeur de deux sigma, à partir de sa `geometry` telle quelle. Voici la requête de la carte, appliquée aux
-extraits de `data/` :
+La carte présente les écoles de chaque centre de services scolaires de la Capitale-Nationale (écoles publiques de
+langue française, du préscolaire au secondaire). Les ellipses des trois centres de Québec sont petites et se
+chevauchent, à l'image du maillage des quartiers de la ville. Celles de Portneuf et de Charlevoix s'étendent sur des
+dizaines de kilomètres ; celle de Charlevoix longe le fleuve (θ 44°, 62 km sur 20 km), où se trouvent ses villages.
+Une école est rattachée au centre dont le territoire la contient (`st_contains`). La carte trace l'ellipse sur une
+largeur de deux sigma, directement à partir de sa `geometry`. Voici la requête de la carte, appliquée aux extraits
+du répertoire `data/` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
@@ -142,14 +144,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {css:"CSS des Premières-Seigneuries",n:75,sx_km:7.,sy_km:15.7,theta:61.}
 ```
 
-Le script [`scripts/maps/ellipse-schools.sh`](../../scripts/maps/ellipse-schools.sh) trace la carte (`sh
-doc/book-spatial/src/scripts/maps/ellipse-schools.sh data map.svg` à la racine du dépôt), à partir des extraits que
-[`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`.
+Le script [`scripts/maps/ellipse-schools.sh`](../../scripts/maps/ellipse-schools.sh) produit la carte (`sh
+doc/book-spatial/src/scripts/maps/ellipse-schools.sh data map.svg`, exécuté à la racine du dépôt), à partir des
+extraits que [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`.
 
-Ces opérateurs résument l'emplacement d'un ensemble de points et sa dispersion : par exemple, le centre des bornes de
+Ces opérateurs résument la position d'un ensemble de points et sa dispersion : par exemple, le centre des bornes de
 recharge d'une ville et son déplacement d'une année à l'autre. Le centre moyen est un point. La distance standard est
-un rayon : quand les points sont répartis uniformément, environ les deux tiers s'y trouvent. L'ellipse indique en plus
-l'orientation de la dispersion.
+un rayon : lorsque les points suivent une distribution approximativement normale autour du centre, environ les deux
+tiers d'entre eux se trouvent dans ce rayon. L'ellipse indique en outre l'orientation de la dispersion.
 
 ```mdtest-input bornes.json
 {"id":1,"year":2020,"lon":-71.29,"lat":46.81}
@@ -184,8 +186,8 @@ l'orientation de la dispersion.
 
 ---
 
-**Où se trouve le centre des bornes de recharge, d'une année à l'autre ?** Formons un groupe par année, avec des
-bornes fictives à Québec et à Lévis :
+**Où se trouve le centre des bornes de recharge, d'une année à l'autre ?** La requête forme un groupe par année, à
+partir de bornes fictives situées à Québec et à Lévis :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:year, lon, lat, w:1.0} | geo_mean_center 32198 | values {year:g, n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000} | sort year"
@@ -195,12 +197,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {year:2024,n:5,lon:-71.204,lat:46.78}
 ```
 
-Le centre se déplace vers le sud-est, car les bornes de 2024 se trouvent sur la rive sud.
+Le centre se déplace vers le sud-est, car les bornes de 2024 sont situées sur la rive sud.
 
 ---
 
-**Le centre de population de la Beauce.** Plaçons chaque municipalité au centre de son carré et pondérons-la par sa
-population :
+**Centre de population de la Beauce.** Chaque municipalité est représentée par le centre de son carré et pondérée
+par sa population :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/munis.json' | values {g:'Beauce', lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05, w:pop * 1.0} | geo_mean_center 32198 | values {n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000}"
@@ -209,12 +211,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {n:16,lon:-70.896,lat:46.26}
 ```
 
-Saint-Georges (32 000 habitants, dans le coin sud-ouest) pèse le plus lourd : le centre tombe donc au sud-ouest du
-milieu de la grille (-70,8 ; 46,3).
+Saint-Georges (32 000 habitants, dans le coin sud-ouest) a le poids le plus élevé : le centre se trouve donc au
+sud-ouest du milieu de la grille (-70,8 ; 46,3).
 
 ---
 
-**Quelle dispersion, et dans quelle direction ?** Calculons la distance standard et l'ellipse de toutes les bornes :
+**Quelle dispersion, et dans quelle direction ?** La requête calcule la distance standard et l'ellipse de l'ensemble
+des bornes :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:0, lon, lat, w:1.0} | geo_std_distance 32198 | values {sdd_km:round(sdd / 100) / 10}"
@@ -225,5 +228,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {major:"y",theta:112.,sx_km:5.8,sy_km:7.}
 ```
 
-Environ les deux tiers des bornes se trouvent à moins de 6,4 km de leur centre. L'ellipse s'allonge sur son axe `y`
-(7,0 km contre 5,8 km) et pivote de `theta` ; sa `geometry` se trace telle quelle sur la carte.
+Environ les deux tiers des bornes se trouvent à moins de 6,4 km de leur centre. L'ellipse est allongée selon son axe
+`y` (7,0 km contre 5,8 km) et pivotée de `theta` ; sa `geometry` peut être tracée directement sur une carte.
