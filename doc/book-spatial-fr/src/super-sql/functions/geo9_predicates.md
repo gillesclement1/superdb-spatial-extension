@@ -14,22 +14,23 @@ geo9_contains(im string) -> bool      geo9_covers(im string) -> bool
 geo9_coveredby(im string) -> bool     geo9_containsproperly(im string) -> bool
 ```
 
-Bibliothèque : `geo-de9im.spq`.  Équivalents dans PostGIS : `ST_Intersects`, `ST_Disjoint`, `ST_Touches`, `ST_Overlaps`,
+Bibliothèque : `geo-de9im.spq`. Équivalents PostGIS : `ST_Intersects`, `ST_Disjoint`, `ST_Touches`, `ST_Overlaps`,
 `ST_Equals`, `ST_Within`, `ST_Contains`, `ST_Covers`, `ST_CoveredBy`, `ST_ContainsProperly`, chacun lu à partir de
 `ST_Relate(a, b)`.
 
 ## Description {#description}
 
-`im` est la matrice DE-9IM de neuf caractères d'une paire de polygones, telle que les opérateurs
-[geo_de9im_staged et geo_de9im](../operators/geo_de9im.md) la renvoient dans `{a, b, im}` (et telle que
-`ST_Relate(a, b)` de PostGIS la renvoie).  Chaque fonction teste le motif d'un prédicat, avec la sémantique de PostGIS
-pour deux polygones ; ce sont de simples tests sur des chaînes, qui trouvent leur place partout où va une expression, un `where` ou un `SELECT`.
+`im` désigne la matrice DE-9IM, à neuf caractères, d'une paire de polygones, telle que la renvoient les opérateurs
+[geo_de9im_staged et geo_de9im](../operators/geo_de9im.md) dans `{a, b, im}` (et `ST_Relate(a, b)` dans PostGIS).
+Chaque fonction compare la matrice au motif d'un prédicat, avec la sémantique de PostGIS pour deux polygones. Ce sont
+de simples tests sur des chaînes : ils s'emploient partout où une expression est permise, dans un `where` comme dans
+un `SELECT`.
 
 ## Exemples {#examples}
 
 ---
 
-Deux carrés qui partagent une arête, puis un carré à l'intérieur d'un autre :
+Prenons deux carrés qui partagent une arête, puis un carré situé à l'intérieur d'un autre :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -45,18 +46,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.sp
 
 *La vitesse à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs d'essai.*
 
-![Carte de la basse vallée du Richelieu, de Chambly à Sorel-Tracy : les 18 municipalités que la rivière chevauche sont ombrées, de Chambly et Carignan à Saint-Joseph-de-Sorel ; chaque paire a la matrice 212101212, aucune ne touche simplement la rivière](../../images/maps/municipalities-de9im-richelieu.svg)
+![Carte de la basse vallée du Richelieu, de Chambly à Sorel-Tracy : les 18 municipalités que la rivière chevauche sont ombrées, de Chambly et Carignan à Saint-Joseph-de-Sorel ; chaque paire a la matrice 212101212, aucune ne touche simplement la rivière](../../images/maps/municipalities-de9im-richelieu.svg)
 
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-Quelles municipalités le Richelieu touche-t-il ou traverse-t-il, de Chambly au Saint-Laurent?  La rivière est formée de trois
-plans d'eau de la GRHQ, les municipalités sont celles du SDA ; [geo_de9im](../operators/geo_de9im.md) donne la
-matrice de chaque paire dont les boîtes se rencontrent, et les fonctions de cette page la nomment.  Les 18 municipalités riveraines
-chevauchent toutes la rivière (`212101212`) : leurs limites passent dans la rivière, pas le long de ses rives, si bien que chacune contient une partie de ses eaux.
-Aucune ne la touche simplement (`geo9_touches`), et c'est une leçon du modèle autant que du lieu : pour se toucher, les
-deux frontières doivent partager exactement une ligne, et une limite et une rive tracées par deux sources le font rarement.  La requête de la carte,
-sur les extraits de `data/` :
+Quelles municipalités le Richelieu touche-t-il ou traverse-t-il, de Chambly au Saint-Laurent ? La rivière se compose
+de trois plans d'eau de la GRHQ, et les municipalités proviennent du SDA. [geo_de9im](../operators/geo_de9im.md)
+calcule la matrice de chaque paire dont les boîtes se rencontrent, et les fonctions de cette page la nomment. Les
+18 municipalités riveraines chevauchent toutes la rivière (`212101212`) : leurs limites passent dans la rivière, et
+non le long de ses rives, si bien que chacune contient une partie de ses eaux.
+Aucune ne fait que la toucher (`geo9_touches`). Cette leçon tient au modèle autant qu'au lieu : pour se toucher, deux
+frontières doivent partager exactement une ligne, ce qui arrive rarement à une limite et à une rive tracées par deux
+sources différentes. Voici la requête de la carte, sur les extraits de `data/` :
 
 ```mdtest-command dir=lib
 I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
@@ -85,15 +87,15 @@ super $I -s -c "values {a, k:geo9_overlaps(im) ? 3 : geo9_touches(im) ? 2 : geo9
 {relation:"overlaps",municipalities:18}
 ```
 
-Une municipalité compte une seule fois, selon la relation la plus forte de ses paires (Saint-Mathias-sur-Richelieu chevauche un plan d'eau et est disjointe
-d'un autre dont la boîte rencontre la sienne).  La carte est dessinée par
-[`scripts/maps/de9im-richelieu.sh`](../../scripts/maps/de9im-richelieu.sh) (`sh
+Chaque municipalité ne compte qu'une fois, selon la relation la plus forte de ses paires : Saint-Mathias-sur-Richelieu,
+par exemple, chevauche un plan d'eau et reste disjointe d'un autre dont la boîte rencontre la sienne. Le script
+[`scripts/maps/de9im-richelieu.sh`](../../scripts/maps/de9im-richelieu.sh) dessine la carte (`sh
 doc/book-spatial/src/scripts/maps/de9im-richelieu.sh data map.svg` à la racine du dépôt), à partir des extraits
 que [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`.
 
-Les matrices ci-dessous sont celles que [geo_de9im_staged](../operators/geo_de9im.md#common-uses) donne pour des aires
-protégées et des MRC au nord de Québec (la dernière, pour deux aires éloignées l'une de l'autre, est la matrice des paires qu'il ne
-produit pas).
+Les matrices ci-dessous proviennent de [geo_de9im_staged](../operators/geo_de9im.md#common-uses), pour des aires
+protégées et des MRC au nord de Québec. La dernière, celle de deux aires éloignées l'une de l'autre, correspond aux
+paires que l'opérateur ne produit pas.
 
 ---
 
@@ -113,7 +115,8 @@ super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
 
 ---
 
-**Tous les prédicats à la fois**, pour voir lesquels sont vrais pour quelle paire (`intersects` est vrai pour toutes sauf la dernière) :
+**Tous les prédicats à la fois**, pour voir lesquels sont vrais pour chaque paire (`intersects` est vrai pour toutes,
+sauf la dernière) :
 
 ```mdtest-command dir=lib
 super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -129,7 +132,9 @@ super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
 
 ---
 
-**La MRC contient-elle l'aire au sens strict, ou l'aire atteint-elle sa limite?**  `contains` et `covers` de la MRC (la paire inversée : `geo9_contains` lit la matrice de a par rapport à b), et `containsproperly`, faux dès que les frontières se rencontrent :
+**La MRC contient-elle l'aire au sens strict, ou l'aire atteint-elle sa limite ?** Calculons `contains` et `covers`
+du point de vue de la MRC (la paire est inversée, car `geo9_contains` lit la matrice de a par rapport à b), puis
+`containsproperly`, qui devient faux dès que les frontières se rencontrent :
 
 ```mdtest-command dir=lib
 super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -141,7 +146,7 @@ super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
 {pair:"La Jacques-Cartier / an area along its limit",contains:true,covers:true,properly:false}
 ```
 
-Un parc tracé jusqu'à la limite de sa MRC est contenu, mais pas contenu au sens strict.
+Un parc tracé jusqu'à la limite de sa MRC y est contenu, mais pas au sens strict.
 
 ## Voir aussi {#see-also}
 

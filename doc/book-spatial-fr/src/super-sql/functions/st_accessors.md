@@ -4,12 +4,12 @@
 
 Lire les parties et les propriétés d'une géométrie
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre).  Les exemples s'exécutent dans le
-dossier `lib/`.  Les géométries sont des valeurs GeoJSON ou typées, l'une ou l'autre forme comme argument
-(voir [Types](../types.md) et [Requêtes sur les géométries typées](../typed-geometries.md)) ; les noms s'écrivent en
-minuscules seulement (`st_area`, pas `ST_Area`) : les fonctions utilisateur de SuperSQL sont sensibles à la casse.
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
+dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
+et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
+(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
-Ces fonctions lisent une géométrie sans la modifier.  Les indices commencent à 1, comme dans PostGIS.
+Ces fonctions lisent une géométrie sans la modifier. Comme dans PostGIS, les indices commencent à 1.
 
 | Fonction | Renvoie |
 |---|---|
@@ -29,8 +29,8 @@ Ces fonctions lisent une géométrie sans la modifier.  Les indices commencent �
 | [`st_endpoint`](#st_endpoint) | Point |
 | [`st_isclosed`](#st_isclosed) | bool |
 
-Les usages courants ci-dessous lisent un petit fichier de formes, tracées grossièrement : un lac avec une île (un trou), une municipalité de
-deux îles, une rivière et une station météorologique.
+Les usages courants ci-dessous lisent un petit fichier de formes, tracées à main levée : un lac et son île (un
+trou), une municipalité formée de deux îles, une rivière et une station météo.
 
 ```mdtest-input formes.json
 {"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]],[[-71.38,46.915],[-71.375,46.915],[-71.375,46.92],[-71.38,46.92],[-71.38,46.915]]]}}
@@ -47,7 +47,7 @@ st_x(p Point) -> float64
 
 PostGIS : `ST_X(point)`.
 
-La longitude d'un point ; une erreur pour toute autre géométrie ou pour un point vide.
+La longitude d'un point ; toute autre géométrie, ou un point vide, produit une erreur.
 
 Exemple :
 
@@ -79,7 +79,7 @@ st_y(p Point) -> float64
 
 PostGIS : `ST_Y(point)`.
 
-La latitude d'un point ; une erreur pour toute autre géométrie ou pour un point vide.
+La latitude d'un point ; toute autre géométrie, ou un point vide, produit une erreur.
 
 Exemple :
 
@@ -94,7 +94,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_y(st
 
 *La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**Les stations au nord du 47e parallèle**, un filtre sur la latitude :
+**Les stations au nord du 47e parallèle**, par un filtre sur la latitude :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, north:st_y(g) > 47.0}"
@@ -111,7 +111,7 @@ st_geometrytype(g geometry) -> string
 
 PostGIS : `ST_GeometryType(geom)`.
 
-Le type, précédé de `ST_`.
+Le genre de la géométrie, précédé de `ST_`.
 
 Exemple :
 
@@ -126,7 +126,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 
 *La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**Quel genre de forme porte chaque ligne?**  Utile avant de choisir une fonction (un prédicat prend un point et un polygone) :
+**Quel genre de forme porte chaque ligne ?** La réponse aide à choisir la bonne fonction (un prédicat qui prend un
+point et un polygone, par exemple) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, kind:st_geometrytype(g)}"
@@ -161,7 +162,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_dim
 
 *La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**Séparer les surfaces, les lignes et les points** d'une couche mixte : 2, 1, 0.
+**Séparer les surfaces, les lignes et les points** d'une couche mixte (2, 1 et 0) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, dim:st_dimension(g)}"
@@ -181,7 +182,7 @@ st_isempty(g geometry) -> bool
 
 PostGIS : `ST_IsEmpty(geom)`.
 
-Vrai quand la géométrie n'a aucune position ; pour une GeometryCollection, quand aucun de ses membres n'en a.
+Vrai quand la géométrie n'a aucune position ; pour une GeometryCollection, vrai quand aucun de ses membres n'en a.
 
 Exemple :
 
@@ -196,7 +197,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_ise
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-**Trouver les lignes sans forme** avant un calcul (une géométrie sans coordonnées) :
+**Repérer les lignes sans forme** (une géométrie sans coordonnées) avant un calcul :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {name:'missing', g:{type:'Polygon', coordinates:[]}}, {name:'station', g:{type:'Point', coordinates:[-71.38, 46.79]}} | values {name, empty:st_isempty(g)}"
@@ -214,7 +215,8 @@ st_npoints(g geometry) -> int64
 
 PostGIS : `ST_NPoints(geom)`.
 
-Le nombre de positions, y compris la position de fermeture de chaque anneau ; pour une GeometryCollection, celui de tous ses membres.
+Le nombre de positions, y compris la position de fermeture de chaque anneau ; pour une GeometryCollection, le total
+de tous ses membres.
 
 Exemple :
 
@@ -229,7 +231,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoi
 
 *La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**À quel point chaque forme est-elle détaillée?**  Le nombre de positions, par exemple pour comparer une couche au 1:20 000 avec une couche simplifiée :
+**Quel est le degré de détail de chaque forme ?** Le nombre de positions permet, par exemple, de comparer une couche
+au 1:20 000 avec une couche simplifiée :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, positions:st_npoints(g)}"
@@ -249,7 +252,7 @@ st_numgeometries(g geometry) -> int64
 
 PostGIS : `ST_NumGeometries(geom)`.
 
-Le nombre de parties d'une géométrie Multi, ou de membres d'une GeometryCollection ; 1 pour une géométrie simple.
+Le nombre de parties d'une géométrie Multi, ou de membres d'une GeometryCollection ; 1 pour une géométrie simple.
 
 Exemple :
 
@@ -264,7 +267,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numg
 
 *La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**Combien de parties une municipalité a-t-elle?**  Les îles comptent comme des parties :
+**Combien de parties une municipalité compte-t-elle ?** Chaque île compte pour une partie :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, parts:st_numgeometries(g)}"
@@ -281,8 +284,8 @@ st_geometryn(g geometry, n int) -> geometry
 
 PostGIS : `ST_GeometryN(geom, n)`.
 
-La partie `n` d'une géométrie Multi, ou le membre `n` d'une GeometryCollection ; une géométrie simple est sa propre partie 1.  Hors limites, le résultat est null ; un `n` qui
-n'est pas un entier (`1.0`) donne une erreur.
+La partie `n` d'une géométrie Multi, ou le membre `n` d'une GeometryCollection ; une géométrie simple constitue sa
+propre partie 1. Un `n` hors limites donne null ; un `n` qui n'est pas un entier (`1.0`) produit une erreur.
 
 Exemple :
 
@@ -297,7 +300,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 
 *La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**L'île principale seule**, la première partie (numérotée à partir de 1), et sa superficie :
+**L'île principale seule** (la première partie, numérotée à partir de 1) et sa superficie :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, km2:round(st_area(st_geometryn(g, 1)) / 1e4) / 100}"
@@ -314,7 +317,7 @@ st_exteriorring(g Polygon) -> LineString
 
 PostGIS : `ST_ExteriorRing(polygon)`.
 
-L'anneau extérieur d'un polygone, sous forme de ligne ; null pour les autres types.
+L'anneau extérieur d'un polygone, sous forme de ligne ; null pour les autres types.
 
 Exemple :
 
@@ -329,7 +332,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_exte
 
 *La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**La rive d'un lac sans ses îles**, sous forme de ligne, et sa longueur :
+**La rive d'un lac, sans ses îles**, sous forme de ligne, et sa longueur :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, km:round(st_length(st_exteriorring(g)) / 10) / 100}"
@@ -346,7 +349,7 @@ st_numinteriorrings(g Polygon) -> int64
 
 PostGIS : `ST_NumInteriorRings(polygon)`.
 
-Le nombre de trous d'un polygone ; null pour les autres types.
+Le nombre de trous d'un polygone ; null pour les autres types.
 
 Exemple :
 
@@ -361,7 +364,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numi
 
 *La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**Les lacs qui ont des îles** : le nombre de trous de chaque polygone :
+**Les lacs qui ont des îles**, d'après le nombre de trous de chaque polygone :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, islands:st_numinteriorrings(g)}"
@@ -378,7 +381,7 @@ st_interiorringn(g Polygon, n int) -> LineString
 
 PostGIS : `ST_InteriorRingN(polygon, n)`.
 
-Le trou `n` d'un polygone, sous forme de ligne ; null quand ce trou n'existe pas.
+Le trou `n` d'un polygone, sous forme de ligne ; null si ce trou n'existe pas.
 
 Exemple :
 
@@ -410,7 +413,8 @@ st_pointn(g LineString, n int) -> Point
 
 PostGIS : `ST_PointN(linestring, n)`.
 
-La position `n` d'une ligne ; un `n` négatif compte à partir de la fin (-1 est la dernière position).  Null hors limites ou si ce n'est pas une ligne.
+La position `n` d'une ligne. Un `n` négatif compte à partir de la fin (-1 désigne la dernière position). Le résultat
+est null si `n` est hors limites ou si la géométrie n'est pas une ligne.
 
 Exemple :
 
@@ -457,7 +461,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_star
 
 *La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**Où la rivière commence-t-elle** (sa première position, en amont tel qu'elle est tracée)?
+**Où la rivière commence-t-elle ?** Sa première position marque l'amont, dans le sens où la ligne est tracée :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_startpoint(g))"
@@ -489,7 +493,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_endp
 
 *La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**Où finit-elle?**  L'embouchure, pour une ligne tracée depuis l'amont :
+**Où se termine-t-elle ?** Pour une ligne tracée depuis l'amont, c'est l'embouchure :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_endpoint(g))"
@@ -506,7 +510,8 @@ st_isclosed(g geometry) -> bool
 
 PostGIS : `ST_IsClosed(geom)`.
 
-Vrai quand chaque ligne ou anneau se termine là où il commence ; vrai pour les points ; pour une GeometryCollection, quand tous ses membres sont fermés.
+Vrai quand chaque ligne ou anneau se termine là où il commence ; toujours vrai pour un point ; pour une
+GeometryCollection, vrai quand tous ses membres sont fermés.
 
 Exemple :
 
@@ -521,7 +526,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_isc
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-**Une ligne forme-t-elle une boucle?**  Une rive tracée comme une ligne est fermée, une rivière ne l'est pas :
+**Une ligne forme-t-elle une boucle ?** Une rive tracée comme une ligne est fermée ; une rivière ne l'est pas :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' or g.type == 'LineString' | values {name, closed:st_isclosed(g.type == 'Polygon' ? st_exteriorring(g) : g)}"
@@ -535,10 +540,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 
 *La figure des quatre genres se trouve dans [Les géométries comme valeurs de l'ADM](../../geospatial/adm-values.md).*
 
-**Une géométrie est une valeur dont le type dit le genre.**  Chaque position est `[longitude, latitude]`, x d'abord ; une
-LineString est un tableau de positions, un Polygon un tableau d'anneaux (l'anneau extérieur, puis les trous), un MultiPolygon un
-tableau de polygones.  Les accesseurs lisent ces parties de la même façon sous les deux formes, GeoJSON ou typée.  Trois
-géométries des extraits de `data/` :
+**Une géométrie est une valeur dont le type indique le genre.** Chaque position s'écrit `[longitude, latitude]`, x
+en premier. Une LineString est un tableau de positions ; un Polygon, un tableau d'anneaux (l'anneau extérieur, puis
+les trous) ; un MultiPolygon, un tableau de polygones. Les accesseurs lisent ces parties de la même façon sous les
+deux formes, GeoJSON ou typée. Prenons trois géométries des extraits de `data/` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -558,15 +563,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 {type:"ST_Polygon",parts:1,positions:57,holes:1,x_lon:-72.9195,y_lat:45.9244}
 ```
 
-Le Point est l'école la plus proche de la première position de la rivière (l'extrait ne contient aucun nom, à dessein).  La
-figure est dessinée par [`scripts/maps/types-figure.sh`](../../scripts/maps/types-figure.sh) (`sh
-doc/book-spatial/src/scripts/maps/types-figure.sh data map.svg` à la racine du dépôt).  Pour la forme
-typée et ses accesseurs `geo_kind`, `geo_coords` et `geo_parts`, voir [Formes typée et GeoJSON](geo_types.md) ; pour
-une première lecture, [Les géométries comme valeurs de l'ADM](../../geospatial/adm-values.md).
+Le Point est l'école la plus proche de la première position de la rivière (l'extrait ne contient volontairement
+aucun nom). Le script [`scripts/maps/types-figure.sh`](../../scripts/maps/types-figure.sh) dessine la figure (`sh
+doc/book-spatial/src/scripts/maps/types-figure.sh data map.svg` à la racine du dépôt). Pour la forme typée et ses
+accesseurs `geo_kind`, `geo_coords` et `geo_parts`, voir [Forme typée et forme GeoJSON](geo_types.md) ; pour une
+première lecture, voir [Les géométries comme valeurs de l'ADM](../../geospatial/adm-values.md).
 
 ## En SQL {#in-sql}
 
-Les mêmes fonctions dans une requête SQL, sur ce fichier :
+Employons les mêmes fonctions dans une requête SQL, sur ce fichier :
 
 ```mdtest-input places.json
 {"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -584,10 +589,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,type:"ST_Point",n:1,dim:0}
 ```
 
-`n` compte la position de fermeture de l'anneau, donc le carré à quatre coins donne 5.  La dimension suit le type, pas
-le contenu : un polygone vide donne `n` 0 et `dim` 2.
+`n` compte la position de fermeture de l'anneau : le carré à quatre coins donne donc 5. La dimension dépend du type,
+et non du contenu : un polygone vide donne 0 pour `n` et 2 pour `dim`.
 
 ## Voir aussi {#see-also}
 
 - [Constructeurs](st_constructors.md), [Boîte englobante](st_bbox.md)
-- PostGIS [Geometry Accessors](https://postgis.net/docs/reference.html#Geometry_Accessors)
+- [Geometry Accessors](https://postgis.net/docs/reference.html#Geometry_Accessors) dans la documentation de PostGIS

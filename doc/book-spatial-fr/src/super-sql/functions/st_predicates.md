@@ -9,45 +9,50 @@ relations point × point et point × polygone, pour un point à la fois
 | Entrée | un Point et un Point, ou un Point et un Polygon ou un MultiPolygon, GeoJSON ou typés |
 | Sortie | bool |
 | Unités | aucune |
-| Hypothèse sur les coordonnées | planaire : chaque arête est droite entre ses positions, en longitude et latitude ou dans le plan d'une projection ; exact sur une grille de 1e-7 degré (environ 1 cm), ou de 1 cm pour des coordonnées projetées |
-| Cas limites | un point sur la frontière : `st_contains` faux, `st_covers` et `st_intersects` vrais ; un polygone vide : null (`st_contains` et `st_covers` d'un point par un polygone : faux) ; une géométrie null, un point vide : une erreur |
-| Limites | deux polygones, une ligne ou une collection : une erreur qui renvoie aux opérateurs ; un appel lit chaque arête du polygone |
+| Hypothèse sur les coordonnées | planaire : chaque arête est un segment droit entre ses positions, en longitude et latitude ou dans le plan d'une projection ; test exact sur une grille de 1e-7 degré (environ 1 cm), ou de 1 cm pour des coordonnées projetées |
+| Cas limites | un point sur la frontière : `st_contains` faux, `st_covers` et `st_intersects` vrais ; un polygone vide : null (`st_contains` et `st_covers` d'un point par un polygone : faux) ; une géométrie null, un point vide : une erreur |
+| Limites | deux polygones, une ligne ou une collection : une erreur qui renvoie aux opérateurs ; chaque appel lit toutes les arêtes du polygone |
 | Voir aussi | [Relations](../../geospatial/relations.md) pour les notions, [geo_locate](../operators/geo_locate.md) pour des couches entières, [geo_relate](../operators/geo_relate.md) et [geo_de9im_staged](../operators/geo_de9im.md) pour les polygones |
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre).  Les exemples s'exécutent dans le
-dossier `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
-(voir [Types](../types.md) et [Requêtes sur les géométries typées](../typed-geometries.md)) ; les noms s'écrivent
-seulement en minuscules (`st_area`, pas `ST_Area`) : les fonctions utilisateur de SuperSQL sont sensibles à la casse.
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
+dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
+et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
+(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
-Employez-les pour tester un point contre un polygone ou contre un autre point : cette adresse est-elle dans cette
-municipalité ?  Elles prennent un Point et un Point, ou un Point et un Polygon ou un MultiPolygon.  Un Polygon ou un
-MultiPolygon vide donne null contre un point (`st_intersects`, `st_disjoint`, `st_contains` et `st_covers` du polygone,
-`st_within` et `st_coveredby` du point) ; `st_contains` et `st_covers` d'un point par un polygone sont faux, vide ou non.
-Toute autre paire donne une erreur : une ligne, un MultiPoint, une GeometryCollection ou deux polygones donnent `st: only
-point x point and point x polygon here…`, un Point vide `st: empty geometry` et une valeur null `st: null geometry`, comme
-les mesures.
+Employez ces fonctions pour situer un point par rapport à un polygone ou à un autre point : cette adresse se
+trouve-t-elle dans cette municipalité ? Elles prennent un Point et un Point, ou un Point et un Polygon ou un
+MultiPolygon. Face à un point, un Polygon ou un MultiPolygon vide donne null (`st_intersects`, `st_disjoint`,
+`st_contains` et `st_covers` appliqués au polygone, `st_within` et `st_coveredby` appliqués au point). En revanche,
+un point ne contient ni ne couvre jamais un polygone, vide ou non : `st_contains` et `st_covers` donnent alors faux.
+Toute autre paire produit une erreur, comme pour les mesures : une ligne, un MultiPoint, une GeometryCollection ou deux
+polygones produisent `st: only point x point and point x polygon here…`, un Point vide `st: empty geometry` et une
+valeur null `st: null geometry`.
 
-Les prédicats sont exacts sur des coordonnées arrondies : les coordonnées sont arrondies à 1e-7 degré (environ 1 cm) et le
-test du point dans le polygone (nombre de croisements sur chaque anneau) s'exécute sur des entiers en `int64`.  Un point
-sur la frontière est signalé comme tel.  Deux points plus proches que le pas de la grille sont le même point :
-`st_intersects` de deux points distants de 1e-9 degré est vrai.  Ils sont planaires en longitude et latitude, comme
-PostGIS sur `geometry`.
+Les prédicats sont exacts sur des coordonnées arrondies. Les fonctions arrondissent les coordonnées à 1e-7 degré
+(environ 1 cm), puis exécutent le test du point dans le polygone (le nombre de croisements avec chaque anneau) sur des
+entiers `int64`. Elles signalent comme tel un point situé sur la frontière. Deux points plus proches que le pas de la
+grille sont confondus : `st_intersects` de deux points distants de 1e-9 degré renvoie vrai. En longitude et en
+latitude, les prédicats calculent dans le plan, comme PostGIS avec le type `geometry`.
 
-Les prédicats point dans polygone sont planaires : ils acceptent donc aussi des coordonnées projetées (des mètres, comme
-EPSG:32198).  Quand le polygone a une coordonnée au-delà de 360 en valeur absolue, sa grille est la puissance de 10 qui
-garde les coordonnées sous 1e9 unités (100 par mètre, le centimètre, jusqu'à 10 000 km), et le test reste exact sur cette
-grille.  Les mesures (`st_distance`, `st_dwithin`, `st_area`, `st_length`, ...) sont alors planaires elles aussi (voir [Mesures](st_measures.md)).
+Comme ils calculent dans le plan, les prédicats point dans polygone acceptent aussi des coordonnées projetées (des
+mètres, par exemple en EPSG:32198). Quand le polygone a une coordonnée qui dépasse 360 en valeur absolue, sa grille
+est la puissance de 10 qui maintient les coordonnées sous 1e9 unités (100 par mètre, soit le centimètre, jusqu'à
+10 000 km), et le test reste exact sur cette grille. Les mesures (`st_distance`, `st_dwithin`, `st_area`,
+`st_length`, ...) calculent alors elles aussi dans le plan (voir [Mesures](st_measures.md)).
 
-Ce sont des fonctions scalaires pour un point contre un polygone : chaque appel lit chaque arête du polygone, sauf si le
-polygone porte sa boîte englobante (le membre `bbox`, ajouté une fois par [st_addbbox](st_bbox.md#st_addbbox)) et que le
-point est à l'extérieur de cette boîte.  Alors `st_intersects`, `st_disjoint`, `st_contains`, `st_within`, `st_covers` et
-`st_coveredby` répondent après quatre comparaisons, avec le même résultat (voir [La boîte englobante enregistrée](st_bbox.md#the-stored-bounding-box)).  Une paire de polygones donne une erreur qui renvoie aux opérateurs
-([geo_de9im_staged](../operators/geo_de9im.md)).  Pour des couches entières, employez [geo_locate](../operators/geo_locate.md).
+Ces fonctions scalaires situent un point par rapport à un polygone. Chaque appel lit toutes les arêtes du polygone,
+sauf si le polygone porte sa boîte englobante (le membre `bbox`, ajouté une fois pour toutes par
+[st_addbbox](st_bbox.md#st_addbbox)) et que le point se trouve hors de cette boîte. Dans ce cas, `st_intersects`,
+`st_disjoint`, `st_contains`, `st_within`, `st_covers` et `st_coveredby` répondent après quatre comparaisons, avec le
+même résultat (voir [La boîte englobante enregistrée](st_bbox.md#the-stored-bounding-box)). Une paire de polygones
+produit une erreur qui renvoie aux opérateurs ([geo_de9im_staged](../operators/geo_de9im.md)). Pour des couches
+entières, employez [geo_locate](../operators/geo_locate.md).
 
-Dans une `join` native, `on st_within(P.p, M.g)` fonctionne, mais c'est une boucle imbriquée : chaque point est testé
-contre chaque polygone.  Placer d'abord un test sur les boîtes englobantes dans la condition `on` (voir [geo_bbox](../functions/geo_geometry.md#geo_bbox))
-ne laisse que les paires candidates pour le test exact.  Une bbox enregistrée fait de même à l'intérieur du prédicat, sans
-écrire les boîtes dans la condition ; la jointure visite tout de même chaque paire, à quatre comparaisons chacune.
+Dans une `join` native, `on st_within(P.p, M.g)` fonctionne, mais forme une boucle imbriquée : chaque point est testé
+contre chaque polygone. Placez d'abord un test sur les boîtes englobantes dans la condition `on` (voir
+[geo_bbox](../functions/geo_geometry.md#geo_bbox)) : seules les paires candidates passeront alors au test exact. Une
+`bbox` enregistrée joue le même rôle à l'intérieur du prédicat, sans qu'il faille écrire les boîtes dans la
+condition ; la jointure visite tout de même chaque paire, au prix de quatre comparaisons chacune.
 
 | Fonction | Renvoie |
 |---|---|
@@ -60,7 +65,7 @@ ne laisse que les paires candidates pour le test exact.  Une bbox enregistrée f
 | [`st_containsproperly`](#st_containsproperly) | bool |
 | [`st_relatematch`](#st_relatematch) | bool |
 
-Les usages courants ci-dessous lisent trois petits fichiers : un parc tracé comme un rectangle grossier, un morceau de la
+Les usages courants ci-dessous lisent trois petits fichiers : un parc tracé sommairement en rectangle, un morceau de la
 zone agricole, et des points (bornes de recharge, stations météo, écoles) donnés par leur longitude et leur latitude.
 
 ```mdtest-input parc.json
@@ -86,7 +91,7 @@ st_intersects(a geometry, b geometry) -> bool
 
 PostGIS : `ST_Intersects(geomA, geomB)`.
 
-Vrai quand le point est à l'intérieur du polygone ou sur sa frontière (ou que les deux points sont égaux).
+Renvoie vrai si le point se trouve à l'intérieur du polygone ou sur sa frontière (ou si les deux points sont égaux).
 
 Exemple :
 
@@ -101,7 +106,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_int
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Quelles bornes de recharge sont dans le parc, frontière comprise ?
+**Quelles bornes de recharge se trouvent dans le parc, frontière comprise ?**
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -112,7 +117,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:2,place:"Parc national de la Jacques-Cartier"}
 ```
 
-C'est le test habituel « ce point est-il dans cette zone ? ».  Pour de nombreux points contre de nombreux polygones, employez [geo_locate](../operators/geo_locate.md).
+C'est le test habituel « ce point est-il dans cette zone ? ». Pour situer de nombreux points par rapport à de nombreux
+polygones, employez [geo_locate](../operators/geo_locate.md).
 
 ## st_disjoint {#st_disjoint}
 
@@ -137,7 +143,7 @@ true
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Quelles stations météo sont hors de la zone agricole ?
+**Quelles stations météo se trouvent hors de la zone agricole ?**
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -156,7 +162,8 @@ st_contains(a geometry, b geometry) -> bool
 
 PostGIS : `ST_Contains(geomA, geomB)`.
 
-Vrai quand le point `b` est dans l'intérieur du polygone `a` : faux sur la frontière, comme dans l'OGC et PostGIS.  Un point ne contient jamais un polygone.
+Renvoie vrai si le point `b` se trouve dans l'intérieur du polygone `a`, et faux s'il est sur la frontière, comme le
+prévoient l'OGC et PostGIS. Un point ne contient jamais un polygone.
 
 Exemple :
 
@@ -167,7 +174,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_con
 [true,false]
 ```
 
-Sur des coordonnées projetées (EPSG:32198, en mètres), le même test exact, sur une grille au centimètre :
+Sur des coordonnées projetées (EPSG:32198, en mètres), le test reste exact, sur une grille au centimètre :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'Polygon',coordinates:[[[-512345.,1234567.],[-201234.,1301234.],[-150321.,1650123.],[-480111.,1700456.],[-512345.,1234567.]]]} | values [st_contains(this, st_point(-300000., 1500000.)), st_contains(this, st_point(-520000., 1500000.)), st_contains(this, st_point(-201234., 1301234.))]"
@@ -178,12 +185,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'
 
 ### Usages courants {#common-uses-2}
 
-*La carte de cet exemple, et ce que dit sa réponse, se trouvent dans [Étude de cas : écoles et zones inondables](../../geospatial/case-study.md).*
+*La page [Étude de cas : écoles et zones inondables](../../geospatial/case-study.md) présente la carte de cet exemple
+et interprète sa réponse.*
 
-**Les écoles dans une zone inondable ou près d'une telle zone.**  Autour de Maniwaki, une école est dans la MRC quand
-l'une de ses municipalités la contient ; elle est dans une zone quand la zone la contient (`st_contains`), près d'une zone
-quand elle est à moins de 100 m (`st_dwithin`, en mètres sur l'ellipsoïde).  La requête,
-sur les extraits de `data/` (plusieurs écoles d'un même bâtiment sont comptées une à une) :
+**Les écoles situées dans une zone inondable ou près d'une telle zone.** Autour de Maniwaki, une école appartient à la
+MRC si l'une des municipalités de la MRC la contient. Elle se trouve dans une zone si la zone la contient
+(`st_contains`), et près d'une zone si elle en est à moins de 100 m (`st_dwithin`, en mètres sur l'ellipsoïde). Voici
+la requête, sur les extraits de `data/` (les écoles qui partagent un bâtiment sont comptées une à une) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -205,14 +213,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {class:"farther",schools:5}
 ```
 
-La carte est tracée par [`scripts/maps/flood-schools.sh`](../../scripts/maps/flood-schools.sh) (`sh
+Le script [`scripts/maps/flood-schools.sh`](../../scripts/maps/flood-schools.sh) trace la carte (`sh
 doc/book-spatial/src/scripts/maps/flood-schools.sh data map.svg` à la racine du dépôt), à partir des extraits que
-[`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) télécharge et écrit dans `data/` ; le SVG
-lui-même vient de `st_assvg` (voir [Sortie en texte](st_output.md)).
+[`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) télécharge dans `data/`. Le SVG lui-même
+provient de `st_assvg` (voir [Sortie en texte](st_output.md)).
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Quels lieux se trouvent strictement à l'intérieur du parc ?  La station 4 est sur sa limite est (-71,25) : elle est donc écartée.
+**Quels lieux se trouvent strictement à l'intérieur du parc ?** La station 4, située sur la limite est du parc
+(-71,25), est donc écartée.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -246,7 +255,8 @@ true
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Marquer chaque école selon qu'elle est dans la zone agricole ou non (syntaxe en pipeline, la zone lue une seule fois par une jointure) :
+**Indiquer, pour chaque école, si elle se trouve dans la zone agricole.** La requête emploie la syntaxe en pipeline, et
+une jointure lit la zone une seule fois :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -267,7 +277,7 @@ st_covers(a geometry, b geometry) -> bool
 
 PostGIS : `ST_Covers(geomA, geomB)`.
 
-Vrai quand le point `b` est dans le polygone `a` ou sur sa frontière.
+Renvoie vrai si le point `b` se trouve dans le polygone `a` ou sur sa frontière.
 
 Exemple :
 
@@ -282,7 +292,8 @@ true
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Compter les lieux dans le parc, frontière comprise : la station 4, sur la limite, compte maintenant, contrairement à `st_contains`.
+**Compter les lieux situés dans le parc, frontière comprise.** Contrairement à ce qui se passe avec `st_contains`, la
+station 4, située sur la limite, est cette fois comptée :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -293,7 +304,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {places:2}
 ```
 
-Employez `st_covers` plutôt que `st_contains` quand un point sur une limite appartient à la zone, comme c'est d'ordinaire le cas d'une station sur la frontière d'un parc.
+Employez `st_covers` plutôt que `st_contains` quand un point situé sur une limite appartient à la zone, comme c'est
+d'ordinaire le cas d'une station placée sur la frontière d'un parc.
 
 ## st_coveredby {#st_coveredby}
 
@@ -318,7 +330,7 @@ true
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Ajouter un champ `in_park` à chaque lieu, vrai aussi sur la frontière :
+**Ajouter à chaque lieu un champ `in_park`**, vrai aussi pour un lieu situé sur la frontière :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -342,7 +354,7 @@ st_containsproperly(a geometry, b geometry) -> bool
 
 PostGIS : `ST_ContainsProperly(geomA, geomB)`.
 
-Pour un point, identique à `st_contains` : le point est dans l'intérieur.
+Pour un point, identique à `st_contains` : renvoie vrai si le point se trouve dans l'intérieur du polygone.
 
 Exemple :
 
@@ -357,7 +369,8 @@ true
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Pour un point, la même réponse que `st_contains` ; une vérification rapide qu'aucune école n'est dans le parc :
+**Vérifier rapidement qu'aucune école ne se trouve dans le parc.** Pour un point, la réponse est la même qu'avec
+`st_contains` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
@@ -376,7 +389,8 @@ st_relatematch(im string, pattern string) -> bool
 
 PostGIS : `ST_RelateMatch(matrix, pattern)`.
 
-Vrai quand la matrice DE-9IM `im` correspond au motif `pattern` (caractères `T`, `F`, `*`, `0`, `1`, `2`), par exemple sur la sortie de [geo_de9im_staged](../operators/geo_de9im.md).
+Renvoie vrai si la matrice DE-9IM `im` correspond au motif `pattern` (caractères `T`, `F`, `*`, `0`, `1`, `2`).
+Appliquez-la, par exemple, à la sortie de [geo_de9im_staged](../operators/geo_de9im.md).
 
 Exemple :
 
@@ -391,7 +405,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_rel
 
 *La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-Nommer la relation de paires de zones d'après leurs matrices DE-9IM (telles que [geo_de9im_staged](../operators/geo_de9im.md) les donne) : une aire protégée qui chevauche la zone agricole, une qui la touche seulement, une qui est à l'intérieur.
+**Nommer la relation entre deux zones d'après leur matrice DE-9IM**, telle que la donne
+[geo_de9im_staged](../operators/geo_de9im.md). Prenons trois aires protégées : l'une chevauche la zone agricole,
+l'autre la touche seulement, la troisième s'y trouve tout entière.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -404,11 +420,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {pair:"wetland / farm zone",overlaps:false,touches:false,within:true}
 ```
 
-Les motifs sont ceux des prédicats de l'OGC : chevauche `T*T***T**` (pour deux zones), touche `F***T****` (l'un de trois motifs), est dans `T*F**F***`.
+Ces motifs sont ceux des prédicats de l'OGC : « chevauche » `T*T***T**` (pour deux zones), « touche » `F***T****`
+(l'un des trois motifs possibles) et « est dans » `T*F**F***`.
 
 ## En SQL {#in-sql}
 
-Les mêmes fonctions dans une requête SQL, sur ce fichier :
+Les mêmes fonctions s'emploient dans une requête SQL. Sur ce fichier :
 
 ```mdtest-input places.json
 {"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -425,11 +442,11 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,meets:true}
 ```
 
-Le `WHERE` écarte la route : une ligne contre un point n'est pas une paire prise en charge, et sa ligne porterait l'erreur
-`st: only point x point and point x polygon here…` plutôt que d'arrêter la requête.  L'arrêt est le point testé lui-même,
-et deux points égaux s'intersectent.
+Le `WHERE` écarte la route : une ligne et un point ne forment pas une paire prise en charge. Sans ce filtre, la ligne
+de la route porterait l'erreur `st: only point x point and point x polygon here…`, sans pour autant arrêter la
+requête. L'arrêt (*stop*) est le point testé lui-même, et deux points égaux s'intersectent.
 
 ## Voir aussi {#see-also}
 
 - [geo_locate](../operators/geo_locate.md), [geo_de9im_staged](../operators/geo_de9im.md)
-- PostGIS [Spatial Relationships](https://postgis.net/docs/reference.html#Spatial_Relationships)
+- PostGIS : [Spatial Relationships](https://postgis.net/docs/reference.html#Spatial_Relationships)

@@ -4,10 +4,10 @@
 
 changer les positions d'une géométrie
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre).  Les exemples s'exécutent dans le
-dossier `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
-(voir [Types](../types.md) et [Requêtes sur les géométries typées](../typed-geometries.md)) ; les noms s'écrivent
-seulement en minuscules (`st_area`, pas `ST_Area`) : les fonctions utilisateur de SuperSQL sont sensibles à la casse.
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
+dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
+et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
+(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
 Ces fonctions renvoient une nouvelle géométrie du même type.
 
@@ -25,7 +25,8 @@ st_force2d(g geometry) -> geometry
 
 PostGIS : `ST_Force2D(geom)`.
 
-Retire la troisième valeur (l'altitude) de chaque position, s'il y en a une ; une GeometryCollection, membre par membre.
+Retire la troisième valeur (l'altitude) de chaque position qui en a une. Une GeometryCollection est traitée membre par
+membre.
 
 Exemple :
 
@@ -44,9 +45,10 @@ st_flipcoordinates(g geometry) -> geometry
 
 PostGIS : `ST_FlipCoordinates(geom)`.
 
-Permute x et y dans chaque position (de latitude, longitude à longitude, latitude) ; une GeometryCollection, membre par
-membre.  Employez-la pour réparer des données écrites dans l'autre ordre.  Ce n'est pas un changement de système de
-référence : les nombres échangent leurs places, rien n'est projeté (pour cela, voir [st_transform](st_transform.md)).
+Permute x et y dans chaque position : (latitude, longitude) devient (longitude, latitude). Une GeometryCollection est
+traitée membre par membre. Employez cette fonction pour réparer des données écrites dans l'ordre inverse. Elle ne
+change pas de système de référence : les nombres échangent leurs places, sans aucune projection (pour projeter, voir
+[st_transform](st_transform.md)).
 
 Exemple :
 
@@ -68,7 +70,8 @@ st_reverse(g geometry) -> geometry
 
 PostGIS : `ST_Reverse(geom)`.
 
-Inverse l'ordre des positions de chaque ligne ou anneau ; les points sont renvoyés tels quels ; une GeometryCollection, membre par membre.
+Inverse l'ordre des positions de chaque ligne et de chaque anneau. Les points reviennent tels quels, et une
+GeometryCollection est traitée membre par membre.
 
 Exemple :
 
@@ -81,7 +84,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_reve
 
 ## En SQL {#in-sql}
 
-Les mêmes fonctions dans une requête SQL, sur ce fichier :
+Les mêmes fonctions s'emploient dans une requête SQL. Sur ce fichier :
 
 ```mdtest-input places.json
 {"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -97,9 +100,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:2,reversed:[[-71.2,46.8],[-71.25,46.85],[-71.3,46.8]]}
 ```
 
-Seul l'ordre des positions change : la longueur et la forme restent les mêmes.  Sur le carré (id 1), l'anneau tournerait
-dans le sens horaire, à l'encontre du sens de parcours de la RFC 7946 (anneaux extérieurs dans le sens antihoraire).
+Seul l'ordre des positions change : la longueur et la forme restent les mêmes. Appliquée au carré (id 1), la fonction
+ferait tourner l'anneau dans le sens horaire, à l'encontre du sens de parcours que prescrit la RFC 7946 (anneaux
+extérieurs dans le sens antihoraire).
 
 ## Voir aussi {#see-also}
 
-- PostGIS [Geometry Editors](https://postgis.net/docs/reference.html#Geometry_Editors)
+- PostGIS : [Geometry Editors](https://postgis.net/docs/reference.html#Geometry_Editors)

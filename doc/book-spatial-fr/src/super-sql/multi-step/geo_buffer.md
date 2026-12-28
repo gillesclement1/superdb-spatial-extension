@@ -2,7 +2,7 @@
 
 *Opération en plusieurs étapes (un script pilote)*
 
-Zones tampons : les lieux situés à une distance donnée d'une géométrie, ou la partie d'un polygone située plus loin que cette distance de sa frontière
+Zones tampons : les lieux situés à moins d'une distance donnée d'une géométrie, ou la partie d'un polygone située à plus de cette distance de sa frontière
 
 ## Synopsis {#synopsis}
 
@@ -18,48 +18,52 @@ D        distance en mètres au sol ; D < 0 rétrécit les polygones (les points
 Q        segments par quart de cercle (8 par défaut, comme dans PostGIS)
 ```
 
-Bibliothèque : `geo-buffer.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`), et le script pilote
-`scripts/geo-buffer.sh`, qui construit les courbes décalées en une requête et les confie à
-[geo_overlay](geo_overlay.md).  Équivalent dans PostGIS : `ST_Buffer(geom, D, 'quad_segs=Q')` avec des extrémités et des
+Bibliothèque : `geo-buffer.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`), et le
+script pilote `scripts/geo-buffer.sh`, qui construit les courbes décalées en une seule requête puis les confie à
+[geo_overlay](geo_overlay.md). L'équivalent PostGIS est `ST_Buffer(geom, D, 'quad_segs=Q')`, avec extrémités et
 raccords arrondis.
 
 ## Description {#description}
 
-**La construction.**  Chaque anneau est suivi une fois, décalé de D (ses anneaux extérieurs et ses trous, intérieur à gauche ;
-une ligne à l'aller et au retour ; un point seul).  Chaque arête se déplace selon le sommet du disque (un polygone régulier de
-4 Q côtés) qui soutient son côté.  Là où la frontière tourne en s'éloignant du côté décalé, les sommets du disque entre les
-deux arêtes forment un raccord arrondi ; là où elle tourne vers lui, la courbe revient par le sommet lui-même, comme le font
-GEOS et Clipper ; les extrémités d'une ligne reçoivent un demi-disque.  La zone tampon est l'ensemble des points dont le
-**nombre d'enroulement** autour de ces courbes est positif : exactement la règle de la [superposition](geo_overlay.md), qui
-coupe les courbes là où elles se croisent et garde, pour chaque entité, les faces de nombre d'enroulement positif.
+**La construction.** L'opération parcourt une seule fois chaque anneau, décalé de D : les anneaux extérieurs et les
+trous d'un polygone, l'intérieur à gauche ; une ligne, à l'aller puis au retour ; un point, seul. Chaque arête se
+déplace selon le sommet du disque (un polygone régulier de 4 Q côtés) qui s'appuie sur son côté. Là où la frontière
+tourne en s'éloignant du côté décalé, les sommets du disque compris entre les deux arêtes forment un raccord arrondi.
+Là où elle tourne vers ce côté, la courbe revient par le sommet lui-même, comme dans GEOS et Clipper. Les extrémités
+d'une ligne reçoivent chacune un demi-disque. La zone tampon réunit les points dont le **nombre d'enroulement**
+autour de ces courbes est positif. C'est exactement la règle de la [superposition](geo_overlay.md) : elle coupe les
+courbes à leurs croisements et garde, pour chaque entité, les faces dont le nombre d'enroulement est positif.
 
-Revenir par le sommet, c'est ce qui garde la règle juste.  Avec des arcs parcourus à rebours (la convolution de Guibas,
-Ramshaw et Stolfi), un petit trou que la zone tampon devrait combler, ou une petite partie d'un polygone qu'une zone tampon
-négative devrait retirer, est décalé à travers lui-même dans les deux sens et garde un nombre d'enroulement du mauvais signe.
+Ce retour par le sommet garantit la justesse de la règle. Si l'on parcourait plutôt des arcs à rebours (la
+convolution de Guibas, Ramshaw et Stolfi), un petit trou que la zone tampon devrait combler, ou une petite partie de
+polygone qu'une zone tampon négative devrait retirer, serait décalé à travers lui-même dans les deux sens. Il
+garderait alors un nombre d'enroulement de mauvais signe.
 
-**La référence.**  La zone tampon est, par définition, l'union des *capsules* des segments (chaque segment élargi de D, avec
-un demi-disque à chaque extrémité) et du polygone lui-même ; pour D < 0, le polygone moins les capsules de ses arêtes.
-`GEO_BUFFER=capsules` construit exactement cela.  C'est lent, parce que les capsules voisines se chevauchent et que chaque
-paire de leurs arêtes doit être coupée, mais c'est juste par construction.  `validation/buffer/` compare les deux sur des
-formes aléatoires (trous qui se comblent, parties étroites qui disparaissent, contours ondulés denses) : ils concordent à
-1e-5 de la superficie près.
+**La référence.** Par définition, la zone tampon est l'union des *capsules* des segments (chaque segment élargi de D,
+avec un demi-disque à chaque extrémité) et du polygone lui-même ; pour D < 0, c'est le polygone privé des capsules de
+ses arêtes. `GEO_BUFFER=capsules` construit exactement cet ensemble. Le calcul est lent, car les capsules voisines se
+chevauchent et il faut couper chaque paire de leurs arêtes, mais il est juste par construction. `validation/buffer/`
+compare les deux méthodes sur des formes aléatoires (trous qui se comblent, parties étroites qui disparaissent,
+contours ondulés denses) : elles concordent à 1e-5 près de la superficie.
 
-**Des distances au sol.**  Les courbes sont construites dans la conique conforme de Lambert du Québec (EPSG:32198 ; d'autres
-projections s'ajouteront peu à peu à `st_transform`, voir [Projections prises en charge](../functions/st_transform.md#supported-projections)).
-Elle est conforme : un disque reste un disque ; D est multiplié par le facteur d'échelle de la projection à la latitude de
-chaque sommet (`geo_lambert_scale` : 1,0022 à 45°, 0,9981 à 47°, 0,9925 à 53°).
+**Des distances au sol.** L'opération construit les courbes dans la conique conforme de Lambert du Québec
+(EPSG:32198 ; d'autres projections s'ajouteront peu à peu à `st_transform`, voir
+[Projections prises en charge](../functions/st_transform.md#supported-projections)). Comme cette projection est
+conforme, un disque y reste un disque. D est multiplié par le facteur d'échelle de la projection à la latitude de
+chaque sommet (`geo_lambert_scale` : 1,0022 à 45°, 0,9981 à 47°, 0,9925 à 53°).
 
-**Comparée à GEOS** sur les 11 524 terrains contaminés du Québec (points, lignes, polygones) : l'écart moyen est de 0,02 % de
-la superficie pour D = 100 m, et chaque zone tampon est un polygone valide.  Les plus grands écarts sont une ligne presque
-fermée, où la zone tampon est égale à l'union des capsules et où celle de GEOS perd une partie, et des polygones qu'une zone
-tampon négative retire presque, où il reste quelques mètres carrés d'un côté comme de l'autre.  Le disque d'un point
-concorde à 4e-5 près (la grille de 1e-7 degré).
+**La comparaison avec GEOS.** Sur les 11 524 terrains contaminés du Québec (points, lignes, polygones), l'écart moyen
+atteint 0,02 % de la superficie pour D = 100 m, et chaque zone tampon forme un polygone valide. Les plus grands écarts
+touchent deux cas. Le premier est une ligne presque fermée : la zone tampon y égale l'union des capsules, alors que
+celle de GEOS en perd une partie. Le second regroupe des polygones qu'une zone tampon négative efface presque : il en
+reste quelques mètres carrés, d'un côté comme de l'autre. Le disque d'un point concorde à 4e-5 près (la grille de
+1e-7 degré).
 
 ## Exemples {#examples}
 
 ---
 
-Un point, une ligne avec un coin, et un rectangle avec un petit trou :
+Prenons un point, une ligne qui fait un coude et un rectangle percé d'un petit trou :
 
 ```mdtest-input lieux.json
 {"fid":1,"geometry":{"type":"Point","coordinates":[-71.2056,46.8118]}}
@@ -67,7 +71,8 @@ Un point, une ligne avec un coin, et un rectangle avec un petit trou :
 {"fid":3,"geometry":{"type":"Polygon","coordinates":[[[-71.25,46.80],[-71.23,46.80],[-71.23,46.81],[-71.25,46.81],[-71.25,46.80]],[[-71.2405,46.8048],[-71.2395,46.8048],[-71.2395,46.8052],[-71.2405,46.8052],[-71.2405,46.8048]]]}}
 ```
 
-À moins de 100 m : un disque, une bande aux extrémités arrondies, et le rectangle agrandi de 100 m, son trou comblé :
+À 100 m, on obtient un disque, une bande aux extrémités arrondies et le rectangle agrandi de 100 m, dont le trou est
+comblé :
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 100 ~/lieux.json ~/b.bsup 2> /dev/null
@@ -79,12 +84,12 @@ super -I geo-types.spq -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geo
 {fid:3,polygons:1,rings:1,km2:2.256}
 ```
 
-Le disque est un polygone de 32 côtés (0,0312 km², contre π × 0,01 = 0,0314 pour le vrai cercle).  Le trou, d'environ
-76 m sur 44 m au sol, est comblé parce que chacun de ses points se trouve à moins de 22 m de son bord.
+Le disque est un polygone de 32 côtés (0,0312 km², contre π × 0,01 = 0,0314 pour le vrai cercle). Le trou, d'environ
+76 m sur 44 m au sol, disparaît, car chacun de ses points se trouve à moins de 22 m de son bord.
 
 ---
 
-À moins de 20 m, le trou est encore là, plus petit :
+À 20 m, le trou subsiste, mais rétréci :
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 20 ~/lieux.json ~/b.bsup 2> /dev/null
@@ -94,12 +99,13 @@ super -I geo-types.spq -I geo.spq -I st.spq -s -c "where fid == 3 | values {fid,
 {fid:3,rings:2,km2:1.804}
 ```
 
-20 m, c'est moins de la moitié des 44 m de hauteur du trou : ce qu'il en reste mesure environ 36 m sur 4,5 m (chaque côté
-moins 2 × 20 m).  À partir de 22 m, il est comblé.
+Comme 20 m font moins de la moitié des 44 m de hauteur du trou, il en reste environ 36 m sur 4,5 m (chaque côté,
+moins 2 × 20 m). Le trou se comble à partir de 22 m.
 
 ---
 
-Plus loin que 300 m de la frontière : le trou, élargi de 300 m, coupe le rectangle en deux.  À 600 m, il ne reste rien :
+Gardons maintenant la partie située à plus de 300 m de la frontière : le trou, élargi de 300 m, coupe le rectangle en
+deux. À 600 m, il ne reste rien :
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh -300 ~/lieux.json ~/b.bsup 2> /dev/null
@@ -112,15 +118,15 @@ super -s -c "count()" ~/b.bsup
 0
 ```
 
-Au sol, le rectangle mesure environ 1,52 km sur 1,11 km : à 300 m vers l'intérieur de ses bords, il reste 256 m au-dessus et
-au-dessous du centre, et le trou, agrandi de 300 m, atteint 322 m : il reste un morceau de chaque côté du trou.  À −600 m,
-plus de la moitié de la hauteur (556 m), il ne reste rien.
+Au sol, le rectangle mesure environ 1,52 km sur 1,11 km. En reculant de 300 m à partir de ses bords, il reste 256 m
+au-dessus et au-dessous du centre, alors que le trou, agrandi de 300 m, s'étend sur 322 m. Il subsiste donc un
+morceau de chaque côté du trou. À −600 m, soit plus de la moitié de la hauteur (556 m), il ne reste rien.
 
 ---
 
-Un disque plus grossier : 4 segments par quart de cercle, 16 côtés, le sommet de fermeture, et 2 de plus là où la zone tampon
-de la ligne, à 50 m, le croise (chaque entité garde sa propre zone tampon, mais la superposition coupe les courbes de toutes
-les entités là où elles se croisent) :
+Avec 4 segments par quart de cercle, le disque devient plus grossier. On compte 16 côtés, plus le sommet de fermeture,
+plus 2 sommets là où le croise la zone tampon de la ligne, située à 50 m. Chaque entité garde sa propre zone tampon,
+mais la superposition coupe les courbes de toutes les entités à leurs croisements :
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 100 4 ~/lieux.json ~/b.bsup 2> /dev/null
@@ -137,10 +143,11 @@ super -s -c "where fid == 1 | values len(geometry.coordinates[0][0])" ~/b.bsup
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-Des bandes riveraines le long des 34 km de la rivière Saint-Charles, du lac Saint-Charles à l'estuaire : la bande de
-100 m couvre 6,4 km², moins que 2 × 100 m × 33,9 km = 6,8 km², parce que les bandes des deux rives se chevauchent dans
-les méandres, et la rivière aussi avec elle-même ; à 500 m, les méandres se comblent (28,1 km² au lieu de 33,9).  Les
-segments de la rivière sont réunis en un seul MultiLineString, pour que chaque zone tampon soit un seul polygone :
+Traçons des bandes riveraines le long des 34 km de la rivière Saint-Charles, du lac Saint-Charles à l'estuaire. La
+bande de 100 m couvre 6,4 km², soit moins que 2 × 100 m × 33,9 km = 6,8 km². En effet, dans les méandres, les bandes
+des deux rives se chevauchent, et la rivière se chevauche aussi elle-même. À 500 m, les méandres se comblent
+(28,1 km² au lieu de 33,9). On réunit d'abord les segments de la rivière en un seul MultiLineString, pour que chaque
+zone tampon forme un seul polygone :
 
 ```mdtest-command dir=lib
 super -o ~/river.bsup -c "aggregate c:=collect(geometry.coordinates)
@@ -154,6 +161,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {polygo
 {polygons:1,km2:6.4}
 ```
 
-La carte est tracée par [`scripts/maps/buffer-river.sh`](../../scripts/maps/buffer-river.sh) (`sh
-doc/book-spatial/src/scripts/maps/buffer-river.sh data map.svg` à la racine du dépôt, cinq zones tampons, environ
-14 s) ; la superficie de chaque bande, une zone tampon moins celle qu'elle contient : 0,68 ; 2,66 ; 3,06 ; 8,46 et 13,25 km².
+Le script [`scripts/maps/buffer-river.sh`](../../scripts/maps/buffer-river.sh) trace la carte (`sh
+doc/book-spatial/src/scripts/maps/buffer-river.sh data map.svg` à la racine du dépôt : cinq zones tampons, environ
+14 s). Chaque bande correspond à une zone tampon privée de la précédente ; leurs superficies sont de 0,68 ; 2,66 ;
+3,06 ; 8,46 et 13,25 km².

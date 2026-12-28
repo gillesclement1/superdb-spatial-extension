@@ -1,15 +1,15 @@
-# Collections et étendue {#collections-and-extent}
+# Collections et emprise {#collections-and-extent}
 
 *Fonctions*
 
-des polygones à partir de lignes, des collections, l'étendue
+des polygones à partir de lignes, des collections, l'emprise
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq).  Les exemples
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq). Les exemples
 s'exécutent dans le dossier `lib/`.
 
-`st_collect_array` et `st_extent` prennent un tableau : SuperSQL n'a pas d'agrégat défini par l'utilisateur.  Employez-les
-après `aggregate … collect(g)`, ou en SQL sur `array_agg(g)` ; pour l'étendue d'une grande couche, les `min` et `max`
-propres à SuperSQL appliqués à [geo_bbox](geo_geometry.md#geo_bbox) coûtent moins cher.
+`st_collect_array` et `st_extent` prennent un tableau, car SuperSQL ne permet pas de définir ses propres agrégats.
+Employez-les après `aggregate … collect(g)`, ou en SQL sur `array_agg(g)`. Pour l'emprise d'une grande couche, il
+revient moins cher d'appliquer les `min` et `max` de SuperSQL à [geo_bbox](geo_geometry.md#geo_bbox).
 
 | Fonction | Renvoie |
 |---|---|
@@ -27,7 +27,8 @@ st_polygon(line LineString, srid int64) -> Polygon
 
 PostGIS : `ST_Polygon(aLineString, srid)`.
 
-Une ligne fermée de quatre positions ou plus devient l'anneau extérieur d'un polygone.  Le SRID est accepté puis ignoré, comme dans `st_setsrid`.
+Fait d'une ligne fermée de quatre positions ou plus l'anneau extérieur d'un polygone. Le SRID est accepté puis
+ignoré, comme dans `st_setsrid`.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_polygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]}, 4326)"
@@ -51,7 +52,9 @@ st_collect(a geometry, b geometry) -> geometry
 
 PostGIS : `ST_Collect(g1, g2)`.
 
-Deux géométries simples du même type donnent le type Multi ; toute autre combinaison donne une `GeometryCollection`, `{type:"GeometryCollection", geometries:[a, b]}`, où les entrées sont gardées telles quelles ; un argument null donne l'autre argument, ou son erreur s'il n'est pas une géométrie valide.
+Deux géométries simples du même type donnent le type Multi correspondant. Toute autre combinaison donne une
+`GeometryCollection`, `{type:"GeometryCollection", geometries:[a, b]}`, qui garde les entrées telles quelles. Si un
+argument est null, la fonction renvoie l'autre argument, ou son erreur s'il n'est pas une géométrie valide.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_collect(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_collect(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
@@ -79,9 +82,9 @@ st_collect_array(gs [geometry]) -> geometry
 
 PostGIS : `ST_Collect(geometry[])`, et l'agrégat `ST_Collect(geom)`.
 
-La même règle sur un tableau ; les null sont sautés ; null quand il n'y a aucune géométrie.
+Applique la même règle à un tableau. Les null sont ignorés ; le résultat est null s'il n'y a aucune géométrie.
 
-Comme agrégat, par groupe :
+Pour l'employer comme agrégat, par groupe :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {k:'a', g:st_point(1, 2)}, {k:'a', g:st_point(3, 4)}, {k:'b', g:st_point(5, 6)} | aggregate gs:=collect(g) by k | sort k | values {k, g:st_collect_array(gs)}"
@@ -94,10 +97,10 @@ type MultiPoint={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 {k:"b",g:{coordinates:[[5.,6.]]}::MultiPoint}
 ```
 
-Le groupe `b`, qui n'a qu'un point, donne tout de même un `MultiPoint` : le type Multi vient de ce que toutes les
-géométries ont le même type simple, quel que soit leur nombre.  Un `Point` et un `MultiPoint` donnent une
-`GeometryCollection`, pas un seul `MultiPoint` ; et les positions sont seulement rassemblées : des polygones qui se
-chevauchent continuent de se chevaucher (rien n'est fusionné).
+Le groupe `b`, qui ne compte qu'un point, donne tout de même un `MultiPoint` : le type Multi tient à ce que toutes
+les géométries partagent le même type simple, quel que soit leur nombre. Un `Point` et un `MultiPoint` donnent une
+`GeometryCollection`, et non un seul `MultiPoint`. Enfin, la fonction ne fait que rassembler les positions : des
+polygones qui se chevauchent continuent de se chevaucher, car rien n'est fusionné.
 
 ## st_extent {#st_extent}
 
@@ -107,7 +110,7 @@ st_extent(gs [geometry]) -> {xmin, ymin, xmax, ymax: float64}
 
 PostGIS : l'agrégat `ST_Extent(geom)` (une `box2d`).
 
-La boîte englobante de toutes les positions d'un tableau de géométries, en degrés ; les null sont sautés.
+La boîte englobante de toutes les positions d'un tableau de géométries, en degrés ; les null sont ignorés.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_extent([st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, null])"
@@ -116,7 +119,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 {xmin:-71.3,ymin:46.8,xmax:-71.2,ymax:46.85}
 ```
 
-En SQL, sur `array_agg` :
+En SQL, sur `array_agg` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "SELECT st_extent(array_agg(g)) AS box FROM (VALUES (st_point(-71.2, 46.8)), (st_point(-71.3, 46.9))) AS t(g)"
@@ -133,7 +136,8 @@ st_numpoints(g geometry) -> int64
 
 PostGIS : `ST_NumPoints(geom)`.
 
-Le nombre de positions d'une `LineString` ; null pour tout autre type (`st_npoints` compte les positions de n'importe quelle géométrie).
+Le nombre de positions d'une `LineString` ; null pour tout autre type (`st_npoints`, lui, compte les positions de
+n'importe quelle géométrie).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values [st_numpoints({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}), st_numpoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"

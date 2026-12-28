@@ -4,18 +4,18 @@
 
 le centre de masse d'une géométrie
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre).  Les exemples s'exécutent dans le
-dossier `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
-(voir [Types](../types.md) et [Requêtes sur les géométries typées](../typed-geometries.md)) ; les noms s'écrivent
-seulement en minuscules (`st_area`, pas `ST_Area`) : les fonctions utilisateur de SuperSQL sont sensibles à la casse.
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
+dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
+et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
+(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
-Le centroïde est le point d'équilibre d'une forme.  Il n'est pas forcément sur la forme : le centroïde d'un croissant, d'un
-anneau de terre autour d'un lac ou d'un polygone percé d'un grand trou peut tomber à l'extérieur (l'exemple ci-dessous).
-Pour un point garanti à l'intérieur d'un polygone, afin de placer une étiquette ou de situer le polygone, employez
-[geo_point_on_surface](../operators/geo_point_on_surface.md).
+Le centroïde est le point d'équilibre d'une forme. Il ne se trouve pas forcément sur la forme : le centroïde d'un
+croissant, d'une bande de terre autour d'un lac ou d'un polygone percé d'un grand trou peut tomber à l'extérieur
+(voir l'exemple ci-dessous). Pour obtenir un point situé à coup sûr à l'intérieur d'un polygone, afin d'y placer une
+étiquette ou de le situer, employez [geo_point_on_surface](../operators/geo_point_on_surface.md).
 
-Le centroïde est calculé dans le plan de la longitude et de la latitude, comme PostGIS sur `geometry` (GEOS) : sur de vrais
-polygones, il concorde avec GEOS à 1e-11 degré près.
+La fonction calcule le centroïde dans le plan de la longitude et de la latitude, comme PostGIS sur le type
+`geometry` (GEOS). Sur de vrais polygones, elle concorde avec GEOS à 1e-11 degré près.
 
 | Fonction | Renvoie |
 |---|---|
@@ -29,13 +29,16 @@ st_centroid(g geometry) -> Point
 
 PostGIS : `ST_Centroid(geom)`.
 
-Le centroïde des parties de plus haute dimension : pondéré par la superficie pour les polygones (trous soustraits, quel que
-soit le sens de parcours), par la longueur pour les lignes (les milieux des segments), la moyenne des positions pour les
-points.  Un polygone de superficie nulle se rabat sur ses anneaux pris comme des lignes, une ligne de longueur nulle sur ses
-positions ; une géométrie vide donne null.  Chaque anneau est sommé à partir de sa première position, ce qui préserve les
-chiffres des petits polygones éloignés de l'origine.
+Le centroïde des parties de plus haute dimension. Pour les polygones, il est pondéré par la superficie (trous
+soustraits, quel que soit le sens de parcours) ; pour les lignes, par la longueur (à partir des milieux des
+segments) ; pour les points, c'est la moyenne des positions. Un polygone de superficie nulle se rabat sur ses
+anneaux, traités comme des lignes, et une ligne de longueur nulle sur ses positions ; une géométrie vide donne null.
+La somme de chaque anneau part de sa première position, ce qui préserve les chiffres des petits polygones éloignés de
+l'origine.
 
-Différence avec PostGIS : planaire, comme sur `geometry` ; PostGIS sur `geography` emploie un centroïde sphérique.  Pour une ligne de longueur nulle ou un polygone de superficie nulle, GEOS (et cette fonction) se rabat sur les éléments de dimension inférieure.
+Différence avec PostGIS : le calcul est planaire, comme sur le type `geometry` ; sur `geography`, PostGIS emploie un
+centroïde sphérique. Pour une ligne de longueur nulle ou un polygone de superficie nulle, GEOS (comme cette fonction)
+se rabat sur les éléments de dimension inférieure.
 
 Exemple :
 
@@ -46,13 +49,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_cen
 [{type:"Point",coordinates:[-71.24999999999999,46.849999999999994]},{type:"Point",coordinates:[-71.25000000000001,46.825]}]
 ```
 
-Le trou est centré dans le carré : le centroïde est donc le centre du carré, qui se trouve dans le trou.  Les deux segments
-de la ligne ont la même longueur : son centroïde est donc la moyenne de leurs milieux, (-71,275 ; 46,825) et
-(-71,225 ; 46,825), sous le sommet à 46,85 : aucun des deux centroïdes n'est sur sa géométrie.
+Le trou est centré dans le carré : le centroïde coïncide donc avec le centre du carré, qui tombe dans le trou. Les
+deux segments de la ligne ont la même longueur ; son centroïde est donc la moyenne de leurs milieux,
+(-71,275 ; 46,825) et (-71,225 ; 46,825), et se trouve sous le sommet situé à 46,85. Aucun des deux centroïdes ne se
+trouve sur sa géométrie.
 
 ## En SQL {#in-sql}
 
-Les mêmes fonctions dans une requête SQL, sur ce fichier :
+Employons la même fonction dans une requête SQL, sur ce fichier :
 
 ```mdtest-input places.json
 {"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -70,10 +74,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,c:[-71.25,46.85]}
 ```
 
-Sans son trou, le carré donne exactement -71,25, là où l'exemple ci-dessus donnait -71,24999999999999 : le dernier chiffre
-dépend des sommes ; comparez donc les centroïdes avec une tolérance, pas par égalité.
+Sans son trou, le carré donne exactement -71,25, là où l'exemple précédent donnait -71,24999999999999 : le dernier
+chiffre dépend des sommes effectuées. Comparez donc les centroïdes avec une tolérance, et non par égalité.
 
 ## Voir aussi {#see-also}
 
 - [geo_point_on_surface](../operators/geo_point_on_surface.md), un point à coup sûr à l'intérieur de chaque polygone
-- PostGIS [ST_Centroid](https://postgis.net/docs/ST_Centroid.html)
+- [ST_Centroid](https://postgis.net/docs/ST_Centroid.html) dans la documentation de PostGIS

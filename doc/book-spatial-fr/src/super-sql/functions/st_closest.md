@@ -2,27 +2,29 @@
 
 *Fonctions*
 
-les distances sur la sphère, les points les plus proches
+les distances sur la sphère et les points les plus proches
 
 | En un coup d'œil | |
 |---|---|
 | Entrée | un point et une géométrie quelconque, GeoJSON ou typée |
-| Sortie | `st_distancesphere` : float64 ; `st_closestpoint` : un Point ; `st_shortestline` : une LineString |
-| Unités | longitude et latitude : mètres, sur une sphère (`st_distancesphere`, 0,2 % de moins que l'ellipsoïde entre Québec et Montréal) ; coordonnées projetées : les unités de la projection, dans le plan |
+| Sortie | `st_distancesphere` : float64 ; `st_closestpoint` : un Point ; `st_shortestline` : une LineString |
+| Unités | longitude et latitude : mètres, sur une sphère (`st_distancesphere`, 0,2 % de moins que l'ellipsoïde entre Québec et Montréal) ; coordonnées projetées : les unités de la projection, dans le plan |
 | Cas limites | deux lignes ou deux polygones : une erreur qui renvoie aux opérateurs |
 | Limites | un point contre une ligne ou un polygone lit chaque arête |
 | Voir aussi | [st_distance](st_measures.md#st_distance) sur l'ellipsoïde, [geo_point_distance](../operators/geo_measures.md#geo_point_distance) pour des couches entières |
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq).  Les exemples
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq). Les exemples
 s'exécutent dans le dossier `lib/`.
 
-`st_distancesphere` mesure sur la sphère, comme PostGIS (les autres mesures de cette bibliothèque sont sur l'ellipsoïde
-WGS 84 : [st_distance](st_measures.md#st_distance)).  Comme `st_distance`, ces fonctions prennent un point contre une
-géométrie quelconque ; deux lignes ou deux polygones donnent une erreur (géométrie × géométrie relève des opérateurs).
+`st_distancesphere` mesure sur la sphère, comme PostGIS ; les autres mesures de la bibliothèque se font sur
+l'ellipsoïde WGS 84 (voir [st_distance](st_measures.md#st_distance)). Comme `st_distance`, ces fonctions mettent un
+point en relation avec une géométrie quelconque. Deux lignes ou deux polygones produisent une erreur, car le calcul
+entre deux géométries quelconques relève des opérateurs.
 
-Performance : un point contre une ligne ou un polygone lit chaque arête de la géométrie, ce qui convient pour quelques
-géométries ou quelques milliers de lignes (mesures dans les [Bancs d'essai](../../benchmarks.md#measures)) ; pour chaque
-point d'une couche contre chaque polygone d'une autre, employez les [opérateurs](../operators/geo_measures.md).
+Performance : pour un point et une ligne ou un polygone, la fonction lit chaque arête de la géométrie. Cela convient
+pour quelques géométries ou quelques milliers de lignes (voir les mesures dans les
+[Bancs d'essai](../../benchmarks.md#measures)). Pour mettre chaque point d'une couche en relation avec chaque polygone
+d'une autre, employez les [opérateurs](../operators/geo_measures.md).
 
 | Fonction | Renvoie |
 |---|---|
@@ -30,8 +32,8 @@ point d'une couche contre chaque polygone d'une autre, employez les [opérateurs
 | [`st_closestpoint`](#st_closestpoint) | Point |
 | [`st_shortestline`](#st_shortestline) | LineString |
 
-Les usages courants ci-dessous lisent un tronçon de la rivière Saint-Charles, tracé grossièrement comme une ligne, et des
-points voisins :
+Les usages courants ci-dessous lisent un tronçon de la rivière Saint-Charles, tracé à main levée sous forme de ligne,
+et quelques points voisins :
 
 ```mdtest-input riviere.json
 {"name":"Rivière Saint-Charles","g":{"type":"LineString","coordinates":[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}}
@@ -51,10 +53,13 @@ st_distancesphere(a geometry, b geometry) -> float64
 
 PostGIS : `ST_DistanceSphere(geomA, geomB)`.
 
-Des mètres sur la sphère de rayon (2a + b) / 3 = 6 371 008,7714 m (le rayon de PostGIS pour le SRID 4326) ; les arêtes sont des arcs de grand cercle ; un point à l'intérieur d'un polygone est à 0.
+La distance en mètres sur la sphère de rayon (2a + b) / 3 = 6 371 008,7714 m, le rayon qu'emploie PostGIS pour le
+SRID 4326. Les arêtes sont des arcs de grand cercle, et un point situé à l'intérieur d'un polygone est à une distance
+de 0.
 
-Performance : deux points coûtent à peu près autant que `st_distance` ; un point contre une ligne ou un polygone est lent
-sur beaucoup de lignes (voir ci-dessus et les [Bancs d'essai](../../benchmarks.md#measures)).
+Performance : pour deux points, le calcul coûte à peu près autant que `st_distance`. Pour un point et une ligne ou un
+polygone, il devient lent sur un grand nombre de lignes (voir ci-dessus et les
+[Bancs d'essai](../../benchmarks.md#measures)).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values [st_distancesphere(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_distancesphere(st_point(-71.25, 46.95), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_distancesphere(st_point(-71.25, 46.85), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
@@ -67,7 +72,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 *La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**Un classement rapide des points selon leur distance à la rivière**, sur la sphère (à environ 0,3 % de l'ellipsoïde, assez pour classer) :
+**Classer rapidement des points selon leur distance à la rivière**, sur la sphère (l'écart avec l'ellipsoïde, environ
+0,3 %, ne gêne pas le classement) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -static -s -c "SELECT p.id, round(st_distancesphere(st_point(p.lon, p.lat), r.g)) AS sphere, round(st_distance(st_point(p.lon, p.lat), r.g)) AS ellipsoid FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/riviere.json' AS r ORDER BY sphere"
@@ -87,7 +93,14 @@ st_closestpoint(a geometry, b geometry) -> Point
 
 PostGIS : `ST_ClosestPoint(geomA, geomB)`.
 
-Le point de `a` le plus proche de `b`, quand l'un des deux est un point.  Les arêtes sont prises comme des arcs de grand cercle (comme PostGIS sur `geography`) ; un point à l'intérieur d'un polygone est son propre point le plus proche.  Les modèles d'arête diffèrent d'une fonction à l'autre : `st_closestpoint` et [st_linelocatepoint](st_lines.md) prennent des arcs de grand cercle, [st_distance](st_measures.md) et les prédicats des segments droits en longitude et latitude, et les superficies des géodésiques.  Sur une longue arête, les modèles s'écartent : le point le plus proche peut donc se trouver un peu à côté de la frontière que voient les prédicats.
+Le point de `a` le plus proche de `b`, quand l'un des deux est un point. Les arêtes sont traitées comme des arcs de
+grand cercle (comme PostGIS sur `geography`), et un point situé à l'intérieur d'un polygone est son propre point le
+plus proche.
+
+Le modèle d'arête varie d'une fonction à l'autre : `st_closestpoint` et [st_linelocatepoint](st_lines.md) suivent
+des arcs de grand cercle, [st_distance](st_measures.md) et les prédicats, des segments droits en longitude et
+latitude, et les superficies, des géodésiques. Sur une longue arête, ces modèles s'écartent : le point le plus proche
+peut donc tomber un peu à côté de la frontière que voient les prédicats.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_closestpoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, st_point(-71.25, 46.9)), st_closestpoint({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}, st_point(-71.25, 46.95))"
@@ -101,7 +114,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 *La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**Où la rivière est-elle le plus près d'un terrain contaminé?**  L'endroit où prélever l'eau en aval du terrain 3 :
+**Où la rivière passe-t-elle au plus près d'un terrain contaminé ?** On obtient l'endroit où prélever l'eau en aval
+du terrain 3 :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "from '$HOME/points.json' | where id == 3 | cross join (from '$HOME/riviere.json') as {p, r} | values st_astext(st_closestpoint(r.g, st_point(p.lon, p.lat)))"

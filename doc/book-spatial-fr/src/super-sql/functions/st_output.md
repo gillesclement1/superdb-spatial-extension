@@ -4,13 +4,13 @@
 
 les géométries en texte WKT ou GeoJSON
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre).  Les exemples s'exécutent dans le
-dossier `lib/`.  Les géométries sont des valeurs GeoJSON ou typées ; l'une ou l'autre forme est acceptée en argument
-(voir [Types](../types.md) et [Requêtes sur les géométries typées](../typed-geometries.md)) ; les noms s'écrivent
-seulement en minuscules (`st_area`, pas `ST_Area`) : les fonctions utilisateur de SuperSQL sont sensibles à la casse.
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
+dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
+et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
+(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
-Ces fonctions écrivent des géométries ; pour lire le WKT, le WKB et d'autres formats, voir
-[WKT, SVG, KML, GML, Geohash](st_formats.md) et [la lecture du GeoParquet](../operators/geo_geoarrow.md).
+Ces fonctions écrivent des géométries. Pour lire le WKT, le WKB et d'autres formats, voir
+[WKT, SVG, KML, GML, geohash](st_formats.md) et [la lecture du GeoParquet](../operators/geo_geoarrow.md).
 
 | Fonction | Renvoie |
 |---|---|
@@ -18,8 +18,8 @@ Ces fonctions écrivent des géométries ; pour lire le WKT, le WKB et d'autres
 | [`st_asgeojson`](#st_asgeojson) | string |
 | [`st_asgeojson_digits`](#st_asgeojson_digits) | string |
 
-Les usages courants ci-dessous lisent un petit fichier de formes, tracées grossièrement : un lac avec une île (un trou), une
-municipalité de deux îles, une rivière et une station météo.
+Les usages courants ci-dessous lisent un petit fichier de formes, tracées à main levée : un lac et son île (un
+trou), une municipalité formée de deux îles, une rivière et une station météo.
 
 ```mdtest-input formes.json
 {"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]],[[-71.38,46.915],[-71.375,46.915],[-71.375,46.92],[-71.38,46.92],[-71.38,46.915]]]}}
@@ -36,9 +36,15 @@ st_astext(g geometry) -> string
 
 PostGIS : `ST_AsText(geom)`.
 
-Le texte WKT (Well-Known Text) de la géométrie, dans la forme compacte de PostGIS : pas d'espace après les virgules, `MULTIPOINT((x y),(x y))`, le type suivi de `EMPTY` pour une géométrie vide (`POINT EMPTY`, `POLYGON EMPTY`, …), `GEOMETRYCOLLECTION(...)` pour une collection (non imbriquée).  Chaque nombre s'écrit avec la plus courte décimale qui se relit comme le même `float64`.  Une troisième coordonnée est abandonnée, là où PostGIS écrit `POINT Z (…)`.
+Renvoie le texte WKT (*Well-Known Text*) de la géométrie, dans la forme compacte de PostGIS : aucune espace après les
+virgules, `MULTIPOINT((x y),(x y))`, le type suivi de `EMPTY` pour une géométrie vide (`POINT EMPTY`,
+`POLYGON EMPTY`, …) et `GEOMETRYCOLLECTION(...)` pour une collection (non imbriquée). Chaque nombre s'écrit avec le
+plus court nombre décimal qui redonne le même `float64` à la relecture. La fonction abandonne une éventuelle troisième
+coordonnée, là où PostGIS écrit `POINT Z (…)`.
 
-Différence avec PostGIS : PostGIS écrit au plus 15 chiffres significatifs ; les deux sont identiques pour des coordonnées à 7 décimales.  Relu par un autre lecteur WKT, le texte redonne exactement les géométries d'origine.
+Différence avec PostGIS : PostGIS écrit au plus 15 chiffres significatifs ; les deux textes sont identiques pour des
+coordonnées à 7 décimales. Relu par un autre lecteur WKT, le texte de l'extension redonne exactement les géométries
+d'origine.
 
 Exemple :
 
@@ -51,7 +57,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_aste
 
 ### Usages courants {#common-uses}
 
-**Afficher une forme dans un rapport**, en WKT, lisible et court pour un point :
+**Afficher une forme dans un rapport**, en WKT, un format lisible et court pour un point :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, wkt:st_astext(g)}"
@@ -68,7 +74,9 @@ st_asgeojson(g geometry) -> string
 
 PostGIS : `ST_AsGeoJSON(geom)`.
 
-Le texte GeoJSON de la géométrie, sans espaces, les nombres arrondis à au plus 9 décimales (la valeur par défaut de PostGIS) ; une troisième coordonnée est abandonnée, là où PostGIS la garde ; une GeometryCollection s'écrit `{"type":"GeometryCollection","geometries":[…]}`.
+Renvoie le texte GeoJSON de la géométrie, sans espaces, avec des nombres arrondis à 9 décimales au plus (la valeur par
+défaut de PostGIS). La fonction abandonne une éventuelle troisième coordonnée, que PostGIS conserve. Une
+GeometryCollection s'écrit `{"type":"GeometryCollection","geometries":[…]}`.
 
 Exemple :
 
@@ -83,8 +91,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 
 *La vitesse à grande échelle : [GeoJSON et GeoJSONSeq](../../benchmarks.md#geojson-and-geojsonseq-reading-and-writing) dans les Bancs d'essai.*
 
-**Écrire une couche pour une carte Web** : la géométrie de chaque ligne en chaîne GeoJSON, à placer dans une Feature avec
-ses propriétés :
+**Écrire une couche pour une carte Web** : la géométrie de chaque ligne devient une chaîne GeoJSON, à placer dans une
+Feature avec ses propriétés :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, geometry:st_asgeojson(g)}"
@@ -103,7 +111,8 @@ PostGIS : `ST_AsGeoJSON(geom, maxdecimaldigits)`.
 
 Comme `st_asgeojson`, avec au plus `digits` décimales.
 
-Différence avec PostGIS : un nom distinct, car les fonctions SuperSQL ont un nombre fixe d'arguments.
+Différence avec PostGIS : la fonction porte un nom distinct, car les fonctions SuperSQL ont un nombre fixe
+d'arguments.
 
 Exemple :
 
@@ -116,8 +125,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 
 ### Usages courants {#common-uses-2}
 
-**Des fichiers plus légers pour le Web** : 5 décimales (environ 1 m) suffisent pour une carte des rivières.  Une ligne telle
-que numérisée, avec tous ses chiffres et avec 5 décimales :
+**Des fichiers plus légers pour le Web** : 5 décimales (environ 1 m) suffisent pour une carte des rivières. Comparons
+une ligne telle que numérisée, avec tous ses chiffres, puis avec 5 décimales :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'LineString', coordinates:[[-71.3712345678, 46.8601234567], [-71.3298765432, 46.8412345678], [-71.2901234567, 46.8298765432]]} | values {full:st_asgeojson(this), digits_5:st_asgeojson_digits(this, 5)}"
@@ -128,7 +137,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'
 
 ## En SQL {#in-sql}
 
-Les mêmes fonctions dans une requête SQL, sur ce fichier :
+Les mêmes fonctions s'emploient dans une requête SQL. Sur ce fichier :
 
 ```mdtest-input places.json
 {"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -146,10 +155,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,wkt:"POINT(-71.25 46.85)"}
 ```
 
-Chaque coordonnée revient telle qu'elle est écrite dans le fichier, parce que c'est la plus courte décimale de son
-`float64`.  Le texte est à deux dimensions : une troisième coordonnée est abandonnée sans avertissement
-(`POINT(-71.2 46.8)` pour `[-71.2,46.8,120.5]`), par `st_asgeojson` aussi.
+Chaque coordonnée revient telle qu'elle est écrite dans le fichier, puisque c'est le plus court nombre décimal de son
+`float64`. Le texte a deux dimensions : `st_astext`, comme `st_asgeojson`, abandonne sans avertissement une troisième
+coordonnée (`POINT(-71.2 46.8)` pour `[-71.2,46.8,120.5]`).
 
 ## Voir aussi {#see-also}
 
-- PostGIS [Geometry Output](https://postgis.net/docs/reference.html#Geometry_Outputs)
+- PostGIS : [Geometry Output](https://postgis.net/docs/reference.html#Geometry_Outputs)

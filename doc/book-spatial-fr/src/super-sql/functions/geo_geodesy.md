@@ -2,7 +2,7 @@
 
 *Fonctions*
 
-Distance géodésique entre deux points et superficies d'arêtes sur l'ellipsoïde WGS 84
+La distance géodésique entre deux points, et la superficie sous une arête, sur l'ellipsoïde WGS 84
 
 ## Synopsis {#synopsis}
 
@@ -12,35 +12,38 @@ geo_edge_area(lon1, lat1, lon2, lat2 float64) -> float64
 geo_edge_area_short(lon1, lat1, lon2, lat2 float64) -> float64
 ```
 
-Bibliothèque : `geo.spq` (avec `geo-types.spq`).  Équivalents dans PostGIS : `ST_Distance(geog, geog)` pour deux points et, pour les superficies d'arêtes, le
-fonctionnement interne de `ST_Area(geog)`.
+Bibliothèque : `geo.spq` (avec `geo-types.spq`). Équivalents PostGIS : `ST_Distance(geog, geog)` pour deux points ;
+pour la superficie sous une arête, le calcul interne de `ST_Area(geog)`.
 
 ## Description {#description}
 
-**Laquelle utiliser.**  `geo_geodesic` donne la distance en mètres entre deux points donnés comme simples nombres,
-sans géométrie à construire : la même distance que [st_distance](st_measures.md#st_distance) de deux points.
-`geo_edge_area` et `geo_edge_area_short` sont les briques de [st_area](st_measures.md#st_area) et de
-l'opérateur [geo_area](../operators/geo_area.md) : appelez-les directement seulement pour calculer une superficie arête par arête.  Pour la
-distance de chaque point d'une couche aux polygones d'une autre, utilisez les opérateurs
+**Laquelle choisir.** `geo_geodesic` donne en mètres la distance entre deux points fournis sous forme de simples
+nombres, sans qu'il faille construire de géométrie. Elle renvoie la même distance que
+[st_distance](st_measures.md#st_distance) entre deux points. `geo_edge_area` et `geo_edge_area_short` servent de
+briques à [st_area](st_measures.md#st_area) et à l'opérateur [geo_area](../operators/geo_area.md) ; ne les appelez
+directement que pour calculer une superficie arête par arête. Pour la distance entre chaque point d'une couche et les
+polygones d'une autre, employez les opérateurs
 [geo_edge_rows, geo_near_boxes, geo_point_distance](../operators/geo_measures.md).
 
-**Comment elles sont calculées.**  <a id="geo_geodesic"></a>`geo_geodesic` est la distance géodésique sur l'ellipsoïde
-WGS 84, par la formule inverse de Vincenty en dix étapes déroulées.  Comparée à GeographicLib, sur 20 000 paires de 0,1 mm
-à 2 833 km, la plus grande différence est de 10 µm.  Des points presque antipodaux (distants d'environ 20 000 km) convergent moins bien.
+**Le calcul.** <a id="geo_geodesic"></a>`geo_geodesic` calcule la distance géodésique sur l'ellipsoïde WGS 84 par la
+formule inverse de Vincenty, en dix itérations déroulées. Sur 20 000 paires de 0,1 mm à 2 833 km, son plus grand
+écart avec GeographicLib atteint 10 µm. La convergence se dégrade pour des points presque antipodaux (distants
+d'environ 20 000 km).
 
-<a id="geo_edge_area"></a>`geo_edge_area` est la superficie en m² entre la géodésique de (lon1 ; lat1) à (lon2 ;
-lat2) et l'équateur (le S12 de Karney, comme GeographicLib).  La superficie d'un anneau est la valeur absolue de la somme
-des S12 de ses arêtes.
+<a id="geo_edge_area"></a>`geo_edge_area` donne, en m², la superficie comprise entre l'équateur et la géodésique qui
+va de (lon1 ; lat1) à (lon2 ; lat2) : c'est le S12 de Karney, comme dans GeographicLib. La superficie d'un anneau
+est la valeur absolue de la somme des S12 de ses arêtes.
 
-<a id="geo_edge_area_short"></a>`geo_edge_area_short` fait de même sur la sphère authalique (de même superficie que
-l'ellipsoïde), avec le grand cercle au lieu de la géodésique : un seul `atan2`, moins de 0,1 m² d'écart sur les arêtes de moins de
-0,01°, et c'est ce que `geo_area` utilise pour elles.
+<a id="geo_edge_area_short"></a>`geo_edge_area_short` fait le même calcul sur la sphère authalique (de même
+superficie que l'ellipsoïde), avec un arc de grand cercle au lieu de la géodésique. Il ne demande qu'un seul `atan2`
+et s'écarte de moins de 0,1 m² sur les arêtes de moins de 0,01° ; c'est pourquoi `geo_area` l'emploie pour ces
+arêtes.
 
 ## Exemples {#examples}
 
 ---
 
-La distance entre deux points distants d'environ 230 km, en mètres :
+Calculons, en mètres, la distance entre deux points éloignés d'environ 230 km :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "values geo_geodesic(-71.2080, 46.8139, -73.5673, 45.5017)"
@@ -51,7 +54,7 @@ super -I geo-types.spq -I geo.spq -s -c "values geo_geodesic(-71.2080, 46.8139, 
 
 ---
 
-La superficie d'un carré de 0,1° à partir des S12 de ses arêtes, des deux façons :
+Calculons de deux façons la superficie d'un carré de 0,1° à partir des S12 de ses arêtes :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "
@@ -77,7 +80,8 @@ super -I geo-types.spq -I geo.spq -s -c "
 
 *La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**À quelle distance chaque point est-il de l'hôtel du Parlement du Québec?**  `geo_geodesic` prend de simples coordonnées, sans géométrie à construire :
+**À quelle distance de l'hôtel du Parlement du Québec chaque point se trouve-t-il ?** `geo_geodesic` prend de
+simples coordonnées, sans géométrie à construire :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "from '$HOME/points.json' | values {id, kind, km:round(geo_geodesic(-71.2141, 46.8087, lon, lat)::float64 / 10) / 100} | sort km"
@@ -91,7 +95,9 @@ super -I geo-types.spq -I geo.spq -s -c "from '$HOME/points.json' | values {id, 
 
 ---
 
-**La superficie d'un lac à partir de son anneau**, avec `geo_edge_area` sur chaque arête (l'anneau du lac Beauport, dessiné comme un carré de 0,01°), puis la même avec la sphère authalique de `geo_edge_area_short` :
+**La superficie d'un lac à partir de son anneau** : on applique `geo_edge_area` à chaque arête (l'anneau du lac
+Beauport, dessiné comme un carré de 0,01°), puis on refait le calcul sur la sphère authalique avec
+`geo_edge_area_short` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "
@@ -105,16 +111,17 @@ super -I geo-types.spq -I geo.spq -s -c "
 {ha:84.61,diff_m2:0.}
 ```
 
-Les conversions `::float64` indiquent au vérificateur de types que les résultats sont des nombres avant qu'on les additionne ou les divise.
-La sphère donne la même superficie à une fraction de mètre carré près sur des arêtes aussi courtes ; c'est pourquoi [geo_area](../operators/geo_area.md) l'utilise pour elles.
+Les conversions `::float64` indiquent au vérificateur de types que les résultats sont des nombres, avant qu'on les
+additionne ou qu'on les divise. Sur des arêtes aussi courtes, la sphère donne la même superficie à une fraction de
+mètre carré près ; c'est pourquoi [geo_area](../operators/geo_area.md) l'emploie pour elles.
 
 ---
 
 *La carte de cet exemple, et la façon de la lire, se trouvent dans [Mesurer sur une Terre courbe](../../geospatial/measuring.md).*
 
-**La géodésique et la ligne droite de deux cartes.**  Du centre de Montréal à celui de la Côte-Nord, la
-distance géodésique, la distance sur la sphère, le cap, et la longueur du segment droit des cartes en projection de Lambert
-et Web Mercator.  Sur l'extrait de `data/` :
+**La géodésique et la ligne droite de deux cartes.** Du centre de Montréal à celui de la Côte-Nord, comparons la
+distance géodésique, la distance sur la sphère, le cap et la longueur du segment droit tracé sur une carte en
+projection de Lambert, puis sur une carte Web Mercator. Sur l'extrait de `data/` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -132,11 +139,11 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 {ellipsoid_km:904.409,sphere_km:903.015,geodesic_km:904.409,heading:43.,lambert_map_km:901.036,mercator_map_km:1362.758}
 ```
 
-Une région est celle qui contient un point connu (Montréal, Sept-Îles) ; son centre est le centroïde de son contour
-dans la conique conforme de Lambert du Québec.  `st_distance` de deux points et `geo_geodesic` donnent la même distance géodésique ; la sphère de
-`st_distancesphere` donne ici 1,4 km de moins.  La géodésique de la carte est tracée par `st_project` à partir de Montréal, dans la
-direction que donne `st_azimuth`, tous les 9 km.  La carte est dessinée par
-[`scripts/maps/geodesic-regions.sh`](../../scripts/maps/geodesic-regions.sh) (`sh
+Chaque région est celle qui contient un point connu (Montréal, Sept-Îles) ; son centre est le centroïde de son
+contour dans la conique conforme de Lambert du Québec. `st_distance` entre deux points et `geo_geodesic` donnent la
+même distance géodésique ; la sphère de `st_distancesphere` donne ici 1,4 km de moins. Sur la carte, `st_project`
+trace la géodésique à partir de Montréal, dans la direction que donne `st_azimuth`, tous les 9 km. Le script
+[`scripts/maps/geodesic-regions.sh`](../../scripts/maps/geodesic-regions.sh) dessine la carte (`sh
 doc/book-spatial/src/scripts/maps/geodesic-regions.sh data map.svg` à la racine du dépôt).
 
 ## Voir aussi {#see-also}

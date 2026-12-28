@@ -5,9 +5,9 @@
 l'enveloppe convexe, le plus petit cercle englobant, le plus petit rectangle d'orientation quelconque, le plus grand cercle
 inscrit dans un polygone
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq`.  Les exemples
-s'exécutent dans le dossier `lib/`.  Les cinq calculent dans le plan, en degrés, comme PostGIS sur `geometry` en
-EPSG:4326.
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-hull.spq`. Les exemples
+s'exécutent dans le dossier `lib/`. Les cinq calculent dans le plan, en degrés, comme le fait PostGIS avec le type
+`geometry` en EPSG:4326.
 
 | Nom | Genre | Renvoie |
 |---|---|---|
@@ -25,12 +25,13 @@ st_convexhull(g geometry) -> Polygon | LineString | Point
 
 PostGIS : `ST_ConvexHull(geom)`.
 
-Le plus petit polygone convexe qui contient chaque position de la géométrie, sur la grille de 1e-7 degré.  Les positions
-situées loin à l'intérieur sont d'abord écartées (Akl–Toussaint : celles qui sont à l'intérieur du polygone des points
-extrêmes dans 16 directions) ; chaque position restante est un sommet de l'enveloppe quand aucune paire d'autres
-positions autour d'elle ne la laisse à l'intérieur (un produit vectoriel exact sur des entiers).  Des positions alignées
-donnent une LineString, une position seule un Point.  Sur des ensembles aléatoires d'au plus 2 000 points, l'enveloppe
-est celle de GEOS ; GEOS garde parfois un sommet aligné avec ses voisins à 1e-17 près.
+Renvoie le plus petit polygone convexe qui contient toutes les positions de la géométrie, sur la grille de 1e-7 degré.
+La fonction écarte d'abord les positions situées loin à l'intérieur : suivant la méthode d'Akl et Toussaint, ce sont
+celles qui se trouvent dans le polygone des points extrêmes selon 16 directions. Chaque position restante devient un
+sommet de l'enveloppe si aucune paire d'autres positions ne l'enferme à l'intérieur ; un produit vectoriel exact sur
+des entiers en décide. Des positions alignées donnent une LineString, et une position seule, un Point. Sur des
+ensembles aléatoires d'au plus 2 000 points, la fonction obtient l'enveloppe de GEOS ; GEOS conserve parfois un sommet
+aligné avec ses voisins à 1e-17 près.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_convexhull({type:'MultiPoint',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.85],[-71.2,46.9],[-71.3,46.9],[-71.22,46.82]]})"
@@ -48,12 +49,12 @@ st_minimumboundingcircle(g geometry, q int64) -> Polygon
 
 PostGIS : `ST_MinimumBoundingRadius(geom)`, `ST_MinimumBoundingCircle(geom, q)`.
 
-Le plus petit cercle qui contient la géométrie, son rayon en degrés.  Seuls les sommets de l'enveloppe peuvent le toucher ;
-parmi eux, ceux qui sont trop près du milieu de la paire la plus éloignée pour compter sont écartés, et les cercles qui
-passent par deux ou trois des autres sont essayés : le plus petit qui les contient tous est la réponse (aucune boucle
-n'est nécessaire, alors que l'algorithme de Welzl en emploie une).  `st_minimumboundingcircle` le trace avec `4 q` côtés
-(PostGIS en emploie 48 par défaut).  Comparé à l'algorithme de Welzl sur 60 ensembles aléatoires : le même cercle, à 1e-11
-près en valeur relative.
+Calcule le plus petit cercle qui contient la géométrie ; son rayon s'exprime en degrés. Seuls les sommets de
+l'enveloppe convexe peuvent toucher ce cercle. La fonction écarte ceux qui sont trop près du milieu de la paire la
+plus éloignée pour compter, puis essaie les cercles qui passent par deux ou trois des sommets restants : la réponse
+est le plus petit cercle qui les contient tous. Cette méthode se passe de boucle, alors que l'algorithme de Welzl en
+exige une. `st_minimumboundingcircle` trace le cercle avec `4 q` côtés (PostGIS en emploie 48 par défaut). Sur
+60 ensembles aléatoires, la fonction trouve le même cercle que l'algorithme de Welzl, à 1e-11 près en valeur relative.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_minimumboundingradius({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9]]})"
@@ -62,9 +63,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {center:{type:"Point",coordinates:[-71.25,46.8375]},radius:0.06249999999999912}
 ```
 
-Le triangle n'a pas d'angle obtus : le cercle passe donc par ses trois positions (rayon de 0,0625, aux derniers chiffres
-près).  Le rayon est en degrés : à cette latitude, un degré de longitude vaut environ 0,68 degré de latitude ; au sol, la
-forme n'est donc pas un cercle.
+Comme le triangle n'a pas d'angle obtus, le cercle passe par ses trois positions (le rayon vaut 0,0625, aux derniers
+chiffres près). Ce rayon s'exprime en degrés. Or, à cette latitude, un degré de longitude vaut environ 0,68 degré de
+latitude : au sol, la forme obtenue n'est donc pas un cercle.
 
 ## st_orientedenvelope {#st_orientedenvelope}
 
@@ -74,9 +75,9 @@ st_orientedenvelope(g geometry) -> Polygon | LineString | Point
 
 PostGIS : `ST_OrientedEnvelope(geom)`.
 
-Le rectangle de plus petite superficie, d'orientation quelconque, qui contient la géométrie.  L'un de ses côtés repose sur
-une arête de l'enveloppe convexe : chaque arête de l'enveloppe est donc essayée.  Comparé à GEOS sur 45 ensembles
-aléatoires : la même superficie, à 3e-10 près en valeur relative.
+Renvoie le rectangle de plus petite superficie, d'orientation quelconque, qui contient la géométrie. Comme l'un de ses
+côtés repose toujours sur une arête de l'enveloppe convexe, la fonction essaie chacune de ces arêtes. Sur
+45 ensembles aléatoires, elle obtient la même superficie que GEOS, à 3e-10 près en valeur relative.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_orientedenvelope({type:'MultiPoint',coordinates:[[0,0],[2,2],[3,1],[1,-1]]})"
@@ -85,8 +86,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {type:"Polygon",coordinates:[[[0.,0.],[0.9999999999999998,-0.9999999999999998],[2.999999999999999,0.9999999999999998],[1.9999999999999996,1.9999999999999996],[0.,0.]]]}
 ```
 
-Les quatre positions sont les coins d'un rectangle à 45° (côtés de √2 et de 2√2) : l'enveloppe est donc ce rectangle, de
-superficie 4 contre 9 pour la boîte englobante ; les chiffres décalés d'environ 1e-16 viennent de la rotation.
+Les quatre positions forment les coins d'un rectangle incliné à 45° (côtés de √2 et de 2√2). L'enveloppe est donc ce
+rectangle, d'une superficie de 4, contre 9 pour la boîte englobante. Les écarts d'environ 1e-16 dans les chiffres
+viennent de la rotation.
 
 ## geo_maximum_inscribed_circle {#geo_maximum_inscribed_circle}
 
@@ -100,15 +102,17 @@ sortie: {fid, center: Point, nearest: Point, radius: float64}
 
 PostGIS : `ST_MaximumInscribedCircle(geom)`.
 
-Le plus grand cercle à l'intérieur du polygone : son centre est le point le plus éloigné de la frontière (trous compris),
-un bon endroit pour une étiquette ; `nearest` est le point de la frontière qui le limite.  Comme dans GEOS (la méthode
-« polylabel »), des cellules carrées couvrent la boîte du polygone et sont raffinées : chacun des 12 tours garde les
-cellules qui pourraient encore contenir un meilleur centre et les coupe en quatre.  Le centre est alors à moins de la
-taille de la boîte / 4 000 du meilleur ; la tolérance par défaut de GEOS est la boîte / 1 000.  Sur les 41 arrondissements
-du Québec, le rayon est celui de GEOS (avec une tolérance de 1e-5 degré) à 4e-4 près en valeur relative, 6e-5 en moyenne.  Un opérateur plutôt qu'une fonction, parce que les tours traitent beaucoup de cellules à
-la fois.  Une géométrie null ou vide ne donne aucune ligne ; une valeur qui n'est pas une géométrie valide, ou d'un autre
-genre, donne la ligne avec l'erreur `{message, on}` dans `center`, `nearest` et `radius`.  `center` et `nearest` ont la
-forme de l'argument (GeoJSON pour un polygone GeoJSON, typée pour un polygone typé).
+Calcule le plus grand cercle inscrit dans le polygone. Son centre est le point le plus éloigné de la frontière (trous
+compris), un bon endroit où placer une étiquette ; `nearest` est le point de la frontière qui limite le cercle. Comme
+dans GEOS (la méthode « polylabel »), l'opérateur couvre la boîte du polygone de cellules carrées, puis les raffine :
+à chacun des 12 tours, il garde les cellules qui pourraient encore contenir un meilleur centre et les coupe en quatre.
+Le centre se trouve alors à moins d'un 4 000e de la taille de la boîte du meilleur centre ; par défaut, GEOS tolère un
+1 000e de la boîte. Sur les 41 arrondissements du Québec, le rayon concorde avec celui de GEOS (pour une tolérance de
+1e-5 degré) à 4e-4 près en valeur relative, et à 6e-5 près en moyenne. Nous en avons fait un opérateur plutôt qu'une
+fonction, parce que chaque tour traite beaucoup de cellules à la fois. Une géométrie null ou vide ne produit aucune
+ligne. Une valeur qui n'est pas une géométrie valide, ou qui est d'un autre genre, produit une ligne portant l'erreur
+`{message, on}` dans `center`, `nearest` et `radius`. `center` et `nearest` prennent la forme de l'argument : GeoJSON
+pour un polygone GeoJSON, typée pour un polygone typé.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}} | geo_maximum_inscribed_circle | values {fid, center:center.coordinates, radius}"
@@ -117,13 +121,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {fid:1,center:[3.0001220703125,1.0001220703125],radius:0.9998779296875}
 ```
 
-N'importe quel centre sur la ligne médiane, entre x = 1 et x = 3, conviendrait ; le rayon est égal à 1, à la tolérance près.
+Tout centre situé sur la ligne médiane, entre x = 1 et x = 3, conviendrait ; le rayon vaut 1, à la tolérance près.
 
 ## Voir aussi {#see-also}
 
 - [st_centroid](st_centroid.md), [geo_point_on_surface](../operators/geo_point_on_surface.md)
-- [geo_makevalid](../multi-step/geo_makevalid.md), la réparation des polygones non valides
-- PostGIS [ST_ConvexHull](https://postgis.net/docs/ST_ConvexHull.html),
+- [geo_makevalid](../multi-step/geo_makevalid.md) : la réparation des polygones non valides
+- PostGIS : [ST_ConvexHull](https://postgis.net/docs/ST_ConvexHull.html),
   [ST_MinimumBoundingCircle](https://postgis.net/docs/ST_MinimumBoundingCircle.html),
   [ST_OrientedEnvelope](https://postgis.net/docs/ST_OrientedEnvelope.html),
   [ST_MaximumInscribedCircle](https://postgis.net/docs/ST_MaximumInscribedCircle.html)
