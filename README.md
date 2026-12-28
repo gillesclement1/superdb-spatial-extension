@@ -147,7 +147,9 @@ mdbook build      # or: mdbook serve, then http://localhost:3000
 The French version, `doc/book-spatial-fr/` (online under [`/fr/`](https://gillesclement1.github.io/superdb-spatial-extension/fr/)),
 has the same pages under the same file names, so a link in the top bar of each page leads to its twin in the other
 language. Its maps, `lib/` and `scripts/` are those of the English book, copied before each build; its lexicon is
-`src/glossaire.md`. When an English page changes, translate the change, then run the checks of
+`src/glossaire.md`. `partage.sh` then translates the text of the copied figures with `outils/svg_fr.py`, from the
+table `outils/svg_fr.tsv`, and stops on any English text the table lacks: when a figure is regenerated, add its new
+texts there. When an English page changes, translate the change, then run the checks of
 `doc/book-spatial-fr/outils/livre_fr.py` (anchors, links, twins). The English book is the technical reference; the
 French book is a faithful adaptation in natural French, equivalent in meaning but not sentence for sentence. Language
 fixes (grammar, register, literal turns) change the French only; clarity, teaching order, technical ambiguities,

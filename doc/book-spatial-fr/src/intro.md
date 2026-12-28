@@ -18,9 +18,6 @@ requise.
 L'ouvrage porte exclusivement sur l'extension spatiale. Pour SuperDB, la commande `super`, SuperSQL et les formats de
 données, consultez la [documentation officielle de SuperDB](https://superdb.org/).
 
-Les cartes SVG de cette version française sont encore en anglais ; leurs textes de remplacement et leurs légendes
-sont traduits.
-
 ## Comment lire ce livre {#how-to-read-this-book}
 
 Le livre propose cinq parcours de lecture, selon l'objectif du lecteur. Chacun se compose d'une courte liste de pages

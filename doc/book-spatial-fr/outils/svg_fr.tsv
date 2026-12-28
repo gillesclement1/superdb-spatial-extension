@@ -1,0 +1,546 @@
+# French text of the figures of the book, applied by svg_fr.py to the SVG files copied from the English book.
+# One line per text: English text, a tab, French text. "=" keeps the English text (names, code, coordinates).
+# Keys are matched after trimming and with no-break spaces read as spaces. Values may hold \u00a0 (no-break space).
+# French spacing is added by svg_fr.py: no-break space before ":" and "%", narrow no-break space before ";" and "?",
+# inside « », and as the thousands separator. Lexicon: doc/book-spatial-fr/src/glossaire.md. Keep each French text
+# about as wide as the English one (credits abbreviate "gouv. du Québec"; map legends say "Limites").
+#
+# Credits shared by several maps
+Accessed 2026-12-25.	Consulté le 2026-12-25.
+Boundaries: Découpages administratifs (SDA), MRNF (Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25.	Limites : Découpages administratifs (SDA), MRNF (gouv. du Québec), via Données Québec, CC BY 4.0. Consulté le 2026-12-25.
+Boundaries: SDA, MRNF; hydrography: GRHQ, MRNF (Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25.	Limites : SDA, MRNF ; hydrographie : GRHQ, MRNF (gouv. du Québec), via Données Québec, CC BY 4.0. Consulté le 2026-12-25.
+Limits: Découpages administratifs (SDA), MRNF (Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25.	Limites : Découpages administratifs (SDA), MRNF (gouv. du Québec), via Données Québec, CC BY 4.0. Consulté le 2026-12-25.
+Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), MRNF (Government of Québec), via Données Québec, CC BY 4.0.	Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), MRNF (gouv. du Québec), via Données Québec, CC BY 4.0.
+© OpenStreetMap contributors, ODbL 1.0. Limits: Ville de Montréal, CC BY 4.0.	© contributeurs d’OpenStreetMap, ODbL 1.0. Limites : Ville de Montréal, CC BY 4.0.
+Modified: generalised by the server.	Modifié : généralisé par le serveur.
+Not significant	Non significatif
+#
+# Shared legend values
+0.5–0.8	0,5–0,8
+0.75–1.5	0,75–1,5
+0.8–1.25	0,8–1,25
+1.5–3	1,5–3
+2,000–3,500	2 000–3 500
+3,500–5,000	3 500–5 000
+Shops per km²:	Par km² :
+under 5	moins de 5
+under 17	moins de 17
+under 25	moins de 25
+under 0.5	moins de 0,5
+under 0.75	sous 0,75
+under 2,000 km²	sous 2 000 km²
+5 to 20	5 à 20
+17 to 18	17 à 18
+18 to 19	18 à 19
+19 to 20	19 à 20
+20 to 21	20 à 21
+20 to 50	20 à 50
+25 to 100	25 à 100
+50 to 100	50 à 100
+100 to 200	100 à 200
+200 to 400	200 à 400
+400 to 800	400 à 800
+6 or more	6 ou plus
+50 or more	50 ou plus
+200 or more	200 ou plus
+800 or more	800 ou plus
+1.25 or more	1,25 ou plus
+5,000 and more	5 000 et plus
+#
+# Place names
+Beloeil	=
+Capitale	=
+Carignan	=
+Chambly	=
+Charlevoix	=
+Côte-Nord	=
+D'AMQUI · 6819 km²	=
+Découvreurs	=
+GRAND-PORTAGE · 2611 km²	=
+MATANE · 2687 km²	=
+MITIS · 2089 km²	=
+McMasterville	=
+Mont-Saint-Hilaire	=
+Montréal	=
+NOTRE-DAME-DE-FATIMA · 2081 km²	=
+NOTRE-DAME-DU-LAC · 3792 km²	=
+Nord-du-Québec	=
+Otterburn Park	=
+Portneuf	=
+Premières-Seigneuries	=
+RIMOUSKI · 2613 km²	=
+Richelieu	=
+Saint-Antoine	=
+Saint-Basile-le-Grand	=
+Saint-Charles	=
+Saint-Denis	=
+Saint-Denis-sur-Richelieu	=
+Saint-Joseph-de-Sorel	=
+Saint-Marc	=
+Saint-Mathias	=
+Saint-Ours	=
+Saint-Roch	=
+Sainte-Victoire-de-Sorel	=
+Sorel-Tracy	=
+TROIS-PISTOLES · 1911 km²	=
+Westbury	=
+Kingsbury 52%	Kingsbury 52 %
+Orford 40%	Orford 40 %
+Stornoway 25%	Stornoway 25 %
+Québec City	Ville de Québec
+Québec Lambert (EPSG:32198)	=
+Web Mercator (EPSG:3857)	=
+A	=
+B	=
+C	=
+P	=
+a	=
+b	=
+Rectangle A	=
+Rectangle B	=
+#
+# map-krige-july-temperature.svg
+Mean temperature of July 2026, southern Québec	Température moyenne de juillet 2026, sud du Québec
+Ordinary kriging of the monthly means of the weather stations (geo_krige_points)	Krigeage ordinaire des moyennes mensuelles des stations météorologiques (geo_krige_points)
+July mean:	Moyenne :
+21 °C or more	21 °C ou plus
+error > 1.5	erreur > 1,5
+81 stations (dots), monthly means; ordinary kriging, exponential variogram, 30 nearest stations, hexagons of 100 km².	81 stations (points), moyennes mensuelles ; krigeage ordinaire, variogramme exponentiel, 30 stations les plus proches, hexagones de 100 km².
+Temperatures: ECCC, MSC GeoMet API (climate-monthly). Limits: Découpages administratifs (SDA), MRNF, CC BY 4.0.	Températures : ECCC, API GeoMet du SMC (climate-monthly). Limites : Découpages administratifs (SDA), MRNF, CC BY 4.0.
+#
+# map-gi-contaminated-sites.svg
+Hot and cold spots of contaminated sites, Montréal	Points chauds et points froids des terrains contaminés, Montréal
+Getis-Ord Gi* on hexagons of 1 km² (geo_gi_star)	Gi* de Getis-Ord sur des hexagones de 1 km² (geo_gi_star)
+Cold 99 %	Froid 99 %
+Cold 95 %	Froid 95 %
+Cold 90 %	Froid 90 %
+Hot 90 %	Chaud 90 %
+Hot 95 %	Chaud 95 %
+Hot 99 %	Chaud 99 %
+494 hexagons of 1 km² on land; Gi* of the number of sites, binary weights of the 6 neighbours, the hexagon included.	494 hexagones de 1 km² sur terre ; Gi* du nombre de terrains, pondérations binaires des 6 voisins, hexagone compris.
+Sites: Répertoire des terrains contaminés (GTC), MELCCFP, via Données Québec, CC BY 4.0. Limits: Ville de Montréal, CC BY 4.0.	Terrains : Répertoire des terrains contaminés (GTC), MELCCFP, via Données Québec, CC BY 4.0. Limites : Ville de Montréal, CC BY 4.0.
+#
+# map-emerging-vehicle-thefts.svg
+Emerging hot spots of motor vehicle thefts, Montréal	Points chauds émergents des vols de véhicules à moteur, Montréal
+Trend of the hot spots, year by year, 2015 to 2025 (geo_emerging_hotspots)	Évolution des points chauds, année par année, de 2015 à 2025 (geo_emerging_hotspots)
+persistent hotspot	point chaud persistant
+consecutive hotspot	point chaud consécutif
+new hotspot	nouveau point chaud
+sporadic hotspot	point chaud sporadique
+oscillating hotspot	point chaud oscillant
+diminishing hotspot	point chaud décroissant
+no pattern detected	aucune tendance détectée
+sporadic coldspot	point froid sporadique
+intensifying coldspot	point froid croissant
+persistent coldspot	point froid persistant
+494 hexagons of 1 km² on land, 2015 to 2025; space-time Gi* (6 neighbours, the previous year), 199 permutations, p ≤ 0.05.	494 hexagones de 1 km² sur terre, de 2015 à 2025 ; Gi* spatio-temporel (6 voisins, l’année précédente), 199 permutations, p ≤ 0,05.
+Thefts: Actes criminels, SPVM, Ville de Montréal open data, CC BY 4.0. Limits: Ville de Montréal, CC BY 4.0.	Vols : Actes criminels, SPVM, données ouvertes de la Ville de Montréal, CC BY 4.0. Limites : Ville de Montréal, CC BY 4.0.
+#
+# geo-prepare-tables.svg
+The tables of geo_prepare: edges and rings, boxes and the grid, bands	Les tables de geo_prepare : arêtes et anneaux, rectangles et grille, bandes
+geo_prepare: one polygon becomes rows of ordinary tables	geo_prepare : un polygone devient des lignes de tables ordinaires
+geo_rings, geo_edges	=
+geo_boxes	=
+geo_bands	=
+one row per edge (x1, y1, x2, y2),	une ligne par arête (x1, y1, x2, y2),
+one row per ring (its first vertex: the dot);	une ligne par anneau (1er sommet : le point) ;
+coordinates as int64 in units of 1e-7 degree	coordonnées int64, en unités de 1e-7 degré
+the box of each polygon (dashed); a point and	le rectangle de chaque polygone (tirets) ; un
+a box meet through a grid cell key (a join	point et un rectangle se joignent par la clé de
+on equal keys), then the box test, exact	cellule de grille, puis par le test exact
+the edges of each polygon, by horizontal band;	les arêtes de chaque polygone, par bande ;
+the band of P (darker) holds the edges at its	la bande de P (foncée) tient les arêtes à sa
+latitude: 3 crossings to the east, odd: inside	latitude : 3 croisements à l’est, impair : dedans
+geo_locate joins points to geo_boxes, then to geo_bands: it never reads a geometry. geo_cells (edges by square cell) serves the joins between edges of two layers.	geo_locate joint les points à geo_boxes puis à geo_bands, sans lire de géométrie. geo_cells (arêtes par cellule carrée) sert aux jointures d’arêtes de deux couches.
+#
+# de9im.svg
+The DE-9IM matrix of two overlapping squares	La matrice DE-9IM de deux carrés qui se chevauchent
+DE-9IM: how the interior, boundary and exterior of a and b meet	DE-9IM : comment se rencontrent l’intérieur, la frontière et l’extérieur de a et b
+two squares that overlap	deux carrés qui se chevauchent
+Interior b	Intérieur\u00a0b
+Boundary b	Frontière\u00a0b
+Exterior b	Extérieur\u00a0b
+Interior a	Intérieur a
+Boundary a	Frontière a
+Exterior a	Extérieur a
+read row by row: "212101212"	lue ligne par ligne : « 212101212 »
+2 an area, 1 a line, 0 a point, F nothing in common	2 une surface, 1 une ligne, 0 un point, F rien en commun
+#
+# map-kde-shops.svg
+Density of shops, Montréal	Densité des commerces, Montréal
+Kernel density of the points of OpenStreetMap tagged shop=* (geo_kde)	Densité par noyau des points d’OpenStreetMap étiquetés shop=* (geo_kde)
+11806 shops (shop=*), quartic kernel of 1 km, densities at the centres of hexagons of 0.25 km² on land (none drawn under 5).	11806 commerces (shop=*), noyau quartique de 1 km, densités aux centres d’hexagones de 0,25 km² sur terre (aucun dessiné sous 5).
+#
+# trees-plateau-montreal.svg
+Public trees of the Plateau-Mont-Royal: grouped, and at what scale	Arbres publics du Plateau-Mont-Royal : groupés, et à quelle échelle
+Clark-Evans ratio (geo_clark_evans) and Ripley's L function (geo_kest) on 1 km²	Rapport de Clark-Evans (geo_clark_evans) et fonction L de Ripley (geo_kest) sur 1 km²
+L(r) − r, in metres	L(r) − r, en mètres
+above 0: more trees within r than at random	au-dessus de 0 : plus d’arbres à moins de r qu’au hasard
+distance r (m)	=
+random (Poisson)	hasard (Poisson)
+Clark-Evans R = 0.92 (Donnelly), p < 0.001	Clark-Evans R = 0,92 (Donnelly), p < 0,001
+mean distance to the nearest tree 7.6 m,	distance moyenne à l’arbre le plus proche 7,6 m,
+8.3 m expected at random	8,3 m attendus au hasard
+3 695 public trees, streets and parks, in a square of 1 km² of the Plateau-Mont-Royal.	3 695 arbres publics, de rue et de parc, dans un carré de 1 km² du Plateau-Mont-Royal.
+Contains data from Ville de Montréal, "Arbres publics sur le territoire de la Ville", Données ouvertes de la Ville de Montréal,	Contient des données de la Ville de Montréal, « Arbres publics sur le territoire de la Ville », Données ouvertes de la Ville de Montréal,
+CC BY 4.0. Subset and attributes removed by the authors. Not endorsed by the Ville de Montréal. Accessed 2026-12-25.	CC BY 4.0. Extrait et attributs retirés par les auteurs. Non approuvé par la Ville de Montréal. Consulté le 2026-12-25.
+#
+# flood-schools-maniwaki.svg
+Schools and flood zones around Maniwaki	Écoles et zones inondables autour de Maniwaki
+Which schools lie in a flood zone (st_contains), or within 100 m of one (st_dwithin)?	Quelles écoles sont en zone inondable (st_contains), ou à moins de 100 m d’une telle zone (st_dwithin) ?
+In a flood zone: 5	En zone inondable : 5
+Within 100 m of one: 3	À moins de 100 m : 3
+Farther: 5	Plus loin : 5
+Flood zone, 0–20 years	Zone inondable 0–20 ans
+Flood zone, 20–100 years	Zone inondable 20–100 ans
+Municipal limits	Limites municipales
+Flood zones: BDZI, MELCCFP (Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25. Modified.	Zones inondables : BDZI, MELCCFP (gouv. du Québec), via Données Québec, CC BY 4.0. Consulté le 2026-12-25. Modifié.
+Not the official regulatory flood map; not endorsed by the Government of Québec.	Ceci n’est pas la carte réglementaire officielle des zones inondables ; non approuvé par le gouvernement du Québec.
+Schools: Localisation des établissements d’enseignement du réseau scolaire au Québec, MEQ and MES, CC BY 4.0. Location and type only.	Écoles : Localisation des établissements d’enseignement du réseau scolaire au Québec, MEQ et MES, CC BY 4.0. Emplacement et type seulement.
+#
+# protected-areas-estrie.svg
+Protected areas by municipality, Estrie	Aires protégées par municipalité, Estrie
+The protected areas cut by the municipal limits (geo_overlay intersection), and the share of each municipality	Les aires protégées découpées par les limites municipales (intersection par geo_overlay), et la part de chaque municipalité
+National park	Parc national
+Private-land conservation	Conservation en milieu privé
+Other designations	Autres désignations
+Protected: 485 km² of 12766 km² (3.8 %), overlaps counted once. Labels: the three largest shares.	Protégé : 485 km² sur 12766 km² (3,8 %), chevauchements comptés une fois. Étiquettes : les trois plus grandes parts.
+Protected areas: Registre des aires protégées et des AMCE au Québec, MELCCFP (Government of Québec), via Données Québec, CC BY 4.0.	Aires protégées : Registre des aires protégées et des AMCE au Québec, MELCCFP (gouv. du Québec), via Données Québec, CC BY 4.0.
+Accessed 2026-12-25. Modified: geometry and designation only.	Consulté le 2026-12-25. Modifié : géométrie et désignation seulement.
+#
+# municipalities-de9im-richelieu.svg
+The Richelieu and its municipalities, from Chambly to Sorel-Tracy	Le Richelieu et ses municipalités, de Chambly à Sorel-Tracy
+Which municipalities does the river touch or run through? DE-9IM matrices (geo_de9im) and geo9_* predicates	Quelles municipalités la rivière touche-t-elle ou traverse-t-elle ? Matrices DE-9IM (geo_de9im) et prédicats geo9_*
+Each pair of a municipality and a water body of	Chaque paire municipalité–plan d’eau de la rivière
+the river whose boxes meet gets its DE-9IM matrix:	aux rectangles sécants reçoit sa matrice DE-9IM :
+212101212: 23 pairs	212101212 : 23 paires
+FF2FF1212: 18 pairs	FF2FF1212 : 18 paires
+Overlaps the river (geo9_overlaps): 18	Chevauche la rivière (geo9_overlaps) : 18
+Touches it only (geo9_touches): 0	La touche seulement (geo9_touches) : 0
+Within it (geo9_within): 0	Est dans la rivière (geo9_within) : 0
+Disjoint, boxes meeting: 16	Disjointe, rectangles sécants : 16
+The Richelieu (GRHQ water bodies)	Le Richelieu (plans d’eau de la GRHQ)
+The limits run down the river, not along its	Les limites passent dans la rivière, pas le long
+banks: every municipality that meets the river	des rives : toute municipalité qui la rencontre
+overlaps it (212101212), none merely touches it.	la chevauche (212101212), aucune ne fait que la toucher.
+A touch needs a shared line, exactly: limits and	Toucher exige une ligne commune exacte : limites et
+shores from two sources rarely share one.	rives de deux sources en partagent rarement une.
+Boundaries: Découpages administratifs (SDA), MRNF	Limites : Découpages administratifs (SDA), MRNF
+(Government of Québec), via Données Québec, CC BY 4.0.	(gouv. du Québec), via Données Québec, CC BY 4.0.
+Hydrography: Géobase du réseau hydrographique du Québec	Hydrographie : Géobase du réseau hydrographique du Québec
+(GRHQ), MRNF, via Données Québec, CC BY 4.0.	=
+#
+# hospitals-bas-saint-laurent.svg
+The nearest public hospital, Bas-Saint-Laurent	L’hôpital public le plus proche, Bas-Saint-Laurent
+Voronoi cells of the general hospitals (geo_voronoi), cut by the limit of the region (geo_overlay)	Cellules de Voronoï des hôpitaux généraux (geo_voronoi), découpées par la limite de la région (geo_overlay)
+Hospital	Hôpital
+Hospitals: Fichiers cartographiques M02 des installations et établissements, MSSS (Government of Québec), via Données Québec, CC BY 4.0.	Hôpitaux : Fichiers cartographiques M02 des installations et établissements, MSSS (gouv. du Québec), via Données Québec, CC BY 4.0.
+Accessed 2026-12-25. Modified: names shown for public-establishment facilities only. Distances as the crow flies, not by road.	Consulté le 2026-12-25. Modifié : noms affichés pour les installations des établissements publics seulement. Distances à vol d’oiseau, non routières.
+#
+# simplify-richelieu.svg
+Simplify without breaking shared boundaries	Simplifier sans briser les frontières communes
+The municipalities of the lower Richelieu valley, simplified polygon by polygon and by geo_simplify (Douglas-Peucker)	Les municipalités de la basse vallée du Richelieu, simplifiées polygone par polygone et par geo_simplify (Douglas-Peucker)
+The input: 73 municipalities	L’entrée : 73 municipalités
+Polygon by polygon, 100 m	Polygone par polygone, 100 m
+Polygon by polygon, 500 m	Polygone par polygone, 500 m
+geo_simplify, 100 m	=
+geo_simplify, 500 m	=
+A broken segment: it ran along a boundary shared by two municipalities, and the neighbour no longer has it	Un segment brisé : il longeait une frontière commune à deux municipalités, et la voisine ne l’a plus
+vertices	sommets
+worst distance	écart maximal
+broken segments	segments brisés
+overlaps	chevauchements
+Input	Entrée
+1,099	1 099
+1,577	1 577
+2,629	2 629
+2,886	2 886
+5,839	5 839
+0.64 km²	0,64 km²
+0.66 km²	0,66 km²
+0.80 km²	0,80 km²
+3.69 km²	3,69 km²
+28.50 km²	28,50 km²
+Worst distance: the largest Hausdorff distance between a municipality and its simplified outline (st_hausdorffdistance, Québec Lambert).	Écart maximal : la plus grande distance de Hausdorff entre une municipalité et son contour simplifié (st_hausdorffdistance, Québec Lambert).
+Overlaps: area covered by two municipalities (geo_intersection_area). The input already overlaps, in 121 pairs, where its source generalised	Chevauchements : superficie couverte par deux municipalités (geo_intersection_area). L’entrée se chevauche déjà, en 121 paires, là où sa source a
+neighbours separately; geo_simplify keeps every boundary that the input shares, and simplifies the others as they are.	généralisé des voisines séparément ; geo_simplify garde toute frontière commune de l’entrée et simplifie les autres telles quelles.
+#
+# eb-contaminated-sites-estrie.svg
+Contaminated sites per 1,000 people, municipalities of Estrie	Terrains contaminés pour 1 000 habitants, municipalités de l’Estrie
+Raw rate and empirical Bayes rate (geo_eb_rate), queen contiguity	Taux brut et taux bayésien empirique (geo_eb_rate), contiguïté de type reine
+Raw rate	Taux brut
+Empirical Bayes rate, drawn toward the rate of the region	Taux bayésien empirique, ramené vers le taux de la région
+Sites per 1,000 people:	Terrains/1 000 hab. :
+117 municipalities, 527 765 people, 672 sites: 1.3 per 1,000 in the region.	117 municipalités, 527 765 habitants, 672 terrains : 1,3 pour 1 000 dans la région.
+Sites: Répertoire des terrains contaminés (GTC), MELCCFP; population: Répertoire des municipalités, MAMH;	Terrains : Répertoire des terrains contaminés (GTC), MELCCFP ; population : Répertoire des municipalités, MAMH ;
+boundaries: SDA, MRNF; hydrography: GRHQ, MRNF (Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25.	limites : SDA, MRNF ; hydrographie : GRHQ, MRNF (gouv. du Québec), via Données Québec, CC BY 4.0. Consulté le 2026-12-25.
+#
+# kde-bandwidths-montreal.svg
+One set of shops, three bandwidths	Un même semis de commerces, trois largeurs de bande
+Kernel density of the shops of OpenStreetMap in the centre of Montréal (geo_kde), h = 250 m, 1 km, 3 km	Densité par noyau des commerces d’OpenStreetMap au centre de Montréal (geo_kde), h = 250 m, 1 km, 3 km
+h = 250 m	=
+h = 1 km	=
+h = 3 km	=
+peak: 1352 shops per km²	pic : 1352 commerces/km²
+peak: 299 shops per km²	pic : 299 commerces/km²
+peak: 113 shops per km²	pic : 113 commerces/km²
+The dot marks the densest centre of each panel.  Hexagons of 0.1 km² on land; none drawn under 25.	Le point marque le centre le plus dense de chaque panneau. Hexagones de 0,1 km² sur terre ; aucun dessiné sous 25.
+#
+# shops-dbscan-quebec-city.svg
+Shopping areas of Québec City	Secteurs commerciaux de la ville de Québec
+Clusters of shops found by DBSCAN (geo_dbscan, 200 m, 10 shops), without choosing their number	Grappes de commerces trouvées par DBSCAN (geo_dbscan, 200 m, 10 commerces), sans en fixer le nombre
+113 shops	113
+74 shops	74
+44 shops	44
+41 shops	41
+35 shops	35
+27 shops	27
+21 shops	21
+Cluster (22, convex hull; label: 20 shops or more)	Grappe (22 ; étiquette : commerces, dès 20)
+Shop in a cluster: 584	En grappe : 584
+Noise: 825	Bruit : 825
+1409 shops (OpenStreetMap, shop=*), each at the centre of its hexagon of 0.01 km²; DBSCAN: at least 10 shops within 200 m make a core.	1409 commerces (OpenStreetMap, shop=*), au centre de leur hexagone de 0,01 km² ; DBSCAN : point central dès 10 commerces à moins de 200 m.
+Shops: © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright), via the Overpass API. Accessed 2026-12-25. Counts per hexagon only.	Commerces : © contributeurs d’OpenStreetMap, ODbL 1.0 (openstreetmap.org/copyright), API Overpass, 2026-12-25. Comptes par hexagone seuls.
+#
+# centroid-westbury.svg
+Centroid or point on the surface: Westbury	Centroïde ou point sur la surface : Westbury
+Where to put a label, or a point that stands for the polygon?	Où placer une étiquette, ou un point qui représente le polygone ?
+st_centroid	=
+geo_point_on_surface	=
+inside Westbury: false	dans Westbury : false
+inside Westbury: true	dans Westbury : true
+The centroid is the balance point of	Le centroïde est le point d’équilibre de
+the shape: Westbury wraps around a	la forme : Westbury entoure une voisine,
+neighbour, and its centroid falls there.	et son centroïde tombe chez celle-ci.
+geo_point_on_surface gives a point inside.	geo_point_on_surface tombe dedans.
+Other municipalities	Autres municipalités
+Modified: geometry, code and name only; generalised by the server.	Modifié : géométrie, code et nom seulement ; généralisé par le serveur.
+#
+# relrisk-pedestrians-montreal.svg
+Collisions that hurt a pedestrian, relative to all collisions, Montréal	Collisions avec un piéton blessé, par rapport à toutes les collisions, Montréal
+Kernel relative risk (geo_relrisk), 2012–2021, at the centres of hexagons of 1 km²	Risque relatif par noyau (geo_relrisk), 2012–2021, aux centres d’hexagones de 1 km²
+Relative risk:	Risque relatif :
+385 hexagons of 1 km² (109 left blank: fewer than 20 pedestrian collisions within 1.5 km); Gaussian kernel of 1.2 km.	385 hexagones de 1 km² (109 vides : moins de 20 collisions avec piéton à 1,5 km) ; noyau gaussien de 1,2 km.
+Contains data from Ville de Montréal, "Collisions routières" (2012–2021), Données ouvertes de la Ville de Montréal, CC BY 4.0.	Contient des données de la Ville de Montréal, « Collisions routières » (2012–2021), Données ouvertes de la Ville de Montréal, CC BY 4.0.
+Aggregated to hexagons by the authors. Not endorsed by the Ville de Montréal. Limits: Ville de Montréal, CC BY 4.0. Accessed 2026-12-25.	Agrégé en hexagones par les auteurs. Non approuvé par la Ville de Montréal. Limites : Ville de Montréal, CC BY 4.0. Consulté le 2026-12-25.
+#
+# variogram-july-stations.svg
+The semivariogram of July temperatures	Le semi-variogramme des températures de juillet
+How different two stations are, by their distance: bins (geo_variogram) and fitted model (geo_variogram_fit)	L’écart entre deux stations selon leur distance : classes (geo_variogram) et modèle ajusté (geo_variogram_fit)
+distance between two stations (km)	distance entre deux stations (km)
+semivariance (°C²)	semi-variance (°C²)
+sill: 4.66 °C²	palier : 4,66 °C²
+nugget: 0.78 °C²	effet de pépite : 0,78 °C²
+range parameter: 163 km	paramètre de portée : 163 km
+Dots: the bins of 40 km (the larger, the more pairs).  Line: the exponential model.	Points : les classes de 40 km (plus le point est gros, plus il y a de paires). Ligne : le modèle exponentiel.
+Close stations differ little; the difference grows with distance and levels off at the sill.	Les stations proches diffèrent peu ; l’écart croît avec la distance et plafonne au palier.
+Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly), under the Environment and Climate Change Canada	Source des données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly), selon la Licence d’utilisation
+Data Servers End-use Licence. Accessed 2026-12-25. Not endorsed by Environment and Climate Change Canada.	finale des serveurs de données d’ECCC. Consulté le 2026-12-25. Non approuvé par Environnement et Changement climatique Canada.
+#
+# geodesic-montreal-regions.svg
+The straight line of a map is not the shortest path	La ligne droite d’une carte n’est pas le plus court chemin
+From the centre of Montréal to those of Côte-Nord and Nord-du-Québec: the geodesic and the straight segment of two maps	Du centre de Montréal à ceux de la Côte-Nord et du Nord-du-Québec : la géodésique et le segment droit de deux cartes
+The largest gap: 13.0 km	Écart maximal : 13,0 km
+The geodesic: the shortest path on the ellipsoid (st_project along st_azimuth)	La géodésique : le plus court chemin sur l’ellipsoïde (st_project selon st_azimuth)
+The straight segment of each map, taken back to the ground	Le segment droit de chaque carte, ramené au terrain
+Montréal to Côte-Nord: 904.4 km on the ellipsoid (st_distance), 903.0 km on the sphere (st_distancesphere)	Montréal–Côte-Nord : 904,4 km sur l’ellipsoïde (st_distance), 903,0 km sur la sphère (st_distancesphere)
+Lambert: the straight segment passes up to 0.9 km from the geodesic, 2 m longer; measured on the map, 901.0 km	Lambert : le segment droit passe jusqu’à 0,9 km de la géodésique, 2 m plus long ; mesuré sur la carte, 901,0 km
+Mercator: up to 13.0 km from it, 0.5 km longer on the ground; measured on the map, 1,362.8 km	Mercator : jusqu’à 13,0 km d’elle, 0,5 km plus long sur le terrain ; mesuré sur la carte, 1 362,8 km
+Montréal to Nord-du-Québec: 1,145.0 km on the ellipsoid, 1,144.5 km on the sphere; heading 2°, almost due north	Montréal–Nord-du-Québec : 1 145,0 km sur l’ellipsoïde, 1 144,5 km sur la sphère ; cap 2°, presque plein nord
+Almost along a meridian, itself a geodesic: both segments within 1.0 km of it; on the maps, 1,139.0 and 1,816.9 km	Presque le long d’un méridien, lui-même géodésique : segments à moins de 1,0 km ; sur les cartes, 1 139,0 et 1 816,9 km
+Generalised by the server (0.01°) and snapped to 500 m in Québec Lambert. A centre is the centroid of its region in Lambert.	Généralisé par le serveur (0,01°) et aligné sur 500 m en Québec Lambert. Un centre est le centroïde de sa région en Lambert.
+#
+# relations-saint-aime.svg
+Interior, boundary and exterior: Saint-Aimé	Intérieur, frontière et extérieur : Saint-Aimé
+A point is inside a polygon, on its boundary, or outside it; a hole is outside.	Un point est dans un polygone, sur sa frontière ou à l’extérieur ; un trou est à l’extérieur.
+A: inside	A : dedans
+B: on the boundary	B : sur la frontière
+C: in the hole	C : dans le trou
+st_contains: true	=
+st_contains: false	=
+st_intersects: true	=
+st_intersects: false	=
+Interior of Saint-Aimé	Intérieur de Saint-Aimé
+Boundary: the shell and the hole	Frontière : anneau extérieur et trou
+The hole: an enclave, outside	Le trou : une enclave, à l’extérieur
+Exterior: everything else	Extérieur : tout le reste
+#
+# bbox-filter-estrie.svg
+Filter by box, then refine: the municipalities of Estrie near Sherbrooke	Filtrer par rectangle, puis affiner : les municipalités de l’Estrie près de Sherbrooke
+Which municipalities meet a disc of 15 km? Bounding boxes first (st_envelope, st_xmin…), then the exact test (geo9_intersects)	Quelles municipalités coupent un disque de 15 km ? Rectangles (st_envelope, st_xmin…), puis test exact (geo9_intersects)
+Filter by box, then refine.  The four	Filtrer par rectangle, puis affiner. Les
+numbers of a box rule out most of the	quatre nombres d’un rectangle écartent
+119 municipalities at once; the exact	la plupart des 119 municipalités ;
+test runs on the few that are left.	le test exact ne voit que les restantes.
+The window: 15 km around Sherbrooke	Fenêtre : 15 km autour de Sherbrooke
+Its box (st_envelope)	Son rectangle (st_envelope)
+Rejected by the boxes: 101	Écartées par les rectangles : 101
+st_xmin … st_ymax: four comparisons	st_xmin … st_ymax : quatre comparaisons
+Candidates refused by the exact test: 4	Refusées par le test exact : 4
+18 boxes meet the window's box	18 rectangles rencontrent celui de la fenêtre
+Answers, the polygons meet: 14	Réponses, polygones sécants : 14
+exact test: geo_de9im, geo9_intersects	test exact : geo_de9im, geo9_intersects
+The box of each candidate is drawn	Le rectangle de chaque candidate est
+in the colour of its class.	tracé dans la couleur de sa classe.
+Boundaries: Découpages administratifs (SDA),	Limites : Découpages administratifs
+MRNF (Government of Québec), via Données	(SDA), MRNF (gouv. du Québec), via Données
+Québec, CC BY 4.0. Accessed 2026-12-25.	Québec, CC BY 4.0. Consulté le 2026-12-25.
+#
+# deprivation-joincount-quebec.svg
+Do the most deprived neighbourhoods of Québec touch each other?	Les quartiers les plus défavorisés de Québec se touchent-ils ?
+Material deprivation by dissemination area, 2021, and the join count of the most deprived quintile (geo_joincount)	Défavorisation matérielle par aire de diffusion, 2021, et comptage des jointures du quintile le plus défavorisé (geo_joincount)
+1 (least deprived)	1 (moins défavorisé)
+5 (most deprived)	5 (plus défavorisé)
+No data	Aucune donnée
+Quintile 5: 65 areas share 34 borders; chance would give 9.6 (z = 7.9, one-sided p < 0.0001).	Quintile 5 : 65 aires partagent 34 frontières ; le hasard en donnerait 9,6 (z = 7,9, p unilatéral < 0,0001).
+Dissemination areas of the census metropolitan area of Québec, by national quintile of material deprivation; join counts on queen contiguity.	Aires de diffusion de la RMR de Québec, par quintile national de défavorisation matérielle ; comptage des jointures, contiguïté de type reine.
+Institut national de santé publique du Québec (INSPQ). Material and social deprivation index compiled by the Bureau d’information et	Institut national de santé publique du Québec (INSPQ). Indice de défavorisation matérielle et sociale compilé par le Bureau d’information et
+d’études en santé des populations (BIESP) from 2021 Canadian Census data. Retrieved from Données Québec, CC BY 4.0. Derived from	d’études en santé des populations (BIESP) à partir du recensement canadien de 2021. Tiré de Données Québec, CC BY 4.0. Dérivé de données de
+Statistics Canada data; not endorsed by INSPQ or Statistics Canada. Adapted from Statistics Canada, 2021 Census Boundary Files (92-160-X),	Statistique Canada ; non approuvé par l’INSPQ ni par Statistique Canada. Adapté de Statistique Canada, Fichiers des limites du recensement de 2021
+reference date 2021. This does not constitute an endorsement by Statistics Canada of this product. Contains information licensed under	(92-160-X), date de référence 2021. Ceci ne constitue pas une approbation de ce produit par Statistique Canada. Contient des informations visées par
+the Open Government Licence – Canada. Accessed 2026-12-25.	la Licence du gouvernement ouvert – Canada. Consulté le 2026-12-25.
+#
+# gwr-housing-quebec.svg
+Household income and the cost of owning a home, Québec	Revenu des ménages et coût de la propriété, Québec
+Geographically weighted regression (geo_gwr) by dissemination area, 2021 census	Régression géographiquement pondérée (geo_gwr) par aire de diffusion, recensement de 2021
+Local slope	Pente locale
+monthly cost per 1,000 $	coût mensuel pour 1 000 $
+of household income	de revenu du ménage
+6 $ or more	6 $ ou plus
+3 to 6 $	3 à 6 $
+Under 3 $	Moins de 3 $
+Negative	Négative
+Not analysed	Non analysée
+gwr-housing-quebec.svg|Not significant	Non significative
+Significant: |t| ≥ 1.96.	Significative : |t| ≥ 1,96.
+One slope for all: 1.9 $.	Pente globale : 1,9 $.
+1 035 dissemination areas; bisquare kernel of 4 km on their centroids; y: median monthly shelter cost of owners.	1 035 aires de diffusion ; noyau bicarré de 4 km aux centroïdes ; y : coût mensuel médian du logement des propriétaires.
+Adapted from Statistics Canada, Census Profile, 2021 Census of Population (98-401-X2021006) and 2021 Census Boundary Files	Adapté de Statistique Canada, Profil du recensement, Recensement de la population de 2021 (98-401-X2021006) et Fichiers des limites
+(92-160-X), reference date 2021. This does not constitute an endorsement by Statistics Canada of this product. Contains	du recensement de 2021 (92-160-X), date de référence 2021. Ceci ne constitue pas une approbation de ce produit par Statistique Canada.
+information licensed under the Open Government Licence – Canada. Hydrography: GRHQ, MRNF (Government of Québec), via	Contient des informations visées par la Licence du gouvernement ouvert – Canada. Hydrographie : GRHQ, MRNF (gouv. du Québec), via
+Données Québec, CC BY 4.0. Accessed 2026-12-25.	Données Québec, CC BY 4.0. Consulté le 2026-12-25.
+#
+# lisa-turnout-quebec.svg
+Clusters of turnout by polling section, Québec City, 2022	Grappes de participation par section de vote, ville de Québec, 2022
+Local Moran (geo_lisa), general election of 3 October 2022, election day, six ridings	Moran local (geo_lisa), élection générale du 3 octobre 2022, jour du scrutin, six circonscriptions
+Turnout of the section	Participation de la section
+and of its 6 nearest sections	et des 6 sections voisines
+High among high	Élevée parmi élevées
+Low among low	Faible parmi faibles
+High among low	Élevée parmi faibles
+Low among high	Faible parmi élevées
+No ballot that day	Pas de vote ce jour-là
+Significant: p < 0.05,	Significatif : p < 0,05,
+not corrected for	non corrigé pour
+the number of tests.	le nombre de tests.
+777 sections; turnout on election day; 6 nearest sections, by row; p < 0.05; Moran's I = 0.31.	777 sections ; participation le jour du scrutin ; 6 sections les plus proches, par ligne ; p < 0,05 ; I de Moran = 0,31.
+Contains open data granted under the Chief Electoral Officer's Open Data User Licence available at http://dgeq.org/en/.	Contient des données ouvertes octroyées selon la Licence d’utilisation des données ouvertes du Directeur général des élections (http://dgeq.org/en/).
+The fact of granting the licence in no way implies that the Chief Electoral Officer approves the use made of the open data.	Le fait d’octroyer la licence n’implique aucunement que le Directeur général des élections approuve l’utilisation faite des données ouvertes.
+#
+# schools-ellipses-capitale-nationale.svg
+Where the schools of each school service centre are, Capitale-Nationale	Où sont les écoles de chaque centre de services scolaire, Capitale-Nationale
+Mean centre and standard deviational ellipse of the schools of each centre (geo_std_ellipse)	Centre moyen et ellipse de l’écart type des écoles de chaque centre (geo_std_ellipse)
+15 schools, 20 × 62 km	15 écoles, 20 × 62 km
+73 schools, 6 × 22 km	73 écoles, 6 × 22 km
+38 schools, 7 × 11 km	38 écoles, 7 × 11 km
+75 schools, 14 × 31 km	75 écoles, 14 × 31 km
+29 schools, 30 × 38 km	29 écoles, 30 × 38 km
+Mean centre (geo_mean_center)	Centre (geo_mean_center)
+Standard deviational ellipse	Ellipse de l’écart type
+Elementary	Primaire
+Secondary	Secondaire
+Schools and territories: Localisation des établissements d’enseignement du réseau scolaire au Québec, Ministère de l’Éducation and	Écoles et territoires : Localisation des établissements d’enseignement du réseau scolaire au Québec, Ministère de l’Éducation et
+Ministère de l’Enseignement supérieur (Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25. Location and level only.	Ministère de l’Enseignement supérieur (gouv. du Québec), via Données Québec, CC BY 4.0. Consulté le 2026-12-25. Emplacement et ordre seulement.
+Ellipse sizes: twice sigma (aspace); public French-language schools of preschool, elementary or secondary level.	Taille des ellipses : deux sigmas (aspace) ; écoles publiques francophones du préscolaire, du primaire ou du secondaire.
+#
+# stations-delaunay-july.svg
+The weather stations of southern Québec, triangulated	Les stations météorologiques du sud du Québec, triangulées
+Delaunay triangles (geo_delaunay): small where the stations are dense, long and thin where they are far apart	Triangles de Delaunay (geo_delaunay) : petits où les stations sont denses, longs et minces où elles sont éloignées
+139 triangles of the weather stations (dots), the stations of the map of geo_krige; a triangle whose circumcentre lies outside the box is left out.	139 triangles des stations (points) de la carte de geo_krige ; un triangle dont le centre circonscrit sort du rectangle englobant est omis.
+Stations: Environment and Climate Change Canada, MSC GeoMet API (climate-monthly), stations with means for July 2026, under the ECCC	Stations : Environnement et Changement climatique Canada, API GeoMet du SMC (climate-monthly), stations avec moyennes de juillet 2026,
+Data Servers End-use Licence; not endorsed by ECCC. Accessed 2026-12-25.	selon la Licence d’utilisation finale des serveurs de données d’ECCC ; non approuvé par ECCC. Consulté le 2026-12-25.
+#
+# relations-richelieu.svg
+Polygons against a polygon: Saint-Denis-sur-Richelieu	Des polygones face à un polygone : Saint-Denis-sur-Richelieu
+Within, overlaps, touches: read from the DE-9IM matrix of each pair (geo_de9im)	Est dans, chevauche, touche : lus dans la matrice DE-9IM de chaque paire (geo_de9im)
+Each shape against Saint-Denis, by the	Chaque forme face à Saint-Denis, selon la
+matrix of the pair and geo9_*:	matrice de la paire et geo9_* :
+2FF1FF212 within	2FF1FF212 est dans
+212101212 overlaps	212101212 chevauche
+FF2F11212 touches	FF2F11212 touche
+The river	La rivière
+Neighbours that touch: 2	Voisines qui touchent : 2
+Neighbours that overlap: 4	Voisines qui chevauchent : 4
+slivers of 4 to 7411 m²: limits	languettes de 4 à 7411 m² : limites
+generalised one polygon at a time	généralisées un polygone à la fois
+Boxes meeting, disjoint: 2	Rectangles sécants, disjointes : 2
+Boundaries: Découpages administratifs (SDA), MRNF; hydrography: Géobase du réseau hydrographique du Québec (GRHQ), MRNF	Limites : Découpages administratifs (SDA), MRNF ; hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), MRNF
+(Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25. Rectangles drawn for the figure.	(gouv. du Québec), via Données Québec, CC BY 4.0. Consulté le 2026-12-25. Rectangles tracés pour la figure.
+#
+# shops-hex-montreal.svg
+Shops of OpenStreetMap per hexagon, Montréal	Commerces d’OpenStreetMap par hexagone, Montréal
+Shops (shop=*) counted in hexagons of 0.25 km² (geo_hex_bin), the region of Montréal	Commerces (shop=*) comptés dans des hexagones de 0,25 km² (geo_hex_bin), région de Montréal
+7670 shops in 803 hexagons of 0.25 km² (empty hexagons not drawn).	7670 commerces dans 803 hexagones de 0,25 km² (hexagones vides non dessinés).
+Map data from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0.	Données cartographiques d’OpenStreetMap, © contributeurs d’OpenStreetMap, sous licence Open Database License (ODbL) 1.0.
+Extracted 2026-12-25. The derived dataset in data/osm/ is licensed under the ODbL 1.0.	Extrait le 2026-12-25. Le jeu de données dérivé, dans data/osm/, est sous licence ODbL 1.0.
+#
+# riparian-bands-saint-charles.svg
+Riparian bands along the Rivière Saint-Charles	Bandes riveraines le long de la rivière Saint-Charles
+Buffers of 10, 50, 100, 250 and 500 m around the river (geo_buffer), Québec City	Zones tampons de 10, 50, 100, 250 et 500 m autour de la rivière (geo_buffer), ville de Québec
+Inset: 1.5 km wide	Médaillon : 1,5 km de large
+#
+# projections-regions-quebec.svg
+One Québec, three maps: degrees are not metres	Un Québec, trois cartes : les degrés ne sont pas des mètres
+The administrative regions and circles of 200 km in three coordinate systems (st_transform, st_area)	Les régions administratives et des cercles de 200 km dans trois systèmes de coordonnées (st_transform, st_area)
+Longitude and latitude as x and y	Longitude et latitude en x et y
+Nord-du-Québec, one outline measured four ways:	Nord-du-Québec, un contour mesuré de quatre façons :
+on the WGS 84 ellipsoid (st_area): 860,017 km²	sur l’ellipsoïde WGS 84 (st_area) : 860 017 km²
+planar in Québec Lambert: 852,080 km² (-0.9 %)	planaire en Québec Lambert : 852 080 km² (-0,9 %)
+planar in Web Mercator: 2,776,958 km² (× 3.2)	planaire en Web Mercator : 2 776 958 km² (× 3,2)
+longitude × latitude: 124 square degrees, not an area	longitude × latitude : 124 degrés carrés, pas une superficie
+Circles of 200 km on the ground, 125,494 km² each,	Cercles de 200 km au sol, 125 494 km² chacun,
+at 46°, 52° and 58° N (st_project); their drawn area:	à 46°, 52° et 58° N (st_project) ; superficie dessinée :
+Web Mercator × 2.07, × 2.64, × 3.56	Web Mercator × 2,07, × 2,64, × 3,56
+Québec Lambert × 1.000, × 0.986, × 0.993	Québec Lambert × 1,000, × 0,986, × 0,993
+1° of longitude: 77.5 km at 46° N, 59.1 km at 58° N	1° de longitude : 77,5 km à 46° N, 59,1 km à 58° N
+Generalised by the server (0.01°) and snapped to 500 m in Québec Lambert; drawn snapped to about half a pixel.	Généralisé par le serveur (0,01°) et aligné sur 500 m en Québec Lambert ; dessiné aligné à un demi-pixel près.
+#
+# geometry-types.svg
+Four geometries and their typed values	Quatre géométries et leurs valeurs typées
+A Point, a LineString, a Polygon with a hole and a MultiPolygon, each beside the start of its SUP value (geo_typed)	Un Point, une LineString, un Polygon avec un trou et un MultiPolygon, chacun à côté du début de sa valeur SUP (geo_typed)
+Point: one position	Point : une position
+LineString: a run of positions	LineString : une suite de positions
+Polygon: rings, the first the shell	Polygon : des anneaux, l’extérieur d’abord
+MultiPolygon: an array of polygons	MultiPolygon : un tableau de polygones
+coordinates: Position	=
+coordinates: [Position]	=
+coordinates: [[Position]]	=
+coordinates: [[[Position]]]	=
+{coordinates:[-71.2454,46.8132]}	=
+{coordinates:[[-71.248,46.8149],	=
+{coordinates:[[[-72.9195,45.9244],	=
+{coordinates:[[[[-73.6827,45.4633],	=
+[-71.2471,46.815],	=
+[[-72.9391,45.9152],	=
+[[[-73.6511,45.4891], …]],	=
+[[[-73.6387,45.4836], …]]]}	=
+::Point	=
+::LineString	=
+::Polygon	=
+::MultiPolygon	=
+… 43 more positions]}	… 43 positions de plus]}
+… 48 more: the shell],	… 48 de plus : l’extérieur],
+… 7 more: the hole]]}	… 7 de plus : le trou]]}
+… 170 more]],	… 170 de plus]],
+a school (Ministère de l’Éducation)	une école (ministère de l’Éducation)
+the Rivière Saint-Charles (GRHQ)	la rivière Saint-Charles (GRHQ)
+Saint-Aimé and its enclave (SDA)	Saint-Aimé et son enclave (SDA)
+Côte-Saint-Luc, three parts (Montréal)	Côte-Saint-Luc, trois parties (Montréal)
+x = longitude	=
+y = latitude	=
+Every position is [longitude, latitude], in degrees: x first, as in GeoJSON (RFC 7946), not latitude first.	Toute position est [longitude, latitude], en degrés : x d’abord, comme en GeoJSON (RFC 7946), pas la latitude d’abord.
+The kind is the name of the type, not a field; the depth of the arrays follows from it.	Le genre est le nom du type, pas un champ ; la profondeur des tableaux en découle.
+Schools: Localisation des établissements d’enseignement du réseau scolaire au Québec, Ministère de l’Éducation and Ministère de l’Enseignement	Écoles : Localisation des établissements d’enseignement du réseau scolaire au Québec, Ministère de l’Éducation et Ministère de l’Enseignement
+supérieur (Government of Québec), via Données Québec, CC BY 4.0; location only.  Hydrography: GRHQ, MRNF, via Données Québec, CC BY 4.0.	supérieur (gouv. du Québec), via Données Québec, CC BY 4.0 ; emplacement seul. Hydrographie : GRHQ, MRNF, via Données Québec, CC BY 4.0.
+Boundaries: Découpages administratifs (SDA), MRNF, via Données Québec, CC BY 4.0; Limites administratives de l’agglomération de Montréal,	Limites : Découpages administratifs (SDA), MRNF, via Données Québec, CC BY 4.0 ; Limites administratives de l’agglomération de Montréal,
+Ville de Montréal open data, CC BY 4.0.  Accessed 2026-12-25.  Values shortened to 4 decimals.	données ouvertes de la Ville de Montréal, CC BY 4.0. Consulté le 2026-12-25. Valeurs arrondies à 4 décimales.
