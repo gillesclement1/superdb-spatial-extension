@@ -7,7 +7,7 @@ schéma d'application, ISO 19111 référencement par coordonnées, ISO 19157 qua
 Features (ISO 19125) figurent comme synonymes : le lecteur qui les connaît retrouve ainsi le mot du livre.
 
 La plupart des termes sont d'abord présentés, avec une carte ou un exemple, dans une page de
-[Le géospatial pour les développeurs SuperDB](geospatial/intro.md) ; chaque ligne indique laquelle.
+[Les données géospatiales pour les développeurs SuperDB](geospatial/intro.md) ; chaque ligne indique laquelle.
 
 ## Données {#data}
 

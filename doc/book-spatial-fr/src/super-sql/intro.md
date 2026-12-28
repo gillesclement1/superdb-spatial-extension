@@ -1,6 +1,6 @@
 # Extension SuperSQL {#supersql-extension}
 
-Mon extension spatiale pour SuperDB est écrite en SuperSQL : des [fonctions](functions/intro.md) et des
+L'extension spatiale pour SuperDB est écrite en SuperSQL : des [fonctions](functions/intro.md) et des
 [opérateurs](operators/intro.md), déclarés dans les fichiers de la bibliothèque avec les déclarations
 [`fn`](https://superdb.org/super-sql/declarations/functions.html) et
 [`op`](https://superdb.org/super-sql/declarations/operators.html) du langage. L'extension n'ajoute ni syntaxe ni type

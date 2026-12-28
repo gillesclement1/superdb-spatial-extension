@@ -1,6 +1,6 @@
 # Différences avec PostGIS {#differences-with-postgis}
 
-PostGIS fait référence en SQL spatial, et mon extension spatiale pour SuperDB reprend ses noms partout où elle le
+PostGIS fait référence en SQL spatial, et l'extension spatiale pour SuperDB reprend ses noms partout où elle le
 peut. Les différences tiennent au [modèle de données algébrique](adm.md) (dans le livre de SuperDB :
 [The Algebraic Data Model](https://superdb.org/adm.html)) et au moteur vectoriel de SuperDB.
 

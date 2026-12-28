@@ -1,11 +1,11 @@
 # En bref {#tldr}
 
-Ces commandes d'une ligne donnent en un coup d'œil l'essentiel de ce que fait mon extension spatiale pour
+Ces commandes d'une ligne donnent en un coup d'œil l'essentiel de ce que fait l'extension spatiale pour
 SuperDB. Lancez-les dans le dossier des fichiers de la bibliothèque (voir [Installation](install.md)). Les
 coordonnées s'écrivent en degrés, la longitude d'abord, puis la latitude. L'option `-s` affiche les résultats
 en texte ; sans elle, `super` écrit son format binaire dès que la sortie n'est pas un terminal. Le
 [Glossaire](../glossary.md) définit les termes du domaine, et
-[Le géospatial pour les développeurs SuperDB](../geospatial/intro.md) explique les notions derrière chaque
+[Les données géospatiales pour les développeurs SuperDB](../geospatial/intro.md) explique les notions derrière chaque
 commande.
 
 ## Mesurer la superficie d'un polygone, en mètres carrés sur l'ellipsoïde {#measure-a-polygon-in-square-metres-on-the-ellipsoid}

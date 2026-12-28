@@ -1,6 +1,6 @@
 # Premiers pas {#getting-started}
 
-Mon extension spatiale pour SuperDB est une bibliothèque de fichiers sources SuperSQL. Rien à compiler : une
+L'extension spatiale pour SuperDB est une bibliothèque de fichiers sources SuperSQL. Rien à compiler : une
 fois la commande `super` de SuperDB installée, chaque requête inclut avec `-I` les fichiers dont elle a besoin,
 puis appelle leurs fonctions et leurs opérateurs.
 

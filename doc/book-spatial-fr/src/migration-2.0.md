@@ -1,6 +1,6 @@
 # Migrer vers la 2.0 {#migrating-to-20}
 
-La version 2.0.0 de mon extension spatiale pour SuperDB (2026-12-23) donne à chaque genre de géométrie son propre
+La version 2.0.0 de l'extension spatiale pour SuperDB (2026-12-23) donne à chaque genre de géométrie son propre
 type nommé (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`,
 `GeometryCollection`, déclarés dans `geo-types.spq`). Une géométrie prend désormais l'une de deux formes : la forme
 GeoJSON, comme auparavant, et la forme typée, où le genre est inscrit dans le type de la valeur (voir

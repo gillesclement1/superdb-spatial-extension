@@ -24,8 +24,9 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | shell, hole | anneau extérieur, trou | *interior ring* : anneau intérieur |
 | empty geometry | géométrie vide | |
 | layer | couche | |
-| feature | entité | entité géographique (ISO 19109) |
+| feature | entité géographique | ISO 19109 ; « entité » seul une fois le terme introduit |
 | feature collection, dataset | collection d'entités, jeu de données | |
+| spatial data, geospatial data | données spatiales, données géospatiales | |
 | attribute | attribut | |
 | record | enregistrement | valeur record de SuperSQL |
 | field | champ | |
@@ -63,22 +64,22 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | grid of 1e-7 degree | grille de 1e-7 degré | |
 | exact, exact test | exact, test exact | |
 | candidate | candidat | paire candidate |
-| bounding box | boîte englobante | *minimum bounding rectangle* : rectangle englobant minimal |
-| stored bounding box | boîte englobante enregistrée | |
-| extent (of a layer) | emprise | l'étendue couverte par une couche ; *boîte englobante* pour une géométrie |
+| bounding box | rectangle englobant | *minimum bounding rectangle* ; « boîte » ne subsiste que dans un nom de fonction ou de champ |
+| stored bounding box | rectangle englobant enregistré | le membre `bbox` |
+| extent (of a layer) | emprise | l'étendue couverte par une couche ; *rectangle englobant* pour une géométrie |
 | bounds (xmin, ymin, xmax, ymax) | bornes | borne ouest, sud, est, nord ; pas *limites* |
 | envelope | enveloppe | OGC SF |
 | convex hull, concave hull | enveloppe convexe, enveloppe concave | |
 | boundary, interior, exterior | frontière, intérieur, extérieur | ISO 19107 |
 | DE-9IM matrix | matrice DE-9IM | |
-| predicate | prédicat | |
+| predicate, spatial predicate | prédicat, prédicat spatial | |
 | spatial relation | relation spatiale | |
 | contains, within, intersects, touches, crosses, overlaps, disjoint | contient, est dans, intersecte, touche, croise, chevauche, disjoint | en prose seulement |
 | valid, validity | valide, validité | |
 | tolerance | tolérance | |
 | precision, accuracy, resolution | précision, exactitude, résolution | *positional accuracy* : exactitude de position (ISO 19157) |
 | buffer | zone tampon | l'opérateur reste `geo_buffer` |
-| overlay | superposition | |
+| overlay | superposition spatiale | l'opérateur reste `geo_overlay` |
 | union, intersection, difference | union, intersection, différence | |
 | centroid | centroïde | |
 | simplify, simplification | simplifier, simplification | |
@@ -113,7 +114,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 |---|---|---|
 | spatial join | jointure spatiale | |
 | spatial index | index spatial | |
-| query planner | planificateur | |
+| query planner | planificateur de requêtes | |
 | nested loop, hash join | boucle imbriquée, jointure par hachage | |
 | short-circuit evaluation | évaluation en court-circuit | |
 | pointer jumping | saut de pointeurs | |
@@ -136,13 +137,16 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | user-defined function | fonction définie par l'utilisateur | |
 | fork (of a repository) | dépôt dérivé | *fork* entre parenthèses à la première mention |
 | issue | signalement | *issue* entre parenthèses à la première mention |
-| the SuperDB spatial extension | mon extension spatiale pour SuperDB | toujours sous cette forme ; ensuite « l'extension » |
+| the SuperDB spatial extension | l'extension spatiale pour SuperDB | titre du livre ; jamais « l'extension spatiale de SuperDB » ; ensuite « l'extension » |
 | scalar function | fonction scalaire | |
 | stream operator | opérateur de flux | |
+| stream | flux | |
+| pipeline | pipeline de traitement | « pipeline » seul une fois le terme introduit |
+| vectorized execution | exécution vectorisée | |
 | pipe, pipeline stage | pipeline, étape du pipeline | |
 | query | requête | |
 | multi-step operation | opération en plusieurs étapes | |
-| driver script | script pilote | |
+| driver script | script de pilotage | |
 | database | base de données | |
 | lake, pool | lac, bassin | anciens noms SuperDB |
 | null, empty, error, missing | null, vide, erreur, absent | |

@@ -10,7 +10,7 @@
 | **PostgreSQL** | 19.0 avec PostGIS 3.7.0 (GEOS 3.15.1, PROJ 9.9.0), au plus 2 processus parallèles par requête |
 | **Machine** | un portable : Apple M4 Max, 14 cœurs, 36 Go, macOS |
 
-Cette page compare mon extension spatiale pour SuperDB à DuckDB et à PostGIS, famille par famille, sur les mêmes
+Cette page compare l'extension spatiale pour SuperDB à DuckDB et à PostGIS, famille par famille, sur les mêmes
 données et avec les mêmes réponses. Elle s'adresse à deux publics : l'équipe de SuperDB, qui y repère où le moteur
 passe son temps, et les utilisateurs, qui y trouvent la portée des chiffres pour les
 [usages courants](#impact-on-common-uses) du livre. Les chiffres proviennent du cycle 11, la dernière campagne de

@@ -1,4 +1,4 @@
-# Le géospatial pour les développeurs SuperDB {#geospatial-for-superdb-developers}
+# Les données géospatiales pour les développeurs SuperDB {#geospatial-for-superdb-developers}
 
 Ce court parcours s'adresse aux développeurs qui connaissent SuperDB et SuperSQL, mais qui découvrent le domaine
 géospatial. Chaque page présente une ou deux idées en quelques paragraphes, illustrées par une carte tirée de données
@@ -59,5 +59,5 @@ référence, les unités, la validité d'un polygone, les paires de formes qu'un
 **Hypothèse clé** les signalent, pour qu'on les repère facilement.
 
 Le [Glossaire](../glossary.md) définit les termes du domaine et donne leurs équivalents PostGIS et ISO. SuperDB
-dessine les cartes avec mon extension spatiale pour SuperDB, à partir des extraits du dossier `data/` ; le script de
+dessine les cartes avec l'extension spatiale pour SuperDB, à partir des extraits du dossier `data/` ; le script de
 chaque carte se trouve sous [`scripts/maps/`](../scripts/maps/card.spq).

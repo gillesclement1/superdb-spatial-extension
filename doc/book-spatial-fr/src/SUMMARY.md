@@ -2,7 +2,7 @@
 
 - [Introduction](intro.md)
 - [Trouver par tâche](find-by-task.md)
-- [Le géospatial pour les développeurs SuperDB](geospatial/intro.md)
+- [Les données géospatiales pour les développeurs SuperDB](geospatial/intro.md)
     - [Coordonnées et systèmes de référence](geospatial/coordinates.md)
     - [Mesurer sur une Terre courbe](geospatial/measuring.md)
     - [Comprendre les distances, les superficies et les unités](geospatial/units.md)

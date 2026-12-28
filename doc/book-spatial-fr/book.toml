@@ -2,7 +2,7 @@
 authors = ["Gilles Clément, Conseil Stratégique, Inc."]
 language = "fr"
 src = "src"
-title = "Mon extension spatiale pour SuperDB"
+title = "L'extension spatiale pour SuperDB"
 
 [output.html.fold]
 enable = true

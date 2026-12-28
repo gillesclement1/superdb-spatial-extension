@@ -31,7 +31,7 @@ l'opérateur [join](https://superdb.org/super-sql/operators/join.html), le
 
 ## Un prédicat dans la condition de jointure {#a-predicate-in-the-join-condition}
 
-Mon extension spatiale pour SuperDB offre le prédicat sous forme de fonction scalaire,
+L'extension spatiale pour SuperDB offre le prédicat sous forme de fonction scalaire,
 [st_contains](super-sql/functions/st_predicates.md), et SuperDB l'accepte dans une condition de jointure. Les
 exemples emploient deux carrés adjacents et quatre points : un dans West (ouest), un sur le côté commun, un hors
 des deux carrés, un dans East (est).
