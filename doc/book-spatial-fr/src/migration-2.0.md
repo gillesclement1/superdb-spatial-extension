@@ -18,7 +18,7 @@ intervention :
 | Situation | 1.x | 2.0 | Action requise |
 |---|---|---|---|
 | une commande énumère explicitement les fichiers de la bibliothèque | `-I geo.spq -I geo-rel.spq -I st.spq` | arrêt sur `no such type name: "Polygon"` | ajouter `-I geo-types.spq` ([plus bas](#one-more-file--i-geo-typesspq)) |
-| un constructeur ou un lecteur (`st_point`, `st_geomfromtext`, `geo_hex_bin`…) | forme GeoJSON | forme typée | rien à l'intérieur de SuperDB ; `geo_untyped` ou `st_asgeojson` là où le GeoJSON quitte SuperDB ([plus bas](#what-the-constructors-return)) |
+| un constructeur ou une fonction de lecture (`st_point`, `st_geomfromtext`, `geo_hex_bin`…) | forme GeoJSON | forme typée | rien à l'intérieur de SuperDB ; `geo_untyped` ou `st_asgeojson` là où le GeoJSON quitte SuperDB ([plus bas](#what-the-constructors-return)) |
 | une requête lit `geometry.type` | le genre | ce champ n'existe pas dans la forme typée | `geo_kind(geometry)`, valable sur les deux formes |
 | sorties attendues en SUP | `[0,0]` | `[0.,0.]` pour une géométrie calculée à partir de GeoJSON | mettre à jour les sorties attendues ; la sortie JSON ne change pas |
 | une géométrie de mauvaise profondeur, des chaînes, des null, une position trop courte | un résultat, ou un échec plus loin | l'erreur `geo_typed: not a valid …` | un test qui vérifie un message d'erreur doit vérifier le nouveau |
@@ -105,7 +105,7 @@ forme GeoJSON (voir [Parquet et Arrow](super-sql/typed-geometries.md#parquet-and
   produit aucune ligne, comme l'indiquent les pages de ces opérateurs.
 * **L'ordre des membres** : une géométrie calculée à partir d'un argument GeoJSON écrit `type`, puis `coordinates`
   (ou `geometries`), puis `bbox`, puis les membres étrangers, quel que soit leur ordre dans l'argument
-  (`{"type":"Point","bbox":[...],"coordinates":[...]}` revient avec `bbox` après `coordinates`). Les lecteurs JSON
+  (`{"type":"Point","bbox":[...],"coordinates":[...]}` revient avec `bbox` après `coordinates`). Les décodeurs JSON
   ne dépendent pas de cet ordre.
 * **Les scripts de pilotage du dossier `scripts/`** renvoient la forme de leur entrée : GeoJSON en entrée, GeoJSON en
   sortie, octet pour octet comme la 1.x en JSON (en BSUP, `geo-subdivide.sh` garde des coordonnées float64) ; typé en
@@ -148,7 +148,7 @@ super -I geo-types.spq -s -c "values geo_typed({type:'LineString',coordinates:[[
 ## Ce que renvoient les constructeurs {#what-the-constructors-return}
 
 Une fonction qui construit une géométrie à partir de nombres, de texte ou d'octets n'a aucun argument géométrique
-dont elle pourrait reprendre la forme. Dans la 2.0, les constructeurs et les lecteurs (`st_point`, `st_makepoint`,
+dont elle pourrait reprendre la forme. Dans la 2.0, les constructeurs et les fonctions de lecture (`st_point`, `st_makepoint`,
 `st_makeenvelope`, `st_geomfromtext`, `st_geomfromewkt`, `st_geomfromwkb`, `st_geomfromewkb`,
 `st_geomfromgeojson`, `st_pointfromgeohash`, `st_linefromencodedpolyline`, `geo_fromflatgeobuf`,
 `geo_from_geoarrow`), ainsi que les opérateurs qui construisent des géométries à partir de nombres (`geo_hex_bin`,

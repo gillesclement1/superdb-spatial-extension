@@ -55,7 +55,7 @@ radians.
 
 ## Les jeux de données préparés comme index spatial {#prepared-datasets-as-a-spatial-index}
 
-Dans PostGIS, `CREATE INDEX … USING GIST (geom)` construit un arbre R des rectangles englobants, et le planificateur
+Dans PostGIS, `CREATE INDEX … USING GIST (geom)` construit un R-tree des rectangles englobants, et le planificateur
 de requêtes l'exploite automatiquement dès qu'une requête teste `ST_Intersects` ou `ST_Contains`. Les opérateurs de
 préparation de l'extension ([geo_prepare](super-sql/operators/geo_prepare.md), `geo_prepare_locate`, `geo_prepare_area`,
 `geo_prepare_valid`) jouent le même rôle, selon un autre principe :

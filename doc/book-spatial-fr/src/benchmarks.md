@@ -364,7 +364,7 @@ Cette famille couvre [geo_validate](super-sql/operators/geo_validate.md) (avec `
 
 Cette famille couvre [st_geomfromgeojson](super-sql/functions/st_constructors.md#st_geomfromgeojson) en entrée
 et [st_asgeojson](super-sql/functions/st_output.md) en sortie, c'est-à-dire la conversion d'un texte GeoJSON contenu
-dans un champ en géométrie, et inversement. Un *fichier* GeoJSON ou GeoJSONSeq, lui, est lu par le lecteur JSON de
+dans un champ en géométrie, et inversement. Un *fichier* GeoJSON ou GeoJSONSeq, lui, est lu par le décodeur JSON de
 SuperDB lui-même, sans analyseur écrit en SuperSQL (voir [GeoJSONSeq](super-sql/preparer/formats.md#geojsonseq)).
 La lecture et l'écriture d'un fichier GeoJSONSeq entier seront mesurées plus tard (ligne
 **GeoJSONSeq, fichier entier** ci-dessous).

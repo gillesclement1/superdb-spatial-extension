@@ -72,7 +72,7 @@ sens opposés, et leurs superficies s'annulent.
 > [!IMPORTANT]
 > **Hypothèse clé : la validité des géométries.** Les mesures et les tests ne vérifient pas la validité. Un anneau
 > qui se recoupe, ou qui n'est pas fermé, ne déclenche aucune erreur et peut produire une superficie, une longueur ou
-> une réponse erronée. Les constructeurs `st_polygon` et `st_makepolygon` ainsi que les lecteurs de WKT et de WKB
+> une réponse erronée. Les constructeurs `st_polygon` et `st_makepolygon` ainsi que les fonctions de lecture du WKT et du WKB
 > (`st_geomfromtext`, `st_geomfromwkb`) refusent un anneau non fermé, comme PostGIS. L'extension accepte en revanche le
 > GeoJSON sans vérification, comme le fait `ST_GeomFromGeoJSON` dans PostGIS. Vérifiez donc chaque couche une fois, lors de
 > son chargement, avec [geo_validate](../super-sql/operators/geo_validate.md), qui indique la règle enfreinte par chaque

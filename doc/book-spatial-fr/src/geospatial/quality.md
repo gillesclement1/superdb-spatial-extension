@@ -35,7 +35,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 ```
 
 L'anneau non fermé et le nœud papillon passent la vérification de types : ils relèvent du niveau suivant. Comme
-dans PostGIS, les lecteurs de WKT et de WKB se montrent plus stricts que le GeoJSON sur une règle : `st_geomfromtext`
+dans PostGIS, les fonctions de lecture du WKT et du WKB se montrent plus stricts que le GeoJSON sur une règle : `st_geomfromtext`
 et `st_geomfromwkb` refusent un anneau non fermé ou de moins de quatre positions, par une erreur qui nomme la
 fonction.
 
@@ -46,7 +46,7 @@ anneau est fermé et compte au moins quatre positions, aucune arête n'en croise
 l'intérieur de son anneau extérieur. Pour des raisons de performance, les mesures et les tests ne vérifient pas ces
 règles : sur un nœud papillon, `st_area` renvoie 0 sans erreur, et sur un anneau non fermé, le résultat n'est pas
 fiable. Les constructeurs vérifient l'anneau qu'ils construisent (`st_polygon` et `st_makepolygon` refusent une ligne
-non fermée), tout comme les lecteurs de WKT et de WKB ; un polygone lu en GeoJSON est en revanche accepté tel quel. Il
+non fermée), tout comme les fonctions de lecture du WKT et du WKB ; un polygone lu en GeoJSON est en revanche accepté tel quel. Il
 convient donc de valider chaque couche une fois, à son chargement, plutôt qu'à chaque requête :
 - [geo_validate](../super-sql/operators/geo_validate.md) vérifie chaque polygone d'une couche et donne la raison de la
   première règle enfreinte (`Ring is not closed`, `Self-intersection`, `Hole lies outside shell`…), comme

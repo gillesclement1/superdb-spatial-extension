@@ -18,7 +18,7 @@ les champs d'un enregistrement, mais pas encore sur les éléments d'un tableau.
 chaque composant, ainsi que ce qui reste à faire.
 
 > [!NOTE]
-> **Pour les utilisateurs de PostGIS.** PostGIS répond à la même question avec un index GiST : un arbre R de rectangles
+> **Pour les utilisateurs de PostGIS.** PostGIS répond à la même question avec un index GiST : un R-tree de rectangles
 > englobants, maintenu à côté de la table et mis à jour avec elle, que le planificateur parcourt avant de lire la
 > moindre ligne. Ici, aucune structure n'est maintenue à côté de la table : les rectangles englobants figurent dans les
 > valeurs, l'ordre est celui du fichier, et le stockage conserve les plages de valeurs. Dans PostGIS, l'équivalent le

@@ -221,7 +221,7 @@ pourquoi GeoJSON inscrit le genre de géométrie dans un champ `type`, sous form
 des formes du chapitre sur l'ADM, l'une de celles qu'emploient les applications pour écrire en JSON l'étiquette d'un
 type somme
 ([The Algebraic Boomerang](https://superdb.org/adm.html#the-algebraic-boomerang)).
-À l'entrée GeoJSON, l'extension lit ce champ, comme tout lecteur GeoJSON.
+À l'entrée GeoJSON, l'extension lit ce champ, comme tout logiciel qui lit le GeoJSON.
 
 L'ADM offre une meilleure place à cette information : le type lui-même. Un
 [type nommé](https://superdb.org/super-sql/types/named.html) par genre de
@@ -305,7 +305,7 @@ données spécialisé, `geometry` (PostGIS, SQL Server, MySQL et d'autres),
 * **sa propre sérialisation** : WKB et WKT, avec EWKB et EWKT pour le SRID ;
 * **ses propres fonctions** : plusieurs centaines de fonctions `ST_*`, souvent en
   double, une fois pour `geometry` et une fois pour `geography` ;
-* **son propre index** : une méthode d'accès GiST ou en arbre R, construite pour ce seul type.
+* **son propre index** : une méthode d'accès GiST ou R-tree, construite pour ce seul type.
 
 Une table de régions se déclare alors ainsi :
 ```sql

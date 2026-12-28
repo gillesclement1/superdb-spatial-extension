@@ -24,7 +24,7 @@ SQL, et [Join Is Record Composition](https://superdb.org/adm.html#join-is-record
 > ```
 >
 > Le planificateur reconnaît dans `ST_Contains` un test `&&` implicite (les rectangles englobants se chevauchent-ils ?).
-> Il transforme donc la jointure en une recherche, pour chaque point, dans l'index GiST (un arbre R des rectangles
+> Il transforme donc la jointure en une recherche, pour chaque point, dans l'index GiST (un R-tree des rectangles
 > englobants des régions), suivie d'un test exact dans GEOS sur chaque candidat. La requête dit *quoi* ; l'index
 > et le planificateur décident *comment*. SuperDB ne dispose pas d'un planificateur capable de traiter ce
 > type de condition : l'extension exprime donc chaque étape explicitement dans la requête.
@@ -292,7 +292,7 @@ prédicats (`ST_Touches`, `ST_Overlaps`, la matrice complète de `ST_Relate`), r
 | | PostGIS | Extension |
 |---|---|---|
 | Index | `CREATE INDEX … USING GIST`, tenu à jour | opérateurs de préparation : tables ordinaires, à reconstruire après une modification |
-| Candidats | recherche dans l'arbre R, choisie par le planificateur | jointure sur des clés de grille ou sur des rectangles englobants, écrite dans la requête |
+| Candidats | recherche dans le R-tree, choisie par le planificateur | jointure sur des clés de grille ou sur des rectangles englobants, écrite dans la requête |
 | Test exact | GEOS, virgule flottante | opérateurs sur des entiers (1e-7 degré), exact |
 | Attributs | dans la même ligne que la géométrie | rattachés par jointure sur `fid` / `pid` |
 | Prédicat dans `ON` | exploite l'index | boucle imbriquée : petites entrées seulement |

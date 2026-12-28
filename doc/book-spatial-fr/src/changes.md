@@ -42,7 +42,7 @@ la situation décrite à la deuxième colonne ; les autres résultats demeuren
   moins de quatre positions, produisait un polygone, et `st_area` en calculait sans erreur une superficie erronée (un
   triangle de 42,4 km² privé de sa dernière position mesurait 25 745 km²). Elle renvoie désormais l'erreur de
   `st_polygon`, comme PostGIS.
-- Les lecteurs de WKT et de WKB, [st_geomfromtext et st_geomfromewkt](super-sql/functions/st_formats.md#st_geomfromtext),
+- Les fonctions de lecture du WKT et du WKB, [st_geomfromtext et st_geomfromewkt](super-sql/functions/st_formats.md#st_geomfromtext),
   [st_geomfromwkb et st_geomfromewkb](super-sql/functions/st_binary.md#st_geomfromwkb-st_geomfromewkb), refusent
   désormais un anneau non fermé ou de moins de quatre positions, avec une erreur qui nomme la fonction, comme
   PostGIS. `st_geomfromgeojson` accepte encore un tel anneau sans le modifier, à l'image de `ST_GeomFromGeoJSON` dans PostGIS :
@@ -170,7 +170,7 @@ couche avec une erreur depuis le 2026-12-26 (voir ci-dessus).
   [Migrer vers la 2.0](migration-2.0.md)).
 - **Chaque fonction accepte l'une ou l'autre forme**, et une géométrie calculée à partir d'un argument en conserve
   la forme : une requête sur des couches GeoJSON produit le même JSON qu'auparavant.
-- **Les constructeurs et les lecteurs renvoient la forme typée** (`st_point`, `st_geomfromtext`, `geo_hex_bin`, …).
+- **Les constructeurs et les fonctions de lecture renvoient la forme typée** (`st_point`, `st_geomfromtext`, `geo_hex_bin`, …).
   Pour obtenir du GeoJSON, employez `geo_untyped` ou `st_asgeojson` (voir
   [Ce que renvoient les constructeurs](migration-2.0.md#what-the-constructors-return)).
 - **Les géométries non valides sont refusées** par une erreur unique, `{message, on}`, dans chaque fonction. Une
