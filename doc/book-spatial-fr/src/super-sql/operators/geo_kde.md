@@ -2,8 +2,8 @@
 
 *Opérateurs*
 
-Estime la densité par noyau (quartique) d'un semis de points en tout ensemble de centres, et propose deux règles pour
-choisir la largeur de bande
+Estime la densité par noyau (quartique) d'un semis de points en un ensemble quelconque de centres, et fournit deux
+règles de choix de la largeur de bande
 
 ## Synopsis {#synopsis}
 
@@ -34,8 +34,8 @@ densité.
 | Unités | `<h>` : mètres ; `density` : points par km² ; `d` de `geo_kde_sum` : mètres ; `sigma` et `h` de `geo_kde_bandwidth` : unité de `<srid>` (le mètre dans une projection) |
 | Hypothèse sur les coordonnées | `geo_kde` : longitude et latitude, distances géodésiques sur l'ellipsoïde ; `geo_kde_bandwidth` : dans le plan de `<srid>` |
 | Cas limites | centre sans aucun point à moins de `<h>` : densité 0 ; dans `geo_kde_sum`, distance null, négative ou non numérique, ou poids non numérique : ligne d'erreur, écartée du calcul ; `geo_kde_bandwidth` sur moins de 2 points : une erreur |
-| Limites | aucune correction des effets de bord : près du bord de la région, la densité est plus faible que si les points se prolongeaient au-delà ; les règles de largeur de bande supposent une seule bosse lisse et brouillent les points regroupés |
-| Lire le résultat | une densité est un comptage lissé : sa carte dépend autant de `<h>` que des points ; choisissez donc la largeur qui raconte l'histoire sans l'inventer |
+| Limites | aucune correction des effets de bord : près du bord de la région, la densité est plus faible que si les points se prolongeaient au-delà ; les règles de largeur de bande supposent une distribution unimodale et lisse, et estompent les regroupements de points |
+| Lire le résultat | une densité est un comptage lissé : sa carte dépend autant de `<h>` que des points ; choisissez donc une largeur de bande qui révèle la structure des données sans créer d'artefacts |
 | Voir aussi | [geo_knn](geo_knn.md) pour préparer la couche, [geo_hex](geo_hex.md) pour les centres, [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
@@ -47,35 +47,34 @@ points situés à moins de `<h>` mètres :
 K(d) = 3 / (π h²) × (1 - d² / h²)²   for d < h, 0 beyond
 ```
 
-Elle s'exprime en points par km². Chaque point ajoute une bosse de volume 1, maximale au point et nulle à `<h>`. Sur
-une grille fine de centres, les densités multipliées par la superficie de la cellule totalisent donc le nombre de
-points (moins ce qui déborde de la grille). Les distances sont géodésiques, sur l'ellipsoïde. L'opérateur ne corrige
-pas les effets de bord : près du bord de la région, la densité est plus faible qu'elle ne le serait si les points se
-prolongeaient au-delà.
+Elle s'exprime en points par km². Chaque point apporte une contribution de volume 1, maximale au point et nulle à la
+distance `<h>`. Sur une grille fine de centres, les densités multipliées par la superficie de la cellule totalisent donc
+le nombre de points (à l'exception de la part qui excède l'emprise de la grille). Les distances sont géodésiques, sur
+l'ellipsoïde. L'opérateur ne corrige pas les effets de bord : près du bord de la région, la densité est plus faible
+qu'elle ne le serait si les points se prolongeaient au-delà.
 
-**`geo_kde <layer>, <h>`** renvoie la densité en chaque centre. Il tire les points de la grille de `geo_knn_points`,
-en prenant les cellules qui entourent chaque centre au niveau correspondant à `<h>`. Un centre sans aucun point à
-moins de `<h>` reçoit 0. Les centres peuvent être des points quelconques : centres
-d'[hexagones](geo_hex.md) ou de [carrés](../functions/st_points.md#geo_square_grid), points du semis eux-mêmes,
-adresses.
+**`geo_kde <layer>, <h>`** renvoie la densité en chaque centre. Il lit les points dans la grille de `geo_knn_points`, en
+retenant les cellules qui entourent chaque centre au niveau correspondant à `<h>`. Un centre sans aucun point à moins de
+`<h>` reçoit 0. Les centres peuvent être des points quelconques : centres d'[hexagones](geo_hex.md) ou de
+[carrés](../functions/st_points.md#geo_square_grid), points du semis eux-mêmes, adresses.
 
-**`geo_kde_sum <h>`** calcule la somme elle-même, sur des lignes `{cid, d, w}` fournies par l'appelant. Il sert à
-une densité pondérée (chaque point compté `w` fois) ou à des distances tirées d'une autre source. Une distance null,
-négative ou non numérique, ou un poids non numérique, produit une ligne d'erreur, écartée du calcul. `<h>` doit être
-un nombre strictement positif.
+**`geo_kde_sum <h>`** calcule directement la somme, sur des lignes `{cid, d, w}` fournies par l'appelant. Il permet de
+calculer une densité pondérée (chaque point compté `w` fois) ou d'utiliser des distances provenant d'une autre source.
+Une distance null, négative ou non numérique, ou un poids non numérique, produit une ligne d'erreur, écartée du calcul.
+`<h>` doit être un nombre strictement positif.
 
 Le noyau est celui que spatstat appelle `"quartic"`. Le `sigma` de spatstat désigne l'écart type du noyau, et le
 noyau quartique d'écart type σ a pour support `h = 2 √2 σ` (`density.ppp(X, sigma = h / (2 * sqrt(2)),
 kernel = "quartic")`).
 
-**`geo_kde_bandwidth <srid>, <method>`** calcule une largeur de bande par groupe à partir de la dispersion des
-points, dans le plan de `<srid>` (voir [geo_mean_center](geo_centrography.md)). Il renvoie `sigma`, selon la règle de
-Scott (`"scott"` : `bw.scott.iso`, la moyenne géométrique des écarts types de x et de y, multipliée par n^-1/6) ou
-selon celle de Silverman (`"silverman"` : `bw.nrd0` sur chaque axe, 0,9 min(sd, IQR / 1,34) n^-1/5, puis la moyenne
-géométrique des deux). Il renvoie aussi `h = 2 √2 sigma`, le support du noyau quartique de cet écart type. Un groupe
-de moins de 2 points produit, pour ce groupe, l'erreur `geo_kde_bandwidth: fewer than 2 points`. Ces règles supposent
-une seule bosse lisse. Sur des points regroupés, elles donnent un grand `h` qui brouille les grappes : essayez des
-valeurs plus petites, et retenez celle dont la carte raconte l'histoire sans l'inventer.
+**`geo_kde_bandwidth <srid>, <method>`** calcule une largeur de bande par groupe à partir de la dispersion des points,
+dans le plan de `<srid>` (voir [geo_mean_center](geo_centrography.md)). Il renvoie `sigma`, selon la règle de Scott
+(`"scott"` : `bw.scott.iso`, la moyenne géométrique des écarts types de x et de y, multipliée par n^-1/6) ou selon celle
+de Silverman (`"silverman"` : `bw.nrd0` sur chaque axe, 0,9 min(sd, IQR / 1,34) n^-1/5, puis la moyenne géométrique des
+deux). Il renvoie aussi `h = 2 √2 sigma`, le support du noyau quartique de cet écart type. Un groupe de moins de 2
+points produit, pour ce groupe, l'erreur `geo_kde_bandwidth: fewer than 2 points`. Ces règles supposent une distribution
+unimodale et lisse. Sur des points regroupés, elles produisent un `h` élevé qui estompe les grappes : essayez des
+valeurs plus petites, et retenez celle dont la carte révèle la structure des données sans créer d'artefacts.
 
 ## Exemples {#examples}
 
@@ -109,8 +108,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ---
 
-Préparez les lieux comme couche d'une base de données, puis calculez la densité aux centres de carrés de 0,01° qui
-couvrent la ville, avec h = 3 km. Gardons les trois carrés les plus denses :
+Préparez les lieux en tant que couche d'une base de données, puis calculez la densité aux centres de carrés de 0,01° qui
+couvrent la ville, avec h = 3 km. Conservons les trois carrés les plus denses :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
@@ -126,13 +125,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 ```
 
 Le carré centré sur (-71,215 ; 46,815), près du Parlement et de la gare, compte cinq lieux à moins de 3 km et une
-densité de 0,37 par km². Répartis uniformément sur les 485 km² de la ville, les douze lieux donneraient 0,025. `cid`
-donne la colonne et la ligne du carré (`i` et `j` de geo_square_grid).
+densité de 0,37 par km². Répartis uniformément sur les 485 km² de la ville, les douze lieux donneraient une densité de
+0,025. `cid` donne la colonne et la ligne du carré (`i` et `j` de geo_square_grid).
 
 ---
 
-Calculons une densité pondérée avec `geo_kde_sum`, à partir des distances d'un centre aux lieux, chaque lieu comptant
-selon son poids :
+Calculons une densité pondérée avec `geo_kde_sum`, à partir des distances d'un centre aux lieux, chaque lieu étant
+pondéré selon son poids :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from lieux | values {cid:'parlement', d:geo_geodesic(-71.2141, 46.8087, lon, lat), w:w * 1.0} | geo_kde_sum 3000.0 | values {cid, n, density:round(density * 1000) / 1000}"
@@ -141,12 +140,12 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {cid:"parlement",n:6,density:0.76}
 ```
 
-Les lieux voisins du Parlement pèsent 2 ou 3 : la densité pondérée, 0,76 par km², vaut donc environ le double de la
-densité non pondérée.
+Les lieux voisins du Parlement ont un poids de 2 ou 3 : la densité pondérée, 0,76 par km², vaut donc environ le double
+de la densité non pondérée.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de Montréal en hexagones de 0,25 km² : la densité des commerces est la plus forte, plus de 200 par km², autour de la Plaza Saint-Hubert et sur le Plateau, forte au centre-ville, le long des grandes rues de l'est et dans les centres commerciaux de l'Ouest-de-l'Île](../../images/map-kde-shops.svg)
 
@@ -159,16 +158,16 @@ densité non pondérée.
 > (<https://creativecommons.org/licenses/by/4.0/>), consulté le 2026-12-25 ; modifié pour l'affichage ; non approuvé par
 > la Ville de Montréal.
 
-Les commerces suivent les rues commerçantes. La zone la plus dense couvre la Plaza Saint-Hubert et le Plateau, devant
-le centre-ville ; ailleurs, des îlots de densité signalent les centres commerciaux. Pour délimiter ces groupes en
-grappes plutôt qu'en surface, voyez [geo_dbscan](geo_dbscan.md).
+Les commerces se concentrent le long des artères commerciales. La zone la plus dense couvre la Plaza Saint-Hubert et le
+Plateau, devant le centre-ville ; ailleurs, des îlots de densité signalent les centres commerciaux. Pour délimiter ces
+regroupements sous forme de grappes plutôt que de surface continue, voir [geo_dbscan](geo_dbscan.md).
 
-**Fabrication de la carte.** Nous avons compté les commerces d'OpenStreetMap (`shop=*`, nœuds et chemins) par
-hexagone de 0,01 km², soit environ 60 m de côté
-([data/osm](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/osm), sans nom ni
-identifiant). Chaque compte redevient autant de points placés au centre de son hexagone : le décalage, d'au plus
-62 m, reste faible devant une largeur de bande de 1 km. Les densités sont calculées aux centres des hexagones de
-0,25 km² situés sur la terre ferme. Le script [kde.sh](../../scripts/maps/kde.sh) trace la carte à partir des
+**Construction de la carte.** Les commerces d'OpenStreetMap (`shop=*`, nœuds et chemins) ont été dénombrés par hexagone
+de 0,01 km², soit environ 60 m de côté
+([data/osm](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/osm), sans nom ni identifiant).
+Chaque dénombrement est ensuite reconverti en autant de points placés au centre de son hexagone : le décalage, d'au plus
+62 m, demeure faible par rapport à une largeur de bande de 1 km. Les densités sont calculées aux centres des hexagones
+de 0,25 km² situés sur la terre ferme. Le script [kde.sh](../../scripts/maps/kde.sh) produit la carte à partir des
 données.
 
 Calculons la densité à la Plaza Saint-Hubert avec h = 500 m, à partir des 37 petits hexagones situés à moins de
@@ -227,21 +226,21 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {cid:"Plaza Saint-Hubert",n:278,density:501.}
 ```
 
-278 commerces se trouvent à moins de 500 m. Avec h = 500 m, la densité atteint 501 par km², contre 290 avec la
-largeur de 1 km de la carte : une largeur de bande plus petite donne un pic plus net et plus haut.
+278 commerces se trouvent à moins de 500 m. Avec h = 500 m, la densité atteint 501 par km², contre 290 avec la largeur
+de 1 km de la carte : une largeur de bande plus petite produit un maximum plus marqué et plus élevé.
 
-### Comptes en hexagones ou densité par noyau ? {#counts-in-hexagons-or-a-kernel-density}
+### Dénombrement par hexagones ou densité par noyau ? {#counts-in-hexagons-or-a-kernel-density}
 
-Comptés en hexagones de 0,25 km² dans la page de [geo_hex_bin](geo_hex.md#common-uses), les mêmes commerces placent
+Dénombrés par hexagones de 0,25 km² dans la page de [geo_hex_bin](geo_hex.md#common-uses), les mêmes commerces placent
 le centre-ville en tête : 190 commerces dans l'hexagone de la rue Sainte-Catherine, 137 dans celui de la Plaza
 Saint-Hubert. La densité par noyau de la carte ci-dessus place au contraire la Plaza Saint-Hubert et le Plateau devant
-le centre-ville. Les deux cartes ne se contredisent pas : elles répondent à deux échelles différentes.
-- Un hexagone compte les commerces situés à l'intérieur de ses arêtes, et rien d'autre. Une bande dense qui remplit
-  une cellule l'emporte, et un commerce situé de l'autre côté d'une arête compte pour la cellule voisine. La réponse
-  dépend de la taille des cellules et de la position de la grille.
+le centre-ville. Les deux cartes ne se contredisent pas : elles correspondent à deux échelles d'analyse différentes.
+- Un hexagone dénombre uniquement les commerces situés à l'intérieur de ses arêtes. Une bande dense qui occupe une
+  cellule la place en tête, et un commerce situé de l'autre côté d'une arête est attribué à la cellule voisine. La
+  réponse dépend de la taille des cellules et de la position de la grille.
 - Un noyau additionne les commerces de tout le voisinage jusqu'à `h`, chacun pondéré selon sa distance. Un secteur
-  fait de nombreuses rues commerçantes rapprochées l'emporte alors sur un pic étroit. La réponse dépend de la largeur
-  de bande : à la Plaza Saint-Hubert, 501 par km² avec h = 500 m, 290 avec h = 1 km.
+  composé de nombreuses rues commerçantes rapprochées l'emporte alors sur un maximum étroit. La réponse dépend de la
+  largeur de bande : à la Plaza Saint-Hubert, 501 par km² avec h = 500 m, 290 avec h = 1 km.
 
 Voyons les mêmes commerces du centre de la ville avec trois largeurs de bande :
 
@@ -251,19 +250,19 @@ Voyons les mêmes commerces du centre de la ville avec trois largeurs de bande 
 <small>Limites administratives : données ouvertes de la Ville de Montréal, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié pour l'affichage ; non approuvé par la Ville de Montréal.</small>
 
 Observez comment le lieu le plus dense se déplace avec la largeur de bande : du centre-ville (250 m) à la Plaza
-Saint-Hubert (1 km), puis vers un point situé entre les deux (3 km). Le pic tombe en même temps de 1 352 à
-113 commerces par km². Une petite largeur de bande fait ressortir des rues et des pâtés de maisons ; une grande, des
-quartiers. Le script [kde-bandwidths.sh](../../scripts/maps/kde-bandwidths.sh) trace la figure à partir des données.
+Saint-Hubert (1 km), puis vers un point situé entre les deux (3 km). Le maximum diminue simultanément de 1 352 à 113
+commerces par km². Une petite largeur de bande fait ressortir des rues et des pâtés de maisons ; une grande, des
+quartiers. Le script [kde-bandwidths.sh](../../scripts/maps/kde-bandwidths.sh) produit la figure à partir des données.
 
-Aucune des deux méthodes ne donne « la » densité. Avant de conclure sur les lieux où l'activité se concentre,
-calculez la carte avec deux ou trois tailles de cellules ou largeurs de bande, et ne gardez que les conclusions qui
-tiennent dans tous les cas.
+Aucune des deux méthodes ne donne « la » densité. Avant de conclure sur les lieux où l'activité se concentre, calculez
+la carte avec deux ou trois tailles de cellules ou largeurs de bande, et ne retenez que les conclusions qui demeurent
+valables dans tous les cas.
 
 ---
 
 La densité par noyau transforme des points en une surface lisse, par exemple la densité de terrains contaminés, en
-terrains par km². Lisez `density` comme un comptage par km², lissé sur `h` mètres : un `h` plus grand donne une carte
-plus lisse et plus plate.
+terrains par km². Interprétez `density` comme un comptage par km², lissé sur `h` mètres : un `h` plus grand donne une
+carte plus lisse et plus plate.
 
 Prenons des points fictifs à Québec, dans une fenêtre de 0,15° sur 0,1° (environ 11 km sur 11 km) : 20 terrains
 contaminés, dont 12 regroupés autour de l'ancien secteur industriel de Saint-Roch (près de (-71,225 ; 46,815)), et
@@ -340,13 +339,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {cid:"Sillery",n:0,density:0.}
 ```
 
-Saint-Roch compte de nombreux terrains à moins de 1,5 km ; les autres quartiers, peu ou aucun. Pour une carte,
-prenez comme centres ceux d'[hexagones](geo_hex.md) ou d'une [grille carrée](../functions/st_points.md#geo_square_grid).
+Saint-Roch compte de nombreux terrains à moins de 1,5 km ; les autres quartiers, peu ou aucun. Pour une carte, utilisez
+comme centres ceux d'[hexagones](geo_hex.md) ou d'une [grille carrée](../functions/st_points.md#geo_square_grid).
 
 ---
 
-**Choisir une largeur de bande.** La règle de Scott, tirée de la dispersion des terrains, fournit un point de départ
-à comparer avec des valeurs plus petites :
+**Choisir une largeur de bande.** La règle de Scott, calculée à partir de la dispersion des terrains, fournit un point
+de départ à comparer avec des valeurs plus petites :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "where kind == 'site' | values {g:0, lon, lat} | geo_kde_bandwidth 32198, 'scott' | values {n, h:round(h)}" ~/sites.json
@@ -355,12 +354,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {n:20,h:3228.}
 ```
 
-Avec une grappe dense entourée de points épars, la règle donne un grand `h` (3,2 km) qui brouille Saint-Roch :
-essayez plutôt de 1 000 à 1 500 m.
+Avec une grappe dense entourée de points épars, la règle produit un `h` élevé (3,2 km) qui estompe la grappe de
+Saint-Roch : des valeurs de 1 000 à 1 500 m conviennent mieux.
 
 ---
 
-**Une densité pondérée** autour de Saint-Roch, chaque terrain comptant selon sa superficie en hectares (fictive) :
+**Une densité pondérée** autour de Saint-Roch, chaque terrain étant pondéré par sa superficie en hectares (fictive) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "where kind == 'site' | values {cid:'Saint-Roch', d:geo_geodesic(-71.225, 46.815, lon, lat), w:1.0 + tid % 3} | geo_kde_sum 1500.0 | values {cid, n, ha_per_km2:round(density * 100) / 100}" ~/sites.json

@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Compte les jointures pour savoir si les unités d'une même catégorie se touchent plus souvent que le hasard ne le
-voudrait
+Calcule le comptage des jointures (*join count*) afin de déterminer si les unités d'une même catégorie sont contiguës
+plus souvent que sous l'hypothèse d'une répartition aléatoire
 
 ## Synopsis {#synopsis}
 
@@ -26,18 +26,18 @@ PostGIS n'offre aucun équivalent.
 | Unités | `jc`, `E` : une somme de poids, soit le nombre de frontières communes avec des pondérations binaires ; `z` : une cote z ; `p_greater` : valeur p unilatérale, vers le regroupement ; `p` : valeur p bilatérale |
 | Cas limites | catégorie d'une seule unité : `jc` 0 ; NaN, null et enregistrements : erreurs ; `"a"` et `"A"` forment deux catégories, tout comme `1` et `1.0` |
 | Limites | pour les comptages classiques, employez des pondérations binaires (`geo_weights_contig`) ; des pondérations standardisées donnent un comptage pondéré |
-| Lire le résultat | une `z` positive et une `p_greater` petite : les unités de cette catégorie se touchent plus souvent que si les catégories étaient placées au hasard, à effectifs égaux |
+| Lire le résultat | une `z` positive et une `p_greater` petite : les unités de cette catégorie sont contiguës plus souvent que si les catégories étaient réparties au hasard, à effectifs égaux |
 | Voir aussi | [geo_weights_*](geo_weights.md), [geo_moran, geo_lisa](geo_moran.md) pour une valeur numérique, [Autocorrélation spatiale](../statistiques/autocorrelation.md) |
 
 ## Description {#description}
 
-Prenons une valeur catégorielle : une affectation du sol, le parti en tête, une valeur au-dessus ou au-dessous d'un
-seuil. Le comptage des jointures d'une catégorie est la demi-somme des poids entre les paires d'unités qui
-appartiennent toutes deux à cette catégorie : `jc = ½ Σ w_ij 1(v_i = v_j = k)`. Avec des pondérations binaires, il
-donne le nombre de frontières communes. Son espérance `E` et sa variance `V` sont celles de catégories placées au
-hasard avec les mêmes effectifs (échantillonnage non libre, sans remise), calculées selon les formules de spdep. On
-a `z = (jc - E) / sqrt(V)` ; `p_greater` est la valeur p unilatérale vers le regroupement (le choix par défaut de
-spdep), et `p`, la valeur p bilatérale.
+Soit une variable catégorielle : une affectation du sol, le parti arrivé en tête, une valeur au-dessus ou au-dessous
+d'un seuil. Le comptage des jointures d'une catégorie est la demi-somme des poids entre les paires d'unités qui
+appartiennent toutes deux à cette catégorie : `jc = ½ Σ w_ij 1(v_i = v_j = k)`. Avec des pondérations binaires, il donne
+le nombre de frontières communes. Son espérance `E` et sa variance `V` sont celles de catégories placées au hasard avec
+les mêmes effectifs (échantillonnage non libre, sans remise), calculées selon les formules de spdep. On a
+`z = (jc - E) / sqrt(V)` ; `p_greater` est la valeur p unilatérale vers le regroupement (le choix par défaut de spdep),
+et `p`, la valeur p bilatérale.
 
 `n_v` compte les unités de la catégorie parmi toutes les lignes. Comme dans spdep, le n des formules ne compte que les
 unités qui ont au moins un voisin (`adjust.n`), et une catégorie d'une seule unité a un `jc` de 0. L'opérateur compare
@@ -99,21 +99,21 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de Québec et de Lévis par aire de diffusion, colorée selon le quintile national de défavorisation matérielle, 2021 : le quintile le plus défavorisé se regroupe dans Saint-Roch, Saint-Sauveur, Limoilou et Vanier ; ses 65 aires partagent 34 frontières, là où le hasard en donnerait 9,6](../../images/maps/deprivation-joincount-quebec.svg)
 
 <small>Institut national de santé publique du Québec (INSPQ). Indice de défavorisation matérielle et sociale compilé par le Bureau d'information et d'études en santé des populations (BIESP) à partir des données du Recensement canadien de 2021. Tiré de Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Dérivé de données de Statistique Canada ; ni l'INSPQ ni Statistique Canada n'approuvent ce produit. Consulté le 2026-12-25. Modifié : quintiles nationaux seulement ; limites simplifiées (30 m).</small><br>
 <small>Adapté de Statistique Canada, Fichiers des limites du Recensement de 2021 (92-160-X), date de référence 2021. Cela ne constitue pas une approbation de ce produit par Statistique Canada. Contient de l'information visée par la Licence du gouvernement ouvert – Canada (https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada).</small>
 
-Les quartiers les plus défavorisés de la région métropolitaine de recensement de Québec se touchent-ils plus souvent
-que le hasard ne le voudrait ? Les 65 aires de diffusion du quintile le plus défavorisé sur le plan matériel (version
-nationale de l'indice) partagent 34 frontières, alors qu'on en attendrait 9,6 si les quintiles étaient placés au
-hasard : z = 7,9. Elles forment quelques blocs dans la Basse-Ville et dans Vanier, et non des taches éparpillées dans
-la ville. La dimension sociale se regroupe encore davantage (303 aires, z = 15). Pour savoir si les deux dimensions
-vont de pair d'un quartier à l'autre, tournez-vous vers [geo_lee](geo_lee.md). Voici le test de la carte, sur
-l'extrait de `data/` : les 1 317 aires de la région métropolitaine, en contiguïté de type reine, moins les 69 aires
-sans données, écartées du test :
+Les quartiers les plus défavorisés de la région métropolitaine de recensement de Québec sont-ils contigus plus souvent
+que sous une répartition aléatoire ? Les 65 aires de diffusion du quintile le plus défavorisé sur le plan matériel
+(version nationale de l'indice) partagent 34 frontières, alors qu'on en attendrait 9,6 si les quintiles étaient placés
+au hasard : z = 7,9. Elles forment quelques ensembles contigus dans la Basse-Ville et dans Vanier, au lieu d'être
+dispersées dans la ville. La dimension sociale présente un regroupement encore plus marqué (303 aires, z = 15). Pour
+savoir si les deux dimensions évoluent conjointement d'un quartier à l'autre, consultez [geo_lee](geo_lee.md). Voici le
+test correspondant à la carte, appliqué à l'extrait du répertoire `data/` : les 1 317 aires de la région métropolitaine,
+en contiguïté de type reine, moins les 69 aires sans données, écartées du test :
 
 ```mdtest-command dir=lib
 super -o ~/da.bsup -c "values {id:fid, mat, soc, geometry}" ../../../../data/inspq/quebec-cma.jsonl
@@ -135,19 +135,20 @@ super db -attach ~/dlake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats
 {dim:"social",v:"other",n_v:945,jc:2295.,E:2052.7,z:8.44}
 ```
 
-L'indice classe des aires, et non des personnes : une aire défavorisée abrite des gens de toutes conditions. Le test
-montre où les rangs se regroupent ; il ne dit rien de qui que ce soit qui y vit. Le script
-[`scripts/maps/joincount-deprivation.sh`](../../scripts/maps/joincount-deprivation.sh) trace la carte à partir de
+L'indice classe des aires, et non des personnes : une aire défavorisée compte des résidents de toutes conditions. Le
+test indique où les rangs se regroupent ; il ne permet aucune conclusion sur les personnes qui y résident. Le script
+[`scripts/maps/joincount-deprivation.sh`](../../scripts/maps/joincount-deprivation.sh) produit la carte à partir de
 l'extrait que [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/` ; lancez
 `sh doc/book-spatial/src/scripts/maps/joincount-deprivation.sh data map.svg` à la racine du dépôt.
 
-Le comptage des jointures s'applique aux catégories plutôt qu'aux nombres : une catégorie est-elle voisine
-d'elle-même plus souvent que le hasard ne le voudrait ? `jc` compte les paires de voisins qui partagent la catégorie,
-et `E` en donne l'espérance. Une `z` élevée (une `p_greater` petite) signale que la catégorie se regroupe.
+Le comptage des jointures s'applique aux variables catégorielles plutôt qu'aux variables numériques : les unités d'une
+catégorie sont-elles voisines entre elles plus souvent que sous une répartition aléatoire ? `jc` compte les paires de
+voisins qui partagent la catégorie, et `E` en donne l'espérance. Une `z` élevée (une `p_greater` petite) signale que la
+catégorie se regroupe.
 
-Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° sur une grille de 4 × 4 (numérotés à partir du
-sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour 1 000 habitants
-est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
+Prenons seize municipalités de la Beauce, représentées par des carrés de 0,1° sur une grille de 4 × 4 (numérotés à
+partir du sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour 1 000
+habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
 
 ```mdtest-input munis.json
 {"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
@@ -184,7 +185,7 @@ ligne.
 
 ---
 
-**Les municipalités à taux élevé (2 ou plus pour 1 000) se touchent-elles ?** Testons-le sur les pondérations
+**Les municipalités à taux élevé (2 ou plus pour 1 000) sont-elles contiguës ?** Testons-le sur les pondérations
 binaires `mq` :
 
 ```mdtest-command dir=lib
@@ -195,5 +196,5 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 {v:"low",n_v:12,jc:27.,E:23.1,z:1.46,p_greater:0.0724}
 ```
 
-Les quatre municipalités « high » partagent plus de frontières que le hasard ne leur en donnerait. Le même test
+Les quatre municipalités « high » partagent plus de frontières qu'une répartition aléatoire ne le prévoit. Le même test
 convient à toute catégorie d'une carte : en zone agricole ou non, MRC dotée ou non d'une aire protégée.

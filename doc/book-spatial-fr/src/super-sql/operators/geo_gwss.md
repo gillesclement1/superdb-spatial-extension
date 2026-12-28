@@ -31,14 +31,14 @@ Bibliothèque : `geo-gw.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `
 
 ## Description {#description}
 
-En chaque lieu cid, les valeurs x (et y) des points de données tid comptent selon une pondération qui diminue avec
-leur distance d. L'opérateur emploie les noyaux de [geo_gwr](geo_gwr.md) et la largeur de bande fixe `<bw>`. Une fois
-les pondérations divisées par leur somme, il calcule : `mean` Σ w x ; `var` Σ w (x - mean)² (non corrigée, comme dans
-gwss) ; `sd`, sa racine ; `skew` Σ w (x - mean)³ / sd³ ; `cv` sd / mean. `cov` correspond à cov.wt de R (divisée par
-1 - Σ w², comme dans gwss) ; `corr` est la corrélation de Pearson pondérée ; `spearman`, la corrélation pondérée des
-rangs de x et de y parmi tous les points de données. Comme dans gwss, ces rangs portent sur l'ensemble des données,
-et non sur le voisinage ; les égalités reçoivent le rang moyen. `n` compte les paires de pondération non nulle, et
-`sum_w` totalise leurs pondérations. Là où une valeur n'est pas définie, le résultat reste null : l'asymétrie d'une
+En chaque lieu cid, les valeurs x (et y) des points de données tid interviennent avec une pondération qui décroît en
+fonction de leur distance d. L'opérateur emploie les noyaux de [geo_gwr](geo_gwr.md) et la largeur de bande fixe `<bw>`.
+Une fois les pondérations divisées par leur somme, il calcule : `mean` Σ w x ; `var` Σ w (x - mean)² (non corrigée,
+comme dans gwss) ; `sd`, sa racine ; `skew` Σ w (x - mean)³ / sd³ ; `cv` sd / mean. `cov` correspond à cov.wt de R
+(divisée par 1 - Σ w², comme dans gwss) ; `corr` est la corrélation de Pearson pondérée ; `spearman`, la corrélation
+pondérée des rangs de x et de y parmi tous les points de données. Comme dans gwss, ces rangs portent sur l'ensemble des
+données, et non sur le voisinage ; les égalités reçoivent le rang moyen. `n` compte les paires de pondération non nulle,
+et `sum_w` totalise leurs pondérations. Là où une valeur n'est pas définie, le résultat reste null : l'asymétrie d'une
 constante, le cv d'une moyenne nulle, la covariance d'un seul point.
 
 L'appelant fournit les paires {cid, tid, d}, comme pour [geo_idw](geo_idw.md) ; les lieux ne sont pas forcément
@@ -129,16 +129,15 @@ La fonction gwss de GWmodel donne les mêmes valeurs : x1_LM 3,75713, x1_LSD 1,
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-Les statistiques géographiquement pondérées indiquent si une moyenne ou une corrélation reste la même partout :
-chaque municipalité reçoit les statistiques de ses environs, pondérées selon la distance (avec `bisquare`, la
-pondération tombe à 0 au-delà de `bw`).
+Les statistiques géographiquement pondérées permettent de vérifier si une moyenne ou une corrélation demeure stable sur
+l'ensemble du territoire : chaque municipalité reçoit les statistiques de son voisinage, pondérées selon la distance
+(avec `bisquare`, la pondération devient nulle au-delà de `bw`).
 
-Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° dans une grille de 4 × 4 (numérotées à partir
-du sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour
-1 000 habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce,
-Saint-Frédéric) :
+Prenons seize municipalités de la Beauce, représentées par des carrés de 0,1° dans une grille de 4 × 4 (numérotées à
+partir du sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour 1 000
+habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
 
 ```mdtest-input munis.json
 {"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
@@ -182,4 +181,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:13,n:9,mean_rate:3.01,corr:0.94}
 ```
 
-Autour de Sainte-Marie (13), le taux est trois fois plus élevé et suit de près la part de terrains industriels (0,94) ; autour de Saint-Georges (1), le lien est plus faible (0,63).
+Autour de Sainte-Marie (13), le taux est trois fois plus élevé et suit de près la part de terrains industriels (0,94) ;
+autour de Saint-Georges (1), la relation est plus faible (0,63).

@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-Estime la valeur en un lieu à partir des points qui l'entourent, par pondération par l'inverse de la distance
+Estime la valeur en un lieu à partir des points voisins, par pondération inverse de la distance
 
 ## Synopsis {#synopsis}
 
@@ -34,29 +34,29 @@ L'extension, elle, accepte des cibles quelconques : centroïdes de municipalit�
 
 ## Description {#description}
 
-`pred = Σ w_i v_i / Σ w_i`, avec `w_i = d_i^-p` : plus un point est proche, plus il pèse. gstat prend `p = 2` par
-défaut ; `p = 0` donne la moyenne simple. L'opérateur calcule les poids par rapport au point le plus proche, sous la
-forme `(d_min / d_i)^p`, ce qui donne la même prédiction. Chaque poids vaut alors au plus 1, et exactement 1 pour le
-point le plus proche : leur somme ne tombe donc jamais à zéro par dépassement inférieur, quels que soient `p` et
-l'unité. (Avec `p = 110` et des points distants de 1 km, `d^-p` vaudrait 0 pour chaque point.)
+`pred = Σ w_i v_i / Σ w_i`, avec `w_i = d_i^-p` : plus un point est proche, plus son poids est élevé. gstat prend
+`p = 2` par défaut ; `p = 0` donne la moyenne simple. L'opérateur calcule les poids par rapport au point le plus proche,
+sous la forme `(d_min / d_i)^p`, ce qui donne la même prédiction. Chaque poids vaut alors au plus 1, et exactement 1
+pour le point le plus proche : leur somme ne peut donc jamais s'annuler par dépassement inférieur, quels que soient `p`
+et l'unité. (Avec `p = 110` et des points distants de 1 km, `d^-p` vaudrait 0 pour chaque point.)
 
-Seuls comptent les `<nmax>` points les plus proches (null : tous), et parmi eux ceux qui se trouvent à `<maxdist>` ou
-moins (null : aucune limite ; un point situé exactement à `<maxdist>` compte). Un point à distance 0 impose sa
+Seuls interviennent les `<nmax>` points les plus proches (null : tous), et parmi eux ceux qui se trouvent à `<maxdist>`
+ou moins (null : aucune limite ; un point situé exactement à `<maxdist>` est retenu). Un point à distance 0 impose sa
 valeur ; s'il y en a plusieurs, celui de plus petit `tid` l'emporte. À égalité à la `<nmax>`-ième distance, le plus
 petit `tid` l'emporte aussi. `n` donne le nombre de points retenus ; une cible qui n'en retient aucun reçoit un `pred`
 null.
 
-L'opérateur prend les distances telles quelles, pour laisser l'appelant les choisir : planaires dans une projection,
-comme gstat (voir plus bas), ou géodésiques, tirées de [geo_knn](geo_knn.md) pour les points les plus proches d'une
-grande couche. Une cible sans aucune ligne ne produit aucune ligne. L'opérateur écarte toute distance null, négative
-ou NaN, et toute valeur non numérique, et la renvoie comme erreur.
+L'opérateur utilise les distances telles qu'elles sont fournies, ce qui laisse à l'appelant le choix de la métrique :
+planaires dans une projection, comme gstat (voir plus bas), ou géodésiques, tirées de [geo_knn](geo_knn.md) pour les
+points les plus proches d'une grande couche. Une cible sans aucune ligne ne produit aucune ligne. L'opérateur écarte
+toute distance null, négative ou NaN, et toute valeur non numérique, et la renvoie comme erreur.
 
 **geo_idw_points** forme lui-même les paires à partir des points et des cibles. Il les projette dans `<epsg>`, en
-mètres, comme [geo_kest](geo_kest.md) ; il refuse les degrés et Web Mercator. Si `<maxdist>` est fixé, il n'apparie
-une cible qu'aux points des 9 cellules qui l'entourent, sur une grille dont la maille vaut `<maxdist>` mètres (un peu
-plus, en fait : 1 + 1e-9 fois, pour que l'arrondi ne repousse jamais deux cellules plus loin un point situé à
-`<maxdist>`). Les autres points se trouvent au-delà de `<maxdist>` : les prédictions sont donc identiques au bit près
-à celles de geo_idw sur toutes les paires. Chaque cible obtient une ligne, avec `n` à 0 et un `pred` null quand aucun
+mètres, comme [geo_kest](geo_kest.md) ; il refuse les degrés et Web Mercator. Si `<maxdist>` est fixé, il n'apparie une
+cible qu'aux points des 9 cellules qui l'entourent, sur une grille dont la maille vaut `<maxdist>` mètres (un peu plus,
+en fait : 1 + 1e-9 fois, pour que les erreurs d'arrondi ne placent jamais un point situé à `<maxdist>` deux cellules
+plus loin). Les autres points se trouvent au-delà de `<maxdist>` : les prédictions sont donc identiques au bit près à
+celles de geo_idw sur toutes les paires. Chaque cible obtient une ligne, avec `n` à 0 et un `pred` null quand aucun
 point n'est assez proche.
 
 **Taille.** Une paire occupe environ 150 octets pendant le regroupement des cibles. geo_idw refuse donc plus de
@@ -157,7 +157,7 @@ gstat donne 43,88683 et 37,19315 avec `nmax = 5`, puis 41,5 et 46 avec `maxdist 
 
 ---
 
-Refaisons le calcul à partir des points, sans écrire les paires (les stations deviennent des points
+Refaisons le calcul à partir des points, sans construire les paires (les stations deviennent des points
 `{tid, lon, lat, v}`) :
 
 ```mdtest-command dir=lib
@@ -170,16 +170,18 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-La pondération par l'inverse de la distance donne une estimation rapide entre des points de mesure : la valeur en un
-lieu est une moyenne des stations voisines, où les plus proches pèsent le plus. L'estimation reste toujours dans
-l'intervalle des valeurs mesurées : elle aplatit donc les tendances et ne peut pas extrapoler. Loin de toute station,
-les distances deviennent presque égales, et l'estimation tend vers la moyenne simple des stations retenues. L'IDW ne
-fournit, en outre, aucune mesure de l'incertitude. Fixez `<maxdist>` pour laisser ces lieux sans estimation.
+La pondération inverse de la distance (IDW) fournit une estimation rapide entre des points de mesure : la valeur en un
+lieu est une moyenne des stations voisines, dans laquelle les plus proches reçoivent le poids le plus élevé.
+L'estimation reste toujours dans l'intervalle des valeurs mesurées : elle atténue donc les tendances et ne permet pas
+d'extrapoler. Loin de toute station, les distances deviennent presque égales, et l'estimation tend vers la moyenne
+simple des stations retenues. L'IDW ne fournit, en outre, aucune mesure de l'incertitude. Pour ne produire aucune
+estimation en ces lieux, fixez `<maxdist>`.
 
-Prenons quinze stations météo autour de Québec, placées dans les municipalités dont elles portent le nom. Chacune
-porte une température annuelle moyenne `t` (°C), fictive, qui baisse vers le nord. Trois lieux restent à estimer :
+Prenons quinze stations météorologiques autour de Québec, situées dans les municipalités dont elles portent le nom.
+Chacune est associée à une température annuelle moyenne `t` (°C), fictive, qui diminue vers le nord. La température doit
+être estimée en trois lieux :
 
 ```mdtest-input meteo.json
 {"sid":1,"place":"L'Ancienne-Lorette","lon":-71.39,"lat":46.79,"t":3.8}
@@ -217,14 +219,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:"Wendake",n:15,t:3.5}
 ```
 
-Saint-Ferréol-les-Neiges, au nord-est de toutes les stations, reçoit une moyenne des stations (3,3 °C), alors qu'il y
-fait sans doute plus froid. Comparez avec le [krigeage](geo_krige.md#common-uses) et les
+Saint-Ferréol-les-Neiges, au nord-est de toutes les stations, reçoit une moyenne pondérée des stations (3,3 °C), alors
+que la température y est vraisemblablement plus basse. Comparez avec le [krigeage](geo_krige.md#common-uses) et les
 [splines de plaque mince](geo_tps.md#common-uses).
 
 ---
 
-**Seulement les stations voisines** : au plus 4, à 15 km ou moins. Un lieu sans station voisine reçoit un null, et
-non une supposition :
+**Uniquement les stations voisines** : au plus 4, à 15 km ou moins. Un lieu sans station voisine reçoit une valeur null
+plutôt qu'une estimation non fondée :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_idw_points 32198, 2.0, 4, 15000.0 | values {cid, n, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json

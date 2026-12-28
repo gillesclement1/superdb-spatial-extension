@@ -357,4 +357,4 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {method:"kriging",rmse:0.2}
 ```
 
-Kriging errs by 0.2 °C on average, IDW by twice as much: with a trend, kriging is the better choice here.
+The root-mean-square error of kriging is 0.2 °C, that of IDW twice as large: with a trend, kriging is the better choice here.

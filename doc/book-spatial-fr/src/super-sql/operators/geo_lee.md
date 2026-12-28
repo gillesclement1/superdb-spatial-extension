@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Calcule le L de Lee, une mesure d'association spatiale bivariée : deux valeurs varient-elles ensemble d'un voisinage
-à l'autre ?
+Calcule le L de Lee, une mesure d'association spatiale bivariée : deux variables varient-elles conjointement d'un
+voisinage à l'autre ?
 
 ## Synopsis {#synopsis}
 
@@ -36,12 +36,12 @@ de y,
 L = n / Σ_i (Σ_j w_ij)² × Σ_i (Σ_j w_ij zx_j)(Σ_j w_ij zy_j) / sqrt(Σ zx² Σ zy²)
 ```
 
-où `zx` et `zy` désignent les valeurs centrées (moins leur moyenne). L est élevé quand x et y sont élevés dans les
-mêmes voisinages. Avec x = y, il mesure l'autocorrélation d'une seule valeur. `EL` et `VL` sont l'espérance et la
-variance sous randomisation, tirées des `EGamma` et `VarGamma` de spdep. Pour les obtenir, spdep construit la matrice
+où `zx` et `zy` désignent les valeurs centrées (moins leur moyenne). L est élevé quand x et y sont élevés dans les mêmes
+voisinages. Avec x = y, il mesure l'autocorrélation d'une seule valeur. `EL` et `VL` sont l'espérance et la variance
+sous randomisation, dérivées des fonctions `EGamma` et `VarGamma` de spdep. Pour les obtenir, spdep construit la matrice
 complète W'W de n × n ; l'extension calcule les mêmes quantités sous forme fermée, à partir des paires. On a
-`z = (L - EL) / sqrt(VL)` ; `p_greater` est la valeur p unilatérale (le choix par défaut de spdep), et `p`, la valeur
-p bilatérale.
+`z = (L - EL) / sqrt(VL)` ; `p_greater` est la valeur p unilatérale (le choix par défaut de spdep), et `p`, la valeur p
+bilatérale.
 
 Comme dans lee.test, `n` compte toutes les unités, y compris celles qui n'ont aucun voisin (leur décalage est nul).
 Moins de 4 unités, un x ou un y constant, ou l'absence de toute unité dotée d'un voisin produisent une erreur. Une
@@ -92,15 +92,16 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-Le L de Lee indique si deux variables sont liées dans l'espace, c'est-à-dire si les valeurs élevées de l'une côtoient
-les valeurs élevées de l'autre. Un L proche de `EL` signale l'absence d'association spatiale. Un L positif indique que
-les deux cartes vont de pair ; un L négatif, qu'elles vont en sens contraire.
+Le L de Lee indique si deux variables sont liées dans l'espace, c'est-à-dire si les valeurs élevées de l'une se situent
+à proximité des valeurs élevées de l'autre. Un L proche de `EL` signale l'absence d'association spatiale. Un L positif
+indique que les deux distributions spatiales évoluent dans le même sens ; un L négatif, qu'elles évoluent en sens
+contraire.
 
-Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° sur une grille de 4 × 4 (numérotés à partir du
-sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour 1 000 habitants
-est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
+Prenons seize municipalités de la Beauce, représentées par des carrés de 0,1° sur une grille de 4 × 4 (numérotés à
+partir du sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour 1 000
+habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
 
 ```mdtest-input munis.json
 {"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
@@ -137,8 +138,8 @@ ligne.
 
 ---
 
-**Les terrains contaminés vont-ils de pair avec les terrains industriels ?** Croisons le taux de terrains contaminés
-avec une part fictive de terrains industriels (%) dans chaque municipalité :
+**Les terrains contaminés sont-ils associés spatialement aux terrains industriels ?** Croisons le taux de terrains
+contaminés avec une part fictive de terrains industriels (%) dans chaque municipalité :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "
@@ -150,4 +151,4 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 ```
 
 L est positif et nettement supérieur à `EL` : là où la part de terrains industriels est élevée, le taux de terrains
-contaminés l'est aussi, tout autour. Contrairement à une simple corrélation, L tient compte des voisins.
+contaminés l'est aussi, ainsi que dans le voisinage. Contrairement à une simple corrélation, L tient compte des voisins.

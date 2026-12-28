@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-Trouve, pour chaque point, les polygones d'une couche qui le contiennent
+Détermine, pour chaque point, les polygones d'une couche qui le contiennent
 
 ## Synopsis {#synopsis}
 
@@ -28,11 +28,11 @@ Bibliothèque : `geo-rel.spq`. Équivalents PostGIS : `ST_Intersects(point, po
 | Hypothèse sur les coordonnées | longitude et latitude, arrondies à 1e-7 degré (environ 1 cm) ; arêtes droites en longitude et en latitude. Transformez d'abord une couche projetée avec [st_transform](../functions/st_transform.md) |
 | Cas limites | point hors de tout polygone : aucune ligne ; point sur une frontière commune à deux polygones : une ligne pour chacun |
 | Limites | s'exécute sous `super db`, sur une couche préparée une fois pour toutes ; les polygones doivent être valides |
-| Voir aussi | [st_contains, st_covers](../functions/st_predicates.md) pour un seul point, [Joindre sur un prédicat spatial](../../joins.md), [Boîtes, index et jointures spatiales](../../geospatial/boxes.md) |
+| Voir aussi | [st_contains, st_covers](../functions/st_predicates.md) pour un seul point, [Joindre sur un prédicat spatial](../../joins.md), [Rectangles englobants, index et jointures spatiales](../../geospatial/boxes.md) |
 
 ## Description {#description}
 
-Pour chaque point `{pid, lon, lat}`, l'opérateur `geo_locate` trouve les polygones de la couche `<layer>` qui le
+Pour chaque point `{pid, lon, lat}`, l'opérateur `geo_locate` détermine les polygones de la couche `<layer>` qui le
 contiennent. Il produit une ligne `{pid, fid, loc}` pour chaque polygone `fid` qui contient le point `pid` :
 - `loc` vaut 1 quand le point est à l'intérieur du polygone ;
 - `loc` vaut 2 quand il est sur la frontière.
@@ -41,24 +41,26 @@ Un point situé hors de tous les polygones ne produit aucune ligne. Un point sit
 polygones produit une ligne pour chacun.
 
 Dans le vocabulaire de PostGIS, `loc` 1 ou 2 correspond à `ST_Intersects` (et à `ST_Covers`), et `loc` 1 seul à
-`ST_Contains`, qui est faux pour un point situé sur la frontière. PostGIS trouve les polygones candidats grâce à un
-index GiST sur leurs boîtes englobantes, puis teste chacun d'eux. `geo_locate` procède de même, avec des jointures :
-- chaque point rencontre les boîtes des polygones proches dans une grille à plusieurs niveaux ;
-- l'opérateur teste ensuite le point contre les arêtes de ces polygones qui croisent sa latitude ; une jointure sur
-  des bandes horizontales trouve ces arêtes.
+`ST_Contains`, qui est faux pour un point situé sur la frontière. PostGIS sélectionne les polygones candidats au moyen
+d'un index GiST sur leurs rectangles englobants, puis teste chacun d'eux. `geo_locate` procède de même, avec des
+jointures :
+- chaque point est mis en relation avec les rectangles englobants des polygones proches, dans une grille à plusieurs
+  niveaux ;
+- l'opérateur teste ensuite le point contre les arêtes de ces polygones qui croisent sa latitude ; une jointure sur des
+  bandes horizontales permet de sélectionner ces arêtes.
 
-Préparez d'abord les polygones, une seule fois, avec `geo_prepare_locate`. Cet opérateur charge les tables
-`geo_bands` et `geo_boxes` de la base de données courante, que toutes les couches partagent (chaque ligne porte son
-champ `layer`). Pour limiter la mémoire, vous pouvez préparer une couche en plusieurs requêtes, par plages de `fid`.
+Préparez d'abord les polygones, une seule fois, avec `geo_prepare_locate`. Cet opérateur charge les tables `geo_bands`
+et `geo_boxes` de la base de données courante, que toutes les couches partagent (chaque ligne comporte un champ
+`layer`). Pour limiter l'occupation mémoire, vous pouvez préparer une couche en plusieurs requêtes, par plages de `fid`.
 
 Différences avec PostGIS :
-- le test est exact : l'opérateur arrondit les coordonnées à 1e-7 degré (environ 1 cm), puis compte les
-  croisements sur des entiers `int64`. Un point situé exactement sur une arête est donc toujours trouvé sur la
-  frontière, ce que la virgule flottante ne peut garantir ;
-- le test est planaire en longitude et en latitude, comme avec le type `geometry` de PostGIS (et non `geography`) :
-  une arête est le segment droit qui relie ses extrémités, en degrés. `geo_prepare_locate` refuse un polygone en
+- le test est exact : l'opérateur arrondit les coordonnées à 1e-7 degré (environ 1 cm), puis dénombre les croisements
+  sur des entiers `int64`. Un point situé exactement sur une arête est donc toujours détecté sur la frontière, ce que la
+  virgule flottante ne peut garantir ;
+- le test est planaire en longitude et en latitude, comme avec le type `geometry` de PostGIS (et non `geography`) : une
+  arête est le segment rectiligne qui relie ses extrémités, en degrés. `geo_prepare_locate` refuse un polygone en
   coordonnées projetées, avec une erreur qui le nomme (voir [geo_prepare](geo_prepare.md)). Un point en coordonnées
-  projetées tombe hors de tous les polygones et ne produit aucune ligne ;
+  projetées se trouve hors de tous les polygones et ne produit aucune ligne ;
 - les polygones doivent être valides (anneaux fermés, sans auto-intersection).
 
 ## Exemples {#examples}
@@ -94,14 +96,15 @@ super db -attach ~/lake -s -c "from geo_boxes"
 {layer:"regions",fid:2,x0:-712000000,y0:468000000,x1:-711000000,y1:469000000}
 ```
 
-Les boîtes s'expriment en unités de 1e-7 degré (-713000000 correspond à -71,3°), et les deux boîtes partagent le
-côté x = -712000000. Une boîte sert seulement à sélectionner les polygones candidats : un point situé dans une boîte
-peut encore tomber hors de son polygone. Le test exact de `geo_locate` tranche.
+Les rectangles englobants s'expriment en unités de 1e-7 degré (-713000000 correspond à -71,3°), et les deux rectangles
+partagent le côté x = -712000000. Un rectangle englobant sert uniquement à sélectionner les polygones candidats : un
+point situé dans un rectangle peut néanmoins se trouver hors de son polygone. Le test exact de `geo_locate` permet de
+trancher.
 
 ---
 
-En syntaxe pipeline, on voit que le point 2 se trouve sur la frontière des deux carrés, et que le point 3 n'est dans
-aucun :
+En syntaxe de pipeline, on constate que le point 2 se trouve sur la frontière des deux carrés, et que le point 3 n'est
+dans aucun :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-rel.spq -s -c "from pts | geo_locate 'regions' | sort pid, fid"
@@ -119,7 +122,7 @@ dans les deux carrés ; à -71,20000006, il obtient `loc` 1 dans West.
 
 ---
 
-En SQL, cherchons le nom de la région de chaque point, en ne gardant que l'intérieur (comme `ST_Contains`) :
+En SQL, recherchons le nom de la région de chaque point, en ne conservant que l'intérieur (comme `ST_Contains`) :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-rel.spq -s -c "
@@ -134,17 +137,18 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 {pid:4,name:"East"}
 ```
 
-Le point 2 disparaît, car il se trouve sur la frontière des deux carrés : `ST_Contains` l'écarterait aussi. Avec
-`p.loc <= 2` (`ST_Intersects`), il sortirait deux fois, une fois dans chaque carré.
+Le point 2 est exclu, car il se trouve sur la frontière des deux carrés : `ST_Contains` l'écarterait aussi. Avec
+`p.loc <= 2` (`ST_Intersects`), il apparaîtrait deux fois, une fois pour chaque carré.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs d'essai.*
+*Performances à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs
+d'essai.*
 
 ---
 
 **Dans quelle MRC se trouve chaque école ?** Prenons deux municipalités régionales de comté (MRC) au nord de Québec,
-tracées grossièrement en rectangles, et quatre écoles données par leurs coordonnées :
+représentées approximativement par des rectangles, et quatre écoles définies par leurs coordonnées :
 
 ```mdtest-input mrc.json
 {"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
@@ -173,12 +177,12 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 {school:3,mrc:"La Côte-de-Beaupré"}
 ```
 
-L'école 4 se trouve dans la ville de Québec, hors des deux MRC : elle n'a aucune ligne. Un `LEFT JOIN` à partir
+L'école 4 se trouve dans la ville de Québec, hors des deux MRC : elle ne produit aucune ligne. Un `LEFT JOIN` à partir
 d'`ecoles` la conserve, avec une MRC null.
 
 ---
 
-**Combien de terrains contaminés chaque MRC contient-elle ?** Comptez les lignes de `geo_locate` par polygone :
+**Combien de terrains contaminés chaque MRC contient-elle ?** Dénombrez les lignes de `geo_locate` par polygone :
 
 ```mdtest-input terrains.json
 {"pid":101,"lon":-71.45,"lat":46.9}

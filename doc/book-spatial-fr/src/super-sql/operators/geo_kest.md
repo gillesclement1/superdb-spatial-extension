@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Calcule les fonctions K et L de Ripley pour dire, à chaque distance r, si les points sont regroupés ou réguliers,
-avec ou sans correction des effets de bord
+Calcule les fonctions K et L de Ripley afin de déterminer, pour chaque distance r, si les points présentent un
+regroupement ou une régularité, avec ou sans correction des effets de bord
 
 ## Synopsis {#synopsis}
 
@@ -27,28 +27,28 @@ et `geo-points.spq`). Équivalents R : `spatstat::Kest(X, r, correction = c("no
 | Hypothèse sur les coordonnées | points en longitude et latitude, projetés dans `<epsg>`, une projection en mètres (32198, MTM, UTM) ; degrés (4326, 4269, 4617) et Web Mercator (3857) refusés. Fenêtre : un rectangle en coordonnées projetées, ou un Polygon ou MultiPolygon en longitude et latitude |
 | Cas limites | points hors de la fenêtre : écartés et renvoyés comme erreurs ; `border` null si aucun point n'est à r ou plus du bord ; `trans` et `iso` null pour une fenêtre polygonale et pour r égal ou supérieur à la moitié de la diagonale du rectangle |
 | Limites | `<rmax>` strictement positif, `<nr>` de 1 à 1 000 ; au-delà de 20 000 000 de paires à examiner, la requête est refusée : réduisez `<rmax>` |
-| Lire le résultat | K au-dessus de `theo` (L au-dessus de r) : points regroupés à cette distance ; au-dessous : points réguliers. La fenêtre fixe la densité et cache les voisins situés au-delà de son bord : la réponse en dépend |
+| Lire le résultat | K au-dessus de `theo` (L au-dessus de r) : points regroupés à cette distance ; au-dessous : points réguliers. La fenêtre détermine la densité et masque les voisins situés au-delà de son bord : le résultat en dépend |
 | Voir aussi | [geo_quadrat_test](geo_quadrat_test.md), [geo_clark_evans](geo_clark_evans.md), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
-`K(r)` est le nombre attendu d'autres points à moins de `r` d'un point type, divisé par la densité des points. Pour
-des points placés au hasard (un processus de Poisson), `K(r) = π r²` : c'est la colonne `theo`. Au-dessus, les points
-sont regroupés à cette distance ; au-dessous, ils sont réguliers. La transformation de Besag,
-`L(r) = sqrt(K(r) / π)`, se lit plus facilement : `L(r) = r` sous le hasard (`l_theo`), et sa variance dépend peu
-de r.
+`K(r)` est le nombre attendu d'autres points à moins de `r` d'un point typique, divisé par la densité des points. Pour
+des points placés au hasard (un processus de Poisson), `K(r) = π r²` : c'est la colonne `theo`. Une valeur supérieure
+indique un regroupement à cette distance ; une valeur inférieure, une répartition régulière. La transformation de Besag,
+`L(r) = sqrt(K(r) / π)`, s'interprète plus facilement : `L(r) = r` pour une répartition aléatoire (`l_theo`), et sa
+variance dépend peu de r.
 
-Comme dans spatstat, le calcul est planaire. L'opérateur projette les points dans `<epsg>`, une projection en
-mètres : conique conforme de Lambert du Québec (32198), MTM ou UTM (voir [st_transform](../functions/st_transform.md)).
-Il refuse les degrés (4326, 4269 ou 4617) avec une seule erreur, tout comme Web Mercator (3857), dont les superficies
-sont 2,1 fois trop grandes au Québec. `r` s'exprime donc en mètres, et `area` en m².
+Comme dans spatstat, le calcul est planaire. L'opérateur projette les points dans `<epsg>`, une projection en mètres :
+conique conforme de Lambert du Québec (32198), MTM ou UTM (voir [st_transform](../functions/st_transform.md)). Il refuse
+les degrés (4326, 4269 ou 4617) avec une seule erreur, tout comme Web Mercator (3857), qui surestime les superficies
+d'un facteur 2,1 au Québec. `r` s'exprime donc en mètres, et `area` en m².
 
 La fenêtre est la région où des points auraient pu se trouver. Elle prend l'une de deux formes : un rectangle en
 coordonnées projetées, `{xmin, ymin, xmax, ymax}`, ou un `Polygon` ou un `MultiPolygon` en lon/lat, sous forme GeoJSON
-ou typée (comme celle de `st_makeenvelope`). L'opérateur projette alors le polygone sommet par sommet, et les trous
-restent des trous. Le choix de la fenêtre compte : sa superficie fixe la densité, et son bord cache les voisins situés
-au-delà. Les points situés hors de la fenêtre sont écartés et renvoyés comme erreurs, de la même façon que `ppp()`
-les écarte.
+ou typée (comme celle de `st_makeenvelope`). L'opérateur projette alors le polygone sommet par sommet, et les trous sont
+conservés. Le choix de la fenêtre est déterminant : sa superficie détermine la densité, et son bord masque les voisins
+situés au-delà. Les points situés hors de la fenêtre sont écartés et renvoyés comme erreurs, de la même façon que
+`ppp()` les écarte.
 
 Les distances valent `r = k × rmax / nr` pour `k = 0 .. nr`. Pour chaque r (n points, superficie A), l'opérateur
 calcule quatre estimations :
@@ -67,14 +67,14 @@ rectangle. Chaque colonne `l_*` donne le `sqrt(K / π)` de la colonne K correspo
 
 **Les mêmes nombres que spatstat.** `validation/geostat/validate2.sh` compare chaque nombre sur un rectangle, sur un
 polygone troué et sur un petit rectangle où r dépasse la moitié de la diagonale : l'écart reste sous 1e-11 en valeur
-relative. spatstat calcule lui-même de deux façons. Pour un rectangle avec des r également espacés, ou pour les seules
-corrections none et border, il appelle son code C (`Krect.engine`, `Kborder.engine`). Pour un polygone avec translate
-ou isotropic, il emprunte une voie en R qui range les distances par classes. Les deux voies divergent sur deux points,
-et l'extension suit le code C. D'abord, des points superposés comptent à r = 0 (la voie R donne 0). Ensuite, la
-correction `border` emploie la distance exacte au bord, alors que la voie R emploie sa classe, ce qui donne ici
-jusqu'à 2 % d'écart.
+relative. spatstat dispose lui-même de deux implémentations. Pour un rectangle avec des r également espacés, ou pour les
+seules corrections none et border, il appelle son code C (`Krect.engine`, `Kborder.engine`). Pour un polygone avec
+translate ou isotropic, il recourt à une implémentation en R qui regroupe les distances par classes. Les deux
+implémentations divergent sur deux points, et l'extension suit le code C. D'abord, des points superposés sont comptés à
+r = 0 (l'implémentation R donne 0). Ensuite, la correction `border` emploie la distance exacte au bord, alors que
+l'implémentation R emploie sa classe, ce qui donne ici jusqu'à 2 % d'écart.
 
-**Limites.** `rmax` doit être un nombre strictement positif, et `nr` un entier de 1 à 1 000. L'opérateur cherche les
+**Limites.** `rmax` doit être un nombre strictement positif, et `nr` un entier de 1 à 1 000. L'opérateur recherche les
 paires à moins de `rmax` sur une grille de cellules de `rmax` de côté. Au-delà de 20 000 000 de paires à examiner, il
 refuse la requête d'emblée : réduisez `rmax`. Le calcul prend 0,4 s pour les 3 617 écoles publiques du Québec dans un
 rectangle (`rmax` de 20 km, `nr` de 100), et 0,15 s pour les 484 écoles de Montréal dans son polygone de 371 sommets
@@ -140,12 +140,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {r:1200.,theo:4523893.,un:1528205.,border:null,trans:null,iso:null}
 ```
 
-spatstat donne les mêmes valeurs avec `Kest(X, r = (0:15) * 1500 / 15)` : à r = 300 m, `un` 269 231, `border`
-158 333, `trans` 323 672, `iso` 351 339. Les points sont tirés au hasard, uniformément dans le rectangle : les
-estimations corrigées restent donc proches de `theo`. `un`, sans correction, passe de plus en plus sous `theo` à
-mesure que r augmente (à 1 000 m, 1,3 million contre 3,1), parce que le bord cache de plus en plus de voisins. À
-1 200 m, au-delà de la moitié de la diagonale (1 118 m), les estimations corrigées sont null. Dès 500 m, aucun point
-n'est aussi loin du bord : `border` est donc null, lui aussi.
+spatstat donne les mêmes valeurs avec `Kest(X, r = (0:15) * 1500 / 15)` : à r = 300 m, `un` 269 231, `border` 158 333,
+`trans` 323 672, `iso` 351 339. Les points sont tirés au hasard, uniformément dans le rectangle : les estimations
+corrigées restent donc proches de `theo`. `un`, sans correction, s'écarte de plus en plus de `theo` vers le bas à mesure
+que r augmente (à 1 000 m, 1,3 million contre 3,1), parce que le bord masque de plus en plus de voisins. À 1 200 m,
+au-delà de la moitié de la diagonale (1 118 m), les estimations corrigées sont null. Dès 500 m, aucun point n'est aussi
+loin du bord : `border` est donc null, lui aussi.
 
 ---
 
@@ -180,16 +180,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-**Une carte commentée.** La page de [geo_clark_evans](geo_clark_evans.md#common-uses) présente les arbres publics
-d'un kilomètre carré du Plateau-Mont-Royal, accompagnés de leur courbe L(r) − r jusqu'à 150 m. Sous 6 m, les arbres
+**Une carte commentée.** La page de [geo_clark_evans](geo_clark_evans.md#common-uses) présente les arbres publics d'un
+kilomètre carré du Plateau-Mont-Royal, accompagnés de leur courbe L(r) − r jusqu'à 150 m. En deçà de 6 m, les arbres
 sont un peu plus proches que s'ils étaient placés au hasard ; au-delà, ils sont de plus en plus regroupés.
 
-Le K de Ripley (ou sa forme L) montre à quelles distances les points se regroupent : Clark-Evans n'examine que le plus
-proche voisin, alors que K examine chaque distance jusqu'à `rmax`. Comparez `l_border` à `l_theo` (= r). Au-dessus,
-les points ont plus de voisins à moins de r que sous le hasard (regroupement à cette échelle) ; au-dessous, ils en ont
-moins (espacement régulier).
+Le K de Ripley (ou sa forme L) indique à quelles distances les points se regroupent : Clark-Evans n'examine que le plus
+proche voisin, alors que K examine chaque distance jusqu'à `rmax`. Comparez `l_border` à `l_theo` (= r). Si la première
+est supérieure, les points ont plus de voisins à moins de r que sous une répartition aléatoire (regroupement à cette
+échelle) ; si elle est inférieure, ils en ont moins (espacement régulier).
 
 ```mdtest-input sites.json
 {"tid":1,"kind":"site","lon":-71.2271,"lat":46.8122}

@@ -37,49 +37,49 @@ Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`. Équ
 
 ## Description {#description}
 
-Pour chaque polygone `a` de la couche `<la>` et chaque polygone `b` de la couche `<lb>` dont les boîtes se
-rencontrent, `geo_intersection_area <la>, <lb>` renvoie la superficie géodésique de a ∩ b en m² (WGS 84). Les paires
+Pour chaque polygone `a` de la couche `<la>` et chaque polygone `b` de la couche `<lb>` dont les rectangles englobants
+s'intersectent, `geo_intersection_area <la>, <lb>` renvoie la superficie géodésique de a ∩ b en m² (WGS 84). Les paires
 dont les frontières se touchent seulement reçoivent 0 ; les paires disjointes ne produisent aucune ligne.
 
-L'opérateur ne construit jamais l'intersection. Orientons chaque anneau de sorte que l'intérieur soit à gauche : la
-frontière de a ∩ b se compose alors de la partie de la frontière de a située dans b et de la partie de la frontière
-de b située dans a. Sa superficie est la somme des trapèzes géodésiques de ces morceaux (le S12 de Karney, comme dans
-[geo_area](geo_area.md)). Une perturbation symbolique tranche le cas des sommets et des arêtes partagés : chaque test
-reste ainsi exact en `int64`, et aucun point d'intersection n'est arrondi.
+L'opérateur ne construit jamais l'intersection. Si chaque anneau est orienté de sorte que l'intérieur se trouve à
+gauche, la frontière de a ∩ b se compose de la partie de la frontière de a située dans b et de la partie de la frontière
+de b située dans a. Sa superficie est la somme des trapèzes géodésiques de ces portions (le S12 de Karney, comme dans
+[geo_area](geo_area.md)). Une perturbation symbolique résout les cas dégénérés des sommets et des arêtes partagés :
+chaque test reste ainsi exact en `int64`, et aucun point d'intersection n'est arrondi.
 
 `geo_area_shares` ajoute la part de chaque polygone couverte par l'intersection : `pa = m2 / area(a)`,
-`pb = m2 / area(b)`. L'interpolation pondérée par la superficie exige précisément ces parts : une valeur de a passe à b
-dans la proportion `pa`.
+`pb = m2 / area(b)`. L'interpolation pondérée par la superficie exige précisément ces parts : une valeur associée à a
+est attribuée à b dans la proportion `pa`.
 
 Pour chaque ligne `a` de la couche `<la>` (préparée avec `geo_prepare_lines`) et chaque polygone `b` de la couche
 `<lb>`, `geo_length_in <la>, <lb>` renvoie la longueur géodésique, en mètres, de la partie de a située dans b, si
 elle n'est pas nulle.
 
-Le calcul se fait en trois étapes, une requête chacune :
+Le calcul s'effectue en trois étapes, chacune constituée d'une requête :
 1. préparez chaque couche de polygones avec `geo_prepare_area`, ou une couche de lignes avec `geo_prepare_lines` (voir
    [geo_prepare](geo_prepare.md)) ;
 2. chargez `geo_crossings <la>, <lb>` dans la table `geo_across` ;
 3. lancez `geo_intersection_area`, `geo_area_shares` ou `geo_length_in`.
 
 Différences avec PostGIS :
-- l'opérateur traite des couches entières d'un coup, à partir d'une jointure sur les boîtes, et non une paire à la
-  fois ;
-- un morceau de ligne posé sur la frontière d'un polygone n'est attribué qu'à un seul côté. Les longueurs d'une ligne
+- l'opérateur traite des couches entières en une seule opération, à partir d'une jointure sur les rectangles englobants,
+  et non une paire à la fois ;
+- un segment de ligne situé sur la frontière d'un polygone n'est attribué qu'à un seul côté. Les longueurs d'une ligne
   dans des polygones qui pavent le plan s'additionnent donc pour redonner sa longueur, alors que `ST_Intersection`
-  garde ce morceau dans les deux polygones ;
+  conserve ce segment dans les deux polygones ;
 - les coordonnées doivent être en longitude et en latitude : `geo_prepare_area` et `geo_prepare_lines` refusent un
   polygone ou une ligne en coordonnées projetées, avec une erreur qui le nomme (voir [geo_prepare](geo_prepare.md)) ;
-- l'opérateur découpe les morceaux selon des arêtes droites en longitude et en latitude (comme le type `geometry`),
-  puis mesure leur superficie comme [geo_area](geo_area.md), en traitant chaque arête comme une géodésique. Sur de
-  vraies couches de polygones, les superficies concordent à quelques mètres carrés près avec une implémentation native
+- l'opérateur découpe les portions selon des arêtes rectilignes en longitude et en latitude (comme le type `geometry`),
+  puis mesure leur superficie comme [geo_area](geo_area.md), en traitant chaque arête comme une géodésique. Sur des
+  couches de polygones réelles, les superficies concordent à quelques mètres carrés près avec une implémentation native
   (intersection de GEOS, superficie de GeographicLib), et les longueurs des lignes, à quelques millimètres près ;
 - les polygones doivent être valides. L'opérateur écarte par paires une arête et son inverse exacte dans un même
-  polygone (deux parties qui partagent une arête, un trou et l'île qui le remplit, une pointe), puis suit l'anneau
-  morceau par morceau. Il mesure donc ce polygone comme l'union de ses parties, comme le ferait `ST_Union`, et non
+  polygone (deux parties qui partagent une arête, un trou et l'île qui le remplit, une pointe), puis parcourt l'anneau
+  portion par portion. Il mesure donc ce polygone comme l'union de ses parties, comme le ferait `ST_Union`, et non
   `ST_MakeValid`, dont la règle de parité fait qu'une île placée dans un trou l'annule. Des parties qui ne partagent
-  qu'une portion d'arête sont elles aussi mesurées comme leur union, à environ 1e-5 près en valeur relative. (Les
-  arêtes partagées coupent celles de l'autre polygone, dont les morceaux suivent alors d'autres géodésiques : 28 600 m²
-  sur 2 548 km² dans les tests.) Les vérifications suivantes renvoient une valeur d'erreur à la place d'une ligne :
+  qu'une portion d'arête sont elles aussi mesurées comme leur union, à environ 1e-5 près en valeur relative. (Les arêtes
+  partagées coupent celles de l'autre polygone, dont les segments suivent alors d'autres géodésiques : 28 600 m² sur
+  2 548 km² dans les tests.) Les vérifications suivantes renvoient une valeur d'erreur à la place d'une ligne :
   - l'antiméridien : l'opérateur refuse un polygone qui atteint à la fois -180 et 180 degrés de longitude (et y est
     donc découpé en parties), avec l'erreur `geo_intersection_area: polygon b reaches both -180 and 180 degrees of longitude (cut at the
     antimeridian): not supported`. Dans le plan de la longitude et de la latitude, ses deux côtés restent séparés, et
@@ -90,30 +90,31 @@ Différences avec PostGIS :
     `geo_intersection_area: depth 2 or -1 in polygon b (crossings that do not alternate between entering
     and leaving)` (la paire, la couche et le fid figurent dans son `on`) ; `geo_length_in` fait la même vérification ;
   - l'excédent : une superficie de a ∩ b qui dépasse celle du plus petit polygone de plus de 1 % et de plus de 1 m²
-    (`a`, `b`, `m2`, `area_a` et `area_b` figurent dans son `on`). Le seuil de 1 % laisse de la marge aux longues
+    (`a`, `b`, `m2`, `area_a` et `area_b` figurent dans son `on`). Le seuil de 1 % offre une tolérance pour les longues
     arêtes : un croisement se trouve sur la droite en longitude et en latitude, alors que la superficie de l'arête est
     celle de sa géodésique. Une longue arête coupée à un croisement ne suit donc plus exactement sa géodésique. Une
     paire valide peut ainsi dépasser le plus petit polygone de 0,12 % (pour un polygone de 4 sommets), comme avec GEOS
     et SpatiaLite.
 
-  Un cas échappe à ces vérifications : une partie située dans une autre partie du même polygone, qu'aucune frontière
-  ne croise, quand toutes deux se trouvent à l'intérieur de l'autre polygone. Sa superficie compte alors deux fois,
-  dans m2 et dans la superficie du polygone lui-même ; l'excédent ne la révèle donc pas non plus. Situer un point de
-  chacune de ces chaînes dans son propre polygone permettrait de la détecter, mais doublait la mémoire sur les
-  municipalités du Québec. Lancez plutôt [geo_validate](geo_validate.md) sur les couches susceptibles de contenir de
-  telles parties. `geo_area_shares` fait les mêmes vérifications.
+  Un cas échappe à ces vérifications : une partie située dans une autre partie du même polygone, qu'aucune frontière ne
+  croise, quand toutes deux se trouvent à l'intérieur de l'autre polygone. Sa superficie compte alors deux fois, dans m2
+  et dans la superficie du polygone lui-même ; l'excédent ne la révèle donc pas non plus. Situer un point de chacune de
+  ces chaînes dans son propre polygone permettrait de la détecter, mais doublait l'occupation mémoire lors des essais
+  sur les municipalités du Québec. Lancez plutôt [geo_validate](geo_validate.md) sur les couches susceptibles de
+  contenir de telles parties. `geo_area_shares` fait les mêmes vérifications.
 
-  Mémoire : les vérifications ajoutent de 0 % à 30 % au pic de la requête de mesure. L'essentiel vient du calcul de
-  la profondeur à une extrémité d'arête de chaque chaîne qui croise (une seconde passe de `_geo_plocate`). Le pic
-  passe de 2,47 à 2,91 Go sur les sections de vote du Québec de 2025 croisées avec les sections de vote fédérales, de
-  1,93 à 2,51 Go sur celles de 2015, et de 986 Mo à 1,03 Go sur les municipalités croisées avec les régions.
+  Occupation mémoire : les vérifications ajoutent de 0 % à 30 % au pic de la requête de mesure. Ce surcoût provient
+  principalement du calcul de la profondeur à une extrémité d'arête de chaque chaîne sécante (une seconde passe de
+  `_geo_plocate`). Le pic passe de 2,47 à 2,91 Go sur les sections de vote du Québec de 2025 croisées avec les sections
+  de vote fédérales, de 1,93 à 2,51 Go sur celles de 2015, et de 986 Mo à 1,03 Go sur les municipalités croisées avec
+  les régions.
 
 ## Exemples {#examples}
 
 ---
 
 Prenons trois couches. La couche `regions` contient deux carrés adjacents de 0,1° de côté ; la couche `zones`, un
-rectangle à cheval sur les deux et un petit carré à l'intérieur de West ; la couche `rd`, une route qui traverse les
+rectangle qui chevauche les deux et un petit carré à l'intérieur de West ; la couche `rd`, une route qui traverse les
 deux carrés.
 
 ```mdtest-input regions.json
@@ -149,11 +150,11 @@ super db -attach ~/lake $I -s -c "geo_intersection_area 'zones', 'regions' | val
 {a:2,b:1,ha:339.27}
 ```
 
-Le côté commun coupe la zone 1 en deux moitiés ; la zone 2 se trouve entièrement à l'intérieur de West.
+Le côté commun divise la zone 1 en deux moitiés ; la zone 2 se trouve entièrement à l'intérieur de West.
 
 ---
 
-<a id="geo_area_shares"></a>Calculons les parts utiles à une interpolation pondérée par la superficie (syntaxe en pipeline) :
+<a id="geo_area_shares"></a>Calculons les parts utiles à une interpolation pondérée par la superficie (syntaxe de pipeline) :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
@@ -167,9 +168,9 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.s
 {a:2,b:1,pa:1.,pb:0.04}
 ```
 
-Chaque moitié de la zone 1 (0,05° sur 0,06°) couvre environ 30 % d'un carré de 0,1°, d'où un `pb` de 0,3. Les `pa`
-d'une zone totalisent 1 seulement parce que les régions la couvrent entièrement. La partie d'une zone située hors de
-toute région n'a aucune ligne : une interpolation perdrait donc sa part.
+Chaque moitié de la zone 1 (0,05° sur 0,06°) couvre environ 30 % d'un carré de 0,1°, d'où un `pb` de 0,3. Les `pa` d'une
+zone totalisent 1 seulement parce que les régions la couvrent entièrement. La partie d'une zone située hors de toute
+région ne produit aucune ligne : sa part serait donc perdue lors d'une interpolation.
 
 ---
 
@@ -187,18 +188,19 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.s
 ```
 
 West contient le tronçon de 0,1° qui longe le parallèle 46,85° (7 627 m, selon `geod` de PROJ). East contient les
-derniers 0,05° de ce tronçon, puis la montée jusqu'à 46,9° (3 813 + 5 558 m). Les parties situées à l'ouest de -71,3°
-et au nord de 46,9° n'appartiennent à aucune région et n'apparaissent dans aucune ligne : les deux lignes totalisent
-17,0 km sur une route de 26,4 km.
+derniers 0,05° de ce tronçon, puis le tronçon orienté vers le nord jusqu'à 46,9° (3 813 + 5 558 m). Les parties situées
+à l'ouest de -71,3° et au nord de 46,9° n'appartiennent à aucune région et n'apparaissent dans aucune ligne : les deux
+lignes totalisent 17,0 km sur une route de 26,4 km.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs d'essai.*
+*Performances à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs
+d'essai.*
 
 Prenons deux municipalités régionales de comté (MRC) au nord de Québec et cinq aires protégées ou récréatives, toutes
-tracées en rectangles grossiers. Le parc national chevauche les deux MRC, et le Mont-Sainte-Anne se trouve à
-l'intérieur de La Côte-de-Beaupré. Duchesnay croise la limite ouest de La Jacques-Cartier, la chute Montmorency reste
-hors des deux MRC, et le parc de la Plage-Jacques-Cartier touche La Jacques-Cartier le long de sa limite sud.
+représentées par des rectangles approximatifs. Le parc national chevauche les deux MRC, et le Mont-Sainte-Anne se trouve
+à l'intérieur de La Côte-de-Beaupré. Duchesnay chevauche la limite ouest de La Jacques-Cartier, la chute Montmorency se
+trouve hors des deux MRC, et le parc de la Plage-Jacques-Cartier touche La Jacques-Cartier le long de sa limite sud.
 
 ```mdtest-input mrc.json
 {"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
@@ -211,7 +213,7 @@ hors des deux MRC, et le parc de la Plage-Jacques-Cartier touche La Jacques-Cart
 {"fid":4,"name":"Parc de la Chute-Montmorency","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.16,46.88],[-71.14,46.88],[-71.14,46.895],[-71.16,46.895],[-71.16,46.88]]]]}}
 {"fid":5,"name":"Parc de la Plage-Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.45,46.82],[-71.4,46.82],[-71.4,46.85],[-71.45,46.85],[-71.45,46.82]]]]}}
 ```
-Et deux rivières, tracées comme des lignes :
+Ajoutons deux rivières, représentées par des lignes :
 
 ```mdtest-input rivieres.json
 {"fid":21,"name":"Rivière Jacques-Cartier","geometry":{"type":"MultiLineString","coordinates":[[[-71.4,47.35],[-71.45,47.1],[-71.55,46.9],[-71.75,46.68]]]}}
@@ -282,8 +284,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.s
 {river:22,mrc:11,km:44.8}
 ```
 
-Seules les parties situées à l'intérieur d'une MRC ont une ligne. Le cours supérieur de la Jacques-Cartier, au nord
-de 47,3°, et son cours inférieur, au sud-ouest de La Jacques-Cartier, n'appartiennent à aucune MRC de cet exemple.
+Seules les parties situées à l'intérieur d'une MRC produisent une ligne. Le cours supérieur de la Jacques-Cartier, au
+nord de 47,3°, et son cours inférieur, au sud-ouest de La Jacques-Cartier, n'appartiennent à aucune MRC de cet exemple.
 
 ## Voir aussi {#see-also}
 
