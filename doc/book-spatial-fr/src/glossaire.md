@@ -63,6 +63,8 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | candidate | candidat | paire candidate |
 | bounding box | boîte englobante | *minimum bounding rectangle* : rectangle englobant minimal |
 | stored bounding box | boîte englobante enregistrée | |
+| extent (of a layer) | emprise | l'étendue couverte par une couche ; *boîte englobante* pour une géométrie |
+| bounds (xmin, ymin, xmax, ymax) | bornes | borne ouest, sud, est, nord ; pas *limites* |
 | envelope | enveloppe | OGC SF |
 | convex hull, concave hull | enveloppe convexe, enveloppe concave | |
 | boundary, interior, exterior | frontière, intérieur, extérieur | ISO 19107 |
@@ -115,6 +117,9 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | Anglais | Français | Remarque |
 |---|---|---|
 | library | bibliothèque | |
+| user-defined function | fonction définie par l'utilisateur | |
+| fork (of a repository) | dépôt dérivé | *fork* entre parenthèses à la première mention |
+| issue | signalement | *issue* entre parenthèses à la première mention |
 | the SuperDB spatial extension | mon extension spatiale pour SuperDB | toujours sous cette forme ; ensuite « l'extension » |
 | scalar function | fonction scalaire | |
 | stream operator | opérateur de flux | |
@@ -126,7 +131,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | lake, pool | lac, bassin | anciens noms SuperDB |
 | null, empty, error, missing | null, vide, erreur, absent | |
 | error value | valeur d'erreur | |
-| release, version | version | |
+| release, version | version | *release build* : compilation officielle |
 | benchmark | banc d'essai | |
 | throughput, latency | débit, latence | |
 | speed-up | accélération | |
