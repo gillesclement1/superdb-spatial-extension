@@ -31,9 +31,9 @@ Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  E
 ## Description
 
 A village of 80 people with one case has a rate of 1.25 %, a city of 100 000 with 1 000 cases 1 %: the first rate
-says little, a single case more or less changes it by half.  The empirical Bayes estimate (Marshall, 1991) keeps
-the rates of large populations and draws those of small ones toward a reference rate, in proportion to how little
-they can be trusted.
+says little: a single case more doubles it, a single case less brings it to zero.  The empirical Bayes estimate
+(Marshall, 1991) keeps the rates of large populations and draws those of small ones toward a reference rate, in
+proportion to how little they can be trusted.
 
 ```
 raw = events / pop

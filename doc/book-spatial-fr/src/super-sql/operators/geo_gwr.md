@@ -37,7 +37,7 @@ que minimise `bw.gwr`. Équivalent PostGIS : aucun.
 
 Une régression globale donne une seule pente pour tout le territoire. La régression géographiquement pondérée, elle,
 ajuste en chaque point de données une régression de y sur une ordonnée à l'origine, x1 et x2. Chaque autre point y
-compte selon une pondération qui diminue avec sa distance : c'est le noyau `<kernel>`, de largeur de bande fixe
+intervient avec une pondération qui diminue avec sa distance : c'est le noyau `<kernel>`, de largeur de bande fixe
 `<bw>`. Comme dans GWmodel, les noyaux sont `"gaussian"` exp(-(d/b)²/2), `"exponential"` exp(-d/b), `"bisquare"`
 (1 - (d/b)²)² jusqu'à b, `"tricube"` (1 - (d/b)³)³ jusqu'à b et `"boxcar"` 1 jusqu'à b. La carte d'une pente locale
 montre où la relation est forte, faible ou inversée.
@@ -60,19 +60,18 @@ valent null.
 L'opérateur résout chaque régression locale avec les covariables diminuées de celles de son point, ce qui garde le
 système bien conditionné (la latitude, 47 ± 1, ne se confond pas avec l'ordonnée à l'origine). Sur les municipalités
 ci-dessous, les pentes concordent avec `lm` (QR) de R à 1e-13 près, alors que gwr.basic, qui résout le système brut,
-s'en écarte jusqu'à 2e-7 sur une pente proche de 0. Une régression locale est singulière quand elle compte trop peu
-de points de pondération non nulle (moins que de paramètres) ou des covariables colinéaires. geo_gwr produit alors
-une erreur pour chacun de ces points, et rien d'autre, là où GWmodel affiche tout de même des nombres. Moins de
-4 points de données, x2 dans certaines lignes seulement, un cid sans sa propre paire, ou une valeur null ou NaN
+s'en écarte jusqu'à 2e-7 sur une pente proche de 0. Une régression locale est singulière quand elle compte trop peu de
+points de pondération non nulle (moins que de paramètres) ou des covariables colinéaires. geo_gwr produit alors une
+erreur pour chacun de ces points, et rien d'autre, alors que GWmodel produit tout de même des valeurs numériques. Moins
+de 4 points de données, x2 dans certaines lignes seulement, un cid sans sa propre paire, ou une valeur null ou NaN
 produisent une erreur.
 
-**geo_gwr_bw** donne, pour chaque largeur de bande du tableau `<bws>` (de 1 à 200), les deux critères de bw.gwr :
-`cv`, le score de validation croisée par exclusion (*leave-one-out*) de gwr.cv, Σ (y_i - yhat_-i)², où yhat_-i est
-ajusté en i sans le point i ; et `aicc`, comme gwr.aic. bw.gwr cherche la largeur de bande par section dorée ; ici,
-c'est l'appelant qui fournit les candidates, d'abord une grille, puis une grille plus fine autour de la meilleure (les
-paires doivent couvrir la plus grande largeur). Quand un ajustement local (avec ou sans son point) est singulier,
-`singular` en fait le compte, et `cv`, `aicc` et `trs` valent null ; GWmodel donne alors Inf ou un score tiré de ces
-ajustements.
+**geo_gwr_bw** donne, pour chaque largeur de bande du tableau `<bws>` (de 1 à 200), les deux critères de bw.gwr : `cv`,
+le score de validation croisée par exclusion (*leave-one-out*) de gwr.cv, Σ (y_i - yhat_-i)², où yhat_-i est ajusté en i
+sans le point i ; et `aicc`, comme gwr.aic. bw.gwr cherche la largeur de bande par section dorée ; ici, c'est l'appelant
+qui fournit les largeurs candidates, d'abord une grille, puis une grille plus fine autour de la meilleure (les paires
+doivent couvrir la plus grande largeur). Quand un ajustement local (avec ou sans son point) est singulier, `singular` en
+fait le compte, et `cv`, `aicc` et `trs` valent null ; GWmodel donne alors Inf ou un score tiré de ces ajustements.
 
 Nous avons mesuré les opérateurs sur 1 051 municipalités du sud du Québec (logarithme de la densité en fonction du
 logarithme de la superficie et de la latitude, noyau bicarré de 100 km, 362 295 paires à moins de 150 km). geo_gwr
@@ -199,14 +198,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {bw:3950.,cv:72.98318}
 ```
 
-À 3 000 m, deux points gardent moins de trois voisins une fois exclus : leurs ajustements sont singuliers, et le
-score vaut null (gwr.cv donne 1 979,8, tiré de ces ajustements). Le score atteint son minimum près de 3 900 m ;
+À 3 000 m, deux points conservent moins de trois voisins une fois eux-mêmes exclus : leurs ajustements sont singuliers,
+et le score vaut null (gwr.cv donne 1 979,8, tiré de ces ajustements). Le score atteint son minimum près de 3 900 m ;
 bw.gwr trouve 3 906 m (CV 72,9086). La pente de x1 monte de 1,40 à l'ouest à 2,67 à l'est, conformément à la
 construction des données.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de la région métropolitaine de recensement de Québec par aire de diffusion : la pente locale des frais de logement mensuels des propriétaires selon le revenu des ménages ; la plus forte (6 $ ou plus par tranche de 1 000 $) dans les banlieues nord et ouest, plus faible à Sainte-Foy, négative dans le vieux centre sur les deux rives du fleuve, non significative dans de nombreuses aires](../../images/maps/gwr-housing-quebec.svg)
 
@@ -221,7 +220,7 @@ significative : les données y sont trop peu nombreuses ou trop bruitées pour 
 prouve pas qu'elle soit nulle. Une pente unique pour toute la région masque donc à la fois des lieux où le revenu
 renseigne beaucoup sur le coût de la propriété et d'autres où les données ne permettent pas de trancher.
 
-**Comment la carte est faite.** Nous tirons du Profil du recensement de 2021 deux valeurs pour chaque aire de
+**Construction de la carte.** Nous tirons du Profil du recensement de 2021 deux valeurs pour chaque aire de
 diffusion de la région métropolitaine de recensement de Québec : le revenu total médian des ménages et les frais de
 logement mensuels médians des logements possédés. Nous y joignons les limites cartographiques
 ([data/statcan](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/statcan)). Un noyau

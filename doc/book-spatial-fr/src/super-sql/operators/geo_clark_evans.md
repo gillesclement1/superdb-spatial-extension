@@ -2,7 +2,8 @@
 
 *Opérateur*
 
-Calcule l'indice du plus proche voisin de Clark et Evans : les points sont-ils plus rapprochés que s'ils étaient placés au hasard ?
+Calcule l'indice du plus proche voisin de Clark et Evans, qui indique si des points sont plus rapprochés que dans une
+répartition aléatoire
 
 ## Synopsis {#synopsis}
 
@@ -14,9 +15,10 @@ entrée:  {d: float64}     (pour chaque point, la distance en mètres à son plu
 sortie:  {n, d_obs, d_exp, r, z, p, r_donnelly, z_donnelly, p_donnelly}     (une ligne)
 ```
 
-Bibliothèque : `geo-points.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
-`st-extra.spq` et `geo-stats.spq`). Équivalent R : `spatstat.explore::clarkevans.test(X, correction = "none" | "Donnelly",
-alternative = "two.sided")` (test asymptotique). Équivalent PostGIS : aucun.
+Bibliothèque : `geo-points.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`
+et `geo-stats.spq`). Équivalent R :
+`spatstat.explore::clarkevans.test(X, correction = "none" | "Donnelly", alternative = "two.sided")` (test asymptotique).
+Équivalent PostGIS : aucun.
 
 ## En un coup d'œil {#at-a-glance}
 
@@ -24,15 +26,15 @@ alternative = "two.sided")` (test asymptotique). Équivalent PostGIS : aucun.
 |---|---|
 | Unités | `d`, `d_obs`, `d_exp`, `<perimeter>` : mètres ; `<area>` : m² ; `r` : sans unité ; `z` : une cote z ; `p` : bilatéral |
 | Hypothèse sur les coordonnées | les distances sont prises telles quelles : géodésiques avec [geo_knn_others](geo_knn.md), ou issues de toute autre source ; les distances planaires de spatstat s'en écartent selon l'échelle de la projection |
-| Cas limites | des points en double donnent des distances nulles, qui tirent `r` vers le bas ; moins de 2 distances, ou une superficie nulle ou négative : une erreur ; une distance null, négative ou non numérique : une ligne d'erreur, écartée du calcul ; `<perimeter>` null : les colonnes de Donnelly valent null |
+| Cas limites | des points en double produisent des distances nulles, qui font baisser `r` ; moins de 2 distances, ou une superficie nulle ou négative : une erreur ; une distance null, négative ou non numérique : une ligne d'erreur, écartée du calcul ; `<perimeter>` null : les colonnes de Donnelly valent null |
 | Limites | la correction de Donnelly a été ajustée sur des carrés et des rectangles : pour une région allongée ou découpée, elle reste approximative |
-| Lire le résultat | `r` sous 1 : points groupés ; près de 1 : aléatoires ; au-dessus de 1 : réguliers (jusqu'à 2,15 pour un réseau hexagonal). La zone d'étude pèse autant que les points : les mêmes points paraissent plus groupés dans une région plus grande |
+| Lire le résultat | `r` sous 1 : points groupés ; près de 1 : aléatoires ; au-dessus de 1 : réguliers (jusqu'à 2,15 pour un réseau hexagonal). La superficie de la zone d'étude influe autant que les points eux-mêmes : les mêmes points paraissent plus groupés dans une région plus grande |
 | Voir aussi | [geo_kest](geo_kest.md) pour toutes les distances, [geo_quadrat_test](geo_quadrat_test.md), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
 `d_obs` est la distance moyenne entre chaque point et son plus proche voisin. `d_exp = 1 / (2 sqrt(n / A))` est
-l'espérance de cette distance pour n points placés au hasard (selon un processus de Poisson) dans une région de
+l'espérance de cette distance pour n points répartis au hasard (selon un processus de Poisson) dans une région de
 `<area>` m². Leur rapport `r` est inférieur à 1 pour des points groupés, proche de 1 pour des points aléatoires et
 supérieur à 1 pour des points réguliers (jusqu'à 2,15 pour un réseau hexagonal). Le test calcule
 `z = (r - 1) / se`, avec `se = sqrt((4 - π) A / (4π)) / n / d_exp`, et une valeur `p` bilatérale.
@@ -43,14 +45,14 @@ correction de Donnelly (1978) ajoute `(0.0514 + 0.0412 / sqrt(n)) P / n` à `d_e
 spatstat n'offre cette correction que pour des rectangles. La formule a d'ailleurs été ajustée sur des carrés et des
 rectangles : pour une région allongée ou découpée, elle reste approximative.
 
-Les distances proviennent de [geo_knn_others](geo_knn.md) `<layer>, 1` (distances géodésiques) ou de toute autre
-source. spatstat les mesure dans le plan d'une projection. Sur les 3 617 écoles du Québec, dans la conique conforme
-de Lambert du Québec, les distances planaires s'écartent des distances géodésiques de -0,7 % à +0,8 % (0,2 % en
-moyenne) : c'est l'effet de l'échelle de la projection. Des points en double donnent des distances nulles, qui tirent
-`r` vers le bas, car ils forment des grappes réduites à un seul lieu. La zone d'étude pèse autant que les points :
-les mêmes points paraissent plus groupés dans une région plus grande. Moins de 2 distances, ou une superficie nulle
-ou négative, produisent une erreur. Une distance null, négative ou non numérique produit une ligne d'erreur, que le
-calcul écarte. Le périmètre doit être null ou un nombre positif ou nul.
+Les distances proviennent de [geo_knn_others](geo_knn.md) `<layer>, 1` (distances géodésiques) ou de toute autre source.
+spatstat les mesure dans le plan d'une projection. Sur les 3 617 écoles du Québec, dans la conique conforme de Lambert
+du Québec, les distances planaires s'écartent des distances géodésiques de -0,7 % à +0,8 % (0,2 % en moyenne) : c'est
+l'effet du facteur d'échelle de la projection. Des points en double produisent des distances nulles, qui font baisser
+`r`, car ils forment des grappes réduites à un seul lieu. La superficie de la zone d'étude influe autant que les points
+eux-mêmes : les mêmes points paraissent plus groupés dans une région plus grande. Moins de 2 distances, ou une
+superficie nulle ou négative, produisent une erreur. Une distance null, négative ou non numérique produit une ligne
+d'erreur, que le calcul écarte. Le périmètre doit être null ou un nombre positif ou nul.
 
 ## Exemples {#examples}
 
@@ -84,36 +86,37 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {n:12,d_obs:2867.,d_exp:3179.,r:0.902,z:-0.65,p:0.5161}
 ```
 
-Les lieux sont un peu plus rapprochés que des lieux placés au hasard (r 0,90). Avec douze points, toutefois, l'écart
-reste bien dans les limites du hasard (p 0,52) : le test ne permet pas de distinguer ce semis d'un semis aléatoire.
+Les lieux sont un peu plus rapprochés que des lieux répartis au hasard (r 0,90). Avec douze points, toutefois, l'écart
+reste compatible avec une répartition aléatoire (p 0,52) : le test ne permet pas de distinguer ce semis d'un semis
+aléatoire.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte d'un carré de 1 km du Plateau-Mont-Royal avec ses 3 695 arbres publics en points : des alignements d'arbres de rue le long d'une grille de rues en diagonale et un nuage dense dans le parc La Fontaine ; à côté, la courbe de L(r) moins r, juste sous 0 en deçà de 6 m, puis au-dessus de 0 et montant jusqu'à 17 m à 150 m ; R de Clark-Evans 0,92](../../images/maps/trees-plateau-montreal.svg)
 
 <small>Contient des données de la Ville de Montréal, « Arbres publics sur le territoire de la Ville », Données ouvertes de la Ville de Montréal, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Extrait et attributs retirés par les auteurs. Sans approbation de la Ville de Montréal. Consulté le 2026-12-25.</small>
 
-Les 3 695 arbres publics d'un kilomètre carré du Plateau-Mont-Royal sont plus rapprochés que des arbres placés au
-hasard. Avec la correction de Donnelly pour le bord, le R de Clark-Evans vaut 0,92 : 7,6 m en moyenne jusqu'à l'arbre
-le plus proche, contre 8,3 m attendus au hasard (p < 0,001). R indique des arbres « un peu groupés », sans rien dire
-de l'échelle ; le L de Ripley ([geo_kest](geo_kest.md)) en dit davantage. L(r) − r reste juste sous 0 en deçà de
-6 m, l'espacement des arbres de rue : on plante rarement deux arbres plus près l'un de l'autre. Au-delà, la courbe
-devient positive et continue de monter jusqu'à 150 m : les arbres bordent les rues et remplissent le parc
-La Fontaine, mais laissent vides les îlots entre les rues.
+Les 3 695 arbres publics d'un kilomètre carré du Plateau-Mont-Royal sont plus rapprochés que des arbres répartis au
+hasard. Avec la correction de Donnelly pour le bord, le R de Clark-Evans vaut 0,92 : 7,6 m en moyenne jusqu'à l'arbre le
+plus proche, contre 8,3 m attendus au hasard (p < 0,001). R indique un léger regroupement, sans préciser l'échelle à
+laquelle il se produit ; la fonction L de Ripley ([geo_kest](geo_kest.md)) apporte cette information. L(r) − r reste
+juste sous 0 en deçà de 6 m, l'espacement des arbres de rue : deux arbres sont rarement plantés plus près l'un de
+l'autre. Au-delà, la courbe devient positive et continue de monter jusqu'à 150 m : les arbres bordent les rues et
+remplissent le parc La Fontaine, mais laissent vides les îlots entre les rues.
 
-**Comment la carte est faite.** L'inventaire de la Ville de Montréal contient les arbres des arrondissements inscrits
-à son système. Celui du Plateau-Mont-Royal comprend les arbres de rue et de parc (« État de l'inventaire ») ; or un
-indice du plus proche voisin exige un inventaire complet, car un inventaire partiel paraîtrait groupé. Nous ne gardons
-que les coordonnées des arbres, dans un carré de 1 km² de la conique conforme de Lambert du Québec situé à
-l'intérieur de l'arrondissement
+**Construction de la carte.** L'inventaire de la Ville de Montréal contient les arbres des arrondissements inscrits à
+son système. Celui du Plateau-Mont-Royal comprend les arbres de rue et de parc (« État de l'inventaire ») ; or un indice
+du plus proche voisin exige un inventaire complet, car un inventaire partiel paraîtrait groupé. Nous ne gardons que les
+coordonnées des arbres, dans un carré de 1 km² de la conique conforme de Lambert du Québec situé à l'intérieur de
+l'arrondissement
 ([data/montreal/trees-plateau.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/montreal)).
-Les distances à l'arbre le plus proche proviennent de [geo_knn_others](geo_knn.md). Le carré sert de fenêtre, de
-1 km² de superficie et de 4 km de périmètre, à la fois pour Clark-Evans et pour K ; la courbe tracée est celle de la
-correction isotrope de K (`l_iso`). Le script [trees-ce.sh](../../scripts/maps/trees-ce.sh) trace la carte à partir
-des données, en SuperSQL seulement (`sh doc/book-spatial/src/scripts/maps/trees-ce.sh data map.svg` à la racine du
-dépôt) ; [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et reconstruit les données.
+Les distances à l'arbre le plus proche proviennent de [geo_knn_others](geo_knn.md). Le carré sert de fenêtre, de 1 km²
+de superficie et de 4 km de périmètre, à la fois pour Clark-Evans et pour K ; la courbe tracée est celle de la
+correction isotrope de K (`l_iso`). Le script [trees-ce.sh](../../scripts/maps/trees-ce.sh) trace la carte à partir des
+données, en SuperSQL seulement (`sh doc/book-spatial/src/scripts/maps/trees-ce.sh data map.svg` à la racine du dépôt) ;
+[fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et reconstruit les données.
 
 Calculons le même indice dans un carré de rues de 300 m de côté, au coin sud-ouest de la carte (x à partir de
 -396 900, y à partir de 183 600 dans la conique conforme de Lambert du Québec), de 0,09 km² de superficie et de
@@ -137,13 +140,13 @@ super db -attach ~/lake5 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.s
 Dans ce carré de rues, les 117 arbres sont fortement groupés (R 0,68) : ils forment des alignements, serrés le long
 d'une rue et éloignés de ceux de la rue suivante. Dans un carré de 300 m du parc La Fontaine (x à partir de
 -396 300, y à partir de 184 100), le même indice donne R 1,06 pour 572 arbres : des arbres plantés, espacés plus
-régulièrement que le hasard ne le ferait.
+régulièrement que dans une répartition aléatoire.
 
 ---
 
 Le rapport de Clark-Evans donne une première réponse à la question « ces points sont-ils groupés ? ». Un `r` sous 1
-signale des points plus rapprochés qu'au hasard (groupés) ; près de 1, des points aléatoires ; au-dessus de 1, des
-points régulièrement espacés. `p` indique si l'écart pourrait être dû au hasard.
+signale des points plus rapprochés que dans une répartition aléatoire (groupés) ; près de 1, des points aléatoires ;
+au-dessus de 1, des points régulièrement espacés. `p` indique si l'écart pourrait être dû au hasard.
 
 Prenons des points fictifs à Québec, dans une fenêtre de 0,15° sur 0,1° (environ 11 km sur 11 km) : 20 terrains
 contaminés, dont 12 groupés autour de l'ancien secteur industriel de Saint-Roch (près de -71,225 ; 46,815), et 20
@@ -217,5 +220,5 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {n:20,d_obs:770.,d_exp:1259.,r:0.61,p:0.0009}
 ```
 
-Les terrains sont environ 1,6 fois plus rapprochés que des terrains placés au hasard (R = 0,61), et p est très
-petit : ils se regroupent bel et bien.
+Les terrains sont environ 1,6 fois plus rapprochés que des terrains répartis au hasard (R = 0,61), et la valeur p,
+très faible, confirme ce regroupement.

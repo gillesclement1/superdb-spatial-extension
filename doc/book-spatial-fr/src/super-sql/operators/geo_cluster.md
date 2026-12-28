@@ -23,9 +23,9 @@ PostGIS : `ST_ClusterIntersectingWin(geom) OVER ()` (les groupes de l'agrégat 
 
 Calcule les composantes connexes d'un graphe décrit par des lignes `{pid, nb}`. `nb` énumère les `pid` liés à `pid`,
 dans un sens ou dans l'autre (il suffit de déclarer un lien une fois), et peut être vide. `cluster` reçoit le plus
-petit `pid` de la composante. L'opérateur procède par tours, comme [geo_dbscan](geo_dbscan.md) : passage de
-messages, accrochage, saut de pointeurs, 10 tours au plus. Une ligne dont le numéro changerait encore après le
-dernier tour produit une erreur (« geo_components : not converged after 10 rounds »).
+petit `pid` de la composante. L'opérateur procède par itérations, comme [geo_dbscan](geo_dbscan.md) : passage
+de messages, accrochage, saut de pointeurs, avec 10 itérations au plus. Une ligne dont le numéro changerait encore
+après la dernière itération produit une erreur (« geo_components : not converged after 10 rounds »).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | geo_components | sort pid"
@@ -39,20 +39,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.s
 {pid:9,cluster:9}
 ```
 
-Le point 5 rejoint la grappe 3, même si chaque lien n'est déclaré qu'une fois, dans un seul sens. Un `pid` cité
-seulement dans une liste obtient tout de même sa ligne : les lignes de 2 et de 5 pourraient donc être omises. Seul un
-point isolé comme 9 exige une ligne propre, avec un `nb` vide.
+Le point 5 rejoint la grappe 3, même si chaque lien n'est déclaré qu'une fois, dans un seul sens. Un `pid` qui
+figure seulement dans une liste de voisins obtient tout de même une ligne de sortie : les lignes d'entrée de 2 et de 5
+pourraient donc être omises. Seul un point isolé, comme 9, exige sa propre ligne d'entrée, avec un `nb` vide.
 
 ## geo_cluster_intersecting {#geo_cluster_intersecting}
 
 *Opérateur*
 
 Regroupe en grappes les polygones d'une couche qui s'intersectent de proche en proche. `pid` reçoit le `fid` du
-polygone, et `cluster`, le plus petit `fid` de sa grappe ; un polygone qui n'en rencontre aucun autre forme une
-grappe à lui seul. Préparez d'abord la couche avec [geo_prepare](geo_prepare.md), puis chargez ses contacts avec
-elle-même dans `geo_contacts` (`geo_contacts L, L`). Les paires dont les boîtes se rencontrent passent par
-[geo_relate](geo_relate.md), puis par `geo_components`. Comme `geo_relate`, l'opérateur ne traite que des polygones.
-Nous l'avons comparé à GEOS (`ST_Intersects` sur chaque paire, puis calcul des composantes) sur 300 polygones
+polygone, et `cluster`, le plus petit `fid` de sa grappe ; un polygone qui n'en rencontre aucun autre forme une grappe à
+lui seul. Préparez d'abord la couche avec [geo_prepare](geo_prepare.md), puis chargez ses contacts avec elle-même dans
+`geo_contacts` (`geo_contacts L, L`). Les paires dont les rectangles englobants se rencontrent sont examinées par
+[geo_relate](geo_relate.md), puis regroupées par `geo_components`. Comme `geo_relate`, l'opérateur ne traite que des
+polygones. Nous l'avons comparé à GEOS (`ST_Intersects` sur chaque paire, puis calcul des composantes) sur 300 polygones
 aléatoires formant 202 grappes : les grappes sont identiques.
 
 ```mdtest-input blobs.json
@@ -83,10 +83,10 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {pid:5,cluster:4}
 ```
 
-Les carrés 1 et 3 ne se rencontrent pas : le carré 3 commence à -71,12°, à l'est du côté du carré 1, situé à
+Les carrés 1 et 3 ne s'intersectent pas : le carré 3 commence à -71,12°, à l'est du côté du carré 1, situé à
 -71,2°. Ils appartiennent pourtant tous deux à la grappe 1, par l'intermédiaire du carré 2 : comme avec
-[geo_cluster_within](geo_dbscan.md), les grappes s'enchaînent. Comme avec `ST_Intersects`, il suffit que deux
-polygones se touchent le long d'un côté pour qu'ils se rejoignent.
+[geo_cluster_within](geo_dbscan.md), l'appartenance à une grappe est transitive. Comme avec `ST_Intersects`, il
+suffit que deux polygones se touchent le long d'un côté pour appartenir à la même grappe.
 
 ## geo-kmeans.sh {#geo-kmeanssh}
 
@@ -101,20 +101,19 @@ sortie:  BSUP {pid, x, y, c}         (c de 0 à K - 1)
 Calcule les k-moyennes dans le plan des coordonnées données, comme PostGIS avec le type `geometry`. En longitude et
 en latitude, un degré de longitude compte donc autant qu'un degré de latitude. Pour des distances en mètres, projetez
 d'abord les points, par exemple avec [st_transform](../functions/st_transform.md) vers la conique conforme de Lambert
-du Québec (`32198`). D'autres projections s'ajouteront peu à peu : voir
+du Québec (`32198`). D'autres projections sont prévues : voir
 [Projections prises en charge](../functions/st_transform.md#supported-projections). Pour des polygones, prenez un
 point par polygone (`st_centroid`, `st_pointonsurface`).
 
-**Méthode.** Le script choisit les graines en partant du point le plus éloigné : la première graine est le point le
-plus éloigné du centroïde, et chaque graine suivante, le point le plus éloigné des graines déjà choisies (en cas
-d'égalité, le plus petit `pid`), à raison de 8 graines par passe. Il applique ensuite l'algorithme de Lloyd : chaque
+**Méthode.** Le script choisit les germes (centres initiaux) selon la règle du point le plus éloigné : le premier germe
+est le point le plus éloigné du centroïde, et chaque germe suivant, le point le plus éloigné des germes déjà choisis (en
+cas d'égalité, le plus petit `pid`), à raison de 8 germes par passe. Il applique ensuite l'algorithme de Lloyd : chaque
 centre devient la moyenne de ses points, et chaque point rejoint le centre le plus proche (en cas d'égalité, la plus
-petite grappe). Il enchaîne ainsi 10 tours par passe, jusqu'à ce qu'aucun point ne change de grappe. Les grappes
-sont numérotées dans l'ordre de leurs graines ; une grappe restée vide disparaît. PostGIS choisit ses graines
-autrement : ses numéros peuvent donc différer et, sur de rares données, son optimum local aussi. Nous avons comparé
-le script au même algorithme en Python, sur 4 532 points répartis en 9 groupes, avec K = 8 : il donne les mêmes
-grappes et la même inertie (somme des carrés des distances aux centres) que la meilleure de 20 initialisations
-aléatoires.
+petite grappe). Il effectue ainsi 10 itérations par passe, jusqu'à ce qu'aucun point ne change de grappe. Les grappes
+sont numérotées dans l'ordre de leurs germes ; une grappe restée vide disparaît. PostGIS choisit ses germes autrement :
+ses numéros peuvent donc différer et, sur de rares données, son optimum local aussi. Nous avons comparé le script au
+même algorithme en Python, sur 4 532 points répartis en 9 groupes, avec K = 8 : il donne les mêmes grappes et la même
+inertie (somme des carrés des distances aux centres) que la meilleure de 20 initialisations aléatoires.
 
 ```mdtest-command dir=lib
 echo '{pid:1,x:0,y:0} {pid:2,x:0.1,y:0} {pid:3,x:5,y:5} {pid:4,x:5.2,y:5} {pid:5,x:10,y:0} {pid:6,x:10,y:0.3}' > ~/pts.sup
@@ -130,17 +129,17 @@ super -s -c "values {pid, c} | sort pid" ~/k.bsup
 {pid:6,c:1}
 ```
 
-La grappe 0 contient le point 1, le plus éloigné du centroïde (5,05 ; 1,72), qui a donc servi de première graine.
-La grappe 1 contient la paire située à x = 10, choisie ensuite. Les numéros suivent l'ordre des graines, et non la
+La grappe 0 contient le point 1, le plus éloigné du centroïde (5,05 ; 1,72), qui a donc servi de premier germe.
+La grappe 1 contient la paire située à x = 10, choisie ensuite. Les numéros suivent l'ordre des germes, et non la
 position ni la taille des grappes : ils peuvent donc changer quand les données changent. Comparez deux exécutions par
 les membres des grappes, et non par leurs numéros.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Voisins et grappes](../../benchmarks.md#neighbours-and-clusters) dans les Bancs d'essai.*
+*Performances à grande échelle : [Voisins et grappes](../../benchmarks.md#neighbours-and-clusters) dans les Bancs d'essai.*
 
-Ces outils regroupent ce qui se touche ou se relie : des milieux humides qui forment un seul complexe, des lacs
-reliés par des rivières, des bornes réunies en zones de service.
+Ces outils regroupent des entités qui se touchent ou qui sont reliées : des milieux humides qui forment un seul
+complexe, des lacs reliés par des rivières, des bornes réunies en zones de service.
 
 ```mdtest-input milieux.json
 {"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.40,46.90],[-71.38,46.90],[-71.38,46.91],[-71.40,46.91],[-71.40,46.90]]]]}}
@@ -161,7 +160,7 @@ reliés par des rivières, des bornes réunies en zones de service.
 
 ---
 
-**Quels lacs forment un même réseau ?** Chaque lac énumère dans `nb` les lacs où se jette sa décharge ;
+**Quels lacs forment un même réseau ?** Chaque lac énumère dans `nb` les lacs dans lesquels se déverse son exutoire ;
 `geo_components` attribue à chaque réseau son plus petit identifiant :
 
 ```mdtest-command dir=lib

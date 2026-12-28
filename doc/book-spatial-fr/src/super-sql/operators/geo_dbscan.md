@@ -33,22 +33,22 @@ grappes réunissent les points reliés par une chaîne de voisins à moins de `<
 
 Les lignes sortent triées par `pid`, quel que soit le nombre de fils d'exécution (`SUPER_THREADS`).
 
-Seuls les points fournis en entrée comptent : un point de la couche laissé hors de l'entrée ne sert pas de voisin. Un
+Seuls les points fournis en entrée comptent : un point de la couche absent de l'entrée n'est pas pris comme voisin. Un
 filtre (sur une catégorie de lieux ou une région, par exemple) donne donc les grappes de cette seule partie.
 
 **Méthode, sans boucle.** Les voisins proviennent des cellules de `geo_knn_points`, soit le bloc de cellules autour de
 chaque point, au niveau correspondant à `<eps>`. Les grappes sont les composantes connexes des points centraux, que
-l'opérateur trouve en 10 tours de passage de messages. Chaque point central envoie son numéro à ses voisins et garde
-le plus petit qu'il reçoit. Un point central dont le numéro a baissé transmet ce numéro au point central dont il
-portait l'ancien numéro (*accrochage*) : des arbres entiers se joignent ainsi, et non seulement des voisins. Enfin, à
-deux reprises, chaque point central prend le numéro du point central dont il porte le numéro (*saut de
-pointeurs*). La distance que parcourt un numéro double à chaque tour : 10 tours suffisent donc à joindre des chaînes
-de milliers de points. Il en a fallu 8 pour 62 253 lacs à 2 km, comme pour une chaîne de 3 000 points espacés de
-100 m et numérotés au hasard. Une dernière passe vérifie qu'aucun numéro ne change plus. Sinon, les lignes des points
-concernés deviennent des erreurs (`not converged`) : l'opérateur ne produit jamais de grappe fausse.
+l'opérateur détermine en 10 itérations de passage de messages. Chaque point central envoie son numéro à ses voisins et
+garde le plus petit qu'il reçoit. Un point central dont le numéro a baissé transmet ce numéro au point central dont il
+portait l'ancien numéro (*accrochage*) : des arbres entiers fusionnent ainsi, et non seulement des voisins. Enfin, à
+deux reprises, chaque point central prend le numéro du point central dont il porte le numéro (*saut de pointeurs*). La
+distance que parcourt un numéro double à chaque itération : 10 itérations suffisent donc à relier des chaînes de
+milliers de points. Il en a fallu 8 pour 62 253 lacs à 2 km, comme pour une chaîne de 3 000 points espacés de 100 m et
+numérotés au hasard. Une dernière passe vérifie qu'aucun numéro ne change plus. Sinon, les lignes des points concernés
+deviennent des erreurs (`not converged`) : l'opérateur ne produit jamais de grappe erronée.
 
-La mémoire croît avec le nombre de points et de tours : environ 3 Ko par point et par tour, soit 1,2 Go pour 15 000
-restaurants à 300 m (voir aussi les [Bancs d'essai](../../benchmarks.md#neighbours-and-clusters)).
+La mémoire croît avec le nombre de points et d'itérations : environ 3 Ko par point et par itération, soit 1,2 Go pour
+15 000 restaurants à 300 m (voir aussi les [Bancs d'essai](../../benchmarks.md#neighbours-and-clusters)).
 
 `validation/knn/validate.sh` compare les grappes à celles d'un DBSCAN calculé sur toutes les paires, pour 3 000 points
 (tous les points, puis un sur trois ; `<eps>` de 1,5 et de 20 km ; `<minpts>` de 1 et de 4).
@@ -107,14 +107,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from l
 {pid:6,cluster:null,core:false}
 ```
 
-Le musée entre de justesse, à 16 m près (1 184 m du Parlement) : avec un `<eps>` de 1 150, il devient du bruit, et
-les trois points centraux forment toujours une grappe. Si vous laissez le Parlement hors de l'entrée
-(`where tid != 2`), chaque lieu devient du bruit : le Château et la gare n'ont plus que l'un l'autre à moins de
-1,2 km.
+Le musée est inclus de justesse, avec une marge de 16 m (1 184 m du Parlement) : avec un `<eps>` de 1 150, il devient du
+bruit, et les trois points centraux forment toujours une grappe. Si le Parlement est exclu de l'entrée
+(`where tid != 2`), chaque lieu devient du bruit : le Château et la gare n'ont plus que l'un l'autre à moins de 1,2 km.
 
 ---
 
-Relions maintenant les lieux à moins de 5 km. L'université se trouve à 4,4 km du musée, et l'aéroport, à 9 km de l'université :
+Regroupons maintenant les lieux reliés par des distances inférieures à 5 km. L'université se trouve à 4,4 km du musée, et l'aéroport, à 9 km de l'université :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_cluster_within 'lieux', 5000 | sort pid"
@@ -128,13 +127,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from l
 {pid:6,cluster:6,core:true}
 ```
 
-Les liens s'enchaînent : le Château et l'université, à 6,3 km l'un de l'autre, partagent une grappe par
+Les liens sont transitifs : le Château et l'université, à 6,3 km l'un de l'autre, partagent une grappe par
 l'intermédiaire du musée. La largeur d'une grappe n'est donc pas bornée par `<eps>`. L'aéroport, isolé, reçoit son
 propre `pid` comme numéro.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Voisins et grappes](../../benchmarks.md#neighbours-and-clusters) dans les Bancs d'essai.*
+*Performances à grande échelle : [Voisins et grappes](../../benchmarks.md#neighbours-and-clusters) dans les Bancs d'essai.*
 
 ![Carte de Québec et de Lévis : 1 409 commerces d'OpenStreetMap, dont 584 dans 22 grappes trouvées par DBSCAN (200 m, 10 commerces), tracées comme enveloppes convexes ; la plus grande, 113 commerces, dans Saint-Jean-Baptiste et Montcalm, dans la haute-ville, puis le Vieux-Québec (74), Saint-Roch (44) et Limoilou (41)](../../images/maps/shops-dbscan-quebec-city.svg)
 
@@ -142,14 +141,14 @@ propre `pid` comme numéro.
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-DBSCAN trouve les secteurs commerciaux de Québec sans qu'on en fixe le nombre. Avec au moins 10 commerces à moins
-de 200 m pour définir un point central, il trouve 22 grappes, qui réunissent 584 des 1 409 commerces. Les 825 autres
-constituent du bruit : ce sont des commerces dispersés le long des rues. La plus grande grappe, 113 commerces, couvre
-Saint-Jean-Baptiste et Montcalm, dans la haute-ville. Suivent le Vieux-Québec (74), Saint-Roch (44) et Limoilou (41),
-tous à moins de 2 km, puis les centres commerciaux de Lebourgneuf (35) et de Sainte-Foy (27). `data/` ne contient que
-des comptes, sans la position des commerces : chaque commerce est donc placé au centre de son hexagone de 0,01 km²
-(environ 60 m de large), à raison d'un point par commerce, si bien que plusieurs commerces partagent un même point.
-Voici la requête de la carte, appliquée à l'extrait :
+DBSCAN détermine les secteurs commerciaux de Québec sans que leur nombre soit fixé à l'avance. Avec au moins 10
+commerces à moins de 200 m pour définir un point central, il trouve 22 grappes, qui réunissent 584 des 1 409 commerces.
+Les 825 autres constituent du bruit : ce sont des commerces dispersés le long des rues. La plus grande grappe, 113
+commerces, couvre Saint-Jean-Baptiste et Montcalm, dans la haute-ville. Suivent le Vieux-Québec (74), Saint-Roch (44) et
+Limoilou (41), tous à moins de 2 km, puis les centres commerciaux de Lebourgneuf (35) et de Sainte-Foy (27). `data/` ne
+contient que des comptes, sans la position des commerces : chaque commerce est donc placé au centre de son hexagone de
+0,01 km² (environ 60 m de large), à raison d'un point par commerce, si bien que plusieurs commerces partagent un même
+point. Voici la requête de la carte, appliquée à l'extrait :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o ~/shops.bsup -c "sort c, r | unnest k:=_st_range(n) with c, r
@@ -176,10 +175,10 @@ La première ligne correspond au bruit. Le script
 [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`. Il dessine aussi chaque
 grappe sous forme d'enveloppe convexe de ses commerces (`st_convexhull`).
 
-DBSCAN trouve des groupes de points sans qu'on en fixe le nombre. Un point qui compte au moins `minpts` points à
-moins de `eps` mètres devient un point central, et les points à sa portée rejoignent sa grappe ; les autres
-constituent du bruit (`cluster` null). `geo_cluster_within` applique une règle plus simple : il réunit les points
-enchaînés par des écarts d'au plus `eps`.
+DBSCAN forme des groupes de points sans que leur nombre soit fixé à l'avance. Un point qui compte au moins `minpts`
+points à moins de `eps` mètres devient un point central, et les points situés à cette distance de lui rejoignent sa
+grappe ; les autres constituent du bruit (`cluster` null). `geo_cluster_within` applique une règle plus simple : il
+réunit les points reliés par une chaîne de distances d'au plus `eps`.
 
 Prenons des points fictifs à Québec : 20 terrains contaminés, dont 12 groupés autour de l'ancien secteur industriel
 de Saint-Roch, et 20 autres bâtiments :
@@ -252,7 +251,7 @@ Une seule grappe se forme, à Saint-Roch. La grappe null regroupe le bruit, c'es
 
 ---
 
-**Les terrains enchaînés par des écarts d'au plus 1 km.** Comptons les terrains de chaque groupe, du plus grand au plus petit :
+**Les terrains reliés par une chaîne de distances d'au plus 1 km.** Comptons les terrains de chaque groupe, du plus grand au plus petit :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_cluster_within 'sites', 1000 | aggregate n:=count() by cluster | sort -r n | head 3"

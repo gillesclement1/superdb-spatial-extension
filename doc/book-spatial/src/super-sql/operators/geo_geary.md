@@ -46,8 +46,8 @@ formulas; `z = (1 - C) / sqrt(VC)`, positive for positive autocorrelation, as sp
 
 As spdep (`adjust.n = TRUE`), `n` counts the units that have a neighbour among the rows (`n_islands` the
 others), and the kurtosis uses that n; geary.test keeps the number of all the units in a few terms of the
-variance, and so does the extension.  The values are taken from their smallest one before centring, so that 1e9
-+ small numbers keep their digits.  All equal values (variance 0) or fewer than 4 units with a neighbour are an
+variance, and so does the extension.  The values are taken from their smallest one before centring, so that
+1e9 + small numbers keep their digits.  All equal values (variance 0) or fewer than 4 units with a neighbour are an
 error; a null or NaN value is left out and given back as an error.  On the 1,281 municipalities of Québec (queen,
 by row): 0.02 s, every number within 1e-13 of R's.
 

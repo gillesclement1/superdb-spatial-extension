@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Calcule des taux bayésiens empiriques : ramène les taux des petites populations vers le taux d'ensemble, ou vers
-le taux de leur voisinage
+Calcule des taux bayésiens empiriques : rapproche les taux des petites populations du taux d'ensemble, ou du taux
+de leur voisinage
 
 ## Synopsis {#synopsis}
 
@@ -31,8 +31,8 @@ Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`, `geo.spq` et `geo-knn.sp
 ## Description {#description}
 
 Un village de 80 personnes qui compte un cas affiche un taux de 1,25 % ; une ville de 100 000 personnes qui compte
-1 000 cas, un taux de 1 %. Le premier taux renseigne peu, puisqu'un seul cas de plus ou de moins le fait varier de
-moitié. L'estimation bayésienne empirique (Marshall, 1991) conserve les taux des grandes populations et ramène ceux
+1 000 cas, un taux de 1 %. Le premier taux est peu informatif : un seul cas de plus le double, un seul cas de moins
+l'annule. L'estimation bayésienne empirique (Marshall, 1991) conserve les taux des grandes populations et ramène ceux
 des petites vers un taux de référence, d'autant plus fortement qu'ils sont peu fiables.
 
 ```
@@ -100,15 +100,15 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 {id:9,events:12,pop:1500,raw:8.,eb:6.75,eb_local:7.95}
 ```
 
-Le quartier 7 (80 personnes, aucun événement) a un taux brut de 0, et le quartier 6 (250 personnes, 3 événements),
-un taux de 12 pour mille. Dans cet exemple, l'estimation globale donne à chaque quartier le taux d'ensemble
-(37 événements pour 5 480 personnes, soit 6,75 pour mille). `a` vaut 0, car les taux ne varient pas plus que le seul
-hasard ne le voudrait avec des populations aussi petites. Les estimations locales conservent un gradient, de 5,4 au
-sud-ouest à 8 au nord-est, car chaque voisinage a son propre taux de référence.
+Le quartier 7 (80 personnes, aucun événement) a un taux brut de 0, et le quartier 6 (250 personnes, 3 événements), un
+taux de 12 pour mille. Dans cet exemple, l'estimation globale donne à chaque quartier le taux d'ensemble (37 événements
+pour 5 480 personnes, soit 6,75 pour mille). `a` vaut 0, car la variation des taux n'excède pas celle qu'expliquerait le
+hasard seul avec des populations aussi petites. Les estimations locales conservent un gradient, de 5,4 au sud-ouest à 8
+au nord-est, car chaque voisinage a son propre taux de référence.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Deux cartes des 117 municipalités de l'Estrie, terrains contaminés pour 1 000 habitants. En haut, le taux brut : beaucoup de petits villages à 0 et quelques-uns à plus de 6 pour 1 000. En bas, le taux bayésien empirique : les villages sans terrain montent vers le taux régional de 1,3, les petits villages qui en ont un descendent vers lui, et Lac-Mégantic garde le taux le plus élevé](../../images/maps/eb-contaminated-sites-estrie.svg)
 
@@ -117,14 +117,14 @@ sud-ouest à 8 au nord-est, car chaque voisinage a son propre taux de référenc
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Cette carte n'est pas approuvée par le gouvernement du Québec.</small>
 
-L'Estrie compte 672 terrains contaminés pour 527 765 habitants, soit 1,3 pour 1 000. Quarante de ses
-117 municipalités n'ont aucun terrain. Le taux brut le plus élevé, 22 pour 1 000, revient à un village de
-45 habitants qui n'a qu'un seul terrain : la carte brute montre donc surtout le bruit des petites populations. Le
-taux bayésien empirique relève les villages sans terrain vers le taux régional, abaisse ce village à 2,4 et laisse les
-villes presque inchangées. Lac-Mégantic (5 970 habitants, 72 terrains) garde le taux le plus élevé, 10,8 pour 1 000,
-et les taux de Granby et de Sherbrooke ne bougent pas.
+L'Estrie compte 672 terrains contaminés pour 527 765 habitants, soit 1,3 pour 1 000. Quarante de ses 117 municipalités
+n'ont aucun terrain. Le taux brut le plus élevé, 22 pour 1 000, revient à un village de 45 habitants qui n'a qu'un seul
+terrain : la carte des taux bruts reflète donc surtout la variabilité aléatoire des petites populations. Le taux
+bayésien empirique relève les villages sans terrain vers le taux régional, abaisse ce village à 2,4 et laisse les villes
+presque inchangées. Lac-Mégantic (5 970 habitants, 72 terrains) garde le taux le plus élevé, 10,8 pour 1 000, et les
+taux de Granby et de Sherbrooke restent pratiquement inchangés.
 
-**Comment la carte est faite.** Nous ne lisons que les coordonnées du répertoire, puis nous comptons les terrains
+**Construction de la carte.** Nous ne lisons que les coordonnées du répertoire, puis nous comptons les terrains
 par municipalité (`st_contains` sur les municipalités du SDA). Les comptes, accompagnés de la population tirée du
 Répertoire des municipalités, se trouvent dans
 [data/gtc/estrie-municipalities.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc)
@@ -157,13 +157,13 @@ super db -attach ~/lake3 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats
 ```
 
 Dans la MRC (59 terrains pour 60 092 habitants, soit 1 pour 1 000), le village de 45 habitants passe de 22,2 à 1,2
-pour 1 000 : un seul terrain ne renseigne presque pas sur une population aussi petite.
+pour 1 000 : un seul terrain est peu informatif pour une population aussi petite.
 
 ---
 
 Le taux bayésien empirique sert à classer ou à cartographier les taux de petites municipalités. Le taux brut d'un
-village de 600 habitants qui compte un seul terrain contaminé renseigne peu. Lisez `eb` comme le taux ramené vers le
-taux régional, d'autant plus fortement que la population est petite ; `eb_local`, lui, le ramène vers le taux des
+village de 600 habitants qui compte un seul terrain contaminé est peu informatif. Lisez `eb` comme le taux ramené vers
+le taux régional, d'autant plus fortement que la population est petite ; `eb_local`, lui, le ramène vers le taux des
 voisins.
 
 Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° dans une grille de 4 × 4 (numérotés à partir du
@@ -204,8 +204,8 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 
 ---
 
-**Classer les taux de terrains contaminés sans le bruit des petites populations.** Comparons les taux bruts et
-lissés, pour 1 000 habitants :
+**Classer les taux de terrains contaminés en neutralisant la variabilité des petites populations.** Comparons les taux
+bruts et lissés, pour 1 000 habitants :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "

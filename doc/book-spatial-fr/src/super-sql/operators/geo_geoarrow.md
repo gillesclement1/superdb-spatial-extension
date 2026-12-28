@@ -73,10 +73,10 @@ type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
 {code:"E",geometry:{coordinates:[[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.8]]]]}::MultiPolygon}
 ```
 
-Dans la ligne E, -71,2000000123 devient -71,2 : l'arrondi à 7 décimales place ce sommet sur la grille de 1e-7 degré,
-sur le sommet de W. La colonne `geometry_bbox` a disparu. Avec `rewind` à false, les anneaux gardent l'ordre de GDAL
-(l'anneau de W est orienté dans le sens horaire). L'opérateur ne déduit pas le type des données : un type moins
-profondément imbriqué que la colonne laisse des valeurs d'erreur dans les coordonnées, et deux types de même
+Dans la ligne E, -71,2000000123 devient -71,2 : l'arrondi à 7 décimales place ce sommet sur la grille de 1e-7 degré, où
+il coïncide avec le sommet de W. La colonne `geometry_bbox` a disparu. Avec `rewind` à false, les anneaux gardent
+l'ordre de GDAL (l'anneau de W est orienté dans le sens horaire). L'opérateur ne déduit pas le type des données : un
+type moins profondément imbriqué que la colonne laisse des valeurs d'erreur dans les coordonnées, et deux types de même
 profondeur (`Polygon` et `MultiLineString`) restent indiscernables.
 
 ## Voir aussi {#see-also}

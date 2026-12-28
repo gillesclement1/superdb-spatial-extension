@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Calcule la matrice DE-9IM de chaque paire de polygones de deux couches dont les boîtes se rencontrent, ainsi que
-les prédicats qui en découlent ([fonctions geo9_*](../functions/geo9_predicates.md))
+Calcule la matrice DE-9IM de chaque paire de polygones de deux couches dont les rectangles englobants se rencontrent,
+ainsi que les prédicats qui en découlent ([fonctions geo9_*](../functions/geo9_predicates.md))
 
 ## Synopsis {#synopsis}
 
@@ -40,20 +40,20 @@ vaut :
 deux polygones se touchent quand leurs frontières se rencontrent, mais que leurs intérieurs restent disjoints.
 
 `geo_de9im_staged <la>, <lb>` renvoie `{a, b, im}` : une ligne pour chaque paire formée d'un polygone `a` de la couche
-`<la>` et d'un polygone `b` de la couche `<lb>` dont les boîtes englobantes se rencontrent, avec dans `im` la matrice
+`<la>` et d'un polygone `b` de la couche `<lb>` dont les rectangles englobants se rencontrent, avec dans `im` la matrice
 de la paire. Les [fonctions `geo9_*`](../functions/geo9_predicates.md) traduisent une matrice en prédicats, selon la
 sémantique de PostGIS pour deux polygones.
 
 Le calcul de la matrice se fait par étapes. Chaque étape est une requête qui charge une table de la base de données
 courante, si bien que chacune dispose de sa propre mémoire :
-1. `geo_prepare_area` prépare chaque couche : arêtes orientées, cellules, bandes, boîtes. Cette préparation se fait
-   une fois par couche, au besoin par lots de `fid`.
+1. `geo_prepare_area` prépare chaque couche : arêtes orientées, cellules, bandes, rectangles englobants. Cette
+   préparation se fait une fois par couche, au besoin par lots de `fid`.
 2. `geo9_contacts <la>, <lb>` trouve les paires d'arêtes qui se croisent ou se touchent, et les charge dans
    `geo9_contacts`.
-3. `geo9_points` choisit les points à situer pour les paires dont les frontières ne se croisent pas franchement : le
-   milieu de chaque tronçon d'une arête coupée aux sommets de l'autre polygone, et un sommet de chaque anneau. Ces
+3. `geo9_points` choisit les points à situer pour les paires dont les frontières ne se croisent pas transversalement :
+   le milieu de chaque tronçon d'une arête coupée aux sommets de l'autre polygone, et un sommet de chaque anneau. Ces
    points vont dans `geo9_pts`.
-4. `geo9_locate_points` situe ces points dans l'autre polygone. `geo9_nlocate_points` indique, pour un tronçon posé
+4. `geo9_locate_points` situe ces points dans l'autre polygone. `geo9_nlocate_points` indique, pour un tronçon situé
    sur l'autre frontière, si les deux intérieurs se trouvent du même côté. Les deux opérateurs chargent `geo9_locs`.
 5. `geo_de9im_staged` assemble les matrices.
 
@@ -63,13 +63,13 @@ de mémoire égale donc la somme de leurs pics, alors que le calcul par étapes 
 eux.
 
 Différences avec PostGIS :
-- l'opérateur produit les paires en bloc pour deux couches entières, à partir d'une jointure sur leurs boîtes, au
-  lieu de les calculer une à une. Il ne produit pas les paires dont les boîtes ne se rencontrent pas (matrice
-  `FF2FF1212`) ;
+- l'opérateur produit les paires en bloc pour deux couches entières, à partir d'une jointure sur leurs rectangles
+  englobants, au lieu de les calculer une à une. Il ne produit pas les paires dont les rectangles englobants ne se
+  rencontrent pas (matrice `FF2FF1212`) ;
 - la matrice est exacte : les coordonnées sont arrondies à 1e-7 degré, et chaque test est un test d'orientation sur
   des entiers `int64`. L'opérateur ne construit jamais de point d'intersection. PostGIS (GEOS), lui, calcule en
   virgule flottante binaire. Sur 7 285 paires de polygones réels, deux matrices diffèrent dans leur case BB : un
-  sommet tombe exactement sur une arête en décimal, mais pas en binaire ;
+  sommet se trouve exactement sur une arête en représentation décimale, mais pas en binaire ;
 - l'opérateur ne traite que des polygones (`MultiPolygon`), qui doivent être valides ;
 - le calcul est planaire en longitude et en latitude, comme avec le type `geometry` de PostGIS.
 
@@ -145,7 +145,7 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 
 ---
 
-En syntaxe pipeline, tirons les prédicats des matrices :
+Avec la syntaxe de pipeline, déduisons les prédicats des matrices :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -183,7 +183,7 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs d'essai.*
+*Performances à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs d'essai.*
 
 Prenons deux municipalités régionales de comté (MRC) au nord de Québec et cinq aires protégées ou récréatives, toutes
 tracées en rectangles approximatifs. Le parc national chevauche les deux MRC ; le Mont-Sainte-Anne se trouve dans
@@ -227,7 +227,7 @@ super db -attach ~/lakeq -s -c "from geo9_contacts | count()"
 ```
 
 L'étape `geo9_nlocate_points 'mrc'` ne produit aucune ligne pour ces couches. Or un chargement vide provoque une
-erreur (« empty transaction ») : nous omettons donc cette étape ici. Exécutez-la, et chargez ses lignes, dès qu'elle
+erreur (« empty transaction ») : nous omettons donc cette étape ici. Exécutez-la et chargez ses lignes lorsqu'elle
 en produit.
 
 ---
@@ -250,8 +250,8 @@ super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 ```
 
 Contrairement à [geo_relate](geo_relate.md), la matrice distingue une frontière commune (touche) d'une surface
-commune (chevauche). Le Mont-Sainte-Anne et La Jacques-Cartier, dont les boîtes ne se rencontrent pas, n'ont aucune
-ligne.
+commune (chevauche). Le Mont-Sainte-Anne et La Jacques-Cartier, dont les rectangles englobants ne se rencontrent pas,
+n'ont aucune ligne.
 
 ---
 

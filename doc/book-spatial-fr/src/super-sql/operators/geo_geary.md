@@ -38,7 +38,7 @@ C = (n - 1) / (2 S0) × Σ w_ij (v_i - v_j)² / Σ z_i²
 où `z` désigne les valeurs moins leur moyenne, et `S0` la somme des pondérations. Comme spdep, l'opérateur accepte
 les **pondérations négatives** : une pondération peut être un nombre quelconque, par exemple l'inverse d'une distance
 ou un contraste. Il refuse seulement les pondérations dont la somme est nulle ou négative (S0 ≤ 0), et un résultat qui
-n'est pas un nombre fini produit une erreur. `E(C) = 1` quand les valeurs sont placées au hasard. Sous 1, les voisins
+n'est pas un nombre fini produit une erreur. `E(C) = 1` quand les valeurs sont réparties au hasard. Sous 1, les voisins
 se ressemblent (autocorrélation positive) ; au-dessus, ils diffèrent. C réagit davantage que I aux différences entre
 voisins proches ; I, lui, réagit davantage au motif d'ensemble. L'opérateur donne la variance de C sous l'hypothèse de
 randomisation (`VC_rand`, qui fait intervenir le coefficient d'aplatissement des valeurs) et sous l'hypothèse de
@@ -46,13 +46,13 @@ normalité (`VC_norm`), selon les formules de spdep. `z = (1 - C) / sqrt(VC)` es
 positive, comme dans spdep. Les `p_*` sont bilatérales, et les `p_*_greater`, unilatérales vers l'autocorrélation
 positive (l'hypothèse alternative par défaut de spdep, « greater »).
 
-Comme spdep (`adjust.n = TRUE`), l'opérateur compte dans `n` les unités qui ont un voisin parmi les lignes (les
-autres vont dans `n_islands`), et le coefficient d'aplatissement emploie ce n. geary.test garde le nombre total
-d'unités dans quelques termes de la variance, et l'extension fait de même. L'opérateur soustrait la plus petite valeur
-de toutes les autres avant le centrage, afin que des valeurs comme 1e9 plus de petits nombres gardent leurs chiffres.
-Des valeurs toutes égales (variance nulle) ou moins de 4 unités avec un voisin produisent une erreur ; une valeur null
-ou NaN est écartée et renvoyée sous forme d'erreur. Sur les 1 281 municipalités du Québec (contiguïté de type reine,
-standardisée par ligne), le calcul prend 0,02 s, et chaque nombre concorde avec R à 1e-13 près.
+Comme spdep (`adjust.n = TRUE`), l'opérateur compte dans `n` les unités qui ont un voisin parmi les lignes (les autres
+vont dans `n_islands`), et le coefficient d'aplatissement emploie ce n. geary.test garde le nombre total d'unités dans
+quelques termes de la variance, et l'extension fait de même. L'opérateur soustrait la plus petite valeur de toutes les
+autres avant le centrage, afin de préserver la précision de valeurs comme 1e9 augmentées de petits nombres. Des valeurs
+toutes égales (variance nulle) ou moins de 4 unités avec un voisin produisent une erreur ; une valeur null ou NaN est
+écartée et renvoyée sous forme d'erreur. Sur les 1 281 municipalités du Québec (contiguïté de type reine, standardisée
+par ligne), le calcul prend 0,02 s, et chaque nombre concorde avec R à 1e-13 près.
 
 ## Exemples {#examples}
 
@@ -98,7 +98,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 Le C de Geary examine les différences entre voisins plutôt que les produits de leurs écarts : il réagit donc
 davantage aux contrastes locaux. Un C sous 1 (`EC`) signale des voisins semblables ; au-dessus de 1, des voisins

@@ -25,7 +25,7 @@ Réunit toutes les lignes dans une seule couche `NAME` d'une tuile vectorielle M
 géométrie, dans `GEOM`, provient de [st_asmvtgeom](../functions/st_binary.md#st_asmvtgeom) ; l'opérateur écarte les
 lignes où elle vaut `null`. Chaque autre champ de premier niveau devient une propriété de type string, float64, int64
 ou bool, sans les valeurs `null`. Pour obtenir une tuile de plusieurs couches, concaténez les octets de chaque
-couche. Les tuiles ne sont pas compressées. GDAL relit les mêmes entités, propriétés et positions.
+couche. Les tuiles ne sont pas compressées. Relue par GDAL, la tuile donne les mêmes entités, propriétés et positions.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', geom:st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256)} | geo_asmvt 'places', 4096, 'geom'"
@@ -48,10 +48,11 @@ Réunit toutes les lignes dans un seul fichier FlatGeobuf (version 3), sans inde
 les valeurs sont des scalaires devient une colonne : int64 (Long), float64 (Double, aussi quand int64 et float64 se
 mélangent), bool ou string ; tout autre scalaire s'écrit sous forme de texte. L'opérateur écarte les records et les
 tableaux imbriqués. Nous l'avons comparé à GDAL, qui relit le fichier, sur 121 géométries des sept types, avec des
-colonnes des quatre genres : les géométries et les valeurs sont identiques.
+colonnes des quatre types : les géométries et les valeurs sont identiques.
 
-D'habitude, on écrit les FlatBuffers à partir de la fin. L'opérateur, lui, écrit chaque table vers l'avant : d'abord
-sa vtable, puis une case de 8 octets par champ, puis ses enfants, chaque morceau étant aligné sur 8 octets.
+Les FlatBuffers s'écrivent habituellement à partir de la fin du tampon. L'opérateur écrit au contraire chaque table
+dans l'ordre croissant des adresses : d'abord sa vtable, puis un emplacement de 8 octets par champ, puis ses objets
+enfants, chaque bloc étant aligné sur 8 octets.
 
 ## geo_fromflatgeobuf {#geo_fromflatgeobuf}
 
@@ -59,11 +60,11 @@ sa vtable, puis une case de 8 octets par champ, puis ses enfants, chaque morcea
 
 Produit une ligne par entité du fichier FlatGeobuf contenu dans `FIELD` : les colonnes de l'entité deviennent des
 champs (sans les valeurs `null`), auxquels s'ajoute `geometry`. L'opérateur lit tous les types de colonnes (de byte à
-double ; string, JSON et date-heure sous forme de chaînes ; binaire sous forme de bytes). Il saute l'index spatial,
+double ; string, JSON et date-heure sous forme de chaînes ; binaire sous forme de bytes). Il ignore l'index spatial,
 s'il existe, et donne aux positions une troisième valeur quand le fichier a un Z. Il lit les positions telles
 qu'elles sont écrites : il ne vérifie pas le SRC du fichier et ne reprojette rien. Les entités se suivent dans le
-fichier, si bien que les trouver exige un parcours séquentiel. L'opérateur accepte donc au plus 1 024 entités par
-fichier et 64 propriétés par entité ; pour un fichier plus gros, employez `ogr2ogr -f GeoJSONSeq` et lisez le
+fichier, si bien que leur lecture exige un parcours séquentiel. L'opérateur accepte donc au plus 1 024 entités par
+fichier et 64 propriétés par entité ; pour un fichier plus volumineux, employez `ogr2ogr -f GeoJSONSeq` et lisez le
 résultat. Nous l'avons comparé à GDAL sur un fichier écrit par GDAL avec un index spatial (120 entités, huit
 colonnes), et sur un fichier 3D : les entités sont identiques.
 
@@ -86,5 +87,6 @@ fichier de la même façon ; c'est la comparaison avec GDAL, plus haut, qui le
 ## Voir aussi {#see-also}
 
 - [WKB, polylignes, tuiles vectorielles](../functions/st_binary.md)
-- PostGIS [ST_AsMVT](https://postgis.net/docs/ST_AsMVT.html), [ST_AsFlatGeobuf](https://postgis.net/docs/ST_AsFlatGeobuf.html),
+- PostGIS [ST_AsMVT](https://postgis.net/docs/ST_AsMVT.html),
+  [ST_AsFlatGeobuf](https://postgis.net/docs/ST_AsFlatGeobuf.html),
   [ST_FromFlatGeobuf](https://postgis.net/docs/ST_FromFlatGeobuf.html)

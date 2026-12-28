@@ -23,9 +23,9 @@ La base repose sur le **Référentiel québécois des adresses** (RQA) du minist
 Forêts : 5,3 millions d'adresses certifiées, chacune avec son numéro civique, son suffixe, son unité, son code
 postal, sa rue (générique, particule, spécifique, point cardinal), sa municipalité et sa position. Le RQA est mis à
 jour chaque mois et diffusé sous licence CC BY 4.0. Source à citer :
-« Référentiel québécois des adresses, ministère des Ressources naturelles et des Forêts (MRNF), CC BY 4.0 ». On
-télécharge son GeoPackage (environ 1 Go) une fois par mois, puis on le prépare sous forme de base de données SuperDB.
-L'appariement des adresses se fait ensuite sur la machine : aucune adresse n'est envoyée à un service Web. En
+« Référentiel québécois des adresses, ministère des Ressources naturelles et des Forêts (MRNF), CC BY 4.0 ». Son
+GeoPackage (environ 1 Go) se télécharge une fois par mois, puis se prépare sous forme de base de données SuperDB.
+L'appariement des adresses s'effectue ensuite localement : aucune adresse n'est envoyée à un service Web. En
 option, le **Référentiel québécois du réseau routier** (RQRR, même éditeur, même licence) ajoute les plages de
 numéros des segments de route, ainsi que les 9 537 rues qui n'ont encore aucune adresse dans le RQA (« Référentiel
 québécois du réseau routier, MRNF, CC BY 4.0 »).
@@ -65,13 +65,13 @@ candidats ; une adresse sans candidat ne produit aucune ligne.
 1. **La municipalité** : le nom écrit (une municipalité, un arrondissement ou un ancien nom), sinon les derniers
    mots de la rue, sinon les municipalités de la RTA. La municipalité écrite l'emporte : les rues trouvées par le
    seul code postal ne comptent que si la municipalité du texte n'a aucune rue assez proche.
-2. **La rue** : les rues de la municipalité qui partagent un mot du nom, ou un mot identique à une lettre près (à
-   deux lettres près à partir de six lettres) et de même première lettre ; les nombres doivent être égaux
-   (« 9e Avenue » n'est jamais la 7e). Le score combine la similarité des noms (Levenshtein, 1 si les noms sont
-   égaux), le générique, le point cardinal, le code postal de la rue (+0,15 s'il est complet, +0,05 pour la RTA) et
-   +0,1 quand le numéro civique existe dans la rue (+0,1 de plus avec le même code postal). Un nom exact sans le
-   numéro l'emporte donc encore sur un nom à deux lettres près qui l'a : « 450 rue St-Jean, Québec » désigne la rue
-   Saint-Jean, et non la rue Saint-Léon.
+2. **La rue** : les rues de la municipalité qui partagent un mot du nom, ou un mot identique à une lettre près (à deux
+   lettres près à partir de six lettres) et de même première lettre ; les nombres doivent être égaux (« 9e Avenue »
+   n'est jamais la 7e). Le score combine la similarité des noms (Levenshtein, 1 si les noms sont égaux), le générique,
+   le point cardinal, le code postal de la rue (+0,15 s'il est complet, +0,05 pour la RTA) et +0,1 quand le numéro
+   civique existe dans la rue (+0,1 de plus avec le même code postal). Un nom exact dont la rue ne comporte pas le
+   numéro l'emporte donc encore sur un nom à deux lettres près dont la rue le comporte : « 450 rue St-Jean, Québec »
+   désigne la rue Saint-Jean, et non la rue Saint-Léon.
 3. **Aucune supposition** : si d'autres rues se trouvent à moins de 0,05 de la meilleure, l'opérateur renvoie la
    valeur d'erreur « ambiguous street » avec les candidats.
 4. **Le point** (`level`), dans cet ordre : `address`, le point de l'adresse (de même suffixe et de même unité
@@ -84,17 +84,17 @@ candidats ; une adresse sans candidat ne produit aucune ligne.
 Les coordonnées sont celles du RQA : NAD83(SCRS), à environ 1,5 m du WGS 84 au Québec (voir
 [Projections](../functions/st_transform.md)).
 
-**Comparaison avec le RQA lui-même** (une mesure faite une seule fois ; son jeu d'essai ne se trouve pas dans le
-dépôt). Nous avons tiré au hasard 3 000 adresses réelles et les avons écrites de six façons, 500 par façon : propre ;
-abrégée, sans accents ; avec une faute de frappe dans le nom de la rue ; sans municipalité (code postal seulement) ;
-sans virgule ; sans générique. Résultat : 2 982 adresses à moins de 50 m de leur vraie position, 3 plus loin mais
-dans la bonne rue, aucune dans une mauvaise rue, 7 ambiguës (plusieurs « 2e Avenue » à Montréal, sans code postal)
-et 8 introuvables (des fautes de frappe qui collent ou coupent des mots, comme « DeC ontrecoeur »). Nous avons ajouté
-300 adresses dont le numéro civique n'existe pas (le vrai numéro + 2) : 299 ont été placées, dont 195 par
-interpolation, à une distance médiane de 5 m de la vraie adresse voisine, et 90 % à moins de 22 m. Le tout prend
-environ 1,5 s pour les 3 000 adresses. Les rues ajoutées depuis le RQRR portent rarement une plage, car la plupart
-n'en ont encore aucune. Sur 14 numéros tirés dans les plages de telles rues, 11 ont été placés par `range` dans la
-bonne rue, 2 sont ambigus et 1 a été placé dans une autre rue qui possède cette adresse.
+**Comparaison avec le RQA lui-même** (une mesure faite une seule fois ; son jeu d'essai ne se trouve pas dans le dépôt).
+Nous avons tiré au hasard 3 000 adresses réelles et les avons écrites de six façons, 500 par façon : propre ; abrégée,
+sans accents ; avec une faute de frappe dans le nom de la rue ; sans municipalité (code postal seulement) ; sans
+virgule ; sans générique. Résultat : 2 982 adresses à moins de 50 m de leur vraie position, 3 plus loin mais dans la
+bonne rue, aucune dans une mauvaise rue, 7 ambiguës (plusieurs « 2e Avenue » à Montréal, sans code postal) et 8
+introuvables (des fautes de frappe qui fusionnent ou scindent des mots, comme « DeC ontrecoeur »). Nous avons ajouté 300
+adresses dont le numéro civique n'existe pas (le vrai numéro + 2) : 299 ont été placées, dont 195 par interpolation, à
+une distance médiane de 5 m de la vraie adresse voisine, et 90 % à moins de 22 m. Le tout prend environ 1,5 s pour les
+3 000 adresses. Les rues ajoutées depuis le RQRR portent rarement une plage, car la plupart n'en ont encore aucune. Sur
+14 numéros tirés dans les plages de telles rues, 11 ont été placés par `range` dans la bonne rue, 2 sont ambigus et 1 a
+été placé dans une autre rue qui possède cette adresse.
 
 ## geo-geocode.sh {#geo-geocodesh}
 
@@ -141,8 +141,8 @@ vérifie que le bâtiment existe. L'adresse 2 n'a ni virgule, ni générique, ni
 *Opération en plusieurs étapes, facultative*
 
 Cette dernière étape, facultative, confie à un modèle de langage les adresses pour lesquelles la base ne trouve
-aucun candidat. Le modèle (Claude, par l'API Messages d'Anthropic, avec un schéma JSON pour la réponse) se contente
-de récrire chaque adresse en ses parties : numéro civique, suffixe, unité, rue sous sa forme officielle,
+aucun candidat. Le modèle (Claude, par l'API Messages d'Anthropic, avec un schéma JSON pour la réponse) se limite à
+décomposer chaque adresse en ses éléments : numéro civique, suffixe, unité, rue sous sa forme officielle,
 municipalité, code postal. Il ne donne jamais de position : le script géocode de nouveau sa réécriture à partir de la
 base, et ne la garde que si la base la trouve, avec dans `how` « ai : » suivi de la réécriture. Les adresses ambiguës
 ne sont pas envoyées, puisque la base a déjà renvoyé leurs candidats.

@@ -31,12 +31,12 @@ Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`, `geo.spq` et `geo-knn.sp
 
 ## Description {#description}
 
-Gi compare la somme des valeurs autour d'une unité à ce que les mêmes pondérations recueilleraient au hasard.
-`geo_gi` exclut l'unité elle-même : il ignore les paires `(i, i)` des pondérations. `geo_gi_star` l'inclut, avec la
-pondération de la paire `(i, i)` quand la matrice en contient une, et 1 sinon. Avec des pondérations binaires
-(`nb2listw(include.self(nb), style = "B")` de spdep), il n'y a donc rien à ajouter. Pour des pondérations
-standardisées qui incluent l'unité, chargez les paires `(i, i)` avec [geo_weights_self](geo_weights.md) avant
-`geo_weights_row`.
+Gi compare la somme des valeurs autour d'une unité à celle que recueilleraient les mêmes pondérations si les valeurs
+étaient réparties au hasard. `geo_gi` exclut l'unité elle-même : il ignore les paires `(i, i)` des pondérations.
+`geo_gi_star` l'inclut, avec la pondération de la paire `(i, i)` quand la matrice en contient une, et 1 sinon. Avec des
+pondérations binaires (`nb2listw(include.self(nb), style = "B")` de spdep), aucune paire n'est donc à ajouter. Pour des
+pondérations standardisées qui incluent l'unité, chargez les paires `(i, i)` avec [geo_weights_self](geo_weights.md)
+avant `geo_weights_row`.
 
 ```
 G*i: x̄, s² sur toutes les valeurs          EG = W_i x̄     VG = s² (n S1_i - W_i²) / (n - 1)
@@ -52,8 +52,8 @@ G*i, une unité qui a toutes les unités pour voisines ; ou des valeurs toutes
 comptes ou des montants positifs, car G représente une part de leur total.
 
 L'opérateur calcule les moyennes, les variances et `lag - EG` à partir des écarts des valeurs à la plus petite
-d'entre elles, et non à partir de Σx² - n x̄². Des valeurs comme 1e9 + 3, 1e9 + 1, … gardent ainsi tous leurs
-chiffres. Sur ces valeurs, localG de spdep donne NaN et Inf pour certaines unités, mais retrouve la cote z de
+d'entre elles, et non à partir de Σx² - n x̄². Des valeurs comme 1e9 + 3, 1e9 + 1, … conservent ainsi toute leur
+précision. Sur ces valeurs, localG de spdep donne NaN et Inf pour certaines unités, mais retrouve la cote z de
 l'extension une fois 1e9 soustrait.
 
 **Unités sans valeur.** Écartez-les avant de standardiser les pondérations. `moran.test(…, na.action = na.omit)` et
@@ -111,7 +111,7 @@ Le quartier 9 et ses voisins portent les valeurs élevées et forment un point c
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de Montréal en hexagones de 1 km² : une bande de points chauds de terrains contaminés à 99 % va du Sud-Ouest au centre-ville jusqu'à Rosemont et Hochelaga, avec quelques points chauds plus petits ailleurs ; des points froids à 90 à 95 % couvrent l'Ouest-de-l'Île](../../images/map-gi-contaminated-sites.svg)
 
@@ -130,11 +130,11 @@ Les terrains contaminés se concentrent dans une bande d'anciens quartiers indus
 du canal de Lachine au centre-ville, puis jusqu'à Rosemont et Hochelaga. L'Ouest-de-l'Île, surtout résidentiel, forme
 un point froid.
 
-**Comment la carte est faite.** Nous ne lisons que les coordonnées du répertoire, que nous regroupons en hexagones
+**Construction de la carte.** Nous ne lisons que les coordonnées du répertoire, que nous regroupons en hexagones
 de 1 km² avec [geo_hex_cell](geo_hex.md) ; les comptes se trouvent dans
 [data/gtc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc) du dépôt. Nous gardons
 les hexagones dont le centre se trouve sur la terre ferme ([geo_scan](geo_scan.md) du territoire terrestre de
-Montréal sur la grille de geo_hex), avec 0 là où aucun terrain ne tombe. Les pondérations relient chaque hexagone à
+Montréal sur la grille de geo_hex), avec 0 là où ne se trouve aucun terrain. Les pondérations relient chaque hexagone à
 ses six voisins ([geo_weights_contig](geo_weights.md)), et Gi* inclut l'hexagone lui-même. Le script
 [gi.sh](../../scripts/maps/gi.sh) dessine la carte à partir des données, en SuperSQL seulement : `st_assvg` convertit
 les géométries en SVG ([fetch.sh](../../scripts/maps/fetch.sh) télécharge les sources et reconstruit les données).

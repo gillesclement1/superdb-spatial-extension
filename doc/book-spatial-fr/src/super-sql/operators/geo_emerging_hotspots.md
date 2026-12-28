@@ -38,8 +38,8 @@ l'ensemble du territoire à ce temps. L'opérateur calcule ensuite la tendance d
 (Mann-Kendall) et lui attribue une classe : `new`, `consecutive`, `intensifying`, `persistent`, `diminishing`,
 `sporadic`, `oscillating` ou `historical`, suivi de `hotspot` ou de `coldspot`, ou encore `no pattern detected`.
 geo_emerging_hotspots classe les lieux selon les définitions d'ArcGIS Pro. Avec `<rules>` à `"sfdep"`,
-geo_emerging_hotspots_rules reproduit telles quelles les règles de sfdep, bizarreries comprises, pour comparer avec R ;
-avec `"arcgis"`, il équivaut à geo_emerging_hotspots.
+geo_emerging_hotspots_rules reproduit telles quelles les règles de sfdep, particularités comprises, pour comparer avec
+R ; avec `"arcgis"`, il équivaut à geo_emerging_hotspots.
 
 Comme sfdep, l'opérateur s'appuie sur les paires i ≠ j des pondérations `<wid>` de `geo_weights`
 ([geo_weights_*](geo_weights.md)), dont les valeurs sont ignorées :
@@ -51,7 +51,8 @@ Comme sfdep, l'opérateur s'appuie sur les paires i ≠ j des pondérations `<wi
   1 à k + 1), et mean_t et s²_t la moyenne et la variance (divisée par n) des n lieux au temps t. Quand n / card ≤ L
   (peu de lieux, beaucoup de décalages), cette variance n'est pas positive, et Gi* vaut null (NaN dans sfdep) ;
 - `p_sim` provient de `<nsim>` permutations conditionnelles : les L card voisins sont tirés parmi toutes les autres
-  observations du cube, tous lieux et tous temps confondus ; p_sim = (min(#{G ≥ G_sim}, #{G ≤ G_sim}) + 1) / (nsim + 1) ;
+  observations du cube, tous lieux et tous temps confondus ; p_sim = (min(#{G ≥ G_sim}, #{G ≤ G_sim}) + 1) / (nsim +
+  1) ;
 - la tendance provient du test MannKendall du paquet Kendall, appliqué à la série des Gi* : `tau` (tau-b) et
   `p_value` (bilatérale, loi normale avec correction de continuité, variance corrigée pour les ex aequo) ; elle vaut
   null quand un Gi* du lieu est null ;
@@ -193,7 +194,7 @@ Le quartier passe de froid (-1,8, significatif) à chaud (0,9, significatif au s
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de Montréal en hexagones de 1 km² : des points chauds consécutifs de vols de véhicules à moteur couvrent le centre et le nord de l'île, avec des points chauds persistants à Saint-Michel et à Villeray et d'autres qui s'estompent à Montréal-Nord ; l'Ouest-de-l'Île et Rivière-des-Prairies sont des points froids persistants](../../images/map-emerging-vehicle-thefts.svg)
 
@@ -211,7 +212,7 @@ Les vols de véhicules à moteur forment des points chauds plusieurs années de 
 consécutifs), dans le centre et le nord de l'île. Le point chaud est ancien et stable à Saint-Michel et à Villeray,
 et il s'estompe à Montréal-Nord, tandis que l'Ouest-de-l'Île et Rivière-des-Prairies restent froids.
 
-**Comment la carte est faite.** Nous comptons les vols de véhicules à moteur (catégorie *Vol de véhicule à moteur*)
+**Construction de la carte.** Nous comptons les vols de véhicules à moteur (catégorie *Vol de véhicule à moteur*)
 de 2015 à 2025 par hexagone de 1 km² et par année
 ([data/spvm](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/spvm)). Le cube contient
 chaque hexagone terrestre à chaque année, avec 0 là où aucun vol n'a été signalé. Les pondérations relient chaque
@@ -308,7 +309,7 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 
 ---
 
-**Quels points chauds grandissent ?** Fabriquons six années de taux à partir du taux de chaque municipalité, en
+**Quels points chauds s'étendent ?** Construisons six années de taux à partir du taux de chaque municipalité, en
 hausse chaque année dans le coin nord-ouest :
 
 ```mdtest-command dir=lib
