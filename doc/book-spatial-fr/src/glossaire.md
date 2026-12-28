@@ -120,7 +120,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | pointer jumping | saut de pointeurs | |
 | connected component | composante connexe | |
 | prepared datasets, prepared tables | jeux de données préparés, tables préparées | |
-| zone map | carte de zones | *zone map* entre parenthèses à la première mention |
+| zone map | *zone map* | terme gardé en anglais : aucun équivalent établi, et « carte » prêterait à confusion dans un livre de cartographie |
 | spatial key | clé spatiale | |
 | space-filling curve | courbe de remplissage | Z-order : ordre Z ; Hilbert, geohash inchangés |
 | frame (of a BSUP file) | trame | |
@@ -134,6 +134,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | Anglais | Français | Remarque |
 |---|---|---|
 | library | bibliothèque | |
+| reader, writer (of a format) | lecteur, module d'écriture | « écrivain » désigne une personne : jamais pour un writer |
 | user-defined function | fonction définie par l'utilisateur | |
 | fork (of a repository) | dépôt dérivé | *fork* entre parenthèses à la première mention |
 | issue | signalement | *issue* entre parenthèses à la première mention |

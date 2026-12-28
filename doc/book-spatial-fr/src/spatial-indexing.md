@@ -9,7 +9,7 @@ Trois composants ordinaires, une fois combinés, remplissent la fonction d'un in
 
 1. **le rectangle englobant enregistré dans chaque géométrie**, le membre `bbox` du GeoJSON ;
 2. **une couche triée par une clé spatiale**, pour que les entités voisines au sol soient voisines dans le fichier ;
-3. **les cartes de zones (*zone maps*) du stockage**, qui permettent à un filtre de sauter les parties d'un fichier
+3. **les *zone maps* du stockage**, qui permettent à un filtre de sauter les parties d'un fichier
    qui ne peuvent pas correspondre.
 
 Le premier composant est déjà disponible (avec le moteur expérimental ; voir
@@ -22,7 +22,7 @@ chaque composant, ainsi que ce qui reste à faire.
 > englobants, maintenu à côté de la table et mis à jour avec elle, que le planificateur parcourt avant de lire la
 > moindre ligne. Ici, aucune structure n'est maintenue à côté de la table : les rectangles englobants figurent dans les
 > valeurs, l'ordre est celui du fichier, et le stockage conserve les plages de valeurs. Dans PostGIS, l'équivalent le
-> plus proche des cartes de zones décrites plus bas est un index BRIN sur une table ordonnée selon une clé spatiale.
+> plus proche des zone maps décrites plus bas est un index BRIN sur une table ordonnée selon une clé spatiale.
 
 ## Le rectangle englobant enregistré {#the-stored-bounding-box}
 
@@ -99,10 +99,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 Les trois écoles de Montréal apparaissent d'abord, puis les trois de la ville de Québec. Sur une couche entière, un
 rectangle tracé autour d'une ville ne recouvre alors que quelques parties consécutives du fichier.
 
-## Cartes de zones {#zone-maps}
+## Zone maps {#zone-maps}
 
 SuperDB écrit un fichier BSUP par trames. Pour chaque trame, il retient la plus petite et la plus grande valeur de
-chaque champ : c'est la *carte de zones*. Un `where` qui compare un champ à des constantes saute alors, sans les
+chaque champ : c'est la *zone map*. Un `where` qui compare un champ à des constantes saute alors, sans les
 décoder, les trames dont la plage ne peut pas correspondre. Le moteur expérimental élague aussi quand la comparaison
 se trouve dans une fonction définie par l'utilisateur. Les trames sautées ne sont pas lues, et la réponse reste la
 même.
@@ -114,7 +114,7 @@ Montréal :
 | Couche | Trames lues |
 |---|---:|
 | dans l'ordre de sa source | 30 sur 30 |
-| triée selon une clé de Morton (16 bits de longitude et 16 de latitude) | 2 sur 30 (17 sautées grâce aux cartes de zones) |
+| triée selon une clé de Morton (16 bits de longitude et 16 de latitude) | 2 sur 30 (17 sautées grâce aux zone maps) |
 
 Le résultat est le même pour un rectangle autour de la ville de Québec. L'index se résume donc à ceci : les
 rectangles englobants figurent dans les valeurs, l'ordre est celui du fichier, et le stockage conserve les plages de
@@ -122,16 +122,16 @@ valeurs. Aucune structure n'est à construire, à mettre à jour ni à synchroni
 
 ## Limites actuelles et évolutions envisagées {#what-is-not-there-yet}
 
-- **Les cartes de zones ne couvrent pas les éléments des tableaux.** Elles retiennent la plage d'un champ, mais pas
+- **Les zone maps ne couvrent pas les éléments des tableaux.** Elles retiennent la plage d'un champ, mais pas
   celle des éléments d'un tableau : un filtre sur `g.bbox[0]` à `g.bbox[3]` donne la bonne réponse, mais lit chaque
   trame. La mesure ci-dessus porte sur des points dont la longitude et la latitude sont des champs de l'enregistrement.
   Pour les lignes et les polygones, les rectangles englobants se trouvent dans le tableau `bbox`, et aucune trame n'est
-  sautée. Évolution envisagée : étendre les cartes de zones aux éléments d'un tableau, de façon générale (format et
+  sautée. Évolution envisagée : étendre les zone maps aux éléments d'un tableau, de façon générale (format et
   élagage).
 - **Les couches ne sont pas triées au chargement.** Aucun opérateur de l'extension ne calcule de clé de Morton ou de
   Hilbert, ni ne trie une couche selon une telle clé. Une couche garde l'ordre dans lequel elle a été écrite, à moins
   que la requête qui l'écrit ne la trie (avec `st_geohash`, comme plus haut).
-- **Un index grossier, et non une jointure.** Les cartes de zones servent une requête qui filtre une couche par un
+- **Un index grossier, et non une jointure.** Les zone maps servent une requête qui filtre une couche par un
   rectangle fixe. Pour mettre deux couches en relation (chaque point face à chaque polygone), employez plutôt les jeux
   de données préparés de [geo_prepare](super-sql/operators/geo_prepare.md) et par les jointures sur des clés égales
   (voir [Joindre sur un prédicat spatial](joins.md)).

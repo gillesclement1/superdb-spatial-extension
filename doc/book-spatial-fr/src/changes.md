@@ -90,7 +90,7 @@ Il ne s'agit pas d'une version : la bibliothèque sur `main` exige le moteur ex
   `st_disjoint` et `st_dwithin` écartent sans calcul exact tout point situé hors du rectangle, et les fonctions de
   `st_xmin` à `st_expand` lisent directement le rectangle (voir [Le rectangle englobant enregistré](super-sql/functions/st_bbox.md#the-stored-bounding-box)).
 - [L'indexation spatiale à la manière de l'ADM](spatial-indexing.md) : ce que permettent aujourd'hui le
-  rectangle englobant enregistré, une couche triée et les cartes de zones, et ce qui reste à faire.
+  rectangle englobant enregistré, une couche triée et les zone maps, et ce qui reste à faire.
 
 **Modifié**
 - **Les mêmes réponses, erreurs comprises**, avec ou sans bbox enregistrée (`validation/bbox/validate.sh`).
@@ -150,7 +150,7 @@ de point dans un polygone, la première et la dernière bande de chaque arête s
   coordonnée dépasse 360, comme PostGIS sur `geometry` ; en longitude et en latitude, les réponses restent les
   mêmes. Commit `6010b8c`, 2026-12-26.
 
-**Limites** : les cartes de zones n'élaguent pas sur les éléments d'un tableau ; un filtre sur `bbox` lit donc
+**Limites** : les zone maps n'élaguent pas sur les éléments d'un tableau ; un filtre sur `bbox` lit donc
 chaque trame. Les couches ne sont pas triées selon une clé spatiale au chargement. Avec une couche projetée, les
 opérateurs de superficie d'intersection (`geo-area.spq`) restent géodésiques et attendent la longitude et la
 latitude ; `geo_knn`, `geo_dbscan` et les opérateurs de Voronoï, qui les attendaient aussi, refusent une telle

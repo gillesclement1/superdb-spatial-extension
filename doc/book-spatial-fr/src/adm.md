@@ -209,8 +209,8 @@ enregistrements à coordonnées entières, que toute requête peut lire, et les 
 leurs clés ([join](https://superdb.org/super-sql/operators/join.html),
 [JOIN in SQL](https://superdb.org/super-sql/sql/join.html)). Il n'existe aucune méthode d'accès particulière à apprendre, et
 aucune de ces structures n'échappe aux requêtes. L'index approximatif qu'exige un filtrage par rectangle englobant
-repose sur le même principe : un rectangle englobant enregistré dans chaque géométrie, un ordre de tri et les cartes de
-zones (*zone maps*) du stockage (voir
+repose sur le même principe : un rectangle englobant enregistré dans chaque géométrie, un ordre de tri et les *zone maps*
+du stockage (voir
 [L'indexation spatiale à la manière de l'ADM](spatial-indexing.md)).
 
 ## L'étiquette et le type {#the-tag-and-the-type}
