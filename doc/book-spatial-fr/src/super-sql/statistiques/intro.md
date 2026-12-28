@@ -1,43 +1,46 @@
 # Statistique spatiale {#spatial-statistics}
 
-Les valeurs élevées côtoient-elles d'autres valeurs élevées ? Où se trouvent les points chauds ? Quelles petites
-villes affichent un taux qui ne paraît extrême qu'en raison de leur taille ? Où se situe le centre d'un ensemble de
-lieux, et quelle est sa dispersion ? En R, `spdep`, `spatstat` et `aspace` répondent à ces questions, alors que
-PostGIS n'offre aucune fonction pour les traiter. L'extension produit les mêmes nombres que R, calculés en SuperSQL
-sur les lignes d'une base de données.
+Les valeurs élevées côtoient-elles d'autres valeurs élevées ? Où se trouvent les points chauds ? Quelles petites villes
+affichent un taux qui ne paraît extrême qu'en raison de leur taille ? Où se situe le centre d'un ensemble de lieux, et
+quelle est sa dispersion ? En R, `spdep`, `spatstat` et `aspace` répondent à ces questions, alors que PostGIS n'offre
+aucune fonction pour les traiter. L'extension produit les mêmes résultats numériques que R, calculés en SuperSQL sur les
+lignes d'une base de données.
 
 | Catégorie | Questions traitées | R |
 |---|---|---|
 | [Pondérations spatiales](weights.md) | Quelles unités sont voisines, et avec quel poids : la matrice que lit chaque statistique d'autocorrélation et de points chauds. | `spdep` |
 | [Autocorrélation spatiale](autocorrelation.md) | Les valeurs semblables sont-elles voisines, sur toute la carte et autour de chaque unité ? | `spdep` |
-| [Points chauds et taux](hotspots.md) | Où les valeurs se concentrent, comment cette concentration évolue dans le temps, et quels taux ne paraissent extrêmes qu'en raison d'une petite population. | `spdep`, `sfdep` |
-| [Semis de points](points.md) | Où se trouve un ensemble de points, quelle est sa dispersion, où il est dense, et si ses points se regroupent davantage que ne le voudrait le hasard. | `aspace`, `spatstat` |
+| [Points chauds et taux](hotspots.md) | Où les valeurs se concentrent, comment cette concentration évolue dans le temps, et quels taux ne paraissent extrêmes qu'en raison de la faiblesse des effectifs. | `spdep`, `sfdep` |
+| [Semis de points](points.md) | Où se trouve un ensemble de points, quelle est sa dispersion, où il est dense, et si ses points sont plus regroupés que ne l'expliquerait le seul hasard. | `aspace`, `spatstat` |
 | [Interpolation](interpolation.md) | Une valeur estimée en tout lieu, à partir de mesures prises aux points environnants. | `gstat`, `fields` |
 | [Modèles géographiquement pondérés](gw.md) | Des moyennes, des corrélations et des régressions dont les valeurs varient d'un lieu à l'autre. | `GWmodel` |
-| [Lois de probabilité et outils](outils.md) | Les valeurs p des tests, et des points pour réaliser des tests. | `stats` |
+| [Lois de probabilité et outils](outils.md) | Le calcul des valeurs p des tests, et la génération de points pour les réaliser. | `stats` |
 
 > [!NOTE]
-> **Sous `super db` seulement.** On prépare une fois les voisins d'une couche, sous forme de table, et chaque
-> statistique les lit ensuite. Les opérateurs qui prennent un jeu de pondérations (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn et geo_weights_dist](../operators/geo_weights.md) et [geo_kde](../operators/geo_kde.md) lisent des tables de la base de données (geo_weights, geo_knn_points, geo_knn_counts). Ils s'exécutent
-> donc sous `super db` ; sous `super -c`, la requête s'arrête sur une erreur (voir
+> **Sous `super db` seulement.** Les voisins d'une couche sont préparés une seule fois, sous forme de table,
+> puis lus par chaque statistique. Les opérateurs qui reçoivent un jeu de pondérations (geo_spatial_lag, geo_moran,
+> geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate,
+> geo_emerging_hotspots), [geo_weights_knn et geo_weights_dist](../operators/geo_weights.md) et
+> [geo_kde](../operators/geo_kde.md) lisent des tables de la base de données (geo_weights, geo_knn_points,
+> geo_knn_counts). Ils s'exécutent donc sous `super db` ; sous `super -c`, la requête s'interrompt sur une erreur (voir
 > [Requêtes sur des fichiers, requêtes sur une base de données](../queries.md#queries-on-files-queries-on-a-database)).
 
 > [!IMPORTANT]
-> **Hypothèse clé : ce que dit une statistique.** Une petite valeur p indique qu'un motif est peu probable sous
-> l'effet du seul hasard ; elle ne dit pas que ce motif est grand ni qu'il importe. Pour en connaître l'ampleur, lisez
-> la statistique elle-même (le I de Moran, une cote z, une pente locale). Une valeur p élevée ne démontre pas
-> l'absence d'effet : elle signale seulement que les données ne permettent pas de trancher. Avec un test par zone,
-> certaines zones ressortent significatives par le seul hasard. Enfin, une carte des lieux où quelque chose se
-> concentre montre où, mais n'explique pas pourquoi.
+> **Hypothèse clé : ce qu'indique une statistique.** Une petite valeur p indique qu'un motif est peu probable sous
+> l'effet du seul hasard ; elle ne renseigne ni sur l'ampleur du motif, ni sur son importance. Pour mesurer cette
+> ampleur, lisez la statistique elle-même (le I de Moran, une cote z, une pente locale). Une valeur p élevée ne démontre
+> pas l'absence d'effet : elle signale seulement que les données ne permettent pas de trancher. Lorsqu'un test est
+> effectué par zone, certaines zones apparaissent significatives sous l'effet du seul hasard. Enfin, une carte des
+> concentrations indique où elles se situent, sans en expliquer la cause.
 
 ## Les mêmes nombres que R {#the-same-numbers-as-r}
 
 L'extension reprend les formules et les conventions de spdep, de spatstat et d'aspace, option pour option (avec les
 valeurs par défaut de R, sauf mention contraire sur une page). Le script `validation/geostat/validate.sh` compare
-chaque nombre à celui de R sur des données d'essai : les voisins sont identiques, et les statistiques concordent à
+chaque résultat à celui de R sur des données d'essai : les voisins sont identiques, et les statistiques concordent à
 1e-12 près en valeur relative, ou mieux. Les valeurs p sont analytiques (approximation normale) et bilatérales, sauf
 celles des tests par permutation. `validation/geostat/validate2.sh` vérifie ces dernières de deux façons : sur les
-permutations de l'extension elle-même, auxquelles R applique la statistique de spdep pour obtenir les mêmes nombres,
+permutations de l'extension elle-même, auxquelles R applique la statistique de spdep pour obtenir les mêmes résultats,
 et par rapport aux permutations de R, à l'erreur de Monte-Carlo près. `validation/geostat/validate3.sh` compare le
 krigeage et les validations croisées à gstat, et le risque relatif à spatstat. La page de chaque opérateur nomme
 l'appel R qu'il reproduit.
@@ -56,7 +59,7 @@ l'appel R qu'il reproduit.
 {"id":9,"v":12.0,"events":12,"pop":1500,"geometry":{"type":"Polygon","coordinates":[[[-71.23,46.82],[-71.22,46.82],[-71.22,46.83],[-71.23,46.83],[-71.23,46.82]]]}}
 ```
 
-Prenons neuf quartiers carrés disposés en grille de 3 × 3 et numérotés à partir du sud-ouest. Chaque quartier porte
+Considérons neuf quartiers carrés disposés en grille de 3 × 3 et numérotés à partir du sud-ouest. Chaque quartier porte
 une valeur `v`, qui augmente vers le nord-est :
 
 ```
@@ -93,7 +96,7 @@ Le quartier central a pour voisins les huit autres.
 
 ---
 
-Calculons le I de Moran sur la grille :
+Le I de Moran de la grille se calcule comme suit :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
@@ -103,9 +106,9 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 ```
 
 I est positif, bien au-dessus de son espérance en l'absence d'autocorrélation (-1 / (n - 1) = -0,125) : les valeurs
-semblables sont voisines. R donne le même résultat avec `moran.test(v, nb2listw(poly2nb(sf, queen = TRUE)), alternative =
-"two.sided")`. Avec neuf unités, l'approximation normale reste grossière ; l'exemple l'emploie pour illustrer la
-méthode, et non pour la recommander.
+semblables sont voisines. R donne le même résultat avec
+`moran.test(v, nb2listw(poly2nb(sf, queen = TRUE)), alternative = "two.sided")`. Avec neuf unités, l'approximation
+normale demeure imprécise ; l'exemple l'emploie pour illustrer la méthode, et non pour la recommander.
 
 ---
 
@@ -128,13 +131,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 ```
 
 Le quartier 9 présente une valeur élevée entourée de valeurs élevées (HH), et le quartier 1 une valeur basse entourée
-de valeurs basses (LL). Les valeurs p ne sont pas corrigées pour la multiplicité des tests effectués à la fois :
-lisez-les comme un classement, et non comme neuf tests indépendants.
+de valeurs basses (LL). Les valeurs p ne sont pas corrigées pour la multiplicité des tests effectués simultanément :
+interprétez-les comme un classement, et non comme neuf tests indépendants.
 
 ---
 
-Cherchons les points chauds selon le G*i de Getis et Ord, avec les pondérations binaires (le quartier lui-même
-compte, avec un poids de 1) :
+La recherche des points chauds selon le G*i de Getis et Ord emploie ici les pondérations binaires (le quartier
+lui-même est pris en compte, avec un poids de 1) :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | values {id, z:round(z * 100) / 100}"
@@ -159,4 +162,4 @@ concentration de valeurs basses.
 [geo_mean_center](../operators/geo_centrography.md), [geo_std_ellipse](../operators/geo_centrography.md),
 [geo_kde](../operators/geo_kde.md) et [geo_clark_evans](../operators/geo_clark_evans.md) décrivent un ensemble de
 points : où il se trouve, quelle est sa dispersion et dans quelle direction, où il est dense, et si ses points sont plus
-rapprochés que ne le voudrait le hasard. Chacune de leurs pages en donne un exemple.
+rapprochés que ne l'expliquerait le seul hasard. Chacune de leurs pages en donne un exemple.

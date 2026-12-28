@@ -1,9 +1,9 @@
 # Lois de probabilité et outils {#distributions-and-helpers}
 
-Les valeurs p des tests, et des points pour réaliser des tests.
+Le calcul des valeurs p des tests, et la génération de points pour les réaliser.
 
-Ces outils de référence servent aux autres pages et aux requêtes qui calculent leurs propres tests ; ils ne
-constituent pas des étapes d'une analyse. Une valeur p est la probabilité, sous l'hypothèse nulle, d'obtenir un
+Ces outils de référence sont employés par les autres pages et par les requêtes qui calculent leurs propres tests ;
+ils ne constituent pas des étapes d'une analyse. Une valeur p est la probabilité, sous l'hypothèse nulle, d'obtenir un
 résultat au moins aussi extrême. Selon ce qu'indique chaque page, elle porte sur une queue (fonction de répartition ou
 probabilité de dépassement) ou sur deux (test bilatéral).
 
