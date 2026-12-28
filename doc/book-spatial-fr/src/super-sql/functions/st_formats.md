@@ -2,15 +2,15 @@
 
 *Fonctions*
 
-entrée et sortie en texte, geohash
+Entrée et sortie en texte, geohash
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq). Les exemples
 s'exécutent dans le dossier `lib/`.
 
-Chaque nombre s'écrit en notation fixe, avec le plus court nombre décimal qui redonne le même float64 à la relecture,
-et au plus 15 décimales (comme PostGIS 3.1 et ses versions suivantes). Quand PostGIS passe une option en argument
-supplémentaire, la fonction correspondante porte un second nom (`st_assvg_opts`, `st_askml_digits`, `st_asgml_digits`,
-`st_geohash_n`, `st_pointfromgeohash_n`), car SuperSQL ne permet pas de surcharger une fonction.
+Chaque nombre s'écrit en notation fixe, avec le plus court nombre décimal qui restitue le même float64 à la relecture,
+et au plus 15 décimales (comme PostGIS 3.1 et ses versions suivantes). Lorsque PostGIS accepte une option sous forme
+d'argument supplémentaire, la fonction correspondante porte un second nom (`st_assvg_opts`, `st_askml_digits`,
+`st_asgml_digits`, `st_geohash_n`, `st_pointfromgeohash_n`), car SuperSQL ne permet pas de surcharger une fonction.
 
 | Fonction | Renvoie |
 |---|---|
@@ -35,11 +35,11 @@ Lit le WKT d'un Point, d'une LineString, d'un Polygon, des types Multi ou d'une 
 ainsi que `EMPTY`, Z, M et ZM (les valeurs supplémentaires restent dans les positions), en majuscules comme en
 minuscules. Un préfixe EWKT `SRID=n;` autre que 4326, 4269 ou 4617 déclenche la conversion des positions en longitude
 et en latitude par [`st_transform`](st_transform.md). Un SRID que cette fonction ne connaît pas produit une erreur
-(voir [Projections prises en charge](st_transform.md#supported-projections) ; d'autres projections s'ajouteront peu à
-peu).
+(voir [Projections prises en charge](st_transform.md#supported-projections) ; d'autres projections sont envisagées et
+seront ajoutées progressivement).
 
 Performance : la fonction analyse toute la chaîne avec des expressions régulières, puis la lit comme une valeur SUP,
-ce qui exige beaucoup de mémoire. Pour de grandes couches, chargez plutôt du GeoJSON ou du GeoParquet
+ce qui consomme beaucoup de mémoire. Pour de grandes couches, chargez plutôt du GeoJSON ou du GeoParquet
 ([geo_from_geoarrow](geo_from_geoarrow.md)) que du WKT.
 
 Comme dans PostGIS, un anneau non fermé ou de moins de quatre positions produit une erreur :
@@ -106,13 +106,13 @@ st_assvg_opts(g geometry, rel int64, maxdecimals int64) -> string
 
 PostGIS : `ST_AsSVG(geom, rel, maxdecimaldigits)`.
 
-Produit les données de tracé SVG, avec y changé de signe (l'axe y du SVG pointe vers le bas). Un point s'écrit
+Produit les données de tracé SVG, avec y de signe inversé (l'axe y du SVG est orienté vers le bas). Un point s'écrit
 `cx="x" cy="-y"` (en relatif : `x="x" y="-y"`), une ligne `M x -y L x -y …` (en relatif : `M x -y l dx -dy …`) et un
 anneau `M … Z`, sans sa position de fermeture.
 
-Performance : la forme absolue coûte à peu près autant que `st_asewkt`. La forme relative (`st_assvg_opts(g, 1, n)`)
-indexe chaque position pour calculer les écarts, ce qui la rend plus lente et plus gourmande en mémoire. Réservez-la à
-quelques géométries ; pour des couches entières, préférez la forme absolue.
+Performance : la forme absolue a un coût comparable à celui de `st_asewkt`. La forme relative (`st_assvg_opts(g, 1, n)`)
+indexe chaque position pour calculer les écarts, ce qui la rend plus lente et plus consommatrice de mémoire. Réservez-la
+à quelques géométries ; pour des couches entières, préférez la forme absolue.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_assvg({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_assvg_opts({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 1, 2)"
@@ -168,10 +168,10 @@ st_geohash_n(g geometry, maxchars int64) -> string
 
 PostGIS : `ST_GeoHash(geom, maxchars)`.
 
-Calcule le geohash d'un point (20 caractères par défaut) ou, pour une autre géométrie, celui du centre de sa boîte.
-Suivant la règle de PostGIS, le geohash compte alors autant de caractères qu'il en faut pour que la boîte tienne dans
-une seule cellule. Comme SuperSQL n'a pas d'opérateur bit à bit, la fonction reprend la bissection de PostGIS en
-arithmétique entière.
+Calcule le geohash d'un point (20 caractères par défaut) ou, pour une autre géométrie, celui du centre de son rectangle
+englobant. Suivant la règle de PostGIS, le geohash compte alors autant de caractères qu'il en faut pour que le rectangle
+englobant tienne dans une seule cellule. Comme SuperSQL ne dispose pas d'opérateur bit à bit, la fonction reprend la
+bissection de PostGIS en arithmétique entière.
 
 Performance : faute d'opérateurs bit à bit, chaque caractère exige dix divisions entières.
 
@@ -193,11 +193,11 @@ st_pointfromgeohash_n(h string, precision int64) -> Point
 
 PostGIS : `ST_PointFromGeoHash(geohash, precision)`.
 
-Renvoie le centre de la cellule que désigne le geohash (ou ses `precision` premiers caractères). Un geohash désigne
-une cellule, et non un point : le point renvoyé diffère donc de la position encodée, dont il peut s'éloigner d'une
-demi-cellule. La cellule rapetisse à chaque caractère. Dans le sud du Québec, elle mesure environ 150 m du nord au sud
-sur 100 m d'est en ouest avec 7 caractères, et environ 156 km sur 107 km avec 3 (les deux points de l'exemple
-ci-dessous).
+Renvoie le centre de la cellule que désigne le geohash (ou ses `precision` premiers caractères). Un geohash désigne une
+cellule, et non un point : le point renvoyé diffère donc de la position encodée, dont il peut s'éloigner d'une
+demi-cellule. La cellule se réduit à chaque caractère supplémentaire. Dans le sud du Québec, elle mesure environ 150 m
+du nord au sud sur 100 m d'est en ouest avec 7 caractères, et environ 156 km sur 107 km avec 3 (les deux points de
+l'exemple ci-dessous).
 
 Performance : comme `st_geohash`, la fonction sépare les bits par arithmétique entière.
 

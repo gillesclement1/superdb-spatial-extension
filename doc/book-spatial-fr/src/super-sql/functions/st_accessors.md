@@ -29,8 +29,8 @@ Ces fonctions lisent une géométrie sans la modifier. Comme dans PostGIS, les i
 | [`st_endpoint`](#st_endpoint) | Point |
 | [`st_isclosed`](#st_isclosed) | bool |
 
-Les usages courants ci-dessous lisent un petit fichier de formes, tracées à main levée : un lac et son île (un
-trou), une municipalité formée de deux îles, une rivière et une station météo.
+Les usages courants ci-dessous s'appuient sur un petit fichier de géométries tracées à main levée : un lac et son
+île (un trou), une municipalité formée de deux îles, une rivière et une station météo.
 
 ```mdtest-input formes.json
 {"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]],[[-71.38,46.915],[-71.375,46.915],[-71.375,46.92],[-71.38,46.92],[-71.38,46.915]]]}}
@@ -60,7 +60,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_x(st
 
 ### Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
 **La longitude d'une station**, pour un tableau ou un export CSV :
 
@@ -92,7 +92,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_y(st
 
 ### Usages courants {#common-uses-1}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
 **Les stations au nord du 47e parallèle**, par un filtre sur la latitude :
 
@@ -124,10 +124,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 
 ### Usages courants {#common-uses-2}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**Quel genre de forme porte chaque ligne ?** La réponse aide à choisir la bonne fonction (un prédicat qui prend un
-point et un polygone, par exemple) :
+**Quel genre de géométrie chaque ligne contient-elle ?** La réponse oriente le choix de la fonction appropriée (un
+prédicat qui accepte un point et un polygone, par exemple) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, kind:st_geometrytype(g)}"
@@ -160,7 +160,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_dim
 
 ### Usages courants {#common-uses-3}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
 **Séparer les surfaces, les lignes et les points** d'une couche mixte (2, 1 et 0) :
 
@@ -195,9 +195,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_ise
 
 ### Usages courants {#common-uses-4}
 
-*La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
+*Performances à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
-**Repérer les lignes sans forme** (une géométrie sans coordonnées) avant un calcul :
+**Repérer les lignes dont la géométrie est vide** (sans coordonnées) avant un calcul :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {name:'missing', g:{type:'Polygon', coordinates:[]}}, {name:'station', g:{type:'Point', coordinates:[-71.38, 46.79]}} | values {name, empty:st_isempty(g)}"
@@ -229,10 +229,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoi
 
 ### Usages courants {#common-uses-5}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**Quel est le degré de détail de chaque forme ?** Le nombre de positions permet, par exemple, de comparer une couche
-au 1:20 000 avec une couche simplifiée :
+**Quel est le niveau de détail de chaque géométrie ?** Le nombre de positions permet, par exemple, de comparer une
+couche au 1:20 000 avec une couche simplifiée :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, positions:st_npoints(g)}"
@@ -265,7 +265,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numg
 
 ### Usages courants {#common-uses-6}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
 **Combien de parties une municipalité compte-t-elle ?** Chaque île compte pour une partie :
 
@@ -298,7 +298,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 
 ### Usages courants {#common-uses-7}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
 **L'île principale seule** (la première partie, numérotée à partir de 1) et sa superficie :
 
@@ -330,7 +330,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_exte
 
 ### Usages courants {#common-uses-8}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
 **La rive d'un lac, sans ses îles**, sous forme de ligne, et sa longueur :
 
@@ -362,7 +362,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numi
 
 ### Usages courants {#common-uses-9}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
 **Les lacs qui ont des îles**, d'après le nombre de trous de chaque polygone :
 
@@ -394,7 +394,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_inte
 
 ### Usages courants {#common-uses-10}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
 **La rive de l'île** (le premier trou) et sa longueur en mètres :
 
@@ -427,7 +427,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_poi
 
 ### Usages courants {#common-uses-11}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
 **La troisième position de la rivière**, par exemple un repère connu sur son cours :
 
@@ -459,7 +459,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_star
 
 ### Usages courants {#common-uses-12}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
 **Où la rivière commence-t-elle ?** Sa première position marque l'amont, dans le sens où la ligne est tracée :
 
@@ -491,9 +491,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_endp
 
 ### Usages courants {#common-uses-13}
 
-*La vitesse à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
+*Performances à grande échelle : [Constructeurs et accesseurs](../../benchmarks.md#constructors-and-accessors) dans les Bancs d'essai.*
 
-**Où se termine-t-elle ?** Pour une ligne tracée depuis l'amont, c'est l'embouchure :
+**Où la rivière se termine-t-elle ?** Pour une ligne tracée depuis l'amont, la dernière position correspond à
+l'embouchure :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_endpoint(g))"
@@ -524,7 +525,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_isc
 
 ### Usages courants {#common-uses-14}
 
-*La vitesse à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
+*Performances à grande échelle : [Prédicats](../../benchmarks.md#predicates) dans les Bancs d'essai.*
 
 **Une ligne forme-t-elle une boucle ?** Une rive tracée comme une ligne est fermée ; une rivière ne l'est pas :
 
@@ -536,14 +537,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 {name:"Rivière Saint-Charles",closed:false}
 ```
 
-## Les genres de géométrie, typés {#the-kinds-of-geometry-typed}
+## Les genres de géométrie sous forme typée {#the-kinds-of-geometry-typed}
 
 *La figure des quatre genres se trouve dans [Les géométries comme valeurs de l'ADM](../../geospatial/adm-values.md).*
 
 **Une géométrie est une valeur dont le type indique le genre.** Chaque position s'écrit `[longitude, latitude]`, x
 en premier. Une LineString est un tableau de positions ; un Polygon, un tableau d'anneaux (l'anneau extérieur, puis
 les trous) ; un MultiPolygon, un tableau de polygones. Les accesseurs lisent ces parties de la même façon sous les
-deux formes, GeoJSON ou typée. Prenons trois géométries des extraits de `data/` :
+deux formes, GeoJSON ou typée. Considérons trois géométries tirées des extraits de `data/` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -571,7 +572,7 @@ première lecture, voir [Les géométries comme valeurs de l'ADM](../../geospati
 
 ## En SQL {#in-sql}
 
-Employons les mêmes fonctions dans une requête SQL, sur ce fichier :
+Les mêmes fonctions, employées dans une requête SQL sur ce fichier :
 
 ```mdtest-input places.json
 {"id":1,"name":"square","g":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -589,10 +590,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,type:"ST_Point",n:1,dim:0}
 ```
 
-`n` compte la position de fermeture de l'anneau : le carré à quatre coins donne donc 5. La dimension dépend du type,
+`n` compte la position de fermeture de l'anneau : un carré de quatre sommets donne donc 5. La dimension dépend du type,
 et non du contenu : un polygone vide donne 0 pour `n` et 2 pour `dim`.
 
 ## Voir aussi {#see-also}
 
-- [Constructeurs](st_constructors.md), [Boîte englobante](st_bbox.md)
+- [Constructeurs](st_constructors.md), [Rectangle englobant](st_bbox.md)
 - [Geometry Accessors](https://postgis.net/docs/reference.html#Geometry_Accessors) dans la documentation de PostGIS

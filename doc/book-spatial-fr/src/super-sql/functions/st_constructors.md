@@ -2,7 +2,7 @@
 
 *Fonctions*
 
-construire des géométries, et les fonctions du SRID
+Construire des géométries ; les fonctions relatives au SRID
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
@@ -38,12 +38,12 @@ st_geomfromgeojson(json string) -> geometry
 
 PostGIS : `ST_GeomFromGeoJSON(text)`.
 
-Analyse le texte d'un objet géométrique GeoJSON, de l'un des sept types, de `Point` à `GeometryCollection`. Une
-Feature ou une FeatureCollection n'est pas une géométrie et produit une erreur : extrayez d'abord son membre
-`geometry`. Inutile d'analyser un fichier GeoJSON lu par `super` : ses géométries sont déjà des valeurs. La fonction
-vérifie le texte comme `geo_typed` vérifie une géométrie. Un `type` inconnu, des coordonnées de mauvaise profondeur ou
-un texte qui n'est pas une valeur produisent une erreur `{message, on}`. Le résultat est typé, avec des coordonnées en
-`float64` (`[-71,46]` devient `[-71.,46.]`).
+Analyse le texte d'un objet géométrique GeoJSON, de l'un des sept types, de `Point` à `GeometryCollection`. Une Feature
+ou une FeatureCollection n'est pas une géométrie et produit une erreur : extrayez d'abord son membre `geometry`. Il est
+inutile d'analyser un fichier GeoJSON lu par `super` : ses géométries sont déjà des valeurs. La fonction vérifie le
+texte comme `geo_typed` vérifie une géométrie. Un `type` inconnu, des coordonnées de mauvaise profondeur ou un texte qui
+n'est pas une valeur produisent une erreur `{message, on}`. Le résultat est typé, avec des coordonnées en `float64`
+(`[-71,46]` devient `[-71.,46.]`).
 
 Exemple :
 
@@ -65,7 +65,7 @@ st_point(x number, y number) -> Point
 
 PostGIS : `ST_Point(x, y)`.
 
-Construit le point de longitude `x` et de latitude `y`, en `float64`. La longitude vient d'abord, comme en GeoJSON.
+Construit le point de longitude `x` et de latitude `y`, en `float64`. La longitude figure en premier, comme en GeoJSON.
 Des arguments inversés produisent, sans erreur, un point valide situé ailleurs sur la Terre (voir
 [Hypothèse clé : l'ordre des coordonnées](../../geospatial/coordinates.md)). Pour des données lues dans l'ordre
 inverse, voir [st_flipcoordinates](st_editors.md#st_flipcoordinates).
@@ -112,8 +112,8 @@ st_makeenvelope(xmin, ymin, xmax, ymax number) -> Polygon
 
 PostGIS : `ST_MakeEnvelope(xmin, ymin, xmax, ymax)`.
 
-Construit le rectangle de ces bornes. Son anneau suit l'ordre de PostGIS : (xmin ymin), (xmin ymax), (xmax ymax),
-(xmax ymin), (xmin ymin).
+Construit le rectangle défini par ces bornes. Son anneau suit l'ordre de PostGIS : (xmin ymin), (xmin ymax), (xmax
+ymax), (xmax ymin), (xmin ymin).
 
 Exemple :
 
@@ -137,7 +137,7 @@ PostGIS : `ST_MakeLine(geom1, geom2)`.
 
 Construit le segment qui va du point `a` au point `b`.
 
-Différence avec PostGIS : la fonction prend deux points seulement, alors que PostGIS accepte aussi des lignes et offre
+Différence avec PostGIS : la fonction n'accepte que deux points, alors que PostGIS accepte aussi des lignes et offre
 une forme d'agrégat.
 
 Exemple :
@@ -163,8 +163,8 @@ PostGIS : `ST_MakePolygon(linestring)`.
 Construit le polygone sans trou dont l'anneau extérieur est la ligne fermée `ring`. Un anneau est fermé quand sa
 dernière position répète la première ; un triangle exige donc au moins quatre positions. Comme dans PostGIS et
 [st_polygon](st_collections.md#st_polygon), une ligne non fermée ou de moins de quatre positions produit une erreur,
-car son polygone aurait une superficie fausse. La fonction ne vérifie rien d'autre : un anneau qui se recoupe donne
-tout de même un polygone (voir
+car le polygone obtenu aurait une superficie erronée. La fonction n'effectue aucune autre vérification : un anneau
+qui se recoupe donne tout de même un polygone (voir
 [Ce qui rend un polygone valide](../../geospatial/adm-values.md#what-makes-a-polygon-valid)).
 
 Exemple :
@@ -176,7 +176,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_make
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}
 ```
 
-Privé de sa dernière position, le même triangle produit une erreur :
+Sans sa dernière position, le même triangle produit une erreur :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_makepolygon({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9]]})"
@@ -194,7 +194,7 @@ st_multi(g geometry) -> geometry
 PostGIS : `ST_Multi(geom)`.
 
 Renvoie la géométrie sous forme de collection : un `Point` devient un `MultiPoint`, une `LineString` une
-`MultiLineString` et un `Polygon` un `MultiPolygon`. Une collection revient telle quelle.
+`MultiLineString` et un `Polygon` un `MultiPolygon`. Une collection est renvoyée telle quelle.
 
 Exemple :
 
@@ -222,8 +222,9 @@ Différence avec PostGIS : la fonction ignore le SRID. `st_setsrid` ne déclare
 coordonnées : `st_setsrid(g, 32198)` ne projette pas `g`, et une géométrie exprimée dans la conique conforme de Lambert
 du Québec reste en mètres après `st_setsrid(g, 4326)`. Les fonctions interprètent une géométrie d'après ses seuls
 nombres (voir [Dans quel système est une géométrie ?](../../geospatial/coordinates.md#which-system-is-a-geometry-in)).
-Pour changer les coordonnées, employez [st_transform](st_transform.md). D'autres projections s'ajouteront peu à peu,
-par ordre de priorité : voir [Projections prises en charge](st_transform.md#supported-projections).
+Pour convertir les coordonnées, employez [st_transform](st_transform.md). D'autres projections sont envisagées et
+seront ajoutées progressivement, par ordre de priorité : voir
+[Projections prises en charge](st_transform.md#supported-projections).
 
 Exemple :
 
@@ -245,7 +246,8 @@ st_srid(g geometry) -> int64
 
 PostGIS : `ST_SRID(geom)`.
 
-Renvoie toujours 4326, car la géométrie ne porte pas son système, pas même après un `st_transform`.
+Renvoie toujours 4326, car la géométrie ne porte pas son système de référence de coordonnées, pas même après un
+`st_transform`.
 
 Exemple :
 
@@ -280,5 +282,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 
 - [Accesseurs](st_accessors.md) et [Sortie en texte](st_output.md)
 - La figure des quatre genres et de leurs valeurs typées : [Les géométries comme valeurs de l'ADM](../../geospatial/adm-values.md)
-- [Les genres de géométrie, typés](st_accessors.md#the-kinds-of-geometry-typed)
+- [Les genres de géométrie sous forme typée](st_accessors.md#the-kinds-of-geometry-typed)
 - PostGIS : [Geometry Constructors](https://postgis.net/docs/reference.html#Geometry_Constructors)

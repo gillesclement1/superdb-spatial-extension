@@ -2,12 +2,12 @@
 
 La bibliothèque déclare des [fonctions](https://superdb.org/super-sql/declarations/functions.html) scalaires
 SuperSQL : les fonctions `st_*`, qui portent le nom de leur équivalent PostGIS, et quelques fonctions auxiliaires
-`geo_*`. Une fonction traite une valeur à la fois ; elle s'emploie donc partout où une expression est permise :
+`geo_*`. Une fonction traite une valeur à la fois ; elle s'emploie donc partout où une expression est admise :
 `values`, `where`, `SELECT` ou une condition de jointure. Pour traiter des couches entières, préférez les
 [opérateurs](../operators/intro.md).
 
-Les fonctions `st_*` de `st.spq` exigent `geo.spq`, `geo-rel.spq` et `st.spq` ; celles de `st-extra.spq` exigent
-les mêmes fichiers. Quelques autres se trouvent dans `geo-formats.spq`, `geo-hull.spq`, `geo-lines.spq` et
+Les fonctions `st_*` de `st.spq` requièrent `geo.spq`, `geo-rel.spq` et `st.spq` ; celles de `st-extra.spq`
+requièrent les mêmes fichiers. Quelques autres se trouvent dans `geo-formats.spq`, `geo-hull.spq`, `geo-lines.spq` et
 `geo-compare.spq`. Chaque page nomme ses fichiers, et `lib/DEPENDS` indique les dépendances de chacun. L'ordre des
 options `-I` n'a pas d'importance.
 
@@ -29,7 +29,7 @@ tableau **En un coup d'œil** :
 - **Limites** : ce que la fonction ne vérifie pas ou ne traite pas ;
 - **Voir aussi** : la fonction ou l'opérateur à employer à la place, et la page du parcours qui explique l'idée.
 
-Les fonctions simples (accesseurs, constructeurs) s'en tiennent au synopsis et aux exemples, qu'un tableau ne ferait
+Les fonctions simples (accesseurs, constructeurs) se limitent au synopsis et aux exemples, qu'un tableau ne ferait
 que répéter.
 
 ## Fonctions st_* {#st_-functions}
@@ -41,7 +41,7 @@ Dans `st.spq` :
 | [Constructeurs](st_constructors.md) | `st_geomfromgeojson`, `st_point`, `st_makepoint`, `st_makeenvelope`, `st_makeline`, `st_makepolygon`, `st_multi`, `st_setsrid`, `st_srid` |
 | [Accesseurs](st_accessors.md) | `st_x`, `st_y`, `st_geometrytype`, `st_dimension`, `st_isempty`, `st_npoints`, `st_numgeometries`, `st_geometryn`, `st_exteriorring`, `st_numinteriorrings`, `st_interiorringn`, `st_pointn`, `st_startpoint`, `st_endpoint`, `st_isclosed` |
 | [Éditeurs](st_editors.md) | `st_force2d`, `st_flipcoordinates`, `st_reverse` |
-| [Boîte englobante](st_bbox.md) | `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` |
+| [Rectangle englobant](st_bbox.md) | `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` |
 | [Mesures](st_measures.md) | `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin` |
 | [Azimut et projection](st_azimuth.md) | `st_azimuth`, `st_project` |
 | [Centroïde](st_centroid.md) | `st_centroid` |
@@ -75,8 +75,8 @@ Ces fonctions auxiliaires scalaires s'emploient seules ou avec les [opérateurs]
 
 ## Fonctions d'agrégation {#aggregate-functions}
 
-La bibliothèque n'en déclare aucune pour l'instant, car SuperSQL ne permet pas encore de définir ses propres
-agrégats. Appliquez plutôt les [fonctions d'agrégation](https://superdb.org/super-sql/aggregates/intro.html) de
+La bibliothèque n'en déclare aucune pour l'instant, car SuperSQL ne permet pas encore de définir de nouvelles fonctions
+d'agrégation. Appliquez plutôt les [fonctions d'agrégation](https://superdb.org/super-sql/aggregates/intro.html) de
 SuperSQL aux valeurs que renvoient les fonctions. Vous obtenez par exemple l'emprise d'une couche avec le `min` et le
-`max` des boîtes que donne `geo_bbox`. Pour [st_collect_array et st_extent](st_collections.md), rassemblez les
-géométries d'un groupe dans un tableau.
+`max` des rectangles englobants que renvoie `geo_bbox`. Pour [st_collect_array et st_extent](st_collections.md),
+rassemblez les géométries d'un groupe dans un tableau.

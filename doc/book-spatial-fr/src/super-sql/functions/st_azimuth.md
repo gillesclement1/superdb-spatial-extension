@@ -11,7 +11,7 @@ Directions et destinations sur l'ellipsoïde WGS 84
 | Unités | angles en radians, dans le sens horaire à partir du nord, dans [0, 2π) ; distances en mètres sur l'ellipsoïde ; coordonnées projetées : les unités de la projection, angles dans le sens horaire à partir de l'axe des y |
 | Cas limites | `st_azimuth` d'un point et de lui-même : null |
 | Limites | les points presque antipodaux (distants d'environ 20 000 km) sont moins exacts (3e-4 degré) |
-| Voir aussi | [st_rotate](st_affine.md), dont les angles tournent dans le sens antihoraire ; [Comprendre les distances, les superficies et les unités](../../geospatial/units.md) |
+| Voir aussi | [st_rotate](st_affine.md), dont les angles se mesurent dans le sens antihoraire ; [Comprendre les distances, les superficies et les unités](../../geospatial/units.md) |
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
@@ -45,8 +45,8 @@ PostGIS : `ST_Azimuth(geog, geog)`.
 La direction de la géodésique qui va de `a` vers `b`, mesurée au point `a`, en radians, dans le sens horaire à partir
 du nord, dans [0, 2π) ; null quand `a` et `b` sont le même point.
 
-Différence avec PostGIS : sur le type `geometry`, PostGIS donne l'angle planaire ; l'extension donne l'azimut de
-`geography`.
+Différence avec PostGIS : sur le type `geometry`, PostGIS renvoie l'angle planaire ; l'extension renvoie l'azimut
+géodésique, comme sur le type `geography`.
 
 Exemple (en degrés) :
 
@@ -59,9 +59,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azim
 
 ### Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**Dans quelle direction se trouve Lévis, vu du Château Frontenac ?** L'azimut, en degrés, à partir du nord et dans le
+**Dans quelle direction se trouve Lévis, vue du Château Frontenac ?** L'azimut, en degrés, à partir du nord et dans le
 sens horaire :
 
 ```mdtest-command dir=lib
@@ -75,7 +75,8 @@ Environ 118°, soit à l'est-sud-est, de l'autre côté du fleuve.
 
 ---
 
-**Le cap de chaque tronçon d'une rivière**, calculé à partir de ses positions (là où elle change de direction) :
+**Le cap de chaque tronçon d'une rivière**, calculé à partir de ses positions (les points où elle change de
+direction) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82]] | values [round(st_azimuth(st_point(this[0][0], this[0][1]), st_point(this[1][0], this[1][1])) * 180 / pi()), round(st_azimuth(st_point(this[1][0], this[1][1]), st_point(this[2][0], this[2][1])) * 180 / pi()), round(st_azimuth(st_point(this[2][0], this[2][1]), st_point(this[3][0], this[3][1])) * 180 / pi())]"
@@ -109,7 +110,7 @@ type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
 
 ### Usages courants {#common-uses-1}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
 **Un point à 500 m en aval** d'une station, dans la direction de la rivière (azimut de 110°), par exemple pour
 placer un deuxième échantillon :

@@ -1,17 +1,17 @@
-# st_* boîte englobante {#st_-bounding-box}
+# st_* rectangle englobant {#st_-bounding-box}
 
 *Fonctions*
 
-les bornes d'une géométrie, en degrés
+Les bornes d'une géométrie, en degrés
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
 et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
 (`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
-La boîte englobante est le plus petit rectangle, en longitude et en latitude, qui contient toutes les positions de
-la géométrie (de tous ses membres, pour une GeometryCollection). Une géométrie vide n'a pas de boîte englobante : ces
-fonctions renvoient alors l'erreur `"st: empty geometry"`.
+Le rectangle englobant est le plus petit rectangle, en longitude et en latitude, qui contient toutes les positions
+de la géométrie (de tous ses membres, pour une GeometryCollection). Une géométrie vide n'a pas de rectangle
+englobant : ces fonctions renvoient alors l'erreur `"st: empty geometry"`.
 
 | Fonction | Renvoie |
 |---|---|
@@ -25,8 +25,8 @@ fonctions renvoient alors l'erreur `"st: empty geometry"`.
 | [`st_dropbbox`](#st_dropbbox) | geometry |
 | [`st_hasbbox`](#st_hasbbox) | bool |
 
-Les usages courants ci-dessous lisent un petit fichier de formes, tracées à main levée : un lac et son île (un
-trou), une municipalité formée de deux îles, une rivière et une station météo.
+Les usages courants ci-dessous s'appuient sur un petit fichier de géométries tracées à main levée : un lac et son
+île (un trou), une municipalité formée de deux îles, une rivière et une station météo.
 
 ```mdtest-input formes.json
 {"name":"Lac Saint-Charles","g":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]],[[-71.38,46.915],[-71.375,46.915],[-71.375,46.92],[-71.38,46.92],[-71.38,46.915]]]}}
@@ -56,9 +56,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmin
 
 ### Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**La borne ouest de chaque forme**, pour trier une couche d'ouest en est :
+**La borne ouest de chaque géométrie**, pour trier une couche d'ouest en est :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, west:st_xmin(g)} | sort west"
@@ -91,9 +91,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymin
 
 ### Usages courants {#common-uses-1}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**Les formes qui s'étendent au sud de 46,85°** : un filtre rapide sur la boîte, avant le test exact :
+**Les géométries qui s'étendent au sud de 46,85°** : un filtre rapide sur le rectangle englobant, avant le test
+exact :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, south:st_ymin(g) < 46.85}"
@@ -126,7 +127,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmax
 
 ### Usages courants {#common-uses-2}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
 **La largeur de chaque surface**, en degrés de longitude :
 
@@ -159,7 +160,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymax
 
 ### Usages courants {#common-uses-3}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
 **L'emprise de toute la couche**, du sud au nord, pour cadrer une carte :
 
@@ -178,11 +179,11 @@ st_envelope(g geometry) -> Polygon | Point
 
 PostGIS : `ST_Envelope(geom)`.
 
-La boîte englobante, sous forme de polygone (un point est sa propre enveloppe).
+Le rectangle englobant, sous forme de polygone (un point est sa propre enveloppe).
 
 Différence avec PostGIS : l'anneau part de (xmin ymin) et passe par (xmin ymax), comme avec `ST_MakeEnvelope`.
-PostGIS produit le même anneau, mais réduit une boîte dégénérée (une ligne verticale ou horizontale) à une ligne ;
-l'extension, non.
+PostGIS produit le même anneau, mais réduit un rectangle englobant dégénéré (une ligne verticale ou horizontale) à
+une ligne ; l'extension renvoie toujours un polygone.
 
 Exemple :
 
@@ -195,9 +196,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_enve
 
 ### Usages courants {#common-uses-4}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-**La boîte du lac**, sous forme de polygone, pour la dessiner ou pour découper une image matricielle :
+**Le rectangle englobant du lac**, sous forme de polygone, pour le dessiner ou pour découper une image matricielle :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values st_astext(st_envelope(g))"
@@ -214,7 +215,7 @@ st_expand(g geometry, d number) -> Polygon
 
 PostGIS : `ST_Expand(geom, d)`.
 
-La boîte englobante, agrandie de `d` degrés de chaque côté.
+Le rectangle englobant, agrandi de `d` degrés de chaque côté.
 
 Différence avec PostGIS : `d` s'exprime en degrés, comme avec le type `geometry` de PostGIS, et non en mètres.
 
@@ -232,10 +233,10 @@ type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 
 ### Usages courants {#common-uses-5}
 
-*La vitesse à grande échelle : [Transformations](../../benchmarks.md#transformations) dans les Bancs d'essai.*
+*Performances à grande échelle : [Transformations](../../benchmarks.md#transformations) dans les Bancs d'essai.*
 
-**Une boîte de recherche de 0,01° autour de la station** (environ 1,1 km du nord au sud et 0,75 km d'est en ouest),
-pour présélectionner les formes voisines :
+**Un rectangle de recherche de 0,01° autour de la station** (environ 1,1 km du nord au sud et 0,75 km d'est en
+ouest), pour présélectionner les géométries voisines :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values st_astext(st_expand(g, 0.01))"
@@ -244,7 +245,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 "POLYGON((-71.39 46.78,-71.39 46.8,-71.36999999999999 46.8,-71.36999999999999 46.78,-71.39 46.78))"
 ```
 
-La boîte s'exprime en degrés : pour une distance en mètres, affinez ensuite avec [st_dwithin](st_measures.md#st_dwithin).
+Le rectangle s'exprime en degrés : pour une distance en mètres, affinez ensuite le résultat avec
+[st_dwithin](st_measures.md#st_dwithin).
 
 ## st_addbbox {#st_addbbox}
 
@@ -256,9 +258,9 @@ PostGIS : `ST_AddBBox(geometry)`.
 
 Renvoie `g` munie de son membre `bbox`, calculé à partir de ses positions (RFC 7946, section 5 :
 `[west, south, east, north]`, plus le z minimal et le z maximal si une position a un z). Une `bbox` existante est
-remplacée. Une géométrie vide et un Point reviennent sans `bbox`, puisqu'un point est sa propre boîte.
-
-Ajoutez la `bbox` une seule fois, au chargement de la couche (voir [La boîte englobante enregistrée](#the-stored-bounding-box)).
+remplacée. Une géométrie vide et un Point sont renvoyés sans `bbox`, puisqu'un point est son propre rectangle
+englobant. Ajoutez la `bbox` une seule fois, au chargement de la couche (voir
+[Le rectangle englobant enregistré](#the-stored-bounding-box)).
 
 Exemple :
 
@@ -308,12 +310,12 @@ false
 true
 ```
 
-## Filtrer par la boîte, puis affiner {#filter-by-box-then-refine}
+## Filtrer par rectangle englobant, puis affiner {#filter-by-box-then-refine}
 
-Voici la première étape d'un filtre par boîtes : parmi les municipalités de l'Estrie de l'extrait `data/`, celles
-dont la boîte rencontre la boîte d'un disque de 15 km centré sur Sherbrooke. La page
-[Boîtes, index et jointures spatiales](../../geospatial/boxes.md) explique pourquoi filtrer d'abord par la boîte et
-montre la carte de cet exemple.
+Voici la première étape d'un filtrage par rectangles englobants : parmi les municipalités de l'Estrie de l'extrait
+`data/`, celles dont le rectangle englobant intersecte celui d'un disque de 15 km centré sur Sherbrooke. La page
+[Rectangles englobants, index et jointures spatiales](../../geospatial/boxes.md) explique l'intérêt de filtrer d'abord par rectangle
+englobant et présente la carte de cet exemple.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -329,45 +331,46 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 {box_meets:true,municipalities:18}
 ```
 
-Ici, le test exact entre deux polygones n'est pas une fonction scalaire (`st_intersects` prend un point et un
+Ici, le test exact entre deux polygones n'est pas une fonction scalaire (`st_intersects` accepte un point et un
 polygone). La carte l'effectue sur les candidats à l'aide de la matrice DE-9IM de chaque paire
-([geo_de9im_staged](../operators/geo_de9im.md), lue par `geo9_intersects`). Pour une question du type « à moins de
-telle distance », `st_expand` agrandit d'abord la boîte (en degrés : un degré de latitude vaut environ 111 km, un degré
-de longitude 78 km à 45,4° N), puis [st_dwithin](st_measures.md#st_dwithin) affine le résultat. Les jeux de données
-préparés des opérateurs suivent la même démarche à l'échelle d'une couche : d'abord les boîtes et les cellules, ensuite
-les tests exacts (voir
-[L'indexation spatiale à la manière de l'ADM](../../spatial-indexing.md) et [Joindre sur un prédicat spatial](../../joins.md)).
-Le script [`scripts/maps/bbox-estrie.sh`](../../scripts/maps/bbox-estrie.sh) trace la carte (`sh
-doc/book-spatial/src/scripts/maps/bbox-estrie.sh data map.svg` à la racine du dépôt).
+([geo_de9im_staged](../operators/geo_de9im.md), lue par `geo9_intersects`). Pour une question du type « à moins de telle
+distance », `st_expand` agrandit d'abord le rectangle englobant (en degrés : un degré de latitude vaut environ 111 km,
+un degré de longitude 78 km à 45,4° N), puis [st_dwithin](st_measures.md#st_dwithin) affine le résultat. Les jeux de
+données préparés des opérateurs suivent la même démarche à l'échelle d'une couche : d'abord les rectangles englobants et
+les cellules, ensuite les tests exacts (voir [L'indexation spatiale à la manière de l'ADM](../../spatial-indexing.md) et
+[Joindre sur un prédicat spatial](../../joins.md)). Le script
+[`scripts/maps/bbox-estrie.sh`](../../scripts/maps/bbox-estrie.sh) trace la carte
+(`sh doc/book-spatial/src/scripts/maps/bbox-estrie.sh data map.svg` à la racine du dépôt).
 
-## La boîte englobante enregistrée {#the-stored-bounding-box}
+## Le rectangle englobant enregistré {#the-stored-bounding-box}
 
-Une géométrie peut porter sa boîte englobante dans le membre `bbox` défini par GeoJSON (RFC 7946, section 5), qui
-correspond au champ `bbox?:BBox` des types nommés (`type BBox = [float64]`, dans `geo-types.spq`). `st_addbbox` la
-calcule ; aucune autre fonction de la bibliothèque ne l'écrit. Une fois la couche chargée avec ses boîtes, les
-fonctions suivantes s'en servent :
+Une géométrie peut porter son rectangle englobant dans le membre `bbox` défini par GeoJSON (RFC 7946, section 5), qui
+correspond au champ `bbox?:BBox` des types nommés (`type BBox = [float64]`, dans `geo-types.spq`). `st_addbbox` le
+calcule ; aucune autre fonction de la bibliothèque ne l'écrit. Une fois la couche chargée avec ses rectangles
+englobants, les fonctions suivantes les exploitent :
 
-| Fonctions | Paires | Ce que la boîte épargne |
+| Fonctions | Paires | Calcul évité grâce au rectangle englobant |
 |---|---|---|
-| `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` | un point et un polygone | un point hors de la boîte est hors du polygone : aucun anneau n'est lu |
-| `st_dwithin` | un point et une ligne ou un polygone | un point plus loin de la boîte que la distance est plus loin de la géométrie : aucune distance n'est calculée |
-| `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` | une géométrie | les limites sont lues dans la boîte, pas dans les positions |
+| `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` | un point et un polygone | un point situé hors du rectangle est hors du polygone : aucun anneau n'est lu |
+| `st_dwithin` | un point et une ligne ou un polygone | un point plus éloigné du rectangle que la distance l'est aussi de la géométrie : aucune distance n'est calculée |
+| `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` | une géométrie | les bornes sont lues dans le rectangle, et non dans les positions |
 
-Pour `st_dwithin`, la boîte est agrandie de la distance, avec des marges prudentes. Un degré de latitude compte pour
-110 000 m (il ne fait jamais moins de 110 574 m). La marge en longitude se calcule sur une sphère 1 % plus petite que
-le rayon moyen, à la latitude de la boîte la plus éloignée de l'équateur ; au-delà de 89° de latitude, la longitude
-n'est pas testée. Ces marges s'expriment en degrés : sur des coordonnées projetées (une coordonnée au-delà de 360 ; voir
-[Mesures](st_measures.md)), `st_dwithin` ignore la boîte et calcule chaque distance. Une boîte dont l'ouest est plus
-grand que l'est traverse l'antiméridien (RFC 7946, section 5.2), et les fonctions la lisent comme telle.
+Pour `st_dwithin`, le rectangle englobant est agrandi de la distance, avec des marges prudentes. Un degré de latitude
+compte pour 110 000 m (il ne fait jamais moins de 110 574 m). La marge en longitude se calcule sur une sphère 1 % plus
+petite que le rayon moyen, à la latitude du rectangle la plus éloignée de l'équateur ; au-delà de 89° de latitude, la
+longitude n'est pas testée. Ces marges s'expriment en degrés : sur des coordonnées projetées (une coordonnée au-delà de
+360 ; voir [Mesures](st_measures.md)), `st_dwithin` ignore le rectangle et calcule chaque distance. Un rectangle
+englobant dont la borne ouest est supérieure à la borne est traverse l'antiméridien (RFC 7946, section 5.2), et les
+fonctions l'interprètent comme tel.
 
-Les réponses restent les mêmes, erreurs comprises. `validation/bbox/validate.sh` compare 16 200 paires sur les
-prédicats, avec et sans la boîte, sous les deux formes (GeoJSON et typée) ; le jeu couvre les frontières, les trous,
-les lignes, les géométries vides, les collections, un polygone à 180° et un point près d'un pôle. Seul le temps
-change : de 2,15 s à 0,03 s pour 50 000 points situés hors de la boîte de Montréal (voir
-[Bancs d'essai](../../benchmarks.md#bbox)).
+Les résultats restent identiques, erreurs comprises. `validation/bbox/validate.sh` compare 16 200 paires sur les
+prédicats, avec et sans rectangle englobant, sous les deux formes (GeoJSON et typée) ; le jeu couvre les frontières, les
+trous, les lignes, les géométries vides, les collections, un polygone à 180° et un point près d'un pôle. Seul le temps
+d'exécution change : de 2,15 s à 0,03 s pour 50 000 points situés hors du rectangle englobant de Montréal (voir [Bancs
+d'essai](../../benchmarks.md#bbox)).
 
-Chargeons une couche de municipalités (contours simplifiés pour l'exemple) avec ses boîtes, puis cherchons les
-écoles de chacune :
+L'exemple suivant charge une couche de municipalités (contours simplifiés pour l'exemple) avec leurs rectangles
+englobants, puis recherche les écoles de chacune :
 
 ```mdtest-input municipalities.json
 {"code":"A","name":"Lakeside","g":{"type":"Polygon","coordinates":[[[-71.30,46.80],[-71.20,46.80],[-71.20,46.90],[-71.30,46.90],[-71.30,46.80]]]}}
@@ -395,15 +398,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 ```
 
 La jointure apparie chaque école à chaque municipalité (une boucle imbriquée ; voir
-[Joindre sur un prédicat spatial](../../joins.md)). L'école 3 se trouve hors des deux boîtes : quatre comparaisons
-suffisent à rejeter ses deux paires, sans test du point dans le polygone. Les écoles 1 et 2 ne sont testées que contre
-les municipalités dont la boîte les contient.
+[Joindre sur un prédicat spatial](../../joins.md)). L'école 3 se trouve hors des deux rectangles englobants :
+quatre comparaisons suffisent à rejeter ses deux paires, sans test d'appartenance du point au polygone. Les écoles 1
+et 2 ne sont testées qu'avec les municipalités dont le rectangle englobant les contient.
 
-### La boîte fait foi {#the-box-is-trusted}
+### Le rectangle englobant fait foi {#the-box-is-trusted}
 
-Les fonctions font confiance à la boîte, comme PostGIS à celle qu'il garde en cache : elles ne la vérifient pas. Une
-boîte qui ne contient pas sa géométrie donne de mauvaises réponses. Dans l'exemple suivant, la boîte place le polygone
-près de Montréal, et le point situé au milieu du carré est déclaré hors du polygone :
+Les fonctions font confiance au rectangle englobant enregistré, comme PostGIS à celui qu'il conserve en cache : elles
+ne le vérifient pas. Un rectangle englobant qui ne contient pas sa géométrie produit des résultats erronés. Dans
+l'exemple suivant, le rectangle place le polygone près de Montréal, et le point situé au milieu du carré est déclaré
+hors du polygone :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_contains({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]}, st_point(-71.25, 46.85)), st_xmin({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]})"
@@ -413,12 +417,12 @@ false
 -74.
 ```
 
-Une boîte devient fausse dans trois cas : on l'a écrite à la main ; elle vient d'un fichier dont la `bbox` ne
-concorde pas avec les coordonnées ; une requête a modifié les coordonnées d'une géométrie en gardant le reste
-(`{...g, coordinates:…}`). Après une telle modification, recalculez la boîte avec `st_addbbox`, ou retirez-la avec
-`st_dropbbox`. Les fonctions de la bibliothèque qui construisent une géométrie (`st_translate`, `st_affine`,
-`st_snaptogrid`, `st_multi`, …) la renvoient sans boîte : leurs résultats sont justes, mais les prédicats relisent
-chaque anneau tant que `st_addbbox` n'a pas été appliquée.
+Un rectangle englobant devient erroné dans trois cas : il a été écrit manuellement ; il provient d'un fichier dont la
+`bbox` ne concorde pas avec les coordonnées ; une requête a modifié les coordonnées d'une géométrie en conservant le
+reste (`{...g, coordinates:…}`). Après une telle modification, recalculez le rectangle avec `st_addbbox`, ou retirez-le
+avec `st_dropbbox`. Les fonctions de la bibliothèque qui construisent une géométrie (`st_translate`, `st_affine`,
+`st_snaptogrid`, `st_multi`, …) la renvoient sans rectangle englobant : leurs résultats sont exacts, mais les prédicats
+relisent chaque anneau tant que `st_addbbox` n'a pas été appliquée.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {g:st_translate(st_addbbox(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)), 0.5, 0.0)} | values [st_hasbbox(g), st_hasbbox(st_addbbox(g))], st_xmin(st_addbbox(g))"
@@ -448,11 +452,11 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:3,xmin:-71.25,xmax:-71.25}
 ```
 
-La boîte du point n'a pas de largeur (`xmin` = `xmax`), et la route a les mêmes longitudes que le carré : deux
-boîtes égales n'impliquent pas deux formes égales. Une géométrie vide produit l'erreur `st: empty geometry` dans sa
-ligne, et non un null ; écartez-la d'abord avec [st_isempty](st_accessors.md#st_isempty).
+Le rectangle englobant du point n'a pas de largeur (`xmin` = `xmax`), et la route a les mêmes longitudes que le carré :
+deux rectangles englobants égaux n'impliquent pas deux géométries égales. Une géométrie vide produit l'erreur
+`st: empty geometry` dans sa ligne, et non un null ; écartez-la d'abord avec [st_isempty](st_accessors.md#st_isempty).
 
 ## Voir aussi {#see-also}
 
-- [geo_bbox](../functions/geo_geometry.md#geo_bbox) : la même boîte pour les polygones, en un seul enregistrement
+- [geo_bbox](../functions/geo_geometry.md#geo_bbox) : le même rectangle englobant pour les polygones, en un seul enregistrement
 - PostGIS : [Bounding Box Functions](https://postgis.net/docs/reference.html#Bounding_Box_Functions)

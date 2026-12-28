@@ -18,14 +18,14 @@ Bibliothèque : `geoarrow.spq` (avec `geo-types.spq`, depuis la 2.0). Équivale
 Quand GDAL écrit la géométrie dans l'encodage GeoArrow (`ogr2ogr -f Parquet -lco GEOMETRY_ENCODING=GEOARROW`),
 SuperDB la lit sous forme de tableaux imbriqués d'enregistrements `{x, y}` : `{x, y}` pour un point, `[{x, y}]` pour
 une ligne ou un multipoint, `[[{x, y}]]` pour un polygone ou une multiligne, `[[[{x, y}]]]` pour un multipolygone.
-`geo_from_geoarrow` convertit une telle valeur en géométrie (typée) du type `type`, c'est-à-dire le type de la
-couche, que fixe `ogr2ogr -nlt`. Une valeur null reste null.
+`geo_from_geoarrow` convertit une telle valeur en géométrie de forme typée, du type `type` : le type de géométrie
+de la couche, défini par l'option `ogr2ogr -nlt`. Une valeur null reste null.
 
 - `digits` arrondit les coordonnées à ce nombre de décimales. La valeur 7 (environ 1 cm) correspond au GeoJSONSeq de
-  GDAL en EPSG:4326 et à la grille de 1e-7 degré des prédicats ; -1 garde tous les chiffres.
+  GDAL en EPSG:4326 et à la grille de 1e-7 degré des prédicats ; -1 conserve toutes les décimales.
 - `rewind` à true oriente les polygones selon le RFC 7946 (anneaux extérieurs dans le sens antihoraire, trous dans
-  le sens horaire), comme le fait GeoJSONSeq. Aucun opérateur de l'extension ne l'exige : ce paramètre sert
-  seulement à comparer le résultat avec un export GeoJSONSeq.
+  le sens horaire), comme le fait GeoJSONSeq. Aucun opérateur de l'extension ne requiert cette orientation :
+  ce paramètre sert uniquement à comparer le résultat avec un export GeoJSONSeq.
 
 Pour convertir un fichier entier, l'opérateur [geo_geoarrow_rows](../operators/geo_geoarrow.md) applique la fonction
 à chaque ligne.
@@ -52,7 +52,7 @@ type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
 {code:"W",geometry:{coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}::MultiPolygon}
 ```
 
-Les cinq mêmes positions reviennent dans l'ordre inverse : seul le sens de parcours a changé. Comme dans
+Les cinq mêmes positions figurent dans l'ordre inverse : seul le sens de parcours a changé. Comme dans
 l'enregistrement GeoArrow, le premier anneau de chaque polygone est traité comme l'anneau extérieur, et les autres
 comme des trous. Un anneau de superficie nulle reste tel quel, et les autres types ne sont pas réorientés.
 

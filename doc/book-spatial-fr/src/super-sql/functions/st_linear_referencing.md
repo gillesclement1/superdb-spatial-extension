@@ -2,7 +2,7 @@
 
 *Fonctions*
 
-points et parties d'une ligne, par fraction de sa longueur
+Points et parties d'une ligne, par fraction de sa longueur
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq). Les exemples
 s'exécutent dans le dossier `lib/`.
@@ -10,7 +10,8 @@ s'exécutent dans le dossier `lib/`.
 Les fractions se rapportent à la longueur géodésique sur l'ellipsoïde WGS 84 (`st_length`), comme avec le type
 `geography` de PostGIS 3.4. Un point situé à l'intérieur d'une arête se trouve sur la géodésique qui relie ses
 extrémités. Ces fonctions acceptent seulement une `LineString`. Comme une requête SuperSQL n'offre pas de somme
-cumulative, elles trouvent la position par bissection sur des sommes partielles : une ligne de n positions coûte O(n).
+cumulative, elles déterminent la position par bissection sur des sommes partielles : le coût est en O(n) pour une
+ligne de n positions.
 Sur des coordonnées projetées (une coordonnée de la ligne qui dépasse 360 en valeur absolue ; voir
 [Mesures](st_measures.md)), les fractions se rapportent à la longueur planaire, et un point situé à l'intérieur d'une
 arête se trouve sur le segment, comme avec le type `geometry` de PostGIS.
@@ -44,10 +45,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 ### Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Transformations](../../benchmarks.md#transformations) dans les Bancs d'essai.*
+*Performances à grande échelle : [Transformations](../../benchmarks.md#transformations) dans les Bancs d'essai.*
 
-**Des repères à chaque quart d'une piste cyclable** (tracée approximativement le long de la rive), à placer sur la
-carte :
+**Des repères à chaque quart d'une piste cyclable** (tracée approximativement le long de la rive), à reporter sur
+la carte :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values [0.25, 0.5, 0.75] | unnest this | values {f:this, p:st_astext(st_lineinterpolatepoint({type:'LineString',coordinates:[[-71.25,46.80],[-71.23,46.81],[-71.21,46.81],[-71.19,46.82]]}, this))}"
@@ -85,7 +86,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 ### Usages courants {#common-uses-1}
 
-*La vitesse à grande échelle : [Transformations](../../benchmarks.md#transformations) dans les Bancs d'essai.*
+*Performances à grande échelle : [Transformations](../../benchmarks.md#transformations) dans les Bancs d'essai.*
 
 **Le tronçon de la piste situé entre 20 % et 40 % de sa longueur**, par exemple une section fermée pour travaux, avec
 sa longueur :

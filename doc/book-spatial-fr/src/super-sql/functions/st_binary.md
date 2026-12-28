@@ -9,9 +9,10 @@ s'exécutent dans le dossier `lib/`. Pour WKT, EWKT, GeoJSON, KML, GML, SVG et g
 ([WKT, SVG, KML, GML, Geohash](st_formats.md)) et la [Sortie en texte](st_output.md) ; pour des tuiles entières et
 des fichiers FlatGeobuf, voir les [opérateurs](../operators/geo_formats.md).
 
-SuperSQL n'offre pas d'opérations sur les bits. Les octets passent donc par `hex()`, les entiers par la division et
-le reste, et l'arithmétique décompose un `float64` en signe, exposant et mantisse (une multiplication par une
-puissance de deux est exacte). L'aller-retour reste ainsi exact au bit près, nombres sous-normaux compris.
+SuperSQL n'offre pas d'opérations sur les bits. Les octets sont donc traités au moyen de `hex()`, les entiers au moyen
+de la division et du reste, et l'arithmétique décompose un `float64` en signe, exposant et mantisse (une multiplication
+par une puissance de deux est exacte). La conversion aller-retour reste ainsi exacte au bit près, nombres sous-normaux
+compris.
 
 | Fonction | Renvoie |
 |---|---|
@@ -21,7 +22,7 @@ puissance de deux est exacte). L'aller-retour reste ainsi exact au bit près, no
 | [`st_geomfromwkb`, `st_geomfromewkb`](#st_geomfromwkb-st_geomfromewkb) | geometry |
 | [`st_asencodedpolyline`](#st_asencodedpolyline-st_linefromencodedpolyline) | string |
 | [`st_linefromencodedpolyline`](#st_asencodedpolyline-st_linefromencodedpolyline) | LineString |
-| [`st_tileenvelope`](#st_tileenvelope) | boîte |
+| [`st_tileenvelope`](#st_tileenvelope) | rectangle englobant (enregistrement) |
 | [`st_asmvtgeom`](#st_asmvtgeom) | géométrie en coordonnées de tuile |
 
 ## st_asbinary, st_asewkb, st_ashexewkb {#st_asbinary-st_asewkb-st_ashexewkb}
@@ -64,11 +65,12 @@ puis écarté) et une GeometryCollection de géométries simples. Les valeurs su
 positions. Comme dans PostGIS, un anneau non fermé, ou qui compte moins de quatre positions, produit une erreur qui
 nomme la fonction (`st_geomfromwkb: every ring must be closed and have 4 positions or more`).
 
-**La méthode.** La place d'un anneau dans les octets dépend de la taille des anneaux qui le précèdent : il faut donc
-parcourir les octets. Comme SuperSQL n'a pas de boucle, chaque pas du parcours lit le nombre de positions d'un anneau
-ou l'en-tête d'une partie. Les pas vont par blocs de 16, sautés une fois le parcours terminé, jusqu'à 1024 parties et
-anneaux ; toutes les positions sont ensuite décodées d'un coup. Chaque bloc alourdit le plan de la requête, et non
-chaque ligne : une requête qui lit du WKB coûte environ 0,4 s de plus, quel que soit son nombre de lignes. Comparées à
+**Méthode.** La position d'un anneau dans la séquence d'octets dépend de la taille des anneaux qui le précèdent : les
+octets doivent donc être parcourus séquentiellement. Comme SuperSQL ne dispose pas de boucle, chaque étape du
+parcours lit le nombre de positions d'un anneau ou l'en-tête d'une partie. Les étapes sont regroupées en blocs de 16,
+ignorés une fois le parcours terminé, jusqu'à 1024 parties et anneaux ; toutes les positions sont ensuite décodées en
+une seule passe. Chaque bloc alourdit le plan de la requête, et non le traitement de chaque ligne : une requête qui
+lit du WKB coûte environ 0,4 s de plus, quel que soit son nombre de lignes. Comparées à
 SpatiaLite sur les mêmes 120 géométries, les fonctions relisent les mêmes géométries.
 
 ```mdtest-command dir=lib
@@ -92,9 +94,9 @@ st_linefromencodedpolyline_p(text string, precision int64) -> LineString
 PostGIS : `ST_AsEncodedPolyline(geom, nprecision = 5)`, `ST_LineFromEncodedPolyline(polyline, precision = 5)`.
 
 Ces fonctions écrivent et lisent la polyligne encodée de Google : la latitude, puis la longitude, arrondies à
-10^-precision (5 par défaut). Chacune s'écrit comme l'écart avec la position précédente, par blocs de 5 bits rendus en
-caractères imprimables. Comparées à une implémentation de référence sur 200 lignes aléatoires, aux précisions 5 et 6,
-elles produisent le même texte et relisent les mêmes positions.
+10^-precision (5 par défaut). Chaque valeur s'écrit comme l'écart avec la position précédente, par blocs de 5 bits
+convertis en caractères imprimables. Comparées à une implémentation de référence sur 200 lignes aléatoires, aux
+précisions 5 et 6, elles produisent le même texte et relisent les mêmes positions.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asencodedpolyline(st_geomfromtext('LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)')), st_astext(st_linefromencodedpolyline('_p~iF~ps|U_ulLnnqC_mqNvxq\`@'))"
@@ -112,8 +114,8 @@ st_tileenvelope(z int64, x int64, y int64) -> {xmin, ymin, xmax, ymax}
 
 PostGIS : `ST_TileEnvelope(z, x, y)`.
 
-La boîte de la tuile `z/x/y` dans le schéma Web habituel (y croissant vers le bas à partir du nord), en mètres
-Web Mercator (EPSG:3857).
+Le rectangle englobant de la tuile `z/x/y` dans le schéma Web habituel (y croissant vers le bas à partir du nord), en
+mètres Web Mercator (EPSG:3857).
 
 ## st_asmvtgeom {#st_asmvtgeom}
 
@@ -123,12 +125,12 @@ st_asmvtgeom(g geometry, box {xmin, ymin, xmax, ymax}, extent int64, buffer int6
 
 PostGIS : `ST_AsMVTGeom(ST_Transform(geom, 3857), box, extent, buffer, true)`.
 
-Convertit `g` (en longitude et latitude) dans les coordonnées entières de la tuile. La fonction projette la géométrie
-en Web Mercator, la découpe selon la boîte élargie de `buffer` unités de tuile et oriente y vers le bas. Elle arrondit
-les positions, écarte les positions répétées et les morceaux qui disparaissent, puis oriente les anneaux extérieurs
-avec une superficie positive en coordonnées de tuile (le sens de parcours de la spécification) et les trous avec une
-superficie négative. Elle renvoie `null` quand il ne reste rien. Les lignes passent ensuite à
-[geo_asmvt](../operators/geo_formats.md#geo_asmvt).
+Convertit `g` (en longitude et latitude) dans les coordonnées entières de la tuile. La fonction projette la géométrie en
+Web Mercator, la découpe selon le rectangle de la tuile élargi de `buffer` unités de tuile et oriente y vers le bas.
+Elle arrondit les positions, écarte les positions répétées et les morceaux qui disparaissent, puis oriente les anneaux
+extérieurs avec une superficie positive en coordonnées de tuile (le sens de parcours de la spécification) et les trous
+avec une superficie négative. Elle renvoie `null` quand il ne reste rien. Les lignes ainsi produites sont ensuite
+transmises à [geo_asmvt](../operators/geo_formats.md#geo_asmvt).
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256), st_asmvtgeom(st_geomfromtext('LINESTRING(-71.3 46.75,-71.1 46.85)'), st_tileenvelope(10, 309, 361), 4096, 64)"
@@ -142,9 +144,9 @@ type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 {coordinates:[[783.,852.],[2036.,-64.]]}::LineString
 ```
 
-Nous l'avons comparée à l'écriture MVT de GDAL sur 240 entités (points, lignes, polygones) dans la tuile `8/77/90` :
-on obtient les mêmes points, les mêmes superficies de polygones en unités de tuile et les mêmes lignes. GDAL ajoute
-seulement des positions intermédiaires, toutes à moins de 0,65 unité de tuile de celles de la fonction.
+Comparée à l'écriture MVT de GDAL sur 240 entités géographiques (points, lignes, polygones) dans la tuile `8/77/90`,
+la fonction produit les mêmes points, les mêmes superficies de polygones en unités de tuile et les mêmes lignes. GDAL
+ajoute seulement des positions intermédiaires, toutes à moins de 0,65 unité de tuile de celles de la fonction.
 
 ## Voir aussi {#see-also}
 

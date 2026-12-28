@@ -2,14 +2,15 @@
 
 *Fonctions*
 
-des polygones à partir de lignes, des collections, l'emprise
+Des polygones à partir de lignes, des collections, l'emprise
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` (incluez les cinq). Les exemples
 s'exécutent dans le dossier `lib/`.
 
-`st_collect_array` et `st_extent` prennent un tableau, car SuperSQL ne permet pas de définir ses propres agrégats.
-Employez-les après `aggregate … collect(g)`, ou en SQL sur `array_agg(g)`. Pour l'emprise d'une grande couche, il
-revient moins cher d'appliquer les `min` et `max` de SuperSQL à [geo_bbox](geo_geometry.md#geo_bbox).
+`st_collect_array` et `st_extent` prennent un tableau en argument, car SuperSQL ne permet pas encore de définir de
+nouvelles fonctions d'agrégation. Employez-les après `aggregate … collect(g)`, ou en SQL sur `array_agg(g)`. Pour
+l'emprise d'une grande couche, il est moins coûteux d'appliquer les `min` et `max` de SuperSQL à
+[geo_bbox](geo_geometry.md#geo_bbox).
 
 | Fonction | Renvoie |
 |---|---|
@@ -27,7 +28,7 @@ st_polygon(line LineString, srid int64) -> Polygon
 
 PostGIS : `ST_Polygon(aLineString, srid)`.
 
-Fait d'une ligne fermée de quatre positions ou plus l'anneau extérieur d'un polygone. Le SRID est accepté puis
+Construit un polygone dont l'anneau extérieur est une ligne fermée de quatre positions ou plus. Le SRID est accepté puis
 ignoré, comme dans `st_setsrid`.
 
 ```mdtest-command dir=lib
@@ -53,7 +54,7 @@ st_collect(a geometry, b geometry) -> geometry
 PostGIS : `ST_Collect(g1, g2)`.
 
 Deux géométries simples du même type donnent le type Multi correspondant. Toute autre combinaison donne une
-`GeometryCollection`, `{type:"GeometryCollection", geometries:[a, b]}`, qui garde les entrées telles quelles. Si un
+`GeometryCollection`, `{type:"GeometryCollection", geometries:[a, b]}`, qui conserve les entrées telles quelles. Si un
 argument est null, la fonction renvoie l'autre argument, ou son erreur s'il n'est pas une géométrie valide.
 
 ```mdtest-command dir=lib
@@ -97,10 +98,10 @@ type MultiPoint={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 {k:"b",g:{coordinates:[[5.,6.]]}::MultiPoint}
 ```
 
-Le groupe `b`, qui ne compte qu'un point, donne tout de même un `MultiPoint` : le type Multi tient à ce que toutes
+Le groupe `b`, qui ne compte qu'un point, donne tout de même un `MultiPoint` : le type Multi résulte de ce que toutes
 les géométries partagent le même type simple, quel que soit leur nombre. Un `Point` et un `MultiPoint` donnent une
-`GeometryCollection`, et non un seul `MultiPoint`. Enfin, la fonction ne fait que rassembler les positions : des
-polygones qui se chevauchent continuent de se chevaucher, car rien n'est fusionné.
+`GeometryCollection`, et non un seul `MultiPoint`. Enfin, la fonction se limite à rassembler les géométries : des
+polygones qui se chevauchent continuent de se chevaucher, car aucune fusion n'est effectuée.
 
 ## st_extent {#st_extent}
 
@@ -110,7 +111,7 @@ st_extent(gs [geometry]) -> {xmin, ymin, xmax, ymax: float64}
 
 PostGIS : l'agrégat `ST_Extent(geom)` (une `box2d`).
 
-La boîte englobante de toutes les positions d'un tableau de géométries, en degrés ; les null sont ignorés.
+Le rectangle englobant de toutes les positions d'un tableau de géométries, en degrés ; les null sont ignorés.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values st_extent([st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, null])"
