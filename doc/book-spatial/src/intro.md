@@ -1,14 +1,20 @@
-# Introduction
+# SuperDB Spatial Extension {#introduction}
 
-The SuperDB spatial extension adds spatial reasoning to
-[SuperSQL](https://superdb.org/super-sql/intro.html).  It lets developers work
-with locations, shapes, distances and geographic relationships using the same
-data model and query language they already use for other data.  For example,
-you can find which municipality contains a point (a geocoded address, say),
-list the buildings that lie within a flood zone, or compute the distance from a
-school to a park.  This book introduces the geospatial ideas behind these
-operations and shows how to express them in SuperSQL.  No prior experience with
-geographic information systems (GIS), or with PostGIS, is required.
+*Concepts, processing and analysis of geospatial data with SuperSQL*
+
+The SuperDB spatial extension adds the processing and analysis of geospatial
+data to [SuperSQL](https://superdb.org/super-sql/intro.html).  It lets
+developers work with locations, shapes, distances and geographic relationships
+using the same data model and query language they already use for other data.
+For example, you can:
+* find which municipality contains a geocoded address;
+* list the buildings that lie within a flood zone;
+* compute the distance from a school to a park;
+* relate geographic datasets that come from different sources.
+
+This book introduces the geospatial ideas behind these operations and shows how
+to express them in SuperSQL.  No prior experience with geographic information
+systems (GIS), or with PostGIS, is required.
 
 This book documents the extension only.  For SuperDB itself, the `super`
 command, SuperSQL and its data formats, see the

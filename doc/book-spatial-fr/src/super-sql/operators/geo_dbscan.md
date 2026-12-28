@@ -109,7 +109,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from l
 
 Le musée est inclus de justesse, avec une marge de 16 m (1 184 m du Parlement) : avec un `<eps>` de 1 150, il devient du
 bruit, et les trois points centraux forment toujours une grappe. Si le Parlement est exclu de l'entrée
-(`where tid != 2`), chaque lieu devient du bruit : le Château et la gare n'ont plus que l'un l'autre à moins de 1,2 km.
+(`where tid != 2`), chaque lieu devient du bruit : le Château et la gare n'ont plus que l'un l'autre à moins de 1,2 km.
 
 ---
 
