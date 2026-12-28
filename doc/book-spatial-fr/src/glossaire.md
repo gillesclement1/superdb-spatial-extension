@@ -214,5 +214,8 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | Input / Output, Units, Coordinate assumption, Edge cases, Limits, Related | Entrée / Sortie, Unités, Hypothèse sur les coordonnées, Cas limites, Limites, Voir aussi | rubriques de ce tableau |
 | Key assumption | Hypothèse clé | encadré |
 | Kind (operator, function, multi-step) | Genre (opérateur, fonction, plusieurs étapes) | colonne des tableaux d'entrées |
+| What it does, What it answers | Rôle, Questions traitées | colonnes des tableaux d'entrées |
+| Speed at scale | Performances à grande échelle | renvoi aux Bancs d'essai |
+| How the map is made | Construction de la carte | paragraphe sous chaque carte |
 | New, Changed, Improved, Fixed | Nouveau, Modifié, Amélioré, Corrigé | journal des changements |
 | Synopsis : input, output, loads | Synopsis : entrée, sortie, charge | étiquettes des blocs Synopsis, traduites ; les arguments restent en code |
