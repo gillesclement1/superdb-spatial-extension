@@ -11,7 +11,7 @@ Une géométrie se présente sous l'une de deux formes, que chaque fonction et c
 indifféremment.
 
 **La forme typée**, recommandée dans SuperDB, est une valeur d'un type nommé déclaré par `geo-types.spq`. Le genre
-s'inscrit dans le type lui-même, et non dans un champ. Les constructeurs et les fonctions de lecture renvoient cette forme ; pour
+s'inscrit dans le type lui-même, et non dans un champ. Les constructeurs et les lecteurs renvoient cette forme ; pour
 des polygones, une couche enregistrée ainsi occupe deux fois moins de mémoire :
 
 | Type nommé | Définition |
@@ -107,7 +107,7 @@ Les mesures sont calculées en virgule flottante. Les superficies concordent ave
 relative ; les longueurs et les distances concordent avec `geod` de PROJ à environ 10 µm près, jusqu'à 2 800 km
 ([mesures st_*](functions/st_measures.md)). L'opérateur
 [geo_point_distance](operators/geo_measures.md#geo_point_distance) privilégie la vitesse au détriment d'une
-part d'exactitude : l'écart atteint au plus 1,3 m dans un rayon de 7 km. Les fonctions de lecture qui arrondissent (`digits` 7 de
+part d'exactitude : l'écart atteint au plus 1,3 m dans un rayon de 7 km. Les lecteurs qui arrondissent (`digits` 7 de
 [geo_geoarrow_rows](operators/geo_geoarrow.md)) placent les coordonnées sur la grille des tests.
 
 ## Matrices DE-9IM {#de-9im-matrices}

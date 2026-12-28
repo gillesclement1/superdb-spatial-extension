@@ -221,7 +221,7 @@ pourquoi GeoJSON inscrit le genre de géométrie dans un champ `type`, sous form
 des formes du chapitre sur l'ADM, l'une de celles qu'emploient les applications pour écrire en JSON l'étiquette d'un
 type somme
 ([The Algebraic Boomerang](https://superdb.org/adm.html#the-algebraic-boomerang)).
-À l'entrée GeoJSON, l'extension lit ce champ, comme tout logiciel qui lit le GeoJSON.
+À l'entrée GeoJSON, l'extension lit ce champ, comme tout lecteur GeoJSON.
 
 L'ADM offre une meilleure place à cette information : le type lui-même. Un
 [type nommé](https://superdb.org/super-sql/types/named.html) par genre de

@@ -24,7 +24,7 @@ GeoJSONSeq ([RFC 8142](https://www.rfc-editor.org/rfc/rfc8142)) est une suite d'
 ```
 
 Ce format est recommandé parce qu'il correspond déjà à la représentation native de l'extension :
-- **Aucun analyseur syntaxique en SuperSQL.** Le décodeur JSON de SuperDB lit chaque ligne, et la géométrie qu'il produit
+- **Aucun analyseur syntaxique en SuperSQL.** Le lecteur JSON de SuperDB lit chaque ligne, et la géométrie qu'il produit
   est une valeur GeoJSON que toutes les fonctions de l'extension acceptent telle quelle (voir [Types](../types.md)). Les
   formats textuels présentés plus bas exigent au contraire des fonctions d'analyse syntaxique écrites en SuperSQL,
   appliquées ligne par ligne.
@@ -114,7 +114,7 @@ WKT et WKB demeurent disponibles : ce sont les formats par lesquels les bases d
 | WKT, EWKT | [st_geomfromtext, st_geomfromewkt](../functions/st_formats.md#st_geomfromtext) | [st_astext](../functions/st_output.md#st_astext), [st_asewkt](../functions/st_formats.md#st_asewkt) |
 | WKB, EWKB | [st_geomfromwkb, st_geomfromewkb](../functions/st_binary.md#st_geomfromwkb-st_geomfromewkb) | [st_asbinary, st_asewkb, st_ashexewkb](../functions/st_binary.md#st_asbinary-st_asewkb-st_ashexewkb) |
 
-Pour une couche entière, préférez GeoJSONSeq : les fonctions de lecture du WKT et du WKB analysent le texte en SuperSQL, ligne par
+Pour une couche entière, préférez GeoJSONSeq : les lecteurs WKT et WKB analysent le texte en SuperSQL, ligne par
 ligne, et ne sont pas optimisés pour la performance. Lisez la couche une seule fois et enregistrez-la au format BSUP ;
 les requêtes suivantes n'auront plus à analyser le texte.
 
@@ -136,7 +136,7 @@ transférer une couche.
 
 Aucune fonction n'est retirée. [st_assvg](../functions/st_formats.md#st_assvg) dessine une géométrie sous forme de tracé
 SVG ; [geo_asflatgeobuf et geo_fromflatgeobuf](../operators/geo_formats.md) écrivent et lisent du FlatGeobuf en
-SuperSQL ; [geo_geoarrow_rows](../operators/geo_geoarrow.md) lit, au moyen du décodeur Parquet de SuperDB, le GeoParquet
+SuperSQL ; [geo_geoarrow_rows](../operators/geo_geoarrow.md) lit, au moyen du lecteur Parquet de SuperDB, le GeoParquet
 que GDAL écrit avec des géométries GeoArrow. Pour les fichiers FlatGeobuf, les recettes `ogr2ogr` présentées plus haut
 demeurent la méthode la plus simple.
 
