@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Statistiques descriptives géographiquement pondérées : la moyenne, la dispersion, l'asymétrie et la corrélation locales des
-valeurs autour de chaque lieu
+Calcule des statistiques descriptives géographiquement pondérées : la moyenne, la dispersion, l'asymétrie et la
+corrélation locales des valeurs autour de chaque lieu
 
 ## Synopsis {#synopsis}
 
@@ -15,34 +15,36 @@ entrée:  {cid: any, tid: any, d: number, x: number, y: number}     (y null ou a
 sortie:  {cid, n, sum_w, mean_x, sd_x, var_x, skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}
 ```
 
-Bibliothèque : `geo-gw.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq` et
-`geo-points.spq`).  Équivalent dans R : `GWmodel::gwss(data, vars = c("x", "y"), kernel, adaptive = FALSE, bw)`.  Aucun
-équivalent dans PostGIS.
+Bibliothèque : `geo-gw.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
+`st-extra.spq`, `geo-stats.spq` et `geo-points.spq`). Équivalent R :
+`GWmodel::gwss(data, vars = c("x", "y"), kernel, adaptive = FALSE, bw)`. Équivalent PostGIS : aucun.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
-| Unités | `<bw>` : les unités de `d` ; `mean_*`, `sd_*` : les unités de la valeur ; `var_*` : leur carré ; `skew_*`, `cv_*`, `corr`, `spearman` : sans unité |
-| Hypothèse sur les coordonnées | les distances telles que les donne l'appelant, comme pour [geo_idw](geo_idw.md) |
-| Cas limites | un null là où une valeur n'est pas définie : l'asymétrie d'une constante, le cv d'une moyenne de 0, la covariance d'un seul point ; un `cid` ou un `tid` null, une distance négative, ou une valeur qui n'est pas un nombre : écarté, rendu comme une erreur |
-| Limites | une largeur de bande fixe seulement ; `spearman` calcule les rangs sur l'ensemble des données, non localement, comme gwss |
+| Unités | `<bw>` : les unités de `d` ; `mean_*`, `sd_*` : les unités de la valeur ; `var_*` : leur carré ; `skew_*`, `cv_*`, `corr`, `spearman` : sans unité |
+| Hypothèse sur les coordonnées | les distances sont prises telles que l'appelant les fournit, comme pour [geo_idw](geo_idw.md) |
+| Cas limites | null là où une valeur n'est pas définie : l'asymétrie d'une constante, le cv d'une moyenne nulle, la covariance d'un seul point ; un `cid` ou un `tid` null, une distance négative ou une valeur non numérique : écarté et renvoyé sous forme d'erreur |
+| Limites | une largeur de bande fixe seulement ; comme gwss, `spearman` calcule les rangs sur l'ensemble des données, et non localement |
 | Voir aussi | [geo_gwr](geo_gwr.md) pour les noyaux, [geo_lee](geo_lee.md), [Modèles géographiquement pondérés](../statistiques/gw.md) |
 
 ## Description {#description}
 
-À chaque lieu cid, les valeurs x (et y) des points de données tid comptent selon une pondération qui diminue avec leur
-distance d, avec les noyaux de [geo_gwr](geo_gwr.md) et la largeur de bande fixe `<bw>`.  Avec les pondérations divisées par
-leur somme : `mean` Σ w x, `var` Σ w (x - mean)² (non corrigée, comme gwss), `sd` sa racine, `skew` Σ w (x - mean)³ / sd³,
-`cv` sd / mean ; `cov` est cov.wt de R (divisée par 1 - Σ w², comme gwss), `corr` la corrélation de Pearson pondérée, et
-`spearman` la corrélation pondérée des rangs de x et de y parmi tous les points de données (les rangs de l'ensemble des
-données, non des rangs locaux, comme gwss ; égalités moyennées).  `n` compte les paires de pondération supérieure à 0, et
-`sum_w` leurs pondérations.  Un null reste null là où une valeur n'est pas définie : l'asymétrie d'une constante, le cv d'une
-moyenne de 0, la covariance d'un seul point.
+En chaque lieu cid, les valeurs x (et y) des points de données tid comptent selon une pondération qui diminue avec
+leur distance d. L'opérateur emploie les noyaux de [geo_gwr](geo_gwr.md) et la largeur de bande fixe `<bw>`. Une fois
+les pondérations divisées par leur somme, il calcule : `mean` Σ w x ; `var` Σ w (x - mean)² (non corrigée, comme dans
+gwss) ; `sd`, sa racine ; `skew` Σ w (x - mean)³ / sd³ ; `cv` sd / mean. `cov` correspond à cov.wt de R (divisée par
+1 - Σ w², comme dans gwss) ; `corr` est la corrélation de Pearson pondérée ; `spearman`, la corrélation pondérée des
+rangs de x et de y parmi tous les points de données. Comme dans gwss, ces rangs portent sur l'ensemble des données,
+et non sur le voisinage ; les égalités reçoivent le rang moyen. `n` compte les paires de pondération non nulle, et
+`sum_w` totalise leurs pondérations. Là où une valeur n'est pas définie, le résultat reste null : l'asymétrie d'une
+constante, le cv d'une moyenne nulle, la covariance d'un seul point.
 
-Les paires {cid, tid, d} sont données par l'appelant, comme pour [geo_idw](geo_idw.md) ; les lieux n'ont pas à être des
-points de données.  Un cid ou un tid null, une distance négative, ou une valeur qui n'est pas un nombre, est écarté et rendu
-comme une erreur.  Sur les 1 051 municipalités du sud du Québec, bicarré de 100 km : 0,15 s (gwss : 0,34 s), à 3e-12 près.
+L'appelant fournit les paires {cid, tid, d}, comme pour [geo_idw](geo_idw.md) ; les lieux ne sont pas forcément
+des points de données. Un cid ou un tid null, une distance négative ou une valeur non numérique est écarté et renvoyé
+sous forme d'erreur. Sur les 1 051 municipalités du sud du Québec, avec un noyau bicarré de 100 km, le calcul prend
+0,15 s (gwss : 0,34 s) et concorde à 3e-12 près.
 
 ## Exemples {#examples}
 
@@ -111,8 +113,8 @@ comme une erreur.  Sur les 1 051 municipalités du sud du Québec, bicarré de 
 {"tid":60,"px":5969.83389463276,"py":2452.11247354746,"x1":5.2102,"x2":134.86,"y":12.1386}
 ```
 
-Autour de chacun des trois premiers points, à moins de 4 km (bicarré), la moyenne et la dispersion locales de x1, et sa
-corrélation avec y :
+Autour de chacun des trois premiers points, dans un rayon de 4 km (noyau bicarré), calculons la moyenne et la
+dispersion locales de x1, ainsi que sa corrélation avec y :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 | head 3 | values {cid, n, mean_x:round(mean_x * 1e5) / 1e5, sd_x:round(sd_x * 1e5) / 1e5, corr:round(corr * 1e6) / 1e6, spearman:round(spearman * 1e6) / 1e6}" ~/gw.json
@@ -123,19 +125,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:3,n:30,mean_x:4.62392,sd_x:1.86524,corr:0.961828,spearman:0.953472}
 ```
 
-gwss de GWmodel donne les mêmes : x1_LM 3,75713, x1_LSD 1,68055, Corr 0,935061, Spearman 0,940865 au premier point.
+La fonction gwss de GWmodel donne les mêmes valeurs : x1_LM 3,75713, x1_LSD 1,68055, Corr 0,935061 et Spearman 0,940865 au premier point.
 
 ## Usages courants {#common-uses}
 
 *La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-Utilisez les statistiques géographiquement pondérées pour voir si une moyenne ou une corrélation est la même partout :
-chaque municipalité reçoit les statistiques de ses environs, pondérées selon la distance (`bisquare` : pondération 0 au-delà
-de `bw`).
+Les statistiques géographiquement pondérées indiquent si une moyenne ou une corrélation reste la même partout :
+chaque municipalité reçoit les statistiques de ses environs, pondérées selon la distance (avec `bisquare`, la
+pondération tombe à 0 au-delà de `bw`).
 
-Seize municipalités de la Beauce, dessinées en carrés de 0,1° dans une grille de 4 × 4 (numérotées à partir du sud-ouest), avec
-une population et un nombre de terrains contaminés inventés.  Le taux de terrains pour 1 000 habitants est élevé dans le coin
-nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
+Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° dans une grille de 4 × 4 (numérotées à partir
+du sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour
+1 000 habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce,
+Saint-Frédéric) :
 
 ```mdtest-input munis.json
 {"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
@@ -156,13 +159,13 @@ nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Fréd�
 {"id":16,"name":"Lac-Poulin","pop":600,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.4],[-70.6,46.4],[-70.6,46.5],[-70.7,46.5],[-70.7,46.4]]]}}
 ```
 
-Chaque municipalité est un point au centre de son carré ; `y` est son taux de terrains pour 1 000 habitants et `x` une
-part inventée de terrains industriels (%).  Chaque paire de municipalités, avec sa distance géodésique `d`, forme l'entrée
-des opérateurs :
+Chaque municipalité devient un point au centre de son carré ; `y` est son taux de terrains pour 1 000 habitants,
+et `x`, une part fictive de terrains industriels (en %). Les paires de municipalités, avec leur distance géodésique
+`d`, forment l'entrée des opérateurs :
 
 ---
 
-**Le lien entre les terrains industriels et les terrains contaminés est-il le même au sud et au nord?**  Moyenne et corrélation locales à moins de 25 km :
+**Le lien entre terrains industriels et terrains contaminés est-il le même au sud et au nord ?** Calculons la moyenne et la corrélation locales dans un rayon de 25 km :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
@@ -179,4 +182,4 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:13,n:9,mean_rate:3.01,corr:0.94}
 ```
 
-Autour de Sainte-Marie (13), le taux est trois fois plus élevé et suit de près les terrains industriels (0,94) ; autour de Saint-Georges (1), le lien est plus faible (0,63).
+Autour de Sainte-Marie (13), le taux est trois fois plus élevé et suit de près la part de terrains industriels (0,94) ; autour de Saint-Georges (1), le lien est plus faible (0,63).

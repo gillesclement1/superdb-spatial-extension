@@ -2,7 +2,7 @@
 
 *Opérateurs*
 
-Tuiles vectorielles et fichiers FlatGeobuf
+Écrivent des tuiles vectorielles et des fichiers FlatGeobuf, et lisent les fichiers FlatGeobuf
 
 ## Synopsis {#synopsis}
 
@@ -12,20 +12,20 @@ geo_asflatgeobuf NAME, GEOM           entrée: lignes {GEOM, autres champs}     
 geo_fromflatgeobuf FIELD              entrée: lignes {FIELD: bytes}            sortie: une ligne par entité {champs, geometry}
 ```
 
-Bibliothèque : `geo-formats.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`).  `GEOM` et
-`FIELD` sont des noms de champs, en chaînes.  Équivalents dans PostGIS : les agrégats `ST_AsMVT(row, name, extent, geom_name)` et
-`ST_AsFlatGeobuf(row, false, geom_name)`, et `ST_FromFlatGeobuf`.  Pour écrire les octets dans un fichier : `values hex(mvt)`
-donne les chiffres hexadécimaux.
+Bibliothèque : `geo-formats.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`).
+`GEOM` et `FIELD` sont des noms de champs, donnés sous forme de chaînes. Équivalents PostGIS : les agrégats
+`ST_AsMVT(row, name, extent, geom_name)` et `ST_AsFlatGeobuf(row, false, geom_name)`, ainsi que `ST_FromFlatGeobuf`.
+Pour écrire les octets dans un fichier, `values hex(mvt)` donne leurs chiffres hexadécimaux.
 
 ## geo_asmvt {#geo_asmvt}
 
 *Opérateur*
 
-Toutes les lignes dans une seule couche `NAME` d'une tuile vectorielle Mapbox (spécification 2.1) : la géométrie dans `GEOM`,
-tirée de [st_asmvtgeom](../functions/st_binary.md#st_asmvtgeom) (les lignes où elle est `null` sont écartées) ; chaque autre
-champ de premier niveau est une propriété, string, float64, int64 ou bool, sans les valeurs `null`.  Une tuile de plusieurs
-couches est la concaténation des octets de chacune.  Les tuiles ne sont pas compressées.  Relue par GDAL : les mêmes entités,
-propriétés et positions.
+Réunit toutes les lignes dans une seule couche `NAME` d'une tuile vectorielle Mapbox (spécification 2.1). La
+géométrie, dans `GEOM`, provient de [st_asmvtgeom](../functions/st_binary.md#st_asmvtgeom) ; l'opérateur écarte les
+lignes où elle vaut `null`. Chaque autre champ de premier niveau devient une propriété de type string, float64, int64
+ou bool, sans les valeurs `null`. Pour obtenir une tuile de plusieurs couches, concaténez les octets de chaque
+couche. Les tuiles ne sont pas compressées. GDAL relit les mêmes entités, propriétés et positions.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', geom:st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256)} | geo_asmvt 'places', 4096, 'geom'"
@@ -34,34 +34,38 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {mvt:0x1a2c78020a06706c61636573120c120200001801220409b81e021a046e616d6522090a075175c3a9626563288020}
 ```
 
-Décodée, la tuile contient une entité ponctuelle de propriété `name` « Québec », en (1948 ; 1) sur la grille de 4096 ;
-GDAL la relit à environ (-71,19999 ; 46,80000).  Les positions sont alignées sur cette grille : au niveau de zoom 10, une unité
-vaut environ 9,6 mètres Web Mercator ; la tuile garde donc la position à ce pas près, et non à la précision de l'entrée.
+Une fois décodée, la tuile contient une entité ponctuelle dont la propriété `name` vaut « Québec », en (1948 ; 1)
+sur la grille de 4096 ; GDAL la relit à environ (-71,19999 ; 46,80000). Les positions sont alignées sur cette grille :
+au niveau de zoom 10, une unité vaut environ 9,6 mètres Web Mercator. La tuile conserve donc la position à ce pas
+près, et non à la précision de l'entrée.
 
 ## geo_asflatgeobuf {#geo_asflatgeobuf}
 
 *Opérateur*
 
-Toutes les lignes dans un seul fichier FlatGeobuf (version 3), sans index spatial : la géométrie dans `GEOM`, en longitude
-et latitude EPSG:4326, en deux dimensions ; chaque autre champ de premier niveau dont les valeurs sont des scalaires devient
-une colonne : int64 (Long), float64 (Double, aussi quand int64 et float64 se mélangent), bool, string, tout autre scalaire
-écrit sous forme de texte ; les records et les tableaux imbriqués sont écartés.  Comparé à GDAL, qui le relit, sur 121
-géométries des sept types et des colonnes des quatre genres : les mêmes géométries et les mêmes valeurs.
+Réunit toutes les lignes dans un seul fichier FlatGeobuf (version 3), sans index spatial. La géométrie, dans
+`GEOM`, s'écrit en longitude et en latitude EPSG:4326, en deux dimensions. Chaque autre champ de premier niveau dont
+les valeurs sont des scalaires devient une colonne : int64 (Long), float64 (Double, aussi quand int64 et float64 se
+mélangent), bool ou string ; tout autre scalaire s'écrit sous forme de texte. L'opérateur écarte les records et les
+tableaux imbriqués. Nous l'avons comparé à GDAL, qui relit le fichier, sur 121 géométries des sept types, avec des
+colonnes des quatre genres : les géométries et les valeurs sont identiques.
 
-On écrit d'habitude les FlatBuffers à partir de la fin ; ici, chaque table est écrite vers l'avant : sa vtable d'abord, puis
-une case de 8 octets par champ, puis ses enfants, chaque morceau sur 8 octets.
+D'habitude, on écrit les FlatBuffers à partir de la fin. L'opérateur, lui, écrit chaque table vers l'avant : d'abord
+sa vtable, puis une case de 8 octets par champ, puis ses enfants, chaque morceau étant aligné sur 8 octets.
 
 ## geo_fromflatgeobuf {#geo_fromflatgeobuf}
 
 *Opérateur*
 
-Une ligne par entité du fichier FlatGeobuf contenu dans `FIELD` : ses colonnes comme champs (sans les valeurs `null`), et
-`geometry`.  Chaque type de colonne est lu (de byte à double ; string, JSON et date-heure en chaînes ; binaire en bytes) ;
-l'index spatial, s'il existe, est sauté ; les positions ont une troisième valeur quand le fichier a un Z.  Les positions
-sont lues telles qu'elles sont écrites : le SRC du fichier n'est pas vérifié et rien n'est reprojeté.  Les entités se suivent
-dans le fichier ; les trouver demande donc un parcours : au plus 1 024 entités par fichier et 64 propriétés par entité (pour
-un fichier plus gros, utilisez `ogr2ogr -f GeoJSONSeq` et lisez le résultat).  Comparé à GDAL sur un fichier qu'il a écrit
-avec un index spatial (120 entités, huit colonnes), et sur un fichier 3D : les mêmes entités.
+Produit une ligne par entité du fichier FlatGeobuf contenu dans `FIELD` : les colonnes de l'entité deviennent des
+champs (sans les valeurs `null`), auxquels s'ajoute `geometry`. L'opérateur lit tous les types de colonnes (de byte à
+double ; string, JSON et date-heure sous forme de chaînes ; binaire sous forme de bytes). Il saute l'index spatial,
+s'il existe, et donne aux positions une troisième valeur quand le fichier a un Z. Il lit les positions telles
+qu'elles sont écrites : il ne vérifie pas le SRC du fichier et ne reprojette rien. Les entités se suivent dans le
+fichier, si bien que les trouver exige un parcours séquentiel. L'opérateur accepte donc au plus 1 024 entités par
+fichier et 64 propriétés par entité ; pour un fichier plus gros, employez `ogr2ogr -f GeoJSONSeq` et lisez le
+résultat. Nous l'avons comparé à GDAL sur un fichier écrit par GDAL avec un index spatial (120 entités, huit
+colonnes), et sur un fichier 3D : les entités sont identiques.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', pop:549459, geometry:st_point(-71.2, 46.8)}, {name:'Lévis', pop:149683, geometry:st_point(-71.18, 46.75)} | geo_asflatgeobuf 'places', 'geometry' | geo_fromflatgeobuf 'fgb'"
@@ -74,9 +78,10 @@ type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
 {name:"Lévis",pop:149683,geometry:{coordinates:[-71.18,46.75]}::Point}
 ```
 
-L'aller-retour rend les lignes avec les mêmes valeurs et les mêmes types (`pop` reste int64, les accents survivent) :
-l'écriture et la lecture concordent.  Il ne montre pas que d'autres outils lisent le fichier de la même façon (la comparaison
-avec GDAL ci-dessus le montre), et ce que l'écriture écarte n'est pas restauré : une altitude ou un champ imbriqué est perdu.
+L'aller-retour redonne les lignes avec les mêmes valeurs et les mêmes types (`pop` reste int64, les accents sont
+conservés) : l'écriture et la lecture concordent. L'aller-retour ne prouve toutefois pas que d'autres outils lisent le
+fichier de la même façon ; c'est la comparaison avec GDAL, plus haut, qui le montre. De plus, ce que l'écriture
+écarte n'est pas restauré : une altitude ou un champ imbriqué est perdu.
 
 ## Voir aussi {#see-also}
 

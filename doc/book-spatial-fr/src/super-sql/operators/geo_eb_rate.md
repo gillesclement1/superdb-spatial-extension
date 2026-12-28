@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Taux bayésiens empiriques : les taux des petites populations ramenés vers le taux d'ensemble, ou vers le taux de leur
-voisinage
+Calcule des taux bayésiens empiriques : ramène les taux des petites populations vers le taux d'ensemble, ou vers
+le taux de leur voisinage
 
 ## Synopsis {#synopsis}
 
@@ -15,25 +15,25 @@ entrée:  {id: any, events: number, pop: number}
 sortie:  {id, events, pop, raw, eb, eb_local}
 ```
 
-Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`, `geo.spq` et `geo-knn.spq`).  Équivalents dans R : `spdep::EBest(events, pop)`
-(`family = "poisson"`) et `spdep::EBlocal(events, pop, nb)`.  Aucun équivalent dans PostGIS.
+Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`, `geo.spq` et `geo-knn.spq`). Équivalents R :
+`spdep::EBest(events, pop)` (`family = "poisson"`) et `spdep::EBlocal(events, pop, nb)`. Équivalent PostGIS : aucun.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
 | Unités | `raw`, `eb`, `eb_local` : des taux, en événements par personne (multipliez par 1 000 pour des taux pour mille) |
-| Cas limites | `pop` qui n'est pas supérieure à 0 ou `events` inférieur à 0 : une erreur, exclue du calcul ; aucun événement : NaN, comme dans R ; le taux local d'une île est son propre taux |
-| Limites | les pondérations de `<wid>` ne donnent que le voisinage, leurs valeurs ne comptent pas ; l'option `geoda = TRUE` d'`EBlocal` n'est pas offerte |
-| Lire le résultat | les estimations servent aux cartes et aux classements, pas aux totaux : leur somme ne donne plus les événements observés |
+| Cas limites | `pop` nulle ou négative, ou `events` négatif : une erreur, exclue du calcul ; aucun événement : NaN, comme dans R ; le taux local d'une île est son propre taux |
+| Limites | les pondérations de `<wid>` ne servent qu'à définir le voisinage, leurs valeurs sont ignorées ; l'option `geoda = TRUE` d'`EBlocal` n'est pas offerte |
+| Lire le résultat | les estimations servent aux cartes et aux classements, et non aux totaux : leur somme ne redonne pas les événements observés |
 | Voir aussi | [geo_weights_*](geo_weights.md), [geo_gi, geo_gi_star](geo_gi.md), [Points chauds et taux](../statistiques/hotspots.md) |
 
 ## Description {#description}
 
-Un village de 80 personnes qui compte un cas a un taux de 1,25 % ; une ville de 100 000 personnes qui compte 1 000 cas, un
-taux de 1 % : le premier taux dit peu de chose, puisqu'un seul cas de plus ou de moins le change de moitié.  L'estimation
-bayésienne empirique (Marshall, 1991) garde les taux des grandes populations et ramène ceux des petites vers un taux de
-référence, d'autant plus qu'ils sont peu fiables.
+Un village de 80 personnes qui compte un cas affiche un taux de 1,25 % ; une ville de 100 000 personnes qui compte
+1 000 cas, un taux de 1 %. Le premier taux renseigne peu, puisqu'un seul cas de plus ou de moins le fait varier de
+moitié. L'estimation bayésienne empirique (Marshall, 1991) conserve les taux des grandes populations et ramène ceux
+des petites vers un taux de référence, d'autant plus fortement qu'ils sont peu fiables.
 
 ```
 raw = events / pop
@@ -44,13 +44,13 @@ local:   les mêmes, avec b, s² et mean(pop) pris sur l'unité et ses voisins d
          a_i = max(0, C_i / Σ pop - m_i / mean(pop)),  eb_local = m_i + (raw - m_i) a_i / (a_i + m_i / pop)
 ```
 
-`C_i` prend chaque membre `j` du voisinage avec son propre `m_j`, comme le fait `EBlocal` (son option `geoda =
-TRUE`, qui utilise `m_i`, n'est pas offerte).  `pop` doit être supérieure à 0 et `events` au moins égal à 0 : les autres
-lignes sont des erreurs, exclues du calcul.  Quand `a` et `b` valent tous deux 0 (aucun événement), l'estimation vaut 0 / 0 :
-NaN, comme dans R.  Le taux local d'une île est son propre taux.
+`C_i` prend chaque membre `j` du voisinage avec son propre `m_j`, comme le fait `EBlocal` ; son option `geoda =
+TRUE`, qui emploie `m_i`, n'est pas offerte. `pop` doit être strictement positive et `events`, positif ou nul : les
+autres lignes deviennent des erreurs, exclues du calcul. Quand `a` et `b` valent tous deux 0 (aucun événement),
+l'estimation vaut 0 / 0, soit NaN, comme dans R. Le taux local d'une île est son propre taux.
 
-Les estimations sont des taux (multipliez par 1 000 pour des taux pour mille) ; elles servent aux cartes et aux classements,
-pas aux totaux : leur somme ne donne plus les événements observés.
+Les estimations sont des taux (multipliez-les par 1 000 pour obtenir des taux pour mille). Elles servent aux cartes
+et aux classements, et non aux totaux : leur somme ne redonne pas les événements observés.
 
 ## Exemples {#examples}
 
@@ -83,7 +83,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 
 ---
 
-Les taux des neuf quartiers (événements pour mille) :
+Calculons les taux des neuf quartiers, en événements pour mille :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, events, pop} | geo_eb_rate 'reine' | values {id, events, pop, raw:round(raw * 1e5) / 1e2, eb:round(eb * 1e5) / 1e2, eb_local:round(eb_local * 1e5) / 1e2}"
@@ -100,11 +100,11 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 {id:9,events:12,pop:1500,raw:8.,eb:6.75,eb_local:7.95}
 ```
 
-Le quartier 7 (80 personnes, aucun événement) a un taux brut de 0, et le quartier 6 (250 personnes, 3 événements), un taux
-de 12 pour mille.  Ici, l'estimation globale est le taux d'ensemble pour chaque quartier (37 événements pour 5 480 personnes,
-6,75 pour mille) : `a` vaut 0, car les taux ne diffèrent pas plus que le seul hasard ne les ferait différer avec des
-populations aussi petites.  Les estimations locales gardent un gradient, de 5,4 au sud-ouest à 8 au nord-est : chaque
-voisinage a son propre taux de référence.
+Le quartier 7 (80 personnes, aucun événement) a un taux brut de 0, et le quartier 6 (250 personnes, 3 événements),
+un taux de 12 pour mille. Dans cet exemple, l'estimation globale donne à chaque quartier le taux d'ensemble
+(37 événements pour 5 480 personnes, soit 6,75 pour mille). `a` vaut 0, car les taux ne varient pas plus que le seul
+hasard ne le voudrait avec des populations aussi petites. Les estimations locales conservent un gradient, de 5,4 au
+sud-ouest à 8 au nord-est, car chaque voisinage a son propre taux de référence.
 
 ## Usages courants {#common-uses}
 
@@ -112,28 +112,30 @@ voisinage a son propre taux de référence.
 
 ![Deux cartes des 117 municipalités de l'Estrie, terrains contaminés pour 1 000 habitants. En haut, le taux brut : beaucoup de petits villages à 0 et quelques-uns à plus de 6 pour 1 000. En bas, le taux bayésien empirique : les villages sans terrain montent vers le taux régional de 1,3, les petits villages qui en ont un descendent vers lui, et Lac-Mégantic garde le taux le plus élevé](../../images/maps/eb-contaminated-sites-estrie.svg)
 
-<small>Terrains : *Répertoire des terrains contaminés (GTC)*, ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifications : emplacements des terrains comptés par municipalité ; taux calculés. Le répertoire compile les cas portés à l'attention du Ministère et n'est pas un inventaire exhaustif.</small><br>
+<small>Terrains : *Répertoire des terrains contaminés (GTC)*, ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifications : emplacements des terrains comptés par municipalité ; taux calculés. Le répertoire compile les cas portés à l'attention du Ministère et n'est pas un inventaire exhaustif.</small><br>
 <small>Population : *Répertoire des municipalités du Québec*, ministère des Affaires municipales et de l'Habitation (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifications : la population de chaque municipalité seulement.</small><br>
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Cette carte n'est pas approuvée par le gouvernement du Québec.</small>
 
-L'Estrie compte 672 terrains contaminés pour 527 765 habitants, soit 1,3 pour 1 000.  Quarante de ses 117 municipalités
-n'ont aucun terrain, et le taux brut le plus élevé, 22 pour 1 000, est celui d'un village de 45 habitants qui n'a qu'un seul
-terrain : la carte brute montre surtout le bruit des petites populations.  Le taux bayésien empirique hausse les villages
-sans terrain vers le taux régional, abaisse ce village à 2,4, et laisse les villes presque comme elles étaient :
-Lac-Mégantic (5 970 habitants, 72 terrains) garde le taux le plus élevé, 10,8 pour 1 000, et Granby et Sherbrooke ne
-bougent pas.
+L'Estrie compte 672 terrains contaminés pour 527 765 habitants, soit 1,3 pour 1 000. Quarante de ses
+117 municipalités n'ont aucun terrain. Le taux brut le plus élevé, 22 pour 1 000, revient à un village de
+45 habitants qui n'a qu'un seul terrain : la carte brute montre donc surtout le bruit des petites populations. Le
+taux bayésien empirique relève les villages sans terrain vers le taux régional, abaisse ce village à 2,4 et laisse les
+villes presque inchangées. Lac-Mégantic (5 970 habitants, 72 terrains) garde le taux le plus élevé, 10,8 pour 1 000,
+et les taux de Granby et de Sherbrooke ne bougent pas.
 
-**Comment la carte est faite.**  Seules les coordonnées du répertoire sont lues, puis comptées par municipalité
-(`st_contains` sur les municipalités du SDA) ; avec la population du Répertoire des municipalités, les comptes sont dans
+**Comment la carte est faite.** Nous ne lisons que les coordonnées du répertoire, puis nous comptons les terrains
+par municipalité (`st_contains` sur les municipalités du SDA). Les comptes, accompagnés de la population tirée du
+Répertoire des municipalités, se trouvent dans
 [data/gtc/estrie-municipalities.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc)
-(`code`, `pop`, `sites`, une ligne par municipalité, jointe aux limites de `data/sda/estrie.jsonl` par `code`).
-Les pondérations sont les municipalités qui se touchent ([geo_weights_contig](geo_weights.md), contiguïté de type reine), et
-les deux panneaux utilisent les mêmes classes.  Le script [eb-sites.sh](../../scripts/maps/eb-sites.sh) trace la carte à
-partir des données, en SuperSQL seulement (`sh doc/book-spatial/src/scripts/maps/eb-sites.sh data map.svg` à la racine du
-dépôt) ; [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et reconstruit les données.
+(`code`, `pop`, `sites`, une ligne par municipalité, jointe sur `code` aux limites de `data/sda/estrie.jsonl`). Les
+pondérations relient les municipalités qui se touchent ([geo_weights_contig](geo_weights.md), contiguïté de type
+reine), et les deux panneaux emploient les mêmes classes. Le script [eb-sites.sh](../../scripts/maps/eb-sites.sh)
+trace la carte à partir des données, en SuperSQL seulement (`sh doc/book-spatial/src/scripts/maps/eb-sites.sh data
+map.svg` à la racine du dépôt) ; [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et
+reconstruit les données.
 
-Les mêmes étapes sur les 17 municipalités de la MRC de Memphrémagog (codes qui commencent par 45) :
+Appliquons les mêmes étapes aux 17 municipalités de la MRC de Memphrémagog (dont les codes commencent par 45) :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake3
@@ -154,18 +156,19 @@ super db -attach ~/lake3 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats
 {name:"Ayer's Cliff",pop:1305,sites:2,raw:1.5,eb:1.1}
 ```
 
-Dans la MRC (59 terrains pour 60 092 habitants, 1 pour 1 000), le village de 45 habitants passe de 22,2 à 1,2 pour
-1 000 : un seul terrain ne dit presque rien d'une population aussi petite.
+Dans la MRC (59 terrains pour 60 092 habitants, soit 1 pour 1 000), le village de 45 habitants passe de 22,2 à 1,2
+pour 1 000 : un seul terrain ne renseigne presque pas sur une population aussi petite.
 
 ---
 
-Utilisez le taux bayésien empirique pour classer ou cartographier les taux de petites municipalités : un village de
-600 habitants qui a un seul terrain contaminé a un taux brut qui dit peu de chose.  Lisez `eb` comme le taux ramené vers le
-taux régional, d'autant plus que la population est petite ; `eb_local` le ramène plutôt vers le taux des voisins.
+Le taux bayésien empirique sert à classer ou à cartographier les taux de petites municipalités. Le taux brut d'un
+village de 600 habitants qui compte un seul terrain contaminé renseigne peu. Lisez `eb` comme le taux ramené vers le
+taux régional, d'autant plus fortement que la population est petite ; `eb_local`, lui, le ramène vers le taux des
+voisins.
 
-Seize municipalités de la Beauce, dessinées en carrés de 0,1° dans une grille de 4 × 4 (numérotés à partir du sud-ouest),
-avec une population et un nombre de terrains contaminés fictifs.  Le taux de terrains pour 1 000 habitants est élevé dans le
-coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
+Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° dans une grille de 4 × 4 (numérotés à partir du
+sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour 1 000 habitants
+est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
 
 ```mdtest-input munis.json
 {"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
@@ -197,11 +200,12 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 84
 ```
 
-`mq` contient les voisins par contiguïté de type reine (pondérations de 1), `mq_w` les mêmes, standardisées par ligne.
+`mq` contient les voisins par contiguïté de type reine (pondérations de 1) ; `mq_w` contient les mêmes voisins, avec des pondérations standardisées par ligne.
 
 ---
 
-**Classer les taux de terrains contaminés sans le bruit des petites populations.**  Taux bruts et lissés, pour 1 000 habitants :
+**Classer les taux de terrains contaminés sans le bruit des petites populations.** Comparons les taux bruts et
+lissés, pour 1 000 habitants :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
@@ -218,13 +222,14 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 {name:"Lac-Poulin",pop:600,raw:1.67,eb:1.68}
 ```
 
-Sainte-Marie (13 000 habitants) garde l'essentiel de son taux ; Saint-Frédéric (1 000 habitants) perd presque le tiers du
-sien, ramené vers le taux régional.  Lac-Poulin (600 habitants) obtient presque le taux régional, 1,70 pour 1 000.
+Sainte-Marie (13 000 habitants) conserve l'essentiel de son taux. Saint-Frédéric (1 000 habitants) perd presque le
+tiers du sien, ramené vers le taux régional. Lac-Poulin (600 habitants) obtient presque le taux régional, soit
+1,70 pour 1 000.
 
 ---
 
-**Lisser vers les voisins.**  Deux petites municipalités, avec leurs estimations régionale (`eb`) et locale
-(`eb_local`) :
+**Lisser vers les voisins.** Comparons, pour deux petites municipalités, l'estimation régionale (`eb`) et
+l'estimation locale (`eb_local`) :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
@@ -236,4 +241,4 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 {id:16,pop:600,raw:1.67,eb:1.68,eb_local:1.43}
 ```
 
-Les deux sont entourées de taux faibles : l'estimation locale les ramène plus bas que l'estimation régionale.
+Ces deux municipalités sont entourées de taux faibles : l'estimation locale les ramène donc plus bas que l'estimation régionale.

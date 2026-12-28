@@ -2,8 +2,8 @@
 
 *Opérateur et fonctions*
 
-Pavage hexagonal : les hexagones d'une grille fixe dans la conique conforme de Lambert du Québec, et les points que chacun
-contient
+Pave le territoire d'hexagones sur une grille fixe, en conique conforme de Lambert du Québec, et compte les points de
+chacun
 
 ## Synopsis {#synopsis}
 
@@ -22,35 +22,37 @@ sortie: {s: float64, id: string, c: int64, r: int64, n: int64,
 | `geo_hex_center(c, r, s)` | `[lon, lat]` : le centre d'un hexagone |
 | `geo_hex_polygon(c, r, s)` | le contour d'un hexagone, un Polygon (typé) en longitude et en latitude |
 
-Bibliothèque : `geo-hex.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`).  Équivalents dans PostGIS :
-`ST_HexagonGrid` et `ST_Hexagon`, joints aux points et comptés ; `latLngToCell` de H3 pour une grille mondiale.
+Bibliothèque : `geo-hex.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`).
+Équivalents PostGIS : `ST_HexagonGrid` et `ST_Hexagon`, dont on joint et compte ensuite les points ; pour une grille
+mondiale, `latLngToCell` de H3.
 
 ## Description {#description}
 
-Les hexagones sont à pointe en haut, d'une superficie de `<s>` km², sur une grille tracée dans la conique conforme de Lambert
-du Québec (EPSG:32198, voir [Projections](../functions/st_transform.md) ; d'autres projections s'ajouteront peu à peu à
-`st_transform`, voir [Projections prises en charge](../functions/st_transform.md#supported-projections)).  Cette projection
-est conforme, non équivalente : la superficie au sol d'un hexagone varie donc avec la latitude : exactement `<s>` km² à 46° N
-et à 60° N (les parallèles standards), 0,4 % de moins à 45° N, jusqu'à 1,5 % de plus près de 53° N, 1,1 % de moins
-à 62° N (le facteur d'échelle surfacique d'EPSG:32198 selon PROJ).  L'origine de la grille est le (0 ; 0) de la projection :
-un hexagone garde donc son `id` d'une exécution à l'autre, et
-toutes les couches regroupées à la même taille partagent les mêmes hexagones.
+Les hexagones ont une pointe en haut et une superficie de `<s>` km². Leur grille est tracée dans la conique conforme
+de Lambert du Québec (EPSG:32198, voir [Projections](../functions/st_transform.md)). D'autres projections
+s'ajouteront peu à peu à `st_transform` (voir [Projections prises en charge](../functions/st_transform.md#supported-projections)).
 
-Avec un côté a = √(2 s / 3√3), les colonnes sont espacées de a√3 et les rangées de 1,5 a, les rangées impaires décalées
-d'une demi-colonne.  L'hexagone de la colonne `c` et de la rangée `r` a son centre en (c a√3 + (r impaire ? a√3/2 : 0) ;
-1,5 a r), en mètres de la projection ; `id` vaut `"c_r"`.  Un point va à l'hexagone dont le centre est le plus proche :
-celui où il se trouve.
+Cette projection est conforme, et non équivalente : la superficie au sol d'un hexagone varie donc avec la latitude.
+Elle vaut exactement `<s>` km² à 46° N et à 60° N (les parallèles standards), 0,4 % de moins à 45° N, jusqu'à 1,5 %
+de plus vers 53° N et 1,1 % de moins à 62° N (facteur d'échelle surfacique d'EPSG:32198 selon PROJ). La grille a pour
+origine le point (0 ; 0) de la projection. Un hexagone garde donc son `id` d'une exécution à l'autre, et toutes les
+couches regroupées à la même taille partagent les mêmes hexagones.
 
-`geo_hex_bin` compte les points de chaque hexagone.  Pour compter par catégorie, ou pour additionner une valeur, utilisez
-`geo_hex_cell` et agrégez :
+Soit a = √(2 s / 3√3) le côté de l'hexagone. Les colonnes sont espacées de a√3, les rangées de 1,5 a, et les
+rangées impaires sont décalées d'une demi-colonne. L'hexagone de la colonne `c` et de la rangée `r` a pour centre
+(c a√3 + (r impaire ? a√3/2 : 0) ; 1,5 a r), en mètres de la projection, et pour `id` la chaîne `"c_r"`. Chaque
+point revient à l'hexagone dont le centre est le plus proche, c'est-à-dire celui qui le contient.
+
+`geo_hex_bin` compte les points de chaque hexagone. Pour compter par catégorie ou additionner une valeur, appelez
+plutôt `geo_hex_cell`, puis agrégez :
 
 ```
 values {h:geo_hex_cell(lon, lat, 1), categorie} | aggregate n:=count() by c:=h.c, r:=h.r, categorie
 ```
 
-Les hexagones sont un pavage parmi d'autres : [geo_scan](geo_scan.md) donne les cellules d'une grille carrée ou hexagonale
-qui se trouvent dans des polygones (matriciel), et [geo_voronoi](geo_voronoi.md) les cellules de Voronoï et les triangles de
-Delaunay de points.
+Les hexagones ne sont qu'un pavage parmi d'autres. [geo_scan](geo_scan.md) renvoie les cellules d'une grille carrée
+ou hexagonale situées dans des polygones (conversion en mode matriciel), et [geo_voronoi](geo_voronoi.md) construit
+les cellules de Voronoï et les triangles de Delaunay d'un ensemble de points.
 
 ## Exemples {#examples}
 
@@ -64,7 +66,7 @@ Delaunay de points.
 {"nom":"Aéroport","lon":-71.3933,"lat":46.7911}
 ```
 
-L'hexagone d'un point, en hexagones de 1 km² :
+Trouvons l'hexagone de 1 km² qui contient un point :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "values geo_hex_cell(-71.2056, 46.8118, 1)"
@@ -75,7 +77,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 ---
 
-Cinq lieux de la ville de Québec en hexagones de 1 km², puis de 25 km² :
+Regroupons cinq lieux de la ville de Québec en hexagones de 1 km², puis de 25 km² :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
@@ -98,14 +100,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {id:"-40_67",n:1}
 ```
 
-À 1 km², le Château Frontenac et le Parlement, à 730 m l'un de l'autre, partagent `-192_340`, alors que la Gare du Palais,
-à 880 m du Château, tombe dans un autre hexagone ; à 25 km², les trois partagent `-38_68`.  Les grilles ne s'emboîtent pas :
-un hexagone de 25 km² n'est pas fait d'hexagones de 1 km², et les comptes à une taille ne peuvent donc pas s'additionner pour
-donner ceux de l'autre.
+À 1 km², le Château Frontenac et le Parlement, distants de 730 m, partagent l'hexagone `-192_340`, alors que la Gare
+du Palais, à 880 m du Château, tombe dans un autre. À 25 km², les trois partagent `-38_68`. Les deux grilles ne
+s'emboîtent pas : un hexagone de 25 km² ne se compose pas d'hexagones de 1 km². On ne peut donc pas additionner les
+comptes d'une taille pour obtenir ceux de l'autre.
 
 ---
 
-Le centre d'un hexagone, et la superficie de son contour sur l'ellipsoïde, en km² :
+Calculons le centre d'un hexagone, puis la superficie de son contour sur l'ellipsoïde, en km² :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
@@ -123,25 +125,26 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 1.003
 ```
 
-1,003, et non 1 : à 46,8° N, entre les parallèles standards, le facteur d'échelle de la projection est 0,9985, et
-un hexagone couvre donc 0,3 % de terrain de plus.
+On obtient 1,003, et non 1 : à 46,8° N, entre les parallèles standards, le facteur d'échelle de la projection vaut
+0,9985. Un hexagone y couvre donc 0,3 % de terrain de plus.
 
 ## Usages courants {#common-uses}
 
-![Carte de l'île de Montréal : les commerces d'OpenStreetMap comptés en hexagones de 0,25 km², plus foncés au centre-ville, le long du Plateau et de Rosemont, et aux centres commerciaux de l'Ouest-de-l'Île](../../images/maps/shops-hex-montreal.svg)
+![Carte de l'île de Montréal : les commerces d'OpenStreetMap comptés en hexagones de 0,25 km², plus foncés au centre-ville, le long du Plateau et de Rosemont, et aux centres commerciaux de l'Ouest-de-l'Île](../../images/maps/shops-hex-montreal.svg)
 
 <small>Données cartographiques d'OpenStreetMap, © les contributeurs d'OpenStreetMap, disponibles sous la licence Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright. Extraites le 2026-12-25. Le jeu de données dérivé dans `data/osm/` est sous licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).</small><br>
-<small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
+<small>Limites administratives : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-Les 7 670 commerces d'OpenStreetMap de la région de Montréal tombent dans 803 hexagones de 0,25 km² ; les 80 hexagones qui
-comptent 25 commerces ou plus en contiennent la moitié.  Le plus achalandé est au centre-ville, autour de la rue
-Sainte-Catherine (190 commerces), puis viennent Jean-Talon et la Plaza Saint-Hubert (137), et un centre commercial de
-Pointe-Claire (129).  Les comptes de `data/osm/` ont été faits par `geo_hex_bin 0.25` sur les commerces situés dans une
-municipalité de la région (`st_contains`) ; seuls les comptes sont gardés, jamais un commerce.  Une densité par noyau des
-mêmes commerces place la Plaza Saint-Hubert devant le centre-ville : les deux répondent à des échelles différentes (voir
-[Comptes en hexagones ou densité par noyau?](geo_kde.md#counts-in-hexagons-or-a-kernel-density)).
-Les trois hexagones les plus achalandés, et leurs centres :
+Les 7 670 commerces d'OpenStreetMap de la région de Montréal se répartissent dans 803 hexagones de 0,25 km². Les 80
+hexagones qui comptent 25 commerces ou plus en regroupent la moitié. Le plus achalandé se trouve au centre-ville,
+autour de la rue Sainte-Catherine (190 commerces). Suivent Jean-Talon et la Plaza Saint-Hubert (137), puis un centre
+commercial de Pointe-Claire (129). Nous avons produit les comptes de `data/osm/` avec `geo_hex_bin 0.25`, sur les
+commerces situés dans une municipalité de la région (`st_contains`). Le fichier ne garde que les comptes, jamais un
+commerce. Une densité par noyau des mêmes commerces place la Plaza Saint-Hubert devant le centre-ville : les deux
+méthodes répondent à des échelles différentes (voir
+[Comptes en hexagones ou densité par noyau ?](geo_kde.md#counts-in-hexagons-or-a-kernel-density)).
+Affichons les trois hexagones les plus achalandés et leurs centres :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
@@ -154,7 +157,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {c:-776,r:384,n:129,centre:[-73.83,45.464]}
 ```
 
-Les comptes sont refaits par [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh), avec la
-requête Overpass de `data/osm/montreal-shops.overpassql` ; la carte est dessinée par
-[`scripts/maps/hex-shops.sh`](../../scripts/maps/hex-shops.sh) (`sh doc/book-spatial/src/scripts/maps/hex-shops.sh data
-map.svg` à la racine du dépôt), chaque hexagone par `geo_hex_polygon`.
+Le script [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) refait les comptes avec la
+requête Overpass de `data/osm/montreal-shops.overpassql`. Le script
+[`scripts/maps/hex-shops.sh`](../../scripts/maps/hex-shops.sh) dessine la carte, et `geo_hex_polygon` trace chaque
+hexagone ; lancez `sh doc/book-spatial/src/scripts/maps/hex-shops.sh data map.svg` à la racine du dépôt.

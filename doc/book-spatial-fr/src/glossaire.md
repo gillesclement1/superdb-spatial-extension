@@ -13,7 +13,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | Anglais | Français | Remarque |
 |---|---|---|
 | geometry | géométrie | objet géométrique (ISO 19107) |
-| Point, LineString, Polygon, MultiPoint, MultiLineString, MultiPolygon, GeometryCollection | inchangés | noms de types ; en prose : point, ligne, polygone, multipoint, multiligne, multipolygone, collection de géométries |
+| Point, LineString, Polygon, MultiPoint, MultiLineString, MultiPolygon, GeometryCollection | inchangés | noms de types ; en prose : point, ligne, polygone, multipoint, multiligne, multipolygone, collection de géométries |
 | line, polyline | ligne, polyligne | |
 | position | position | *direct position* : position directe (ISO 19107) |
 | coordinates | coordonnées | |
@@ -47,7 +47,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | coordinate conversion, coordinate transformation | conversion de coordonnées, transformation de coordonnées | la transformation change de référentiel |
 | longitude, latitude, altitude | longitude, latitude, altitude | |
 | degree, metre, square metre | degré, mètre, mètre carré | |
-| area | superficie | *area* d'une géométrie ; *aire* en contexte mathématique |
+| area | superficie | *area* d'une géométrie ; *aire* en contexte mathématique |
 | length, perimeter | longueur, périmètre | |
 | EPSG code, SRID | code EPSG, SRID | |
 
@@ -63,8 +63,8 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | candidate | candidat | paire candidate |
 | bounding box | boîte englobante | *minimum bounding rectangle* : rectangle englobant minimal |
 | stored bounding box | boîte englobante enregistrée | |
-| extent (of a layer) | emprise | l'étendue couverte par une couche ; *boîte englobante* pour une géométrie |
-| bounds (xmin, ymin, xmax, ymax) | bornes | borne ouest, sud, est, nord ; pas *limites* |
+| extent (of a layer) | emprise | l'étendue couverte par une couche ; *boîte englobante* pour une géométrie |
+| bounds (xmin, ymin, xmax, ymax) | bornes | borne ouest, sud, est, nord ; pas *limites* |
 | envelope | enveloppe | OGC SF |
 | convex hull, concave hull | enveloppe convexe, enveloppe concave | |
 | boundary, interior, exterior | frontière, intérieur, extérieur | ISO 19107 |
@@ -96,6 +96,14 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | noding, snap rounding | découpage aux nœuds, arrondi par alignement | |
 | sliver, gap, bow tie | languette, interstice, nœud papillon | |
 | directory | dossier | |
+| self-intersecting | qui se recoupe | plutôt que *s'auto-intersecte* |
+| winding number, even-odd rule | nombre d'enroulement, règle pair-impair | |
+| blade (of a split) | lame | `st_split` |
+| rhumb line | loxodromie | ligne de cap constant |
+| foreign member | membre étranger | RFC 7946 |
+| coverage | couverture | couche de polygones qui partagent leurs frontières |
+| generalize, generalization | généraliser, généralisation | d'une couche |
+| hot pixel | pixel chaud | arrondi par alignement |
 
 ## Jointures et index
 
@@ -103,13 +111,19 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 |---|---|---|
 | spatial join | jointure spatiale | |
 | spatial index | index spatial | |
+| query planner | planificateur | |
+| nested loop, hash join | boucle imbriquée, jointure par hachage | |
+| short-circuit evaluation | évaluation en court-circuit | |
+| pointer jumping | saut de pointeurs | |
+| connected component | composante connexe | |
 | prepared datasets, prepared tables | jeux de données préparés, tables préparées | |
 | zone map | carte de zones | *zone map* entre parenthèses à la première mention |
 | spatial key | clé spatiale | |
-| space-filling curve | courbe de remplissage | Z-order : ordre Z ; Hilbert, geohash inchangés |
+| space-filling curve | courbe de remplissage | Z-order : ordre Z ; Hilbert, geohash inchangés |
 | frame (of a BSUP file) | trame | |
 | working table | table de travail | |
 | nearest neighbours | plus proches voisins | |
+| core point, noise | point central, bruit | DBSCAN |
 | cluster, clustering | grappe, regroupement | |
 
 ## SuperSQL et SuperDB
@@ -120,7 +134,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | user-defined function | fonction définie par l'utilisateur | |
 | fork (of a repository) | dépôt dérivé | *fork* entre parenthèses à la première mention |
 | issue | signalement | *issue* entre parenthèses à la première mention |
-| the SuperDB spatial extension | mon extension spatiale pour SuperDB | toujours sous cette forme ; ensuite « l'extension » |
+| the SuperDB spatial extension | mon extension spatiale pour SuperDB | toujours sous cette forme ; ensuite « l'extension » |
 | scalar function | fonction scalaire | |
 | stream operator | opérateur de flux | |
 | pipe, pipeline stage | pipeline, étape du pipeline | |
@@ -131,11 +145,14 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | lake, pool | lac, bassin | anciens noms SuperDB |
 | null, empty, error, missing | null, vide, erreur, absent | |
 | error value | valeur d'erreur | |
-| release, version | version | *release build* : compilation officielle |
+| release, version | version | *release build* : compilation officielle |
 | benchmark | banc d'essai | |
 | throughput, latency | débit, latence | |
 | speed-up | accélération | |
+| thread | fil d'exécution | |
+| peak memory | mémoire de pointe | |
 | TL;DR | En bref | |
+| Boundaries (map credit) | Limites administratives | crédits des cartes |
 | Getting Started | Premiers pas | |
 
 ## Statistique spatiale
@@ -145,6 +162,21 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | spatial statistics | statistique spatiale | |
 | spatial weights | pondérations spatiales | matrice de pondérations spatiales |
 | spatial lag | décalage spatial | |
+| rook contiguity, queen contiguity | contiguïté de type tour, contiguïté de type reine | |
+| row-standardised | standardisé par ligne | |
+| join count | comptage des jointures | |
+| conditional permutation | permutation conditionnelle | |
+| folded p-value | valeur p repliée | |
+| z-score | cote z | |
+| edge correction | correction des effets de bord | |
+| window (of a point pattern) | fenêtre | |
+| kriging variance | variance de krigeage | |
+| cross-validation | validation croisée | |
+| kurtosis | coefficient d'aplatissement | |
+| hat matrix | matrice chapeau | |
+| bisquare kernel | noyau bicarré | |
+| cutoff distance | distance de coupure | |
+| tie | égalité | |
 | spatial autocorrelation | autocorrélation spatiale | |
 | hot spot, cold spot | point chaud, point froid | |
 | emerging hot spot | point chaud émergent | |
@@ -177,4 +209,4 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | Key assumption | Hypothèse clé | encadré |
 | Kind (operator, function, multi-step) | Genre (opérateur, fonction, plusieurs étapes) | colonne des tableaux d'entrées |
 | New, Changed, Improved, Fixed | Nouveau, Modifié, Amélioré, Corrigé | journal des changements |
-| Synopsis: input, output, loads | Synopsis : entrée, sortie, charge | étiquettes des blocs Synopsis, traduites ; les arguments restent en code |
+| Synopsis : input, output, loads | Synopsis : entrée, sortie, charge | étiquettes des blocs Synopsis, traduites ; les arguments restent en code |

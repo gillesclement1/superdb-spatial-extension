@@ -2,8 +2,8 @@
 
 *Opérateurs*
 
-Régression géographiquement pondérée : une régression dont les coefficients varient d'un lieu à l'autre, et les critères
-de sa largeur de bande
+Calculent une régression géographiquement pondérée, dont les coefficients varient d'un lieu à l'autre, ainsi que
+les critères de choix de sa largeur de bande
 
 ## Synopsis {#synopsis}
 
@@ -17,60 +17,67 @@ geo_gwr     sortie: {cid, beta, se, t, yhat, residual, stud_residual, local_r2, 
 geo_gwr_bw  sortie: {bw, cv, aicc, trs, singular}                                     (une ligne par largeur de bande)
 ```
 
-Bibliothèque : `geo-gw.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq` et
-`geo-points.spq`).  Équivalents dans R : `GWmodel::gwr.basic(y ~ x1 + x2, data, bw, kernel, adaptive = FALSE)`, ainsi que
-`gwr.cv` et `gwr.aic`, les critères que minimise `bw.gwr`.  Aucun équivalent dans PostGIS.
+Bibliothèque : `geo-gw.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
+`st-extra.spq`, `geo-stats.spq` et `geo-points.spq`). Équivalents R :
+`GWmodel::gwr.basic(y ~ x1 + x2, data, bw, kernel, adaptive = FALSE)`, ainsi que `gwr.cv` et `gwr.aic`, les critères
+que minimise `bw.gwr`. Équivalent PostGIS : aucun.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
-| Unités | `<bw>`, `<bws>` : les unités de `d` ; `beta` : unités de y par unité de chaque covariable ; `yhat`, `residual` : les unités de y ; `t`, `stud_residual`, `local_r2` : sans unité |
-| Hypothèse sur les coordonnées | les distances telles que les donne l'appelant : planaires dans une projection, comme GWmodel, ou géodésiques |
-| Cas limites | une régression locale qui a moins de points de pondération supérieure à 0 que de paramètres, ou des covariables colinéaires, est singulière : une erreur par point de ce genre, et rien d'autre ; moins de 4 points de données, `x2` dans certaines lignes seulement, un `cid` sans sa propre paire, ou une valeur null ou NaN : une erreur ; dans `geo_gwr_bw`, les ajustements singuliers sont comptés dans `singular`, et `cv`, `aicc` et `trs` sont alors null |
-| Limites | une largeur de bande fixe, une ou deux covariables ; `<bws>` contient de 1 à 200 largeurs de bande données par l'appelant (aucune recherche par section dorée) ; chaque paire de pondération supérieure à 0 doit être dans l'entrée |
+| Unités | `<bw>`, `<bws>` : les unités de `d` ; `beta` : unités de y par unité de chaque covariable ; `yhat`, `residual` : les unités de y ; `t`, `stud_residual`, `local_r2` : sans unité |
+| Hypothèse sur les coordonnées | les distances sont prises telles que l'appelant les fournit : planaires dans une projection, comme dans GWmodel, ou géodésiques |
+| Cas limites | une régression locale singulière (moins de points de pondération non nulle que de paramètres, ou covariables colinéaires) : une erreur pour chacun de ces points, et rien d'autre ; moins de 4 points de données, `x2` dans certaines lignes seulement, un `cid` sans sa propre paire, ou une valeur null ou NaN : une erreur ; dans `geo_gwr_bw`, les ajustements singuliers sont comptés dans `singular`, et `cv`, `aicc` et `trs` valent alors null |
+| Limites | une largeur de bande fixe, une ou deux covariables ; `<bws>` contient de 1 à 200 largeurs de bande fournies par l'appelant (aucune recherche par section dorée) ; chaque paire de pondération non nulle doit figurer dans l'entrée |
 | Lire le résultat | la carte d'une pente locale montre où la relation est forte, faible ou inversée |
 | Voir aussi | [geo_gwss](geo_gwss.md), [geo_idw](geo_idw.md) pour les paires, [Modèles géographiquement pondérés](../statistiques/gw.md) |
 
 ## Description {#description}
 
-Une régression globale donne une seule pente pour tout le territoire.  La régression géographiquement pondérée ajuste, à chaque point de données, une
-régression de y sur une ordonnée à l'origine, x1 et x2, dans laquelle chaque autre point compte selon une pondération qui
-diminue avec sa distance : le noyau `<kernel>` avec la largeur de bande fixe `<bw>` (`"gaussian"` exp(-(d/b)²/2),
-`"exponential"` exp(-d/b), `"bisquare"` (1 - (d/b)²)² jusqu'à b, `"tricube"` (1 - (d/b)³)³ jusqu'à b, `"boxcar"` 1
-jusqu'à b, comme GWmodel).  La carte d'une pente locale montre où la relation est forte, faible ou inversée.
+Une régression globale donne une seule pente pour tout le territoire. La régression géographiquement pondérée, elle,
+ajuste en chaque point de données une régression de y sur une ordonnée à l'origine, x1 et x2. Chaque autre point y
+compte selon une pondération qui diminue avec sa distance : c'est le noyau `<kernel>`, de largeur de bande fixe
+`<bw>`. Comme dans GWmodel, les noyaux sont `"gaussian"` exp(-(d/b)²/2), `"exponential"` exp(-d/b), `"bisquare"`
+(1 - (d/b)²)² jusqu'à b, `"tricube"` (1 - (d/b)³)³ jusqu'à b et `"boxcar"` 1 jusqu'à b. La carte d'une pente locale
+montre où la relation est forte, faible ou inversée.
 
-L'entrée est formée des paires {cid, tid, d} : un point de régression, un point de données et leur distance, comme pour
-[geo_idw](geo_idw.md) : planaire dans une projection, comme GWmodel (plus bas), ou géodésique.  Chaque ligne porte les données
-de tid (y, x1, x2).  Comme gwr.basic sans `regression.points`, les points de régression sont les points de données : chaque
-tid est un cid, avec sa paire à lui-même (d 0).  Chaque paire de pondération supérieure à 0 doit être présente : toutes pour
-les noyaux gaussien et exponentiel, celles qui sont à moins de la largeur de bande pour les autres.
+L'entrée se compose de paires {cid, tid, d} : un point de régression, un point de données et leur distance, comme
+pour [geo_idw](geo_idw.md). Cette distance peut être planaire dans une projection, comme dans GWmodel (voir plus bas),
+ou géodésique. Chaque ligne porte les données de tid (y, x1, x2). Comme gwr.basic sans `regression.points`, les points
+de régression sont les points de données eux-mêmes : chaque tid est aussi un cid, avec sa paire à lui-même (d 0).
+Chaque paire de pondération non nulle doit être présente : toutes les paires pour les noyaux gaussien et
+exponentiel, et celles qui se trouvent à moins de la largeur de bande pour les autres noyaux.
 
-La sortie, comme gwr.basic avec sa matrice chapeau S : `beta` [ordonnée à l'origine, x1, x2], `se` et `t` les erreurs types
-locales et les valeurs t (sigma² = RSS / edf), `yhat` et `residual`, `stud_residual` (divisé par sigma fois la racine de la
-diagonale de (I - S)(I - S)'), `local_r2` (1 - Σ w (y - yhat)² / Σ w (y - mean y)²), et `diag`, le même pour chaque ligne :
-`n`, `rss`, `edf` = n - 2 tr(S) + tr(S'S), `enp` = n - edf (le nombre effectif de paramètres de GWmodel), `trs` =
-tr(S), `aic`, `aicc`, `bic`, `r2`, `r2_adj`, selon les formules de GWmodel.  Avec une seule covariable, les troisièmes
-éléments sont null.
+Comme gwr.basic avec sa matrice chapeau S, l'opérateur produit : `beta` [ordonnée à l'origine, x1, x2] ; `se` et
+`t`, les erreurs types locales et les valeurs t (sigma² = RSS / edf) ; `yhat` et `residual` ; `stud_residual` (le
+résidu divisé par sigma fois la racine de la diagonale de (I - S)(I - S)') ; `local_r2`
+(1 - Σ w (y - yhat)² / Σ w (y - mean y)²) ; enfin `diag`, identique sur chaque ligne : `n`, `rss`,
+`edf` = n - 2 tr(S) + tr(S'S), `enp` = n - edf (le nombre effectif de paramètres de GWmodel), `trs` = tr(S), `aic`,
+`aicc`, `bic`, `r2` et `r2_adj`, selon les formules de GWmodel. Avec une seule covariable, les troisièmes éléments
+valent null.
 
-Chaque régression locale est résolue avec les covariables diminuées de celles de son point, ce qui garde le système bien
-conditionné (la latitude, 47 ± 1, face à l'ordonnée à l'origine) : sur les municipalités ci-dessous, les pentes concordent
-avec `lm` (QR) de R à 1e-13 près, alors que la résolution du système brut par gwr.basic s'écarte jusqu'à 2e-7 sur une pente
-proche de 0.  Une régression locale qui a trop peu de points de pondération supérieure à 0 (moins que de paramètres), ou des
-covariables colinéaires, est singulière : geo_gwr donne alors une erreur par point de ce genre, et rien d'autre, là où
-GWmodel affiche quand même des nombres.  Moins de 4 points de données, x2 dans certaines lignes seulement, un cid sans sa
-propre paire, ou une valeur null ou NaN sont des erreurs.
+L'opérateur résout chaque régression locale avec les covariables diminuées de celles de son point, ce qui garde le
+système bien conditionné (la latitude, 47 ± 1, ne se confond pas avec l'ordonnée à l'origine). Sur les municipalités
+ci-dessous, les pentes concordent avec `lm` (QR) de R à 1e-13 près, alors que gwr.basic, qui résout le système brut,
+s'en écarte jusqu'à 2e-7 sur une pente proche de 0. Une régression locale est singulière quand elle compte trop peu
+de points de pondération non nulle (moins que de paramètres) ou des covariables colinéaires. geo_gwr produit alors
+une erreur pour chacun de ces points, et rien d'autre, là où GWmodel affiche tout de même des nombres. Moins de
+4 points de données, x2 dans certaines lignes seulement, un cid sans sa propre paire, ou une valeur null ou NaN
+produisent une erreur.
 
-**geo_gwr_bw** donne, pour chaque largeur de bande du tableau `<bws>` (de 1 à 200), les deux critères de bw.gwr : `cv`, le
-score de validation croisée par exclusion (*leave-one-out*) de gwr.cv, Σ (y_i - yhat_-i)², où yhat_-i est ajusté en i sans i ;
-et `aicc`, comme gwr.aic.  bw.gwr cherche la largeur de bande par section dorée ; ici, l'appelant donne les candidates, une
-grille puis une plus fine autour de la meilleure (les paires doivent couvrir la plus grande).  Quand un ajustement local
-(avec ou sans son point) est singulier, `singular` les compte, et `cv`, `aicc` et `trs` sont null ; GWmodel donne Inf ou
-un score tiré de ces ajustements.
+**geo_gwr_bw** donne, pour chaque largeur de bande du tableau `<bws>` (de 1 à 200), les deux critères de bw.gwr :
+`cv`, le score de validation croisée par exclusion (*leave-one-out*) de gwr.cv, Σ (y_i - yhat_-i)², où yhat_-i est
+ajusté en i sans le point i ; et `aicc`, comme gwr.aic. bw.gwr cherche la largeur de bande par section dorée ; ici,
+c'est l'appelant qui fournit les candidates, d'abord une grille, puis une grille plus fine autour de la meilleure (les
+paires doivent couvrir la plus grande largeur). Quand un ajustement local (avec ou sans son point) est singulier,
+`singular` en fait le compte, et `cv`, `aicc` et `trs` valent null ; GWmodel donne alors Inf ou un score tiré de ces
+ajustements.
 
-Mesuré sur 1 051 municipalités du sud du Québec (logarithme de la densité sur le logarithme de la superficie et la latitude,
-bicarré de 100 km, 362 295 paires à moins de 150 km) : geo_gwr 0,3 s et 220 Mo (GWmodel 0,04 s) ; geo_gwr_bw, trois
-largeurs de bande, 1,0 s ; cv égal à celui de gwr.cv à 1e-12 près, diagnostics à 2e-11 près.
+Nous avons mesuré les opérateurs sur 1 051 municipalités du sud du Québec (logarithme de la densité en fonction du
+logarithme de la superficie et de la latitude, noyau bicarré de 100 km, 362 295 paires à moins de 150 km). geo_gwr
+prend 0,3 s et 220 Mo (GWmodel : 0,04 s) ; geo_gwr_bw, pour trois largeurs de bande, 1,0 s. Le score cv égale celui
+de gwr.cv à 1e-12 près, et les diagnostics concordent à 2e-11 près.
 
 ## Exemples {#examples}
 
@@ -139,8 +146,9 @@ largeurs de bande, 1,0 s ; cv égal à celui de gwr.cv à 1e-12 près, diagnost
 {"tid":60,"px":5969.83389463276,"py":2452.11247354746,"x1":5.2102,"x2":134.86,"y":12.1386}
 ```
 
-Soixante points dans un carré de 10 km (coordonnées planaires `px`, `py` en mètres), où l'effet de x1 sur y croît
-d'ouest en est (y = 3 + (1 + px / 5000) x1 - 0,02 x2 + bruit).  Les pentes locales de x1 aux trois premiers points :
+Prenons soixante points dans un carré de 10 km (coordonnées planaires `px`, `py` en mètres), où l'effet de x1 sur y
+croît d'ouest en est (y = 3 + (1 + px / 5000) x1 - 0,02 x2 + bruit). Calculons les pentes locales de x1 aux trois
+premiers points :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 3 | values {cid, b0:round(beta[0] * 1e5) / 1e5, b1:round(beta[1] * 1e5) / 1e5, b2:round(beta[2] * 1e7) / 1e7, se1:round(se[1] * 1e7) / 1e7, local_r2:round(local_r2 * 1e6) / 1e6}" ~/gw.json
@@ -151,13 +159,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:3,b0:1.11146,b1:2.22984,b2:-0.0123142,se1:0.1069221,local_r2:0.979073}
 ```
 
-GWmodel : `gwr.basic(y ~ x1 + x2, sp, bw = 4000, kernel = "bisquare")`, les mêmes : 1,42511, 1,99425, -0,0164481,
-x1_SE 0,1248171, Local_R2 0,979811 au premier point.
+GWmodel donne les mêmes valeurs avec `gwr.basic(y ~ x1 + x2, sp, bw = 4000, kernel = "bisquare")` : 1,42511,
+1,99425, -0,0164481, x1_SE 0,1248171 et Local_R2 0,979811 au premier point.
 
 ---
 
-Les diagnostics (GWmodel : AICc 179,0205, enp 21,8347, R² 0,98118), et la pente de x1 d'ouest en est (sa
-moyenne par tiers de px) :
+Examinons les diagnostics (GWmodel : AICc 179,0205, enp 21,8347, R² 0,98118), puis la pente de x1 d'ouest en est
+(sa moyenne par tiers de px) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 1 | values {aicc:round(diag.aicc * 1e4) / 1e4, enp:round(diag.enp * 1e4) / 1e4, r2:round(diag.r2 * 1e6) / 1e6}" ~/gw.json
@@ -172,7 +180,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ---
 
-La largeur de bande : le score de validation croisée sur une grille, puis autour de son meilleur (bw.gwr : 3 906 m) :
+Choisissons la largeur de bande : calculons le score de validation croisée sur une grille, puis autour du meilleur résultat (bw.gwr : 3 906 m) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3000.0, 3500.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv:cv is null ? null : round(cv * 1e3) / 1e3, singular}" ~/gw.json
@@ -191,41 +199,42 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {bw:3950.,cv:72.98318}
 ```
 
-À 3 000 m, deux points gardent moins de trois voisins une fois exclus : leurs ajustements sont singuliers et le score est
-null (gwr.cv : 1 979,8, tiré de ces ajustements).  Le score est le plus bas près de 3 900 m ; bw.gwr trouve 3 906 m (CV 72,9086).
-La pente de x1 monte de 1,40 à l'ouest à 2,67 à l'est, comme les données ont été construites.
+À 3 000 m, deux points gardent moins de trois voisins une fois exclus : leurs ajustements sont singuliers, et le
+score vaut null (gwr.cv donne 1 979,8, tiré de ces ajustements). Le score atteint son minimum près de 3 900 m ;
+bw.gwr trouve 3 906 m (CV 72,9086). La pente de x1 monte de 1,40 à l'ouest à 2,67 à l'est, conformément à la
+construction des données.
 
 ## Usages courants {#common-uses}
 
 *La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-![Carte de la région métropolitaine de recensement de Québec par aire de diffusion : la pente locale des frais de logement mensuels des propriétaires selon le revenu des ménages ; la plus forte (6 $ ou plus par tranche de 1 000 $) dans les banlieues nord et ouest, plus faible à Sainte-Foy, négative dans le vieux centre sur les deux rives du fleuve, non significative dans de nombreuses aires](../../images/maps/gwr-housing-quebec.svg)
+![Carte de la région métropolitaine de recensement de Québec par aire de diffusion : la pente locale des frais de logement mensuels des propriétaires selon le revenu des ménages ; la plus forte (6 $ ou plus par tranche de 1 000 $) dans les banlieues nord et ouest, plus faible à Sainte-Foy, négative dans le vieux centre sur les deux rives du fleuve, non significative dans de nombreuses aires](../../images/maps/gwr-housing-quebec.svg)
 
 <small>Adapté de Statistique Canada, Profil du recensement, Recensement de la population de 2021 (98-401-X2021006) et Fichiers des limites du Recensement de 2021 (92-160-X), date de référence 2021. Cela ne constitue pas une approbation de ce produit par Statistique Canada. Contient de l'information visée par la Licence du gouvernement ouvert – Canada (https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-Sur les 1 035 aires de diffusion urbaines de la région de Québec, une seule régression donne 1,9 $ de frais de logement
-mensuels pour les propriétaires par tranche de 1 000 $ de revenu médian des ménages.  Les pentes locales vont de -5 à 12 $ :
-la relation est la plus forte dans les banlieues nord et ouest (6 $ ou plus), faible à Sainte-Foy, et négative dans le vieux
-centre, sur les deux rives du fleuve.  Dans 455 aires, la pente locale n'est pas significative : là, les données sont trop
-peu nombreuses ou trop bruitées pour distinguer la pente de zéro, ce qui ne montre pas qu'elle est nulle.  Une seule pente
-pour toute la région cache des lieux où le revenu en dit long sur le coût de la propriété, et d'autres où les données ne
-permettent pas de trancher.
+Sur les 1 035 aires de diffusion urbaines de la région de Québec, une seule régression donne 1,9 $ de frais de
+logement mensuels pour les propriétaires par tranche de 1 000 $ de revenu médian des ménages. Les pentes locales vont
+de -5 à 12 $. La relation est la plus forte dans les banlieues nord et ouest (6 $ ou plus), faible à Sainte-Foy et
+négative dans le vieux centre, sur les deux rives du fleuve. Dans 455 aires, la pente locale n'est pas
+significative : les données y sont trop peu nombreuses ou trop bruitées pour distinguer la pente de zéro, ce qui ne
+prouve pas qu'elle soit nulle. Une pente unique pour toute la région masque donc à la fois des lieux où le revenu
+renseigne beaucoup sur le coût de la propriété et d'autres où les données ne permettent pas de trancher.
 
-**Comment la carte est faite.**  Deux valeurs du Profil du recensement de 2021 pour chaque aire de diffusion de la région
-métropolitaine de recensement de Québec, le revenu total médian des ménages et les frais de logement mensuels médians des
-logements possédés, avec les limites cartographiques
-([data/statcan](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/statcan)).  Un noyau bicarré fixe
-demande assez de voisins partout : la régression garde les aires qui ont les deux valeurs et au moins 25 autres aires à moins
-de 4 km, soit les aires urbaines.  Les distances sont celles entre les centroïdes dans la conique conforme de Lambert du
-Québec ; la largeur de bande, 4 km, a les plus petits `cv` et `aicc` de geo_gwr_bw entre 2,5 et 8 km.  Significatif veut
-dire une valeur `t` locale de la pente au-delà de ±1,96 (non corrigée pour le nombre d'aires).  Le script
-[gwr-housing.sh](../../scripts/maps/gwr-housing.sh) dessine la carte à partir des données, en SuperSQL seulement
-(`sh doc/book-spatial/src/scripts/maps/gwr-housing.sh data map.svg` à la racine du dépôt) ;
-[fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et reconstruit les données.
+**Comment la carte est faite.** Nous tirons du Profil du recensement de 2021 deux valeurs pour chaque aire de
+diffusion de la région métropolitaine de recensement de Québec : le revenu total médian des ménages et les frais de
+logement mensuels médians des logements possédés. Nous y joignons les limites cartographiques
+([data/statcan](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/statcan)). Un noyau
+bicarré fixe exige assez de voisins partout : la régression garde donc les aires qui ont les deux valeurs et au moins
+25 autres aires à moins de 4 km, soit les aires urbaines. Les distances séparent les centroïdes dans la conique
+conforme de Lambert du Québec. La largeur de bande de 4 km donne les plus petits `cv` et `aicc` de geo_gwr_bw entre
+2,5 et 8 km. Une pente est dite significative quand sa valeur `t` locale dépasse ±1,96 (sans correction pour le
+nombre d'aires). Le script [gwr-housing.sh](../../scripts/maps/gwr-housing.sh) dessine la carte à partir des
+données, en SuperSQL seulement (`sh doc/book-spatial/src/scripts/maps/gwr-housing.sh data map.svg` à la racine du
+dépôt) ; [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et reconstruit les données.
 
-Les mêmes étapes sur les 312 aires du centre (centroïdes entre -71,32 et -71,18 de longitude, 46,77 et 46,85 de
-latitude), bicarré de 3 km :
+Appliquons les mêmes étapes aux 312 aires du centre (centroïdes entre -71,32 et -71,18 de longitude, et entre
+46,77 et 46,85 de latitude), avec un noyau bicarré de 3 km :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/da.bsup -c "
@@ -244,18 +253,19 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {areas:312,negative:5,positive:63,b_min:-13.4,b_max:5.3}
 ```
 
-Dans le centre seul, la pente est significative dans 68 des 312 aires, positive dans 63 d'entre elles.
+Dans le centre seul, la pente est significative dans 68 des 312 aires, et positive dans 63 d'entre elles.
 
 ---
 
-Utilisez une régression géographiquement pondérée quand une relation peut changer d'un lieu à l'autre : une régression par
-municipalité, sur ses voisines pondérées selon la distance.  Lisez `beta[1]` comme la pente locale, `local_r2` comme la
-qualité de l'ajustement du modèle local.  Choisissez d'abord la largeur de bande avec `geo_gwr_bw` : le plus petit `aicc`
-l'emporte.
+La régression géographiquement pondérée convient quand une relation peut varier d'un lieu à l'autre : elle ajuste
+une régression par municipalité, sur ses voisines pondérées selon la distance. Lisez `beta[1]` comme la pente locale,
+et `local_r2` comme la qualité de l'ajustement du modèle local. Choisissez d'abord la largeur de bande avec
+`geo_gwr_bw` : le plus petit `aicc` l'emporte.
 
-Seize municipalités de la Beauce, dessinées en carrés de 0,1° dans une grille de 4 × 4 (numérotées à partir du sud-ouest), avec
-une population et un nombre de terrains contaminés inventés.  Le taux de terrains pour 1 000 habitants est élevé dans le coin
-nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
+Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° dans une grille de 4 × 4 (numérotées à partir
+du sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour
+1 000 habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce,
+Saint-Frédéric) :
 
 ```mdtest-input munis.json
 {"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
@@ -276,13 +286,13 @@ nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Fréd�
 {"id":16,"name":"Lac-Poulin","pop":600,"sites":1,"geometry":{"type":"Polygon","coordinates":[[[-70.7,46.4],[-70.6,46.4],[-70.6,46.5],[-70.7,46.5],[-70.7,46.4]]]}}
 ```
 
-Chaque municipalité est un point au centre de son carré ; `y` est son taux de terrains pour 1 000 habitants et `x` une
-part inventée de terrains industriels (%).  Chaque paire de municipalités, avec sa distance géodésique `d`, forme l'entrée
-des opérateurs :
+Chaque municipalité devient un point au centre de son carré ; `y` est son taux de terrains pour 1 000 habitants,
+et `x`, une part fictive de terrains industriels (en %). Les paires de municipalités, avec leur distance géodésique
+`d`, forment l'entrée des opérateurs :
 
 ---
 
-**Choisir la largeur de bande.**  L'AICc pour cinq largeurs de bande, en mètres :
+**Choisir la largeur de bande.** Calculons l'AICc pour cinq largeurs de bande, en mètres :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
@@ -302,11 +312,11 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {bw:50000.,aicc:18.92}
 ```
 
-35 km donne le plus petit AICc.
+La largeur de 35 km donne le plus petit AICc.
 
 ---
 
-**Combien de terrains de plus par point de terrains industriels, municipalité par municipalité?**  La pente locale aux quatre coins :
+**Combien de terrains de plus par point de pourcentage de terrains industriels, municipalité par municipalité ?** Examinons la pente locale aux quatre coins :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
@@ -325,6 +335,6 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:16,slope:0.288,local_r2:0.92}
 ```
 
-Les pentes sont proches, de 0,28 à 0,31 terrain de plus pour 1 000 habitants par point de terrains industriels : dans cette
-région inventée, la relation est à peu près la même partout.  Des pentes qui diffèrent, ou qui changent de signe, montreraient
-où elle ne tient pas.
+Les pentes sont proches, de 0,28 à 0,31 terrain de plus pour 1 000 habitants par point de pourcentage de terrains
+industriels : dans cette région fictive, la relation est à peu près la même partout. Des pentes qui diffèrent, ou qui
+changent de signe, montreraient où elle cesse de tenir.

@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-préparer une couche de polygones en tables : l'index spatial de l'extension
+Prépare une couche de polygones sous forme de tables, qui servent d'index spatial à l'extension
 
 ## Synopsis {#synopsis}
 
@@ -19,34 +19,35 @@ sortie: aucune (lignes chargées dans des tables de la base de données courante
 ```
 
 Bibliothèque : `geo-rel.spq` (`geo_prepare`, `geo_prepare_locate`), `geo-area.spq` (`geo_prepare_area`,
-`geo_prepare_lines`, qui demandent aussi `geo-types.spq`, `geo.spq` et `geo-rel.spq`), `geo-valid.spq` (`geo_prepare_valid`, voir
-[geo_validate](geo_validate.md)).  Équivalent PostGIS : `CREATE INDEX … USING GIST (geom)`.
+`geo_prepare_lines`, qui exigent aussi `geo-types.spq`, `geo.spq` et `geo-rel.spq`), `geo-valid.spq`
+(`geo_prepare_valid`, voir [geo_validate](geo_validate.md)). Équivalent PostGIS : `CREATE INDEX … USING GIST (geom)`.
 
 ## Description {#description}
 
-Employez ces opérateurs une fois par couche, avant tout opérateur qui met des couches en relation ([geo_locate](geo_locate.md),
-[geo_relate](geo_relate.md), [geo_de9im_staged](geo_de9im.md), [geo_intersection_area](geo_intersection_area.md),
-[geo_validate](geo_validate.md)) : chacun de ces opérateurs lit les tables, pas les géométries.
+Lancez ces opérateurs une fois par couche, avant tout opérateur qui met des couches en relation
+([geo_locate](geo_locate.md), [geo_relate](geo_relate.md), [geo_de9im_staged](geo_de9im.md),
+[geo_intersection_area](geo_intersection_area.md), [geo_validate](geo_validate.md)). Ces opérateurs lisent les
+tables, et non les géométries.
 
-Les opérateurs entre couches ne lisent pas les géométries : ils lisent des tables, préparées une fois par couche, qui
-contiennent chaque polygone déjà décomposé en ce dont les tests ont besoin.  Elles jouent le rôle d'un index spatial
-dans PostGIS (voir [Les jeux de données préparés comme index spatial](../../postgis.md#prepared-datasets-as-a-spatial-index)).
+Préparées une fois par couche, ces tables contiennent chaque polygone déjà décomposé en éléments utiles aux tests.
+Elles jouent le rôle de l'index spatial de PostGIS (voir
+[Les jeux de données préparés comme index spatial](../../postgis.md#prepared-datasets-as-a-spatial-index)).
 
-Chaque opérateur de préparation lit des lignes `{layer, fid, geometry}` et charge ses tables.  Les tables sont communes
-à toutes les couches (chaque ligne porte son champ `layer`) et doivent être créées d'avance avec `super db create`.
-Les coordonnées sont arrondies à 1e-7 degré et enregistrées en `int64` ; elles doivent donc être des longitudes et des
-latitudes : un polygone ou une ligne qui a une position dont la longitude n'est pas dans [-180, 180] ou dont la latitude
-n'est pas dans [-90, 90] (des coordonnées projetées, en mètres) donne une erreur dans la sortie de l'opérateur,
-`{message, on: {layer, fid}}`, et est écarté des tables.  Convertissez d'abord une couche projetée avec
-[st_transform](../functions/st_transform.md).
+Chaque opérateur de préparation lit des lignes `{layer, fid, geometry}` et charge ses tables. Toutes les couches
+partagent les mêmes tables (chaque ligne porte son champ `layer`), qu'il faut créer d'avance avec
+`super db create`. Les opérateurs arrondissent les coordonnées à 1e-7 degré et les enregistrent en `int64` : il doit
+donc s'agir de longitudes et de latitudes. Un polygone ou une ligne dont une position a une longitude hors de
+[-180, 180] ou une latitude hors de [-90, 90] (des coordonnées projetées, en mètres, par exemple) produit une erreur
+dans la sortie de l'opérateur, `{message, on: {layer, fid}}`, et reste hors des tables. Convertissez d'abord une
+couche projetée avec [st_transform](../functions/st_transform.md).
 
 L'entrée doit comporter :
-- un MultiPolygon dans `geometry` (un MultiLineString pour `geo_prepare_lines`) : un Polygon échoue avec l'erreur
-  « indexed entity is not indexable » ; [geo_to_multipolygon](../functions/geo_geometry.md) et
-  [geo_polygons](geo_utilities.md) convertissent une couche ;
-- un `fid` entier, unique dans la couche ;
-- au plus 2^24 (16,7 millions) sommets par requête : les numéros d'arêtes valent `fid` × 2^24 plus le rang du sommet
-  dans l'entrée de la requête.  Une couche plus grande se prépare par lots de `fid` (ci-dessous).
+- un MultiPolygon dans `geometry` (un MultiLineString pour `geo_prepare_lines`). Un Polygon échoue avec l'erreur
+  « indexed entity is not indexable » ; [geo_to_multipolygon](../functions/geo_geometry.md) et
+  [geo_polygons](geo_utilities.md) convertissent une couche ;
+- un `fid` entier, unique dans la couche ;
+- au plus 2^24 (16,7 millions) sommets par requête, car le numéro d'une arête vaut `fid` × 2^24 plus le rang du
+  sommet dans l'entrée de la requête. Préparez une couche plus grande par lots de `fid` (voir plus bas).
 
 | Opérateur | Tables chargées | Employées par |
 |---|---|---|
@@ -56,33 +57,34 @@ L'entrée doit comporter :
 | `geo_prepare_lines` | `geo_aedges` (avec la longueur géodésique `s12` de chaque arête), `geo_acells` | [geo_length_in](geo_intersection_area.md#geo_length_in) |
 | `geo_prepare_valid` | `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands`, `geo_vpairs` | [geo_validate](geo_validate.md) |
 
-![Un polygone troué, dessiné trois fois : ses arêtes et le premier sommet de chaque anneau ; sa boîte englobante sur la grille où un point fait sa jointure ; ses bandes horizontales, avec la bande d'un point et les trois croisements à l'est qui le placent à l'intérieur](../../images/geo-prepare-tables.svg)
+![Un polygone troué, dessiné trois fois : ses arêtes et le premier sommet de chaque anneau ; sa boîte englobante sur la grille où un point fait sa jointure ; ses bandes horizontales, avec la bande d'un point et les trois croisements à l'est qui le placent à l'intérieur](../../images/geo-prepare-tables.svg)
 
 Les tables :
-- `geo_rings {layer, fid, rid, x, y}` : le premier sommet de chaque anneau ;
-- `geo_edges {layer, fid, eid, rid, x1, y1, x2, y2}` : chaque arête ;
-- `geo_cells {key, layer, fid, eid, rid, x1, y1, x2, y2}` : chaque arête dans les cellules carrées (2^14 unités de 1e-7
-  degré) qu'elle traverse, pour les jointures entre arêtes ;
-- `geo_bands {key, layer, x1, y1, x2, y2}` : chaque arête dans des bandes horizontales à plusieurs niveaux, pour le test
-  du nombre de croisements d'un point ;
-- `geo_boxes {layer, fid, x0, y0, x1, y1}` : la boîte englobante de chaque polygone ;
-- `geo_aedges`, `geo_acells` : les arêtes orientées avec l'intérieur à gauche, numérotées le long de l'anneau.
+- `geo_rings {layer, fid, rid, x, y}` : le premier sommet de chaque anneau ;
+- `geo_edges {layer, fid, eid, rid, x1, y1, x2, y2}` : chaque arête ;
+- `geo_cells {key, layer, fid, eid, rid, x1, y1, x2, y2}` : chaque arête, répétée dans chacune des cellules carrées
+  (2^14 unités de 1e-7 degré) qu'elle traverse, pour les jointures entre arêtes ;
+- `geo_bands {key, layer, x1, y1, x2, y2}` : chaque arête, rangée dans des bandes horizontales à plusieurs niveaux,
+  pour compter les croisements depuis un point ;
+- `geo_boxes {layer, fid, x0, y0, x1, y1}` : la boîte englobante de chaque polygone ;
+- `geo_aedges`, `geo_acells` : les arêtes orientées, l'intérieur à leur gauche, numérotées le long de l'anneau.
 
-Une couche peut être préparée en plusieurs requêtes, chacune sur une plage de `fid`, pour borner la mémoire.  Rien n'est
-tenu à jour automatiquement : quand les polygones d'une couche changent, supprimez ses lignes des tables (ou recréez-les)
-et préparez-la de nouveau.
+Pour borner la mémoire, vous pouvez préparer une couche en plusieurs requêtes, chacune sur une plage de `fid`. Rien
+ne se met à jour automatiquement : quand les polygones d'une couche changent, supprimez ses lignes des tables (ou
+recréez celles-ci), puis préparez-la de nouveau.
 
 Différences avec PostGIS :
-- l'index est un ensemble de tables ordinaires, construites par une requête et lues par des jointures sur des clés égales
-  (cellules, bandes), et non un arbre que le planificateur choisit de lui-même ;
-- il n'est pas mis à jour quand les données changent ;
-- la géométrie est décomposée une fois (arêtes, cellules, bandes) : les tests suivants ne lisent aucune géométrie.
+- l'index est un ensemble de tables ordinaires, construites par une requête et lues par des jointures sur des clés
+  égales (cellules, bandes), et non un arbre que le planificateur choisit de lui-même ;
+- il ne se met pas à jour quand les données changent ;
+- la géométrie est décomposée une seule fois (arêtes, cellules, bandes), si bien que les tests suivants ne lisent
+  aucune géométrie.
 
 ## Exemples {#examples}
 
 ---
 
-Deux carrés adjacents, préparés comme couche `regions` :
+Préparons deux carrés adjacents comme couche `regions` :
 
 ```mdtest-input regions.json
 {"fid":1,"name":"West","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}
@@ -113,15 +115,16 @@ geo_boxes 2
 {eid:16777220,x1:-713000000,y1:469000000,x2:-713000000,y2:468000000}
 ```
 
-Chaque carré donne un anneau et quatre arêtes ; les coordonnées sont les degrés multipliés par 10^7.  Chaque arête de 0,1°
-traverse environ 61 cellules de 2^14 unités (0,0016384°), d'où 62 lignes par arête dans `geo_cells` : la taille de cette
-table croît avec la longueur des arêtes, pas seulement avec leur nombre.  Le rang compte les sommets de toute la requête :
-les arêtes du fid 2 vont donc de 2 × 2^24 + 6 à 2 × 2^24 + 9.  Les numéros sont uniques, pas consécutifs par polygone.
+Chaque carré produit un anneau et quatre arêtes ; les coordonnées valent les degrés multipliés par 10^7. Chaque
+arête de 0,1° traverse environ 61 cellules de 2^14 unités (0,0016384°), d'où 62 lignes par arête dans `geo_cells` :
+la taille de cette table croît avec la longueur des arêtes, et non seulement avec leur nombre. Le rang compte les
+sommets de toute la requête : les arêtes du fid 2 vont donc de 2 × 2^24 + 6 à 2 × 2^24 + 9. Les numéros sont
+uniques, mais pas consécutifs d'un polygone à l'autre.
 
 ---
 
-La même couche préparée en deux lots de `fid`, une requête chacun (ici `geo_prepare_locate`, tout ce dont
-[geo_locate](geo_locate.md) a besoin) :
+Préparons la même couche en deux lots de `fid`, une requête par lot. Nous employons ici `geo_prepare_locate`, qui
+fournit tout ce qu'exige [geo_locate](geo_locate.md) :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
@@ -138,10 +141,10 @@ super db -attach ~/lake2 -s -c "from geo_boxes | sort fid"
 {layer:"regions",fid:2,x0:-712000000,y0:468000000,x1:-711000000,y1:469000000}
 ```
 
-Les boîtes sont celles que donne une seule requête, puisque chaque polygone est préparé en entier dans un seul lot.  Un `fid`
-préparé deux fois a ses lignes en double dans les tables : geo_locate et les étapes de point dans un polygone des opérateurs
-de superficie gardent chaque boîte et chaque bande une seule fois, mais tous les opérateurs ne sont pas conçus pour cela ;
-les lots ne doivent donc pas se chevaucher.
+Les boîtes sont identiques à celles d'une requête unique, puisque chaque lot prépare ses polygones en entier. Un
+`fid` préparé deux fois a ses lignes en double dans les tables. geo_locate et les étapes « point dans un polygone »
+des opérateurs de superficie ne retiennent qu'une fois chaque boîte et chaque bande, mais les autres opérateurs ne
+sont pas tous conçus pour ce cas : les lots ne doivent donc pas se chevaucher.
 
 ## Voir aussi {#see-also}
 

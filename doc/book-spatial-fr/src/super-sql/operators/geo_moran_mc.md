@@ -2,7 +2,8 @@
 
 *Opérateurs*
 
-Le I de Moran et le Moran local, avec des valeurs p tirées de permutations plutôt que de l'approximation normale
+Calcule le I de Moran et le Moran local, avec des valeurs p tirées de permutations plutôt que de l'approximation
+normale
 
 ## Synopsis {#synopsis}
 
@@ -17,62 +18,69 @@ geo_lisa_perm:  {id, v, ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness, kurto
 ```
 
 Bibliothèque : `geo-perm.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
-et `geo-points.spq`) ; les pondérations `<wid>` sont dans la table `geo_weights` ([geo_weights_*](geo_weights.md)).
-Équivalents dans R : `spdep::moran.mc(x, listw, nsim, zero.policy = TRUE, alternative)` et
-`spdep::localmoran_perm(x, listw, nsim, zero.policy = TRUE)`.  Aucun équivalent dans PostGIS.
+et `geo-points.spq`) ; les pondérations `<wid>` se trouvent dans la table `geo_weights` ([geo_weights_*](geo_weights.md)).
+Équivalents R : `spdep::moran.mc(x, listw, nsim, zero.policy = TRUE, alternative)` et
+`spdep::localmoran_perm(x, listw, nsim, zero.policy = TRUE)`. PostGIS n'offre aucun équivalent.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
-| Unités | `I`, `ii` : sans unité ; `z` : une cote z ; `p_*`, `p` : des valeurs p ; `rank` : de 1 à `nsim + 1` |
-| Cas limites | une île n'a pas de simulation : ses colonnes sont null ; toutes les valeurs égales : une erreur ; des pondérations dont la somme est nulle ou négative : refusées par `geo_moran_mc` ; une unité qui est sa propre voisine : refusée par `geo_lisa_perm` |
-| Limites | `nsim` de 1 à 9 999, `seed` un entier à partir de 1 ; `geo_lisa_perm` refuse plus de 500 000 000 de tirages (unités × `nsim` × le plus grand nombre de voisins) ; les valeurs p diffèrent de celles de R de l'erreur de Monte-Carlo, environ `sqrt(p (1 - p) / nsim)` |
-| Lire le résultat | une valeur p de 0 n'est pas une certitude : lisez-la comme p < 1 / (nsim + 1).  La même graine donne les mêmes valeurs p : consignez-la avec le résultat |
+| Unités | `I`, `ii` : sans unité ; `z` : une cote z ; `p_*`, `p` : valeurs p ; `rank` : de 1 à `nsim + 1` |
+| Cas limites | une île n'a pas de simulation : ses colonnes sont null ; valeurs toutes égales : une erreur ; pondérations de somme nulle ou négative : refusées par `geo_moran_mc` ; unité voisine d'elle-même : refusée par `geo_lisa_perm` |
+| Limites | `nsim` : de 1 à 9 999 ; `seed` : un entier supérieur ou égal à 1 ; `geo_lisa_perm` refuse plus de 500 000 000 de tirages (unités × `nsim` × plus grand nombre de voisins) ; les valeurs p s'écartent de celles de R de l'erreur de Monte-Carlo, environ `sqrt(p (1 - p) / nsim)` |
+| Lire le résultat | une valeur p de 0 n'est pas une certitude : lisez-la comme p < 1 / (nsim + 1). La même graine donne les mêmes valeurs p : consignez-la avec le résultat |
 | Voir aussi | [geo_moran, geo_lisa](geo_moran.md), [geo_emerging_hotspots](geo_emerging_hotspots.md), [Autocorrélation spatiale](../statistiques/autocorrelation.md) |
 
 ## Description {#description}
 
-Les valeurs p de [geo_moran et geo_lisa](geo_moran.md) supposent que la statistique suit une loi normale,
-ce qui convient mal à peu d'unités ou à des valeurs asymétriques.  Un test par permutation ne fait pas cette hypothèse : il place les valeurs
-au hasard sur les unités `nsim` fois, calcule la statistique chaque fois, et compte combien de fois le hasard a fait aussi bien que
-la disposition observée.
+Les valeurs p de [geo_moran et geo_lisa](geo_moran.md) supposent que la statistique suit une loi normale, hypothèse
+fragile quand les unités sont peu nombreuses ou les valeurs asymétriques. Un test par permutation s'en passe : il
+répartit les valeurs au hasard sur les unités, `nsim` fois, calcule chaque fois la statistique, puis compte combien de
+fois le hasard a fait aussi bien que la disposition observée.
 
-**`geo_moran_mc`** donne le I de Moran (comme `geo_moran`), son rang parmi les `nsim` valeurs simulées et lui-même (les ex aequo
-se partagent leur rang moyen, comme avec `rank` de R), et les trois valeurs p de `moran.mc` : `p_greater = (nsim + 2 - rank) /
-(nsim + 1)` (plus d'autocorrélation que le hasard, le choix par défaut de R), `p_less = 1 - p_greater` et `p_two_sided`.  `mean` et
-`var` sont la moyenne et la variance des valeurs simulées.  `n` compte les unités qui ont un voisin (l'`adjust.n` de spdep).
-`p_greater` vaut au moins `1 / (nsim + 1)` (999 permutations ne peuvent pas dire moins que 0,001), mais `p_less` (au rang 1)
-et `p_two_sided` (au rang `nsim + 1`) atteignent exactement 0, comme avec les formules de spdep.  **Une valeur p de 0 n'est pas une
-certitude : lisez-la comme p < 1 / (nsim + 1).**
+**`geo_moran_mc`** renvoie le I de Moran (comme `geo_moran`) et son rang parmi les `nsim` valeurs simulées augmentées
+de lui-même ; les ex aequo se partagent leur rang moyen, comme avec `rank` de R. Il renvoie aussi les trois valeurs p
+de `moran.mc` : `p_greater = (nsim + 2 - rank) /
+(nsim + 1)` (plus d'autocorrélation que sous le hasard, le choix par défaut de R), `p_less = 1 - p_greater` et
+`p_two_sided`. `mean` et `var` donnent la moyenne et la variance des valeurs simulées. `n` compte les unités qui ont au
+moins un voisin (l'`adjust.n` de spdep). `p_greater` vaut au moins `1 / (nsim + 1)`, car 999 permutations ne peuvent
+descendre sous 0,001. En revanche, `p_less` (au rang 1) et `p_two_sided` (au rang `nsim + 1`) atteignent exactement 0,
+comme avec les formules de spdep. **Une valeur p de 0 n'est pas une certitude : lisez-la comme p < 1 / (nsim + 1).**
 
-**`geo_lisa_perm`** donne, pour chaque unité, le Moran local `ii` et sa distribution sous permutation conditionnelle :
-la valeur de l'unité reste, les valeurs de ses voisins sont tirées parmi les autres unités, `nsim` fois (avec remise,
-le choix par défaut de `localmoran_perm`).  `e_ii` et `var_ii` sont la moyenne et la variance des valeurs simulées, `z = (ii -
-e_ii) / sqrt(var_ii)` et `p` sa valeur p normale bilatérale ; `p_sim` est la valeur p bilatérale tirée du rang
-(le `Pr(z != E(Ii)) Sim` de spdep), `p_folded` la valeur repliée (`Pr(folded) Sim` : la plus petite queue, plus un, sur `nsim
-+ 1`), `skewness` et `kurtosis` celles des valeurs simulées (le type 3 d'e1071, comme dans spdep).  `quadrant` est
-celui de `geo_lisa`.  Une île n'a pas de simulation : ses colonnes sont null.  `p_folded` vaut au moins `1 / (nsim + 1)` ;
-`p_sim`, comme `p_two_sided` plus haut, vaut 0 quand `ii` dépasse toutes les valeurs simulées (lisez p < 1 / (nsim + 1)).
+**`geo_lisa_perm`** renvoie, pour chaque unité, le Moran local `ii` et sa distribution sous permutation
+conditionnelle. L'unité garde sa valeur, et les valeurs de ses voisins sont tirées parmi les autres unités, `nsim` fois
+(avec remise, le choix par défaut de `localmoran_perm`). `e_ii` et `var_ii` donnent la moyenne et la variance des
+valeurs simulées ; `z = (ii -
+e_ii) / sqrt(var_ii)`, et `p` en est la valeur p normale bilatérale. `p_sim` est la valeur p bilatérale tirée du rang
+(le `Pr(z != E(Ii)) Sim` de spdep), et `p_folded`, la valeur repliée (`Pr(folded) Sim` : la plus petite queue, plus
+un, divisée par `nsim
++ 1`). `skewness` et `kurtosis` décrivent l'asymétrie et l'aplatissement des valeurs simulées (le type 3 d'e1071, comme
+dans spdep). `quadrant` reprend celui de `geo_lisa`. Une île n'a pas de simulation : ses colonnes sont null.
+`p_folded` vaut au moins `1 / (nsim + 1)`. `p_sim`, comme `p_two_sided` plus haut, vaut 0 quand `ii` dépasse toutes les
+valeurs simulées (lisez p < 1 / (nsim + 1)).
 
-**Reproductible.**  Les permutations viennent du générateur de [st_generatepoints](../functions/st_points.md)
-(L'Ecuyer 1988, un flux propre à chaque graine), et non du `random()` de SuperDB : la même graine donne les mêmes
-permutations et les mêmes valeurs p, sur tout ordinateur et toute version du moteur ; consignez la graine avec le résultat.
-R utilise un autre générateur ; ses valeurs p diffèrent donc de celles-ci de l'erreur de Monte-Carlo, environ `sqrt(p (1 - p) /
-nsim)`, pas davantage.  Une valeur simulée égale à la valeur observée à l'arrondi près (1e-12 en valeur relative) est un ex aequo : les mêmes
-valeurs sommées dans un autre ordre peuvent différer dans leurs derniers bits, et R, qui compare exactement, peut classer un tel ex aequo
-d'un côté.
+**Reproductible.** Les permutations proviennent du générateur de [st_generatepoints](../functions/st_points.md)
+(L'Ecuyer 1988, un flux propre à chaque graine), et non du `random()` de SuperDB. La même graine donne donc les mêmes
+permutations et les mêmes valeurs p, sur tout ordinateur et avec toute version du moteur ; consignez-la avec le
+résultat. R emploie un autre générateur : ses valeurs p s'écartent donc de celles-ci de l'erreur de Monte-Carlo,
+environ `sqrt(p (1 - p) /
+nsim)`, sans plus. Une valeur simulée égale à la valeur observée, à l'arrondi près (1e-12 en valeur relative), compte
+comme ex aequo. En effet, les mêmes valeurs sommées dans un autre ordre peuvent différer dans leurs derniers bits, et
+R, qui compare exactement, peut ranger un tel ex aequo d'un côté ou de l'autre.
 
-**Limites.**  `nsim` est un entier de 1 à 9 999, `seed` un entier à partir de 1.  Les pondérations négatives sont acceptées, comme
-spdep les accepte ; `geo_moran_mc` refuse des pondérations dont la somme est nulle ou négative (S0 ≤ 0), et dans `geo_lisa_perm` une unité
-dont toutes les pondérations valent 0 est une île.  `geo_lisa_perm` refuse des pondérations où
-une unité est sa propre voisine (comme spdep : les tirages se font parmi les autres unités).  Des valeurs toutes égales (variance 0) sont une
-erreur, comme pour `geo_moran`.  Le travail croît comme unités × `nsim` pour `geo_moran_mc` (0,3 s pour 999 permutations de
-1 277 municipalités, 2 s pour 9 999) et comme unités × `nsim` × le plus grand nombre de voisins pour `geo_lisa_perm`
-(0,8 s et 100 Mo pour 999, 7 s et 490 Mo pour 9 999 sur les mêmes municipalités ; spdep, en C, prend 2,6 s pour
-9 999).  `geo_lisa_perm` tire environ 7 millions de voisins par seconde, et sa mémoire croît avec `nsim` (100 Mo à
-999, 490 Mo à 9 999 ici) : il refuse plus de 500 000 000 de tirages (unités × `nsim` × le plus grand nombre de
-voisins), avec une seule erreur, plutôt que de tourner plus d'une minute.
+**Limites.** `nsim` doit être un entier de 1 à 9 999, et `seed` un entier supérieur ou égal à 1. Les pondérations
+négatives sont acceptées, comme dans spdep. `geo_moran_mc` refuse toutefois des pondérations de somme nulle ou
+négative (S0 ≤ 0) ; dans `geo_lisa_perm`, une unité dont toutes les pondérations valent 0 est une île. `geo_lisa_perm`
+refuse aussi des pondérations où une unité est sa propre voisine, comme spdep, puisque les tirages se font parmi les
+autres unités. Des valeurs toutes égales (variance nulle) produisent une erreur, comme avec `geo_moran`.
+
+Le travail croît comme unités × `nsim` pour `geo_moran_mc` : 0,3 s pour 999 permutations de 1 277 municipalités, et
+2 s pour 9 999. Pour `geo_lisa_perm`, il croît comme unités × `nsim` × plus grand nombre de voisins : 0,8 s et 100 Mo
+pour 999 permutations, 7 s et 490 Mo pour 9 999, sur les mêmes municipalités (spdep, écrit en C, prend 2,6 s pour
+9 999). `geo_lisa_perm` tire environ 7 millions de voisins par seconde, et sa mémoire croît avec `nsim` (ici, 100 Mo à
+999 et 490 Mo à 9 999). Il refuse donc plus de 500 000 000 de tirages (unités × `nsim` × plus grand nombre de
+voisins) et renvoie une seule erreur, plutôt que de tourner plus d'une minute.
 
 ## Exemples {#examples}
 
@@ -90,7 +98,8 @@ voisins), avec une seule erreur, plutôt que de tourner plus d'une minute.
 {"id":9,"v":12.0,"events":12,"pop":1500,"geometry":{"type":"Polygon","coordinates":[[[-71.23,46.82],[-71.22,46.82],[-71.22,46.83],[-71.23,46.83],[-71.23,46.82]]]}}
 ```
 
-Les neuf quartiers de [Statistique spatiale](../statistiques/intro.md), avec leurs pondérations de contiguïté de type reine standardisées par ligne :
+Reprenons les neuf quartiers de [Statistique spatiale](../statistiques/intro.md), avec leurs pondérations de contiguïté
+de type reine standardisées par ligne :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
@@ -105,7 +114,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid"
 
 ---
 
-Le I de Moran contre 999 permutations, graine 1 : le I observé les dépasse toutes.
+Confrontons le I de Moran à 999 permutations, avec la graine 1 : le I observé les dépasse toutes.
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from quartiers | values {id, v} | geo_moran_mc 'reine_w', 999, 1 | values {I:round(I * 1e4) / 1e4, rank, p_greater, mean:round(mean * 1e4) / 1e4}"
@@ -116,7 +125,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 
 ---
 
-La même graine donne la même valeur p ; une autre graine, un autre tirage de 999 permutations :
+La même graine redonne la même valeur p ; une autre graine produit un autre tirage de 999 permutations :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -f line -c "from quartiers | values {id, v:events * 1.0 / pop} | geo_moran_mc 'reine_w', 999, 1 | values f'seed 1: I {round(I * 1e4) / 1e4}, p {p_greater}'"
@@ -131,7 +140,7 @@ seed 2: I 0.0559, p 0.145
 
 ---
 
-Le Moran local de trois quartiers, avec 999 permutations conditionnelles :
+Calculons le Moran local de trois quartiers, avec 999 permutations conditionnelles :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from quartiers | values {id, v} | geo_lisa_perm 'reine_w', 999, 1 | where id in [1, 5, 9] | values {id, ii:round(ii * 1e4) / 1e4, e_ii:round(e_ii * 1e4) / 1e4, p_sim:round(p_sim * 1e4) / 1e4, p_folded, quadrant}"
@@ -142,12 +151,12 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {id:9,ii:1.0897,e_ii:-0.5802,p_sim:0.046,p_folded:0.035,quadrant:"HH"}
 ```
 
-Le quartier 5 a tous les autres quartiers pour voisins : sa variance analytique est 0 ([geo_lisa](geo_moran.md)), mais ses
-voisins sont ici tirés avec remise ; ses valeurs simulées varient donc.
+Le quartier 5 a tous les autres quartiers pour voisins : sa variance analytique est nulle ([geo_lisa](geo_moran.md)).
+Le test par permutation tire toutefois ses voisins avec remise : ses valeurs simulées varient donc.
 
 ---
 
-Les paramètres sont vérifiés :
+L'opérateur vérifie ses paramètres :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from quartiers | values {id, v} | geo_moran_mc 'reine_w', 10000, 1"
@@ -160,13 +169,13 @@ error({message:"geo_moran_mc: NSIM must be an integer between 1 and 9999",on:100
 
 *La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-Utilisez les tests par permutation quand l'approximation normale est douteuse : peu d'unités, des taux asymétriques.  `p_greater`
-est la part des dispositions aléatoires qui donnent un I au moins aussi élevé que celui observé ; avec 999 permutations,
-sa plus petite valeur est 0,001.  La graine rend le résultat reproductible.
+Recourez aux tests par permutation quand l'approximation normale est douteuse : peu d'unités, taux asymétriques.
+`p_greater` est la part des dispositions aléatoires qui donnent un I au moins aussi élevé que celui observé ; avec
+999 permutations, sa plus petite valeur est 0,001. La graine rend le résultat reproductible.
 
-Seize municipalités de la Beauce, dessinées comme des carrés de 0,1° dans une grille de 4 × 4 (numérotées à partir du sud-ouest), avec
-une population et un nombre de terrains contaminés fictifs.  Le taux de terrains par 1 000 habitants est élevé dans le coin
-nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
+Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° sur une grille de 4 × 4 (numérotés à partir du
+sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour 1 000 habitants
+est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric) :
 
 ```mdtest-input munis.json
 {"id":1,"name":"Saint-Georges","pop":32000,"sites":32,"geometry":{"type":"Polygon","coordinates":[[[-71.0,46.1],[-70.9,46.1],[-70.9,46.2],[-71.0,46.2],[-71.0,46.1]]]}}
@@ -198,11 +207,13 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 84
 ```
 
-`mq` contient les voisins par contiguïté de type reine (pondérations de 1), `mq_w` les mêmes, standardisées par ligne.
+`mq` contient les voisins par contiguïté de type reine (poids 1), et `mq_w` les mêmes voisins, standardisés par
+ligne.
 
 ---
 
-**Le regroupement des terrains contaminés est-il réel?**  Le I de Moran contre 999 dispositions aléatoires des mêmes taux :
+**Le regroupement des terrains contaminés est-il réel ?** Confrontons le I de Moran à 999 dispositions aléatoires des
+mêmes taux :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from munis | values {id, v:1000.0 * sites / pop} | geo_moran_mc 'mq_w', 999, 1 | values {I:round(I * 1000) / 1000, rank, p_greater}"
@@ -215,7 +226,8 @@ Aucune disposition aléatoire n'atteint le I observé : les taux sont regroupé
 
 ---
 
-**Quelles grappes locales résistent aux permutations?**  `p_folded` est la valeur p par permutation de chaque I local :
+**Quelles grappes locales résistent aux permutations ?** `p_folded` donne la valeur p par permutation de chaque I
+local :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from munis | values {id, v:1000.0 * sites / pop} | geo_lisa_perm 'mq_w', 999, 1 | where p_folded < 0.05 | values {id, quadrant, p_folded} | sort id"
@@ -227,5 +239,5 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {id:14,quadrant:"HH",p_folded:0.013}
 ```
 
-Saint-Frédéric (10), significatif à 0,044 avec le test analytique de [geo_lisa](geo_moran.md#common-uses), n'est
-pas ici : avec peu d'unités, préférez les permutations.
+Saint-Frédéric (10), significatif à 0,044 avec le test analytique de [geo_lisa](geo_moran.md#common-uses), ne l'est
+plus ici : avec peu d'unités, préférez les permutations.

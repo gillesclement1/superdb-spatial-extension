@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-Le test des quadrats : découper la fenêtre en une grille, compter les points de chaque cellule, comparer avec une répartition uniforme
+Applique le test des quadrats : découpe la fenêtre en une grille, compte les points de chaque cellule et compare les comptes à une répartition uniforme
 
 ## Synopsis {#synopsis}
 
@@ -15,47 +15,51 @@ sortie:  {n, nx, ny, tiles, X2, df, p, p_clustered, p_regular,
           quadrats: [{i, j, observed, expected, area, residual}]}                 (une ligne)
 ```
 
-Bibliothèque : `geo-pattern.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
-et `geo-points.spq`).  Équivalent dans R : `spatstat::quadrat.test(X, nx, ny)` (méthode `"Chisq"`).  Aucun équivalent
-dans PostGIS.
+Bibliothèque : `geo-pattern.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
+`st-extra.spq`, `geo-stats.spq` et `geo-points.spq`). Équivalent R : `spatstat::quadrat.test(X, nx, ny)` (méthode
+`"Chisq"`). PostGIS n'a pas d'équivalent.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
-| Unités | `observed`, `expected` : nombres de points ; `area` : m² ; `X2`, `residual` : sans unité ; `df` : degrés de liberté ; `p` : bilatérale, `p_clustered` et `p_regular` unilatérales |
-| Hypothèse sur les coordonnées | comme pour [geo_kest](geo_kest.md) : points en longitude et latitude, projetés dans `<epsg>` en mètres ; les degrés (4326, 4269, 4617) et Web Mercator (3857) sont refusés |
-| Cas limites | points hors de la fenêtre : erreurs, écartés ; quadrats qui ne rencontrent pas la fenêtre : écartés ; moins de 2 quadrats qui la rencontrent : une erreur |
-| Limites | `<nx>` et `<ny>` entiers à partir de 1, au plus 10 000 quadrats ; l'approximation par la loi du khi-deux demande des effectifs attendus d'environ 5 ou plus : sinon, choisissez moins de quadrats |
-| Lire le résultat | une petite `p_clustered` : plus de variation entre les quadrats que le hasard n'en donne, des grappes ; une petite `p_regular` : trop uniforme |
+| Unités | `observed`, `expected` : nombres de points ; `area` : m² ; `X2`, `residual` : sans unité ; `df` : degrés de liberté ; `p` : bilatérale, `p_clustered` et `p_regular` : unilatérales |
+| Hypothèse sur les coordonnées | comme pour [geo_kest](geo_kest.md) : points en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés (4326, 4269, 4617) et Web Mercator (3857) sont refusés |
+| Cas limites | points hors de la fenêtre : erreurs, écartés ; quadrats qui ne rencontrent pas la fenêtre : écartés ; moins de 2 quadrats qui la rencontrent : une erreur |
+| Limites | `<nx>` et `<ny>` entiers à partir de 1, au plus 10 000 quadrats ; l'approximation par la loi du khi-deux exige des effectifs attendus d'environ 5 ou plus : sinon, choisissez moins de quadrats |
+| Lire le résultat | une petite `p_clustered` : les quadrats varient plus que ne le voudrait le hasard, les points forment des grappes ; une petite `p_regular` : la répartition est trop uniforme |
 | Voir aussi | [geo_kest](geo_kest.md), [La loi du khi-deux](../functions/geo_norm.md#the-chi-squared-distribution), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
-La boîte de la fenêtre (le `Frame(W)` de spatstat) est découpée en `nx` colonnes et `ny` lignes de même taille ; chaque
-quadrat est découpé selon la fenêtre, et ceux qui ne la rencontrent pas sont écartés.  Si les points étaient répartis au
-hasard, uniformément (hasard spatial complet), un quadrat en contiendrait en moyenne `expected = n × area / A`, A étant
-l'aire de la fenêtre.  La statistique de Pearson `X2 = Σ (observed - expected)² / expected` suit une loi du khi-deux à
-`df = quadrats - 1` degrés de liberté ([geo_chisq_sf](../functions/geo_norm.md#the-chi-squared-distribution)) : `p` est
-bilatérale (deux fois la plus petite queue, la valeur par défaut de R), `p_clustered` la queue supérieure (plus de
-variation entre les quadrats que le hasard n'en donne : des grappes), `p_regular` la queue inférieure (trop uniforme).
-`residual` est le résidu de Pearson, `(observed - expected) / sqrt(expected)`.  `i` compte les colonnes à partir de
-l'ouest et `j` les lignes à partir du sud (spatstat numérote ses lignes à partir du nord).
+L'opérateur découpe la boîte de la fenêtre (le `Frame(W)` de spatstat) en `nx` colonnes et `ny` lignes de même
+taille. Il découpe ensuite chaque quadrat selon la fenêtre et écarte ceux qui ne la rencontrent pas. Sous
+l'hypothèse d'une répartition uniforme et aléatoire (le hasard spatial complet), un quadrat contiendrait en moyenne
+`expected = n × area / A` points, où A désigne l'aire de la fenêtre. La statistique de Pearson
+`X2 = Σ (observed - expected)² / expected` suit une loi du khi-deux à `df = quadrats - 1` degrés de liberté
+([geo_chisq_sf](../functions/geo_norm.md#the-chi-squared-distribution)). Trois valeurs p en découlent :
+- `p`, bilatérale : deux fois la plus petite queue, comme le fait R par défaut ;
+- `p_clustered`, la queue supérieure : les quadrats varient plus que ne le voudrait le hasard, signe de grappes ;
+- `p_regular`, la queue inférieure : la répartition est trop uniforme.
 
-La projection, la fenêtre et les points hors de la fenêtre se traitent comme pour [geo_kest](geo_kest.md) : un code EPSG
-en degrés (4326, 4269, 4617) ou Web Mercator (3857, 900913) est refusé, une fois.  L'approximation par la loi du
-khi-deux demande des effectifs attendus d'environ 5 ou plus (spatstat avertit en deçà) ; sinon, choisissez moins de
-quadrats.
+`residual` est le résidu de Pearson, `(observed - expected) / sqrt(expected)`. `i` numérote les colonnes à partir de
+l'ouest et `j`, les lignes à partir du sud (spatstat numérote ses lignes à partir du nord).
 
-**Les mêmes nombres que spatstat.**  Sur un rectangle, chaque nombre concorde à 1e-11 près en valeur relative.  Sur un
-polygone, spatstat découpe les quadrats avec polyclip, qui arrondit les coordonnées à des entiers de sa propre échelle :
-ses aires s'écartent jusqu'à 5e-9, et son X2 aussi.  L'extension découpe exactement (Sutherland et Hodgman) : ses aires
-concordent avec celles de GEOS à 1e-13 près, son X2 avec le test calculé dans R à partir de ces aires à 1e-12 près, et
-avec celui de spatstat lui-même à 2e-7 près.
+La projection, la fenêtre et les points hors de la fenêtre se traitent comme dans [geo_kest](geo_kest.md) : un code
+EPSG en degrés (4326, 4269, 4617) ou Web Mercator (3857, 900913) est refusé par une seule erreur. L'approximation par
+la loi du khi-deux exige des effectifs attendus d'environ 5 ou plus (spatstat émet un avertissement en deçà) ; sinon,
+choisissez moins de quadrats.
 
-**Limites.**  `nx` et `ny` sont des entiers à partir de 1, au plus 10 000 quadrats ; moins de 2 quadrats qui
-rencontrent la fenêtre, c'est une erreur.  Les 484 écoles de Montréal dans son polygone (371 sommets), 10 × 10 :
-0,2 s ; les 3 617 écoles du Québec dans un rectangle, 50 × 50 : 0,1 s.
+**Les mêmes nombres que spatstat.** Sur un rectangle, chaque nombre concorde à 1e-11 près en valeur relative. Sur un
+polygone, spatstat découpe les quadrats avec polyclip, qui arrondit les coordonnées à des entiers de sa propre
+échelle : ses aires s'écartent alors jusqu'à 5e-9, et son X2 aussi. L'extension, elle, découpe exactement
+(algorithme de Sutherland et Hodgman). Ses aires concordent avec celles de GEOS à 1e-13 près, et son X2 concorde à
+1e-12 près avec le test calculé dans R à partir de ces aires, et à 2e-7 près avec celui de spatstat lui-même.
+
+**Limites.** `nx` et `ny` sont des entiers à partir de 1, pour au plus 10 000 quadrats ; si moins de 2 quadrats
+rencontrent la fenêtre, l'opérateur renvoie une erreur. Côté temps de calcul, les 484 écoles de Montréal dans le
+polygone de la ville (371 sommets), en 10 × 10, prennent 0,2 s ; les 3 617 écoles du Québec dans un rectangle, en
+50 × 50, prennent 0,1 s.
 
 ## Exemples {#examples}
 
@@ -104,8 +108,8 @@ rencontrent la fenêtre, c'est une erreur.  Les 484 écoles de Montréal dans so
 {"lon":-71.1951965,"lat":46.7977334}
 ```
 
-Les quarante points aléatoires de [geo_kest](geo_kest.md), dans leur rectangle de 2 km × 1 km, découpé en 4 × 2
-quadrats :
+Reprenons les quarante points aléatoires de [geo_kest](geo_kest.md), dans leur rectangle de 2 km × 1 km découpé en
+4 × 2 quadrats :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 4, 2 | values {n, tiles, X2, df, p:round(p * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/points.json
@@ -114,12 +118,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {n:40,tiles:8,X2:8.4,df:7,p:0.5973,counts:[4,9,4,3,8,4,6,2]}
 ```
 
-Cinq points attendus dans chaque quadrat ; les comptes varient comme le hasard les fait varier, et p est loin de 0.
+Chaque quadrat devrait contenir cinq points. Les comptes varient comme le veut le hasard, et p reste loin de 0.
 
 ---
 
-Les mêmes points dans un polygone en lon/lat, dont la boîte est découpée en 2 × 2 ; les points hors du polygone sont
-écartés :
+Plaçons maintenant les mêmes points dans un polygone en longitude et en latitude, dont la boîte est découpée en
+2 × 2. L'opérateur écarte les points hors du polygone :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.19,46.796],[-71.19,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 2, 2 | where not is_error(this) | unnest quadrats | values {i, j, observed, expected:round(expected * 100) / 100, area:round(area)}" ~/points.json
@@ -135,9 +139,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 *La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-Utilisez le test des quadrats pour savoir si des points sont répartis uniformément sur un territoire : il les compte
-dans une grille de tuiles et compare avec le compte attendu sous le hasard.  Une petite `p_clustered` signifie que
-certaines tuiles en contiennent bien plus que leur part.
+Employez le test des quadrats pour savoir si des points se répartissent uniformément sur un territoire. Le test les
+compte dans une grille de tuiles et compare chaque compte à celui qu'attendrait le hasard. Une petite `p_clustered`
+signifie que certaines tuiles contiennent bien plus que leur part.
 
 ```mdtest-input sites.json
 {"tid":1,"kind":"site","lon":-71.2271,"lat":46.8122}
@@ -184,7 +188,7 @@ certaines tuiles en contiennent bien plus que leur part.
 
 ---
 
-**Les terrains contaminés sont-ils répartis uniformément sur la ville?**  3 × 2 tuiles sur la fenêtre :
+**Les terrains contaminés se répartissent-ils uniformément sur la ville ?** Découpons la fenêtre en 3 × 2 tuiles :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | values {n, X2:round(X2 * 10) / 10, df, p_clustered:round(p_clustered * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/sites.json
@@ -193,11 +197,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {n:20,X2:27.1,df:5,p_clustered:0.0001,counts:[2,3,2,12,1,0]}
 ```
 
-Une tuile contient 12 des 20 terrains, là où 3,3 sont attendus : les terrains ne sont pas répartis uniformément.
+Une tuile contient 12 des 20 terrains, là où on en attend 3,3 : les terrains ne se répartissent pas uniformément.
 
 ---
 
-**Quelles tuiles en contiennent plus que leur part?**  Les résidus, positifs là où il y a plus de points qu'attendu :
+**Quelles tuiles contiennent plus que leur part ?** Les résidus sont positifs là où les points dépassent le compte
+attendu :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | unnest quadrats | where residual > 1.0 | values {i, j, observed, residual:round(residual * 100) / 100}" ~/sites.json

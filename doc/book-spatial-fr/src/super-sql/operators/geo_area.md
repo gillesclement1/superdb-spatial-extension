@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-superficie géodésique de polygones, en mètres carrés
+Calcule la superficie géodésique de polygones, en mètres carrés
 
 ## Synopsis {#synopsis}
 
@@ -14,53 +14,52 @@ entrée: {pid: any, geometry: Polygon | MultiPolygon}
 sortie: {pid: any, a: float64}
 ```
 
-Bibliothèque : `geo.spq` (avec `geo-types.spq`).  Équivalent dans PostGIS : `ST_Area(geog geography)`.
+Bibliothèque : `geo.spq` (avec `geo-types.spq`). Équivalent PostGIS : `ST_Area(geog geography)`.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
-| Unités | mètres carrés, sur l'ellipsoïde WGS 84 ; coordonnées projetées : unités carrées de la projection, dans le plan |
-| Cas limites | des lignes qui partagent un `pid` : une ligne, la somme ; une géométrie null ou vide : aucune ligne ; une géométrie non valide, ou d'un autre genre : la ligne, avec l'erreur dans `a` |
-| Limites | la validité n'est pas vérifiée : un polygone qui s'auto-intersecte peut donner une superficie fausse sans erreur |
+| Unités | mètres carrés, sur l'ellipsoïde WGS 84 ; coordonnées projetées : unités carrées de la projection, dans le plan |
+| Cas limites | plusieurs lignes de même `pid` : une seule ligne, qui porte la somme ; une géométrie null ou vide : aucune ligne ; une géométrie non valide ou d'un autre genre : la ligne, avec l'erreur dans `a` |
+| Limites | aucune vérification de validité : un polygone qui se recoupe peut donner, sans erreur, une superficie fausse |
 | Voir aussi | [st_area](../functions/st_measures.md#st_area) pour une seule géométrie, [geo_intersection_area](geo_intersection_area.md) pour la superficie commune à deux couches |
 
 ## Description {#description}
 
-L'opérateur `geo_area` calcule la superficie de chaque polygone sur l'ellipsoïde
-WGS 84, en mètres carrés.  Son entrée est un flux de lignes portant une clé `pid`
-et une `geometry` (`Polygon` ou `MultiPolygon`, GeoJSON ou typée).  Il produit une ligne
-`{pid, a}` par `pid` : les lignes qui partagent un `pid` donnent une seule ligne, la somme de leurs superficies.
+L'opérateur `geo_area` calcule la superficie de chaque polygone sur l'ellipsoïde WGS 84, en mètres carrés. Il lit un
+flux de lignes qui portent une clé `pid` et une `geometry` (`Polygon` ou `MultiPolygon`, sous forme GeoJSON ou typée).
+Il produit une ligne `{pid, a}` par `pid` : les lignes de même `pid` se fondent en une seule, qui porte la somme de
+leurs superficies.
 
-Comme dans PostGIS, la superficie est celle de la surface délimitée par les anneaux extérieurs,
-moins celle des trous, mesurée sur l'ellipsoïde plutôt que dans le plan des
-coordonnées.  La valeur concorde avec `ST_Area` d'une `geography` avec la valeur
-par défaut `use_spheroid = true`.  Une géométrie dont une coordonnée dépasse 360 en valeur absolue (des coordonnées
-projetées, par exemple les mètres d'EPSG:32198) est mesurée dans le plan, dans les unités de ses coordonnées, comme
-`st_area` et PostGIS sur `geometry` (voir [Mesures](../functions/st_measures.md)).
+Comme PostGIS, l'opérateur mesure la surface délimitée par les anneaux extérieurs, moins celle des trous, sur
+l'ellipsoïde plutôt que dans le plan des coordonnées. La valeur concorde avec `ST_Area` appliquée à une `geography`
+avec l'option par défaut `use_spheroid = true`. Une géométrie dont une coordonnée dépasse 360 en valeur absolue est
+exprimée en coordonnées projetées, par exemple en mètres d'EPSG:32198. L'opérateur la mesure alors dans le plan, dans
+l'unité de ses coordonnées, comme `st_area` et comme PostGIS avec le type `geometry` (voir
+[Mesures](../functions/st_measures.md)).
 
 Différences avec PostGIS :
-- `geo_area` est un opérateur sur un flux de lignes, pas une fonction d'une valeur.
-  Pour garder les autres champs d'une ligne, joignez la sortie à l'entrée sur `pid` (voir les
-  exemples).
-- Le sens de parcours des anneaux n'importe pas : le premier anneau de chaque
-  polygone compte positivement, les autres négativement.
-- Chaque arête, prise comme une géodésique (alors que [geo_locate](geo_locate.md) et les prédicats la prennent droite en
-  longitude et latitude), apporte son trapèze géodésique à la superficie (le S12 de Karney),
-  calculé en SuperSQL.  Les arêtes de 0,01° ou plus emploient la formule inverse
-  de Vincenty pour les azimuts ; les arêtes plus courtes, une sphère authalique (de même
-  superficie).  Sur des couches de polygones réels, les résultats concordent avec une implémentation native fondée sur
-  GeographicLib à 1e-7 près en valeur relative.
-- Une géométrie null ou vide ne donne aucune ligne de sortie (PostGIS renvoie 0 ou null).  Une valeur qui n'est pas une
-  géométrie valide donne la ligne `{pid, a}` avec l'erreur de `geo_typed`, `{message, on}`, dans `a`, et un autre genre
-  (une LineString…) l'erreur « geo_area: a Polygon or a MultiPolygon is expected » (2.0 ; la 1.x écartait la ligne).
+- `geo_area` est un opérateur qui traite un flux de lignes, et non une fonction appliquée à une valeur. Pour garder
+  les autres champs d'une ligne, joignez la sortie à l'entrée sur `pid` (voir les exemples).
+- Le sens de parcours des anneaux est indifférent : le premier anneau de chaque polygone compte en positif, les
+  autres en négatif.
+- L'opérateur traite chaque arête comme une géodésique, alors que [geo_locate](geo_locate.md) et les prédicats la
+  tracent en ligne droite en longitude et en latitude. Chaque arête ajoute à la superficie son trapèze géodésique (le
+  S12 de Karney), calculé en SuperSQL. Pour les azimuts, les arêtes de 0,01° ou plus emploient la formule inverse de
+  Vincenty, et les arêtes plus courtes, une sphère authalique (de même superficie que l'ellipsoïde). Sur des couches
+  de polygones réels, les résultats concordent à 1e-7 près, en valeur relative, avec une implémentation native fondée
+  sur GeographicLib.
+- Une géométrie null ou vide ne produit aucune ligne, alors que PostGIS renvoie 0 ou null. Une valeur qui n'est pas
+  une géométrie valide produit la ligne `{pid, a}`, avec dans `a` l'erreur de `geo_typed`, `{message, on}`. Une
+  géométrie d'un autre genre (une LineString, par exemple) produit l'erreur « geo_area : a Polygon or a MultiPolygon
+  is expected » (depuis la 2.0 ; la 1.x écartait la ligne).
 
 ## Exemples {#examples}
 
 ---
 
-Le fichier d'entrée contient un carré de 0,1° sur 0,1° à la latitude 46,8°, et le même
-carré avec un trou :
+Le fichier d'entrée contient un carré de 0,1° de côté à la latitude 46,8°, puis le même carré percé d'un trou :
 
 ```mdtest-input polys.json
 {"pid":1,"name":"square","geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -77,13 +76,13 @@ super -I geo-types.spq -I geo.spq -s -c "geo_area | values {pid, km2:a / 1e6}" ~
 {pid:2,km2:71.22038773715973}
 ```
 
-Les deux lignes diffèrent de 13,57 km², la superficie du seul trou de 0,04° : le trou est soustrait de l'anneau extérieur.
-Les anneaux ne sont pas vérifiés : un « trou » tracé hors de son anneau extérieur est soustrait tout de même ; validez donc
-d'abord les polygones ([geo_validate](geo_validate.md)).
+Les deux superficies diffèrent de 13,57 km², soit la superficie du trou de 0,04° : l'opérateur soustrait le trou de
+l'anneau extérieur. Il ne vérifie pas les anneaux : il soustrait même un « trou » tracé hors de son anneau extérieur.
+Validez donc d'abord les polygones ([geo_validate](geo_validate.md)).
 
 ---
 
-En SQL, avec l'opérateur dans une sous-requête :
+En SQL, placez l'opérateur dans une sous-requête :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "
@@ -98,8 +97,8 @@ super -I geo-types.spq -I geo.spq -s -c "
 
 ---
 
-La sortie jointe à son entrée, pour garder les autres champs (`-static`
-permet au SQL de résoudre les colonnes d'un fichier JSON) :
+Pour garder les autres champs, joignez la sortie à son entrée (`-static` permet au SQL de résoudre les colonnes d'un
+fichier JSON) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -static -s -c "
@@ -113,9 +112,10 @@ super -I geo-types.spq -I geo.spq -static -s -c "
 {name:"square with a hole",hectares:7122.}
 ```
 
-La jointure n'est biunivoque que si `pid` est unique : `geo_area` donne une ligne par `pid` ; deux lignes d'entrée de même
-`pid` sortent donc en une seule ligne, qui porte la somme de leurs superficies.  Une ligne dont la géométrie est null ou
-vide n'a pas de ligne de superficie et disparaît de ce `JOIN` ; un `LEFT JOIN` la garde, avec un null.
+La jointure n'associe une ligne à une seule autre que si `pid` est unique. En effet, `geo_area` produit une ligne par
+`pid` : deux lignes d'entrée de même `pid` en donnent une seule, qui porte la somme de leurs superficies. Une ligne
+dont la géométrie est null ou vide n'a pas de superficie, et ce `JOIN` l'écarte ; un `LEFT JOIN` la garde, avec un
+null.
 
 ## Usages courants {#common-uses}
 
@@ -123,8 +123,8 @@ vide n'a pas de ligne de superficie et disparaît de ce `JOIN` ; un `LEFT JOIN`
 
 ---
 
-**Quels lacs sont les plus grands?**  Trois lacs au nord de Québec, tracés en polygones grossiers, classés par superficie
-en hectares :
+**Quels lacs sont les plus grands ?** Classons par superficie, en hectares, trois lacs au nord de Québec, tracés à
+main levée :
 
 ```mdtest-input lacs.json
 {"pid":"Lac Saint-Charles","geometry":{"type":"Polygon","coordinates":[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]}}
@@ -142,7 +142,7 @@ super -I geo-types.spq -I geo.spq -s -c "from '$HOME/lacs.json' | geo_area | val
 
 ---
 
-**La densité de population des municipalités.**  Joignez la superficie à la population, par `pid`, puis divisez :
+**La densité de population des municipalités.** Joignez la superficie à la population sur `pid`, puis divisez :
 
 ```mdtest-input municipalites.json
 {"pid":"Lac-Beauport","pop":8000,"geometry":{"type":"Polygon","coordinates":[[[-71.35,46.93],[-71.22,46.93],[-71.22,47.03],[-71.35,47.03],[-71.35,46.93]]]}}
@@ -160,14 +160,14 @@ super -I geo-types.spq -I geo.spq -static -s -c "
 {municipality:"Stoneham-et-Tewkesbury",km2:675.,per_km2:13.}
 ```
 
-Les populations et les formes sont inventées pour l'exemple ; avec les vraies limites, la même requête donne la densité de
+Les populations et les formes sont fictives. Avec les vraies limites municipales, la même requête donne la densité de
 chaque municipalité.
 
 ---
 
-**La superficie totale d'une couche.**  Les lignes qui partagent un `pid` s'additionnent : donnez le même `pid` à chaque lac
-pour obtenir la superficie en eau sur une seule ligne (il en va de même pour les nombreuses parties de la zone agricole
-d'une municipalité).
+**La superficie totale d'une couche.** Les lignes de même `pid` s'additionnent. Donnez donc le même `pid` à tous les
+lacs pour obtenir la superficie en eau sur une seule ligne. Le procédé vaut aussi pour les nombreuses parcelles de la
+zone agricole d'une municipalité.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "from '$HOME/lacs.json' | values {pid:'all lakes', geometry} | geo_area | values {pid, ha:round(a / 1e4)}"
@@ -178,8 +178,9 @@ super -I geo-types.spq -I geo.spq -s -c "from '$HOME/lacs.json' | values {pid:'a
 
 ---
 
-**Mesurer sur l'ellipsoïde, pas sur une carte.**  Le Nord-du-Québec, tiré de l'extrait de `data/` enregistré dans la
-conique conforme de Lambert du Québec, donné une fois en longitude et latitude et une fois tel qu'il est enregistré :
+**Mesurer sur l'ellipsoïde, et non sur une carte.** Prenons le Nord-du-Québec dans l'extrait de `data/`, enregistré
+dans la conique conforme de Lambert du Québec. Mesurons-le une fois converti en longitude et en latitude, puis une fois
+tel qu'il est enregistré :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
@@ -193,9 +194,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 {pid:"lon, lat",km2:860017.}
 ```
 
-La première est la superficie sur l'ellipsoïde WGS 84 ; la seconde, la superficie planaire de la carte, 0,9 % plus petite,
-car `geo_area` mesure des coordonnées projetées dans leurs propres unités.  Web Mercator donnerait 2 776 958 km² : voir la
-carte de [Coordonnées et systèmes de référence](../../geospatial/coordinates.md).
+La ligne `lon, lat` donne la superficie sur l'ellipsoïde WGS 84 ; la ligne `Lambert`, la superficie planaire de la
+carte, plus petite de 0,9 %, car `geo_area` mesure des coordonnées projetées dans leur propre unité. Web Mercator
+donnerait 2 776 958 km² : voir la carte de [Coordonnées et systèmes de référence](../../geospatial/coordinates.md).
 
 ## Voir aussi {#see-also}
 

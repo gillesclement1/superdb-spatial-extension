@@ -2,7 +2,7 @@
 
 *Opérateurs*
 
-Plus proches voisins : les N points d'une couche les plus proches de chaque point, exacts, sur l'ellipsoïde WGS 84
+Trouve, pour chaque point, les N points les plus proches d'une couche, de façon exacte, sur l'ellipsoïde WGS 84
 
 ## Synopsis {#synopsis}
 
@@ -18,41 +18,42 @@ geo_knn           entrée: {pid: any, lon: float64, lat: float64}
                   sortie: {pid, tid, rang: int64, d: float64}    (N lignes par point)
 ```
 
-Bibliothèque : `geo-knn.spq` (avec `geo-types.spq`, `geo.spq`).  Équivalent dans PostGIS : `ORDER BY geom <-> point LIMIT N` sur un index
-GiST (KNN), ou une jointure `LATERAL` pour chaque point.
+Bibliothèque : `geo-knn.spq` (avec `geo-types.spq`, `geo.spq`). Équivalent PostGIS : `ORDER BY geom <-> point LIMIT N`
+sur un index GiST (KNN), ou une jointure `LATERAL` pour chaque point.
 
 ## Description {#description}
 
-`geo_prepare_knn` place chaque point d'une couche dans sa cellule de la grille de geo.spq à chacun des 16 niveaux (des
-cellules de 32° jusqu'à environ 0,001°), et compte les points de chaque cellule.  Les deux tables sont communes à toutes
-les couches (chaque ligne porte sa couche) ; créez-les une fois, triées par `key`.
+`geo_prepare_knn` place chaque point d'une couche dans sa cellule de la grille de geo.spq, à chacun des 16 niveaux
+(des cellules de 32° jusqu'à environ 0,001°), puis compte les points de chaque cellule. Toutes les couches partagent
+les deux tables, et chaque ligne indique sa couche. Créez ces tables une seule fois, triées par `key`.
 
-`geo_knn <layer>, <N>` donne, pour chaque point d'entrée, les `<N>` points de la couche les plus proches (1 ≤ N ≤ 100) :
-`rang` 1 est le plus proche, `d` la distance géodésique en mètres (`geo_geodesic`), les égalités départagées par `tid`.
-Une couche de moins de N points les donne tous.  `geo_knn_others` sert pour les points de la couche elle-même
-(`pid` = `tid`) : un point n'est pas son propre voisin.
+Pour chaque point d'entrée, `geo_knn <layer>, <N>` renvoie les `<N>` points de la couche les plus proches
+(1 ≤ N ≤ 100). Le `rang` 1 désigne le plus proche, et `d` donne la distance géodésique en mètres (`geo_geodesic`) ;
+`tid` départage les égalités. Une couche de moins de N points les renvoie tous. `geo_knn_others` traite les points de
+la couche elle-même (`pid` = `tid`) : un point n'y est jamais son propre voisin.
 
-Les lignes sortent triées par `pid`, puis par `rang`, quel que soit le nombre de fils d'exécution (`SUPER_THREADS`) :
-l'opérateur passe par des opérateurs fork et des agrégations, dont l'ordre de sortie dépend du minutage des fils ; il trie
-donc son résultat.
+Les lignes sortent triées par `pid`, puis par `rang`, quel que soit le nombre de fils d'exécution (`SUPER_THREADS`).
+L'opérateur passe en effet par des opérateurs fork et des agrégations, dont l'ordre de sortie dépend du minutage des
+fils ; il trie donc son résultat.
 
-Deux passes, sans boucle :
-1. pour chaque point, le niveau le plus fin dont le bloc de 3 × 3 cellules autour du point contient au moins N points
-   (d'après les comptes) ; la N-ième distance parmi eux borne la distance du vrai N-ième voisin ;
-2. les points du bloc, au niveau le plus fin dont les cellules contiennent le disque de ce rayon : chaque point plus
-   proche que la borne s'y trouve, et leurs distances, triées, donnent les N plus proches.
+Le calcul se fait en deux passes, sans boucle :
+1. pour chaque point, l'opérateur cherche le niveau le plus fin où le bloc de 3 × 3 cellules qui entoure le point
+   contient au moins N points (d'après les comptes). La N-ième distance parmi ces points majore la distance du vrai
+   N-ième voisin ;
+2. il reprend ensuite les points du bloc, au niveau le plus fin dont les cellules contiennent le disque de ce rayon.
+   Tout point plus proche que la borne s'y trouve forcément : le tri de leurs distances donne les N plus proches.
 
-Quand même le bloc le plus grossier (3 × 3 cellules de 32°, 96° de large) contient moins de N points, ou est trop petit
-pour le disque, chaque point de la couche est un candidat : une couche clairsemée, ou un point éloigné de la couche, coûte
-plus cher, mais obtient tout de même ses N plus proches.
+Si même le bloc le plus grossier (3 × 3 cellules de 32°, soit 96° de large) contient moins de N points, ou s'il est
+trop petit pour le disque, chaque point de la couche devient candidat. Une couche clairsemée, ou un point éloigné de la
+couche, coûte donc plus cher, mais obtient tout de même ses N plus proches voisins.
 
-Le résultat est exact, pas approché : les tests le comparent à toutes les paires.
+Le résultat est exact, et non approché : les tests le comparent au calcul sur toutes les paires.
 
-Les points sont en longitude et latitude, la grille en degrés et `d` en mètres géodésiques.  Un point dont la `lon` n'est
-pas dans [-180, 180] ou dont la `lat` n'est pas dans [-90, 90], comme des coordonnées projetées en mètres, est une erreur
-qui nomme sa ligne, dans la sortie de `geo_prepare_knn` (le point est alors écarté des tables) et dans celle de
-`geo_knn` : convertissez d'abord une couche projetée, avec `st_transform(g, srid, 4326)` (voir
-[st_transform](../functions/st_transform.md)).
+Les points s'expriment en longitude et en latitude, la grille en degrés, et `d` en mètres géodésiques. Un point dont
+la `lon` sort de [-180, 180] ou dont la `lat` sort de [-90, 90], comme des coordonnées projetées en mètres, produit une
+erreur qui nomme sa ligne. Cette erreur apparaît dans la sortie de `geo_prepare_knn`, qui écarte alors le point des
+tables, et dans celle de `geo_knn`. Convertissez donc d'abord une couche projetée avec `st_transform(g, srid, 4326)`
+(voir [st_transform](../functions/st_transform.md)).
 
 ## Exemples {#examples}
 
@@ -85,12 +86,13 @@ super db -attach ~/lake -s -c "from geo_knn_counts | count()"
 50
 ```
 
-`geo_knn_points` contient 96 lignes, une par lieu et par niveau (6 × 16) ; les 50 comptes sont les cellules qui contiennent
-au moins un lieu, moins de 96 parce que des lieux proches partagent leurs cellules aux niveaux les plus grossiers.
+`geo_knn_points` contient 96 lignes, une par lieu et par niveau (6 × 16). Les 50 comptes correspondent aux cellules
+qui contiennent au moins un lieu ; il y en a moins de 96, car des lieux proches partagent leurs cellules aux niveaux
+les plus grossiers.
 
 ---
 
-Les deux lieux les plus proches de chaque école, avec la distance en mètres :
+Cherchons les deux lieux les plus proches de chaque école, avec leur distance en mètres :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles | geo_knn 'lieux', 2 | values {pid, tid, rang, d:round(d)}"
@@ -102,13 +104,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from e
 {pid:2,tid:4,rang:2,d:6211.}
 ```
 
-Les distances concordent au mètre près avec `geod` de PROJ (361,3 ; 567,2 ; 1 866,5 et 6 211,1 m).  Il n'y a pas de distance
-maximale : chaque école obtient ses N lignes, si loin que soient les lieux ; filtrez sur `d` pour ne garder que les lieux
-proches.
+Les distances concordent au mètre près avec `geod` de PROJ (361,3 ; 567,2 ; 1 866,5 et 6 211,1 m). L'opérateur
+n'impose aucune distance maximale : chaque école obtient ses N lignes, si loin que soient les lieux. Filtrez sur `d`
+pour ne garder que les lieux proches.
 
 ---
 
-L'autre lieu le plus proche de chaque lieu :
+Cherchons, pour chaque lieu, l'autre lieu le plus proche :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {pid, tid, d:round(d)}"
@@ -122,14 +124,15 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from l
 {pid:6,tid:5,d:9039.}
 ```
 
-La relation n'est pas réciproque : le Parlement (2) est le lieu le plus proche du musée (4), mais son propre plus proche est
-le Château (1).  Être le plus proche ne dit rien de la proximité : le lieu le plus proche de l'aéroport est à 9 km.
+La relation n'est pas réciproque : le Parlement (2) est le lieu le plus proche du musée (4), mais son propre plus
+proche voisin est le Château (1). Être le plus proche ne garantit pas d'être proche : le lieu le plus proche de
+l'aéroport se trouve à 9 km.
 
 ## Usages courants {#common-uses}
 
 *La vitesse à grande échelle : [Voisins et grappes](../../benchmarks.md#neighbours-and-clusters) dans les Bancs d'essai.*
 
-Huit bornes de recharge et trois écoles à Québec (positions fictives) :
+Prenons huit bornes de recharge et trois écoles à Québec (positions fictives) :
 
 ```mdtest-input bornes.json
 {"tid":1,"lon":-71.29,"lat":46.81}
@@ -162,7 +165,7 @@ super db -attach ~/lake -s -c "from bornes | count()"
 
 ---
 
-**La borne de recharge la plus proche de chaque école**, et à quelle distance :
+**La borne de recharge la plus proche de chaque école**, et sa distance :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles_q | geo_knn 'bornes', 1 | values {school:pid, station:tid, m:round(d)} | sort school"
@@ -175,7 +178,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from e
 
 ---
 
-**Combien de bornes à moins de 5 km de chaque école?**  Prenez assez de voisins, puis gardez ceux qui sont à moins de cette distance :
+**Combien de bornes se trouvent à moins de 5 km de chaque école ?** Demandez assez de voisins, puis gardez ceux qui
+sont à moins de cette distance :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles_q | geo_knn 'bornes', 8 | where d <= 5000.0 | aggregate stations:=count() by school:=pid | sort school"
@@ -188,7 +192,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from e
 
 ---
 
-**À quel point chaque borne est-elle isolée?**  La distance à l'autre borne la plus proche, la plus grande d'abord (là où une nouvelle borne aiderait le plus) :
+**À quel point chaque borne est-elle isolée ?** Calculons la distance à l'autre borne la plus proche, en commençant
+par la plus grande (là où une nouvelle borne serait le plus utile) :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from bornes | values {pid:tid, lon, lat} | geo_knn_others 'bornes', 1 | values {station:pid, km:round(d / 100) / 10} | sort -r km | head 3"

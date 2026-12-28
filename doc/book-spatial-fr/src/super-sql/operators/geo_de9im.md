@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-La matrice DE-9IM de chaque paire de polygones de deux couches dont les boîtes se rencontrent, et
+Calcule la matrice DE-9IM de chaque paire de polygones de deux couches dont les boîtes se rencontrent, ainsi que
 les prédicats qui en découlent ([fonctions geo9_*](../functions/geo9_predicates.md))
 
 ## Synopsis {#synopsis}
@@ -20,72 +20,68 @@ geo_de9im <la>, <lb>
 sortie de geo_de9im_staged et de geo_de9im: {a: int64, b: int64, im: string}
 ```
 
-Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-de9im.spq`.
-Équivalents dans PostGIS : `ST_Relate(geomA, geomB)`, et `ST_Intersects`,
-`ST_Disjoint`, `ST_Touches`, `ST_Overlaps`, `ST_Equals`, `ST_Within`,
-`ST_Contains`, `ST_Covers`, `ST_CoveredBy`, `ST_ContainsProperly`.
+Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-de9im.spq`. Équivalents PostGIS :
+`ST_Relate(geomA, geomB)`, ainsi que `ST_Intersects`, `ST_Disjoint`, `ST_Touches`, `ST_Overlaps`, `ST_Equals`,
+`ST_Within`, `ST_Contains`, `ST_Covers`, `ST_CoveredBy` et `ST_ContainsProperly`.
 
 ## Description {#description}
 
-Le [modèle à 9 intersections étendu aux dimensions](https://en.wikipedia.org/wiki/DE-9IM) (DE-9IM)
-décrit comment deux géométries a et b se rencontrent.  Il donne la dimension de
-l'intersection de l'intérieur (I), de la frontière (B) et de l'extérieur (E) de a avec
-chacun de ceux de b.  C'est une chaîne de 9 caractères, ligne par ligne
-II IB IE BI BB BE EI EB EE, où chaque caractère vaut :
-- `2` pour une surface ;
-- `1` pour une ligne ;
-- `0` pour des points ;
+Le [modèle à 9 intersections étendu aux dimensions](https://en.wikipedia.org/wiki/DE-9IM) (DE-9IM) décrit la façon
+dont deux géométries a et b se rencontrent. Il donne la dimension de l'intersection entre l'intérieur (I), la
+frontière (B) et l'extérieur (E) de a, d'une part, et chacun de ces trois ensembles de b, d'autre part. La matrice
+s'écrit sous forme d'une chaîne de 9 caractères, ligne par ligne (II IB IE BI BB BE EI EB EE), où chaque caractère
+vaut :
+- `2` pour une surface ;
+- `1` pour une ligne ;
+- `0` pour des points ;
 - `F` pour une intersection vide.
 
-`ST_Relate(a, b)` rend cette chaîne.  Chaque prédicat spatial est un motif
-sur elle ; par exemple, deux polygones se touchent quand leurs intérieurs ne se rencontrent pas, mais
-que leurs frontières se rencontrent.
+`ST_Relate(a, b)` renvoie cette chaîne. Chaque prédicat spatial correspond à un motif de la chaîne : par exemple,
+deux polygones se touchent quand leurs frontières se rencontrent, mais que leurs intérieurs restent disjoints.
 
-`geo_de9im_staged <la>, <lb>` rend `{a, b, im}` : une ligne pour chaque
-polygone `a` de la couche `<la>` et `b` de la couche `<lb>` dont les boîtes englobantes
-se rencontrent, avec `im` la matrice de la paire.  Les [fonctions `geo9_*`](../functions/geo9_predicates.md) changent une
-matrice en prédicats, avec la sémantique de PostGIS pour deux polygones.
+`geo_de9im_staged <la>, <lb>` renvoie `{a, b, im}` : une ligne pour chaque paire formée d'un polygone `a` de la couche
+`<la>` et d'un polygone `b` de la couche `<lb>` dont les boîtes englobantes se rencontrent, avec dans `im` la matrice
+de la paire. Les [fonctions `geo9_*`](../functions/geo9_predicates.md) traduisent une matrice en prédicats, selon la
+sémantique de PostGIS pour deux polygones.
 
-La matrice est calculée par étapes, chacune une requête qui charge une table de la
-base de données courante, pour que chaque étape ait sa propre mémoire :
-1. `geo_prepare_area` prépare chaque couche : arêtes orientées, cellules, bandes,
-   boîtes.  Cela se fait une fois par couche, au besoin par lots de `fid`.
-2. `geo9_contacts <la>, <lb>` trouve les paires d'arêtes qui se croisent ou se touchent,
-   et les charge dans `geo9_contacts`.
-3. `geo9_points` choisit les points à situer pour les paires dont les frontières ne
-   se croisent pas proprement : le milieu de chaque morceau d'une arête coupée aux
-   sommets de l'autre polygone, et un sommet de chaque anneau.  Ils vont dans
-   `geo9_pts`.
-4. `geo9_locate_points` situe ces points dans l'autre polygone.
-   `geo9_nlocate_points` indique, pour un morceau posé sur l'autre frontière,
-   si les deux intérieurs sont du même côté.  Les deux chargent `geo9_locs`.
+Le calcul de la matrice se fait par étapes. Chaque étape est une requête qui charge une table de la base de données
+courante, si bien que chacune dispose de sa propre mémoire :
+1. `geo_prepare_area` prépare chaque couche : arêtes orientées, cellules, bandes, boîtes. Cette préparation se fait
+   une fois par couche, au besoin par lots de `fid`.
+2. `geo9_contacts <la>, <lb>` trouve les paires d'arêtes qui se croisent ou se touchent, et les charge dans
+   `geo9_contacts`.
+3. `geo9_points` choisit les points à situer pour les paires dont les frontières ne se croisent pas franchement : le
+   milieu de chaque tronçon d'une arête coupée aux sommets de l'autre polygone, et un sommet de chaque anneau. Ces
+   points vont dans `geo9_pts`.
+4. `geo9_locate_points` situe ces points dans l'autre polygone. `geo9_nlocate_points` indique, pour un tronçon posé
+   sur l'autre frontière, si les deux intérieurs se trouvent du même côté. Les deux opérateurs chargent `geo9_locs`.
 5. `geo_de9im_staged` assemble les matrices.
 
-`geo_de9im <la>, <lb>` calcule les mêmes matrices en une seule requête, une fois `geo9_contacts` chargée (les étapes 3 à 5
-d'un coup).  C'est plus simple, mais toutes ses branches s'exécutent en même temps : son pic de mémoire est donc la somme
-des leurs, alors que, par étapes, c'est la plus grande d'entre elles.
+Une fois `geo9_contacts` chargée, `geo_de9im <la>, <lb>` calcule les mêmes matrices en une seule requête, qui
+regroupe les étapes 3 à 5. Cette forme est plus simple, mais toutes ses branches s'exécutent en même temps : son pic
+de mémoire égale donc la somme de leurs pics, alors que le calcul par étapes ne dépasse jamais le plus grand d'entre
+eux.
 
 Différences avec PostGIS :
-- les paires sont produites en bloc pour deux couches entières, à partir d'une jointure sur leurs
-  boîtes, au lieu d'être calculées une paire à la fois.  Les paires dont les boîtes ne
-  se rencontrent pas (matrice `FF2FF1212`) ne sont pas produites ;
-- la matrice est exacte : les coordonnées sont arrondies à 1e-7 degré, et chaque test
-  est un test d'orientation sur des entiers en `int64`.  Aucun point d'intersection n'est
-  jamais construit.  PostGIS (GEOS) calcule en virgule flottante binaire.  Sur
-  7 285 paires de polygones réels, deux matrices diffèrent dans leur case BB : un
-  sommet se trouve exactement sur une arête en décimal, mais pas en binaire ;
-- des polygones seulement (`MultiPolygon`), et ils doivent être valides ;
-- calcul planaire en longitude et latitude, comme le type `geometry` de PostGIS.
+- l'opérateur produit les paires en bloc pour deux couches entières, à partir d'une jointure sur leurs boîtes, au
+  lieu de les calculer une à une. Il ne produit pas les paires dont les boîtes ne se rencontrent pas (matrice
+  `FF2FF1212`) ;
+- la matrice est exacte : les coordonnées sont arrondies à 1e-7 degré, et chaque test est un test d'orientation sur
+  des entiers `int64`. L'opérateur ne construit jamais de point d'intersection. PostGIS (GEOS), lui, calcule en
+  virgule flottante binaire. Sur 7 285 paires de polygones réels, deux matrices diffèrent dans leur case BB : un
+  sommet tombe exactement sur une arête en décimal, mais pas en binaire ;
+- l'opérateur ne traite que des polygones (`MultiPolygon`), qui doivent être valides ;
+- le calcul est planaire en longitude et en latitude, comme avec le type `geometry` de PostGIS.
 
 ## Exemples {#examples}
 
 ---
 
-Un carré a, et cinq polygones b :
-- b1 chevauche a ;
-- b2 partage un côté avec a ;
-- b3 se trouve à l'intérieur de a ;
-- b4 est égal à a ;
+Prenons un carré a et cinq polygones b :
+- b1 chevauche a ;
+- b2 partage un côté avec a ;
+- b3 se trouve à l'intérieur de a ;
+- b4 est égal à a ;
 - b5 touche a en un coin.
 
 ```mdtest-input a.json
@@ -99,7 +95,7 @@ Un carré a, et cinq polygones b :
 {"fid":5,"geometry":{"type":"MultiPolygon","coordinates":[[[[2,2],[3,2],[3,3],[2,3],[2,2]]]]}}
 ```
 
-Les étapes, avec les couches chargées dans les tables `la` et `lb` :
+Exécutons les étapes, avec les couches chargées dans les tables `la` et `lb` :
 
 ```mdtest-command dir=lib
 I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
@@ -128,13 +124,13 @@ super db -attach ~/lake9 $I -s -c "geo_de9im_staged 'la', 'lb' | sort b"
 {a:1,b:5,im:"FF2F01212"}
 ```
 
-Ce sont les matrices que rend PostGIS avec `ST_Relate(a, b)`.
+PostGIS renvoie les mêmes matrices avec `ST_Relate(a, b)`.
 
-b2 et b5 ne diffèrent que dans la case BB : 1 pour le côté commun, 0 pour le coin commun.  Les contacts sont jugés après
-l'arrondi à 1e-7 degré : b5, éloigné du coin de 4e-8 degré, obtient encore `FF2F01212`, alors que GEOS, en virgule
-flottante, donne `FF2FF1212` (disjoint).
+b2 et b5 ne diffèrent que dans la case BB : 1 pour le côté commun, 0 pour le coin commun. Les contacts sont évalués
+après l'arrondi à 1e-7 degré. Ainsi, b5, à 4e-8 degré du coin, obtient tout de même `FF2F01212`, alors que GEOS, en
+virgule flottante, renvoie `FF2FF1212` (disjoint).
 
-Les mêmes matrices en une seule requête, avec `geo_de9im` :
+Calculons les mêmes matrices en une seule requête, avec `geo_de9im` :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "geo_de9im 'la', 'lb' | sort b"
@@ -149,7 +145,7 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 
 ---
 
-Syntaxe de pipeline : les prédicats tirés des matrices.
+En syntaxe pipeline, tirons les prédicats des matrices :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -166,13 +162,12 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 {b:5,touches:true,overlaps:false,contains:false,equals:false}
 ```
 
-b3 et b4 sont tous deux contenus ; `geo9_containsproperly` les distingue : true pour b3, false pour b4, dont la frontière
-se trouve sur celle de a.
+b3 et b4 sont tous deux contenus dans a. `geo9_containsproperly` les distingue : true pour b3, false pour b4, dont
+la frontière se confond avec celle de a.
 
 ---
 
-SQL : les paires où a contient b.  Comme dans PostGIS, un polygone contient un
-polygone égal.
+En SQL, cherchons les paires où a contient b. Comme dans PostGIS, un polygone contient un polygone qui lui est égal.
 
 ```mdtest-command dir=lib
 super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -190,10 +185,10 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 
 *La vitesse à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs d'essai.*
 
-Deux municipalités régionales de comté (MRC) au nord de Québec et cinq aires protégées ou récréatives, toutes dessinées
-en rectangles grossiers : le parc national chevauche les deux MRC, le Mont-Sainte-Anne se trouve dans La Côte-de-Beaupré,
-Duchesnay traverse la limite ouest de La Jacques-Cartier, la chute Montmorency est en dehors des deux, et le
-parc de la Plage-Jacques-Cartier touche La Jacques-Cartier le long de sa limite sud.
+Prenons deux municipalités régionales de comté (MRC) au nord de Québec et cinq aires protégées ou récréatives, toutes
+tracées en rectangles approximatifs. Le parc national chevauche les deux MRC ; le Mont-Sainte-Anne se trouve dans
+La Côte-de-Beaupré ; Duchesnay traverse la limite ouest de La Jacques-Cartier ; la chute Montmorency se trouve hors des
+deux MRC ; enfin, le parc de la Plage-Jacques-Cartier touche La Jacques-Cartier le long de sa limite sud.
 
 ```mdtest-input mrc.json
 {"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
@@ -207,8 +202,8 @@ parc de la Plage-Jacques-Cartier touche La Jacques-Cartier le long de sa limite 
 {"fid":5,"name":"Parc de la Plage-Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.45,46.82],[-71.4,46.82],[-71.4,46.85],[-71.45,46.85],[-71.45,46.82]]]]}}
 ```
 
-Les étapes, dans une base de données à part (`geo9_pts` et `geo9_locs` contiennent les points d'une seule paire de couches
-à la fois) :
+Exécutons les étapes dans une base de données distincte, car `geo9_pts` et `geo9_locs` ne contiennent les points que
+d'une seule paire de couches à la fois :
 
 ```mdtest-command dir=lib
 I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
@@ -231,12 +226,14 @@ super db -attach ~/lakeq -s -c "from geo9_contacts | count()"
 9
 ```
 
-L'étape `geo9_nlocate_points 'mrc'` ne donne aucune ligne pour ces couches, et ne rien charger est une erreur (« empty
-transaction ») : elle est donc omise ici.  Exécutez-la, et chargez ses lignes, quand elle en donne.
+L'étape `geo9_nlocate_points 'mrc'` ne produit aucune ligne pour ces couches. Or un chargement vide provoque une
+erreur (« empty transaction ») : nous omettons donc cette étape ici. Exécutez-la, et chargez ses lignes, dès qu'elle
+en produit.
 
 ---
 
-**Quelle relation chaque aire protégée a-t-elle avec chaque MRC?**  La matrice, et le nom de la relation :
+**Quelle relation chaque aire protégée entretient-elle avec chaque MRC ?** Calculons la matrice et nommons la
+relation :
 
 ```mdtest-command dir=lib
 super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -252,11 +249,14 @@ super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 {area:5,mrc:10,im:"FF2F11212",relation:"touches"}
 ```
 
-Contrairement à [geo_relate](geo_relate.md), la matrice distingue une frontière commune (touche) d'une surface commune (chevauche).  Le Mont-Sainte-Anne et La Jacques-Cartier, dont les boîtes ne se rencontrent pas, n'ont pas de ligne.
+Contrairement à [geo_relate](geo_relate.md), la matrice distingue une frontière commune (touche) d'une surface
+commune (chevauche). Le Mont-Sainte-Anne et La Jacques-Cartier, dont les boîtes ne se rencontrent pas, n'ont aucune
+ligne.
 
 ---
 
-**Les aires protégées qui ne font que toucher une MRC**, pour énumérer les parcs le long de sa limite (SQL, avec `geo_de9im` en une seule requête) :
+**Les aires protégées qui ne font que toucher une MRC.** Pour énumérer les parcs situés le long de sa limite,
+employons `geo_de9im` en SQL, en une seule requête :
 
 ```mdtest-command dir=lib
 super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
@@ -272,4 +272,4 @@ super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
   [ST_Touches](https://postgis.net/docs/ST_Touches.html),
   [ST_Overlaps](https://postgis.net/docs/ST_Overlaps.html),
   [ST_Contains](https://postgis.net/docs/ST_Contains.html)
-- [geo_locate](geo_locate.md), pour les points
+- [geo_locate](geo_locate.md) : pour les points

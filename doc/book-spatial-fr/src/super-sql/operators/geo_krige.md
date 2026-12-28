@@ -2,8 +2,8 @@
 
 *Opérateurs*
 
-Le krigeage ordinaire d'une valeur mesurée en des points, avec sa variance, et la validation croisée par exclusion
-(leave-one-out) du krigeage et de la pondération par l'inverse de la distance
+Estime par krigeage ordinaire, avec sa variance, une valeur mesurée en des points, et valide par exclusion
+(*leave-one-out*) le krigeage et la pondération par l'inverse de la distance
 
 ## Synopsis {#synopsis}
 
@@ -22,83 +22,95 @@ geo_idw_cv        entrée: {tid, lon, lat, v}   sortie: {tid, n, observed, pred,
 ```
 
 Bibliothèque : `geo-krige.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
-`geo-points.spq`, `geo-pattern.spq` et `geo-interp.spq`).  Équivalents dans R : `gstat::krige(v ~ 1, points,
-targets, model, nmax, maxdist)` et `gstat::krige.cv(v ~ 1, points, model, nmax, maxdist)` (sans modèle et
-avec `set = list(idp = p)` pour l'IDW).  Aucun équivalent dans PostGIS.
+`geo-points.spq`, `geo-pattern.spq` et `geo-interp.spq`). Équivalents R : `gstat::krige(v ~ 1, points,
+targets, model, nmax, maxdist)` et `gstat::krige.cv(v ~ 1, points, model, nmax, maxdist)` (pour l'IDW, sans modèle
+et avec `set = list(idp = p)`). PostGIS n'offre aucun équivalent.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
-| Unités | `pred`, `residual` : les unités de `v` ; `var` : leur carré ; `zscore` : sans unité ; `<maxdist>` : mètres |
-| Hypothèse sur les coordonnées | points et cibles en longitude et latitude, projetés en `<epsg>` en mètres ; les degrés et Web Mercator sont refusés |
-| Cas limites | une cible sans point : `n` 0, `pred` et `var` null ; deux points au même endroit, ou un modèle gaussien sans effet de pépite sur des points très proches : le système est singulier, une erreur pour cette cible ; une cible sur un point de données : sa valeur, `var` 0 |
-| Limites | `<nmax>` un entier de 1 à 300, ou null ; au plus 300 points dans le système d'une cible (donnez `<nmax>` ou un `<maxdist>` plus petit) ; un budget de coût sur l'ensemble des cibles, et plus de 20 000 000 de paires à examiner, sont refusés avec une seule erreur |
-| Lire le résultat | `var` dit à quel point l'estimation est sûre : petite près des points, jusqu'à environ deux fois le palier loin d'eux.  En validation croisée, la moyenne de `zscore` devrait être près de 0 et la moyenne de `zscore²` près de 1 |
+| Unités | `pred`, `residual` : l'unité de `v` ; `var` : son carré ; `zscore` : sans unité ; `<maxdist>` : mètres |
+| Hypothèse sur les coordonnées | points et cibles en longitude et latitude, projetés dans `<epsg>` en mètres ; degrés et Web Mercator refusés |
+| Cas limites | cible sans point : `n` 0, `pred` et `var` null ; deux points superposés, ou modèle gaussien sans effet de pépite sur des points très proches : système singulier, d'où une erreur pour cette cible ; cible située sur un point de données : la valeur de ce point, `var` 0 |
+| Limites | `<nmax>` : un entier de 1 à 300, ou null ; au plus 300 points dans le système d'une cible (fixez `<nmax>` ou réduisez `<maxdist>`) ; un dépassement du budget de coût sur l'ensemble des cibles, ou plus de 20 000 000 de paires à examiner, entraîne un refus avec une seule erreur |
+| Lire le résultat | `var` mesure la fiabilité de l'estimation : petite près des points, elle atteint environ deux fois le palier loin d'eux. En validation croisée, la moyenne de `zscore` devrait être proche de 0, et celle de `zscore²` proche de 1 |
 | Voir aussi | [geo_variogram_fit](geo_variogram.md) pour le modèle, [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description {#description}
 
-**Le krigeage** estime la valeur en un lieu à partir des points qui l'entourent, comme le fait [geo_idw](geo_idw.md), mais avec
-des pondérations tirées du variogramme : la covariance de deux mesures à la distance h est `nugget + psill - gamma(h)`
-(`nugget + psill` à h = 0), et les pondérations sont celles qui rendent l'estimation sans biais, avec la plus petite variance.
-Des points proches qui se répètent se partagent leur poids ; un point au-delà de la portée pèse peu.  La variance de
-krigeage `var` dit à quel point l'estimation est sûre : petite près des points, jusqu'à environ deux fois le palier loin d'eux.
-Le modèle est un variogramme, d'ordinaire la sortie de [geo_variogram_fit](geo_variogram.md) (ses champs en trop sont
-ignorés) : `"Sph"`, `"Exp"` ou `"Gau"`, nugget et psill d'au moins 0 et pas tous deux nuls, range supérieur à 0.
+**Le krigeage** estime la valeur en un lieu à partir des points qui l'entourent, comme [geo_idw](geo_idw.md), mais
+avec des pondérations tirées du variogramme. La covariance de deux mesures à la distance h vaut
+`nugget + psill - gamma(h)` (et `nugget + psill` à h = 0). Les pondérations retenues rendent l'estimation sans biais,
+avec la plus petite variance possible. Des points proches qui se répètent se partagent leur poids ; un point situé
+au-delà de la portée pèse peu. La variance de krigeage `var` mesure la fiabilité de l'estimation : petite près des
+points, elle atteint environ deux fois le palier loin d'eux. Le modèle est un variogramme, d'ordinaire la sortie de
+[geo_variogram_fit](geo_variogram.md), dont l'opérateur ignore les champs superflus. Il doit être de type `"Sph"`,
+`"Exp"` ou `"Gau"`, avec un nugget et un psill positifs ou nuls, mais pas tous deux nuls, et un range strictement
+positif.
 
-La moyenne est estimée avec les pondérations (krigeage ordinaire, le `v ~ 1` de gstat).  `<nmax>` est un entier de 1 à 300,
-ou null ; toute autre valeur est une erreur.  Seuls les `<nmax>` points les plus proches
-comptent (null : tous), et seulement ceux à moins de `<maxdist>` mètres (null : aucune limite ; un point à exactement `<maxdist>`
-compte) ; les ex aequo à la `<nmax>`-ième distance vont au plus petit `tid`.  `n` est le nombre de points utilisés ; une cible
-sans aucun point reçoit `n` 0, `pred` et `var` null (gstat : NA).  Les points et les cibles sont projetés en `<epsg>`, en
-mètres (comme pour [geo_kest](geo_kest.md) : les degrés et Web Mercator sont refusés), et, avec `<maxdist>`, une cible n'est
-appariée qu'aux points des 9 cellules qui l'entourent sur une grille de `<maxdist>`, comme dans
-[geo_idw_points](geo_idw.md).
+Les pondérations estiment aussi la moyenne (krigeage ordinaire, le `v ~ 1` de gstat). `<nmax>` doit être un entier
+de 1 à 300, ou null ; toute autre valeur produit une erreur. Seuls comptent les `<nmax>` points les plus proches
+(null : tous), et parmi eux ceux qui se trouvent à `<maxdist>` mètres ou moins (null : aucune limite ; un point situé
+exactement à `<maxdist>` compte). À égalité à la `<nmax>`-ième distance, le plus petit `tid` l'emporte. `n` donne le
+nombre de points utilisés ; une cible sans aucun point reçoit `n` 0, et `pred` et `var` null (gstat : NA).
+L'opérateur projette les points et les cibles dans `<epsg>`, en mètres ; comme [geo_kest](geo_kest.md), il refuse les
+degrés et Web Mercator. Si `<maxdist>` est fixé, il n'apparie une cible qu'aux points des 9 cellules qui l'entourent,
+sur une grille de maille `<maxdist>`, comme [geo_idw_points](geo_idw.md).
 
-Le système d'une cible est résolu par une élimination de Cholesky de ses covariances, avec les formules de gstat.  Deux points
-au même endroit le rendent singulier (leur covariance est le palier entier, comme dans gstat, avec ou sans effet de pépite), tout comme un
-modèle gaussien sans effet de pépite sur des points très proches les uns des autres : cette cible est une erreur, les autres sont
-calculées (gstat : NA et un avertissement).  Une cible sur un point de données reçoit sa valeur, avec `var` 0 (une variance sous
-1e-12 du palier est un arrondi, ramenée à 0).
+L'opérateur résout le système de chaque cible par une élimination de Cholesky de ses covariances, avec les formules
+de gstat. Deux points superposés rendent ce système singulier, car leur covariance vaut le palier entier, comme dans
+gstat, avec ou sans effet de pépite. Un modèle gaussien sans effet de pépite produit le même résultat sur des points
+très proches les uns des autres. Cette cible donne alors une erreur, et l'opérateur calcule les autres (gstat : NA et
+un avertissement). Une cible située sur un point de données reçoit la valeur de ce point, avec `var` 0 : une variance
+inférieure à 1e-12 fois le palier est traitée comme une erreur d'arrondi et ramenée à 0.
 
-**geo_krige_cv** prédit chaque point à partir des autres (`krige.cv` avec son `nfold` par défaut, le nombre de points) :
-`residual = observed - pred`, `zscore = residual / sqrt(var)`.  Sur l'ensemble des points, la moyenne de `residual²` est
-l'erreur de la méthode, la moyenne de `zscore` devrait être près de 0 et la moyenne de `zscore²` près de 1 quand les variances
-sont justes.  Un point qui a un jumeau au même endroit a `var` 0 et aucun `zscore` : une erreur pour ce point.
-**geo_idw_cv** fait de même avec la prédiction de geo_idw (son `pred` est celui de geo_idw sur les mêmes paires, et un
-jumeau à la distance 0 donne sa valeur) ; `p`, `nmax` et `maxdist` comme dans geo_idw.
+**geo_krige_cv** prédit chaque point à partir des autres (comme `krige.cv` avec son `nfold` par défaut, égal au
+nombre de points) : `residual = observed - pred`, `zscore = residual / sqrt(var)`. Sur l'ensemble des points, la
+moyenne de `residual²` mesure l'erreur de la méthode. Si les variances sont justes, la moyenne de `zscore` est proche
+de 0, et celle de `zscore²`, proche de 1. Un point qui a un jumeau superposé obtient `var` 0 et aucun `zscore` : il
+produit donc une erreur. **geo_idw_cv** fait de même avec la prédiction de geo_idw : son `pred` est celui de geo_idw
+sur les mêmes paires, et un jumeau à distance 0 impose sa valeur. `p`, `nmax` et `maxdist` s'emploient comme dans
+geo_idw.
 
-**Les mêmes nombres que gstat.**  `validation/geostat/validate3.sh` compare les prédictions et les variances de
-krige et de krige.cv sur deux couches, 400 points en conique conforme de Lambert du Québec et les 155 échantillons de sol de meuse, de sp (logarithme du
-zinc, en UTM 31N), avec trois modèles, global et local par `nmax` et `maxdist` : chaque nombre à 4e-11 près en valeur
-relative (2e-13 sur la première couche ; sur meuse, l'écart vient de la projection, l'UTM de l'extension étant
-à 0,12 mm près de celle de PROJ : avec les mêmes coordonnées, 5e-15).  Les résidus et les cotes z, petites différences de deux
-valeurs, sont comparés par rapport à la valeur observée : à 6e-10 près.
+**Les mêmes nombres que gstat.** `validation/geostat/validate3.sh` compare les prédictions et les variances de krige
+et de krige.cv sur deux couches : 400 points en conique conforme de Lambert du Québec, et les 155 échantillons de sol
+du jeu meuse de sp (logarithme du zinc, en UTM 31N). Il emploie trois modèles, en voisinage global et en voisinage
+local (par `nmax` et `maxdist`). Chaque nombre concorde à 4e-11 près en valeur relative : 2e-13 sur la première
+couche. Sur meuse, l'écart vient de la projection, car l'UTM de l'extension s'écarte de 0,12 mm au plus de celle de
+PROJ ; avec les mêmes coordonnées, il tombe à 5e-15. Les résidus et les cotes z, petites différences entre deux
+valeurs, sont comparés relativement à la valeur observée : ils concordent à 6e-10 près.
 
-**Taille.**  Le système d'une cible compte au plus 300 points (davantage est refusé, avec une seule erreur et aucune prédiction :
-donnez `nmax`, ou un `maxdist` plus petit) ; il est résolu seul, par blocs, en environ 160 Mo et 1 s à 300 points, 0,04 s
-à 64, quel que soit le nombre de cibles.  Le temps croît comme n³ : c'est l'arithmétique de l'élimination, un
-nombre à la fois (0,03 s à 75 points, 0,14 s à 150, de 0,5 à 0,9 s à 300 ; la revue a mesuré 0,66 s par cible
-à 300), et non le coût des sous-requêtes.  Une cible coûte aussi une part fixe, qui domine pour un petit n (1,25 ms
-par cible à 30 points, 10,8 ms à 75, 68 ms à 150, 0,54 s à 300).  Le travail est donc borné par un coût de n³ +
-120 000 par cible (une cible sans point ne coûte rien) : la somme sur les cibles au plus 20 000 000 000, au-delà
-de laquelle l'opérateur donne une seule erreur et aucune prédiction (d'emblée sans `maxdist`, avant que les voisinages soient
-construits).  Les pires cas permis, mesurés : 136 054 cibles de 30 points, 158 s et 1,2 Go ; 737 cibles de 300
-points, 381 s et 250 Mo (52 335 cibles de 64 points sont permises).  Au-delà de 20 000 000 de paires cible-point à examiner, la requête est refusée, comme par
-geo_idw_points ; près de cette limite, la mémoire atteint 4,4 Go (mesuré : 4 470 points et 4 470 cibles, `nmax` 1).
-Le modèle est divisé par son palier avant la construction des systèmes, et la variance multipliée en retour : la même
-prédiction, et aucun dépassement de capacité, vers le bas ou vers le haut, quel que soit le palier (de 1e-310 à 1e150).  Mesuré sur les 1 334 centroïdes municipaux du Québec (un champ synthétique), avec un modèle exponentiel :
+**Taille.** Le système d'une cible compte au plus 300 points. Au-delà, l'opérateur refuse le calcul et renvoie une
+seule erreur, sans aucune prédiction : fixez `nmax` ou réduisez `maxdist`. Chaque système est résolu isolément, par
+blocs, en environ 160 Mo et 1 s à 300 points, et en 0,04 s à 64 points, quel que soit le nombre de cibles. Le temps
+croît comme n³ : c'est l'arithmétique de l'élimination, un nombre à la fois, et non le coût des sous-requêtes (0,03 s
+à 75 points, 0,14 s à 150, de 0,5 à 0,9 s à 300 ; la revue a mesuré 0,66 s par cible à 300). Chaque cible coûte en
+outre une part fixe, qui domine pour un petit n (1,25 ms par cible à 30 points, 10,8 ms à 75, 68 ms à 150, 0,54 s à
+300).
+
+L'opérateur borne donc le travail par un coût de n³ + 120 000 par cible (une cible sans point ne coûte rien). La somme
+sur les cibles ne doit pas dépasser 20 000 000 000 ; au-delà, l'opérateur renvoie une seule erreur et aucune
+prédiction (d'emblée en l'absence de `maxdist`, avant même de construire les voisinages). Nous avons mesuré les pires
+cas permis : 136 054 cibles de 30 points, en 158 s et 1,2 Go ; 737 cibles de 300 points, en 381 s et 250 Mo
+(52 335 cibles de 64 points sont permises). Au-delà de 20 000 000 de paires cible-point à examiner, l'opérateur
+refuse la requête, comme geo_idw_points ; près de cette limite, la mémoire atteint 4,4 Go (mesure : 4 470 points et
+4 470 cibles, `nmax` 1).
+
+L'opérateur divise le modèle par son palier avant de construire les systèmes, puis multiplie la variance d'autant. La
+prédiction reste la même, et aucun dépassement de capacité, ni vers le bas ni vers le haut, ne se produit, quel que
+soit le palier (de 1e-310 à 1e150). Voici les mesures sur les 1 334 centroïdes municipaux du Québec (un champ
+synthétique), avec un modèle exponentiel :
 
 | Opération | Temps | Mémoire | gstat |
 |---|---|---|---|
-| geo_krige_points, 1 600 cibles, `nmax` 16, `maxdist` 100 km | 0,3 s | 63 Mo | 0,12 s |
-| geo_krige_points, 1 600 cibles, `nmax` 64, `maxdist` 200 km | 2,4 s | 102 Mo | 0,05 s |
-| geo_krige_points, 100 cibles, `nmax` 300 | 51 s | 233 Mo | 0,15 s |
-| geo_krige_cv, `nmax` 16, `maxdist` 100 km | 0,9 s | 131 Mo | 20 s |
-| geo_krige_cv, `nmax` 64, `maxdist` 200 km | 9,0 s | 212 Mo | 20 s |
-| geo_idw_cv, `nmax` 12, `maxdist` 50 km | 0,17 s | 86 Mo | 20 s |
-| geo_idw_cv, tous les points | 1,3 s | 481 Mo | 19 s |
+| geo_krige_points, 1 600 cibles, `nmax` 16, `maxdist` 100 km | 0,3 s | 63 Mo | 0,12 s |
+| geo_krige_points, 1 600 cibles, `nmax` 64, `maxdist` 200 km | 2,4 s | 102 Mo | 0,05 s |
+| geo_krige_points, 100 cibles, `nmax` 300 | 51 s | 233 Mo | 0,15 s |
+| geo_krige_cv, `nmax` 16, `maxdist` 100 km | 0,9 s | 131 Mo | 20 s |
+| geo_krige_cv, `nmax` 64, `maxdist` 200 km | 9,0 s | 212 Mo | 20 s |
+| geo_idw_cv, `nmax` 12, `maxdist` 50 km | 0,17 s | 86 Mo | 20 s |
+| geo_idw_cv, tous les points | 1,3 s | 481 Mo | 19 s |
 
 ## Exemples {#examples}
 
@@ -152,7 +164,8 @@ prédiction, et aucun dépassement de capacité, vers le bas ou vers le haut, qu
 {"cid":2,"lon":-71.1,"lat":46.9}
 ```
 
-Les quarante stations de [geo_idw](geo_idw.md), et deux lieux.  D'abord le variogramme et son modèle sphérique :
+Reprenons les quarante stations de [geo_idw](geo_idw.md) et deux lieux. Calculons d'abord le variogramme et son
+modèle sphérique :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 30000.0, 3000.0 | geo_variogram_fit 'Sph' | values {model, nugget:round(nugget * 10) / 10, psill:round(psill * 10) / 10, range:round(range)}" ~/krige-stations.json
@@ -161,14 +174,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {model:"Sph",nugget:27.8,psill:249.3,range:4443.}
 ```
 
-Cet ajustement n'est pas unique : une seule classe (2 317 m) se trouve sous la portée, donc chaque modèle sphérique qui passe par cette classe
-et par le palier des classes plus éloignées a la même erreur pondérée (0,0054342759134106), et les derniers bits des classes
-départagent ces modèles.  Le lot 2 avait trouvé un effet de pépite de 44,8, un psill de 232,2 et une portée de 4 613 (les classes sommées dans un autre ordre) ; les
-exemples ci-dessous gardent ce modèle, que gstat vérifie.
+Cet ajustement n'est pas unique. Une seule classe (2 317 m) se trouve sous la portée : tout modèle sphérique qui
+passe par cette classe et par le palier des classes plus éloignées a donc la même erreur pondérée
+(0,0054342759134106). Ce sont les derniers bits des classes qui départagent ces modèles. Le lot 2, qui sommait les
+classes dans un autre ordre, avait trouvé un effet de pépite de 44,8, un psill de 232,2 et une portée de 4 613. Les
+exemples ci-dessous gardent ce modèle, que gstat confirme.
 
 ---
 
-Le krigeage avec le modèle du lot 2, à partir de toutes les stations, puis des 8 plus proches à moins de 5 km :
+Krigeons avec le modèle du lot 2, à partir de toutes les stations, puis des 8 plus proches situées à 5 km ou moins :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (geo_krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | values {nmax:null, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) (geo_krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, 8, 5000.0 | values {nmax:8, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) | sort nmax, cid" ~/krige-stations.json ~/krige-targets.json
@@ -180,12 +194,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {nmax:null,cid:2,n:40,pred:49.8395,var:260.9534}
 ```
 
-gstat donne la même chose : `krige(z ~ 1, s, t, vgm(232.2, "Sph", 4613, 44.8))`, 46,6408 et 49,8395, variances
-258,6428 et 260,9534 ; avec `nmax = 8, maxdist = 5000`, 39,3436 et 35,8606 (trois stations à moins de 5 km).
+gstat donne les mêmes valeurs avec `krige(z ~ 1, s, t, vgm(232.2, "Sph", 4613, 44.8))` : 46,6408 et 49,8395, pour
+des variances de 258,6428 et 260,9534. Avec `nmax = 8, maxdist = 5000`, il donne 39,3436 et 35,8606 (trois stations
+se trouvent à moins de 5 km).
 
 ---
 
-Chaque station prédite à partir des autres, les trois premières :
+Prédisons chaque station à partir des autres ; voici les trois premières :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values {tid:sid, lon, lat, v:z} | geo_krige_cv 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | head 3 | values {tid, n, observed, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4, residual:round(residual * 1e4) / 1e4, zscore:round(zscore * 1e4) / 1e4}" ~/krige-stations.json
@@ -198,8 +213,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 ---
 
-Le krigeage contre l'IDW (p = 2) sur ces stations : la racine de la moyenne des résidus au carré, et la moyenne des cotes z
-et de leurs carrés :
+Comparons le krigeage et l'IDW (p = 2) sur ces stations : la racine de la moyenne des carrés des résidus, puis la
+moyenne des cotes z et celle de leurs carrés :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values {tid:sid, lon, lat, v:z} | fork (geo_krige_cv 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | values {m:'krige', residual, zscore}) (geo_idw_cv 32198, 2.0, null, null | values {m:'idw', residual, zscore:null}) | sort this | aggregate _r:=collect(residual * residual), _z:=collect(zscore), _z2:=collect(zscore * zscore), n:=count() by m | values {m, n, rmse:round(sqrt(_gs_sum(_r) / n) * 1e4) / 1e4, mean_z:_z[0] is null ? null : round(_gs_sum(_z) / n * 1e4) / 1e4, mean_z2:_z[0] is null ? null : round(_gs_sum(_z2) / n * 1e4) / 1e4} | sort m" ~/krige-stations.json
@@ -209,36 +224,39 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {m:"krige",n:40,rmse:14.162,mean_z:0.0253,mean_z2:0.762}
 ```
 
-Le krigeage se trompe moins que l'IDW ici (14,2 contre 15,5), et ses variances sont un peu trop grandes (moyenne de zscore²
-de 0,76).  gstat : `krige.cv(z ~ 1, s, m)` et `krige.cv(z ~ 1, s, set = list(idp = 2))`, les mêmes nombres.
+Sur ces stations, le krigeage se trompe moins que l'IDW (14,2 contre 15,5), et ses variances sont un peu trop grandes (moyenne de
+zscore² de 0,76). gstat donne les mêmes nombres avec `krige.cv(z ~ 1, s, m)` et
+`krige.cv(z ~ 1, s, set = list(idp = 2))`.
 
 ## Usages courants {#common-uses}
 
 *La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-![Carte du sud du Québec en hexagones de 100 km² : la température moyenne de juillet 2026 dépasse 21 °C dans la plaine de Montréal et en remontant la vallée du Saint-Laurent, de 19 à 21 °C sur la plus grande partie du sud, et moins de 17 °C sur l'estuaire et dans les hautes terres au nord de Québec ; les zones éloignées de toute station sont laissées en blanc](../../images/map-krige-july-temperature.svg)
+![Carte du sud du Québec en hexagones de 100 km² : la température moyenne de juillet 2026 dépasse 21 °C dans la plaine de Montréal et en remontant la vallée du Saint-Laurent, de 19 à 21 °C sur la plus grande partie du sud, et moins de 17 °C sur l'estuaire et dans les hautes terres au nord de Québec ; les zones éloignées de toute station sont laissées en blanc](../../images/map-krige-july-temperature.svg)
 
 > Source des données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly). Contient de
 > l'information sous la licence d'utilisation finale du serveur de données d'Environnement et Changement climatique Canada
 > (<https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_fr.md>). Consulté le 2026-12-25. Modifications :
-> températures moyennes mensuelles de juillet 2026, moyenne des stations situées au même endroit ; surface interpolée par krigeage
-> ordinaire et regroupée en hexagones de 100 km². Environnement et Changement climatique Canada n'approuve pas ce produit.<br>
-> Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du
+> températures moyennes mensuelles de juillet 2026, moyenne des stations situées au même endroit ; surface interpolée par krigeage
+> ordinaire et regroupée en hexagones de 100 km². Environnement et Changement climatique Canada n'approuve pas ce produit.<br>
+> Limites administratives : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du
 > Québec), par Données Québec, CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Consulté le 2026-12-25.
 
-Juillet 2026 a été le plus chaud, au-dessus de 21 °C en moyenne, dans la plaine de Montréal et en remontant la vallée du Saint-Laurent, et le plus frais,
-sous 17 °C, sur les îles et les rives de l'estuaire et dans les hautes terres au nord de Québec.  La surface interpolée est un modèle, pas une
-observation : les hexagones dont l'erreur type dépasse 1,5 °C sont laissés en blanc.
+En juillet 2026, la chaleur a culminé, au-dessus de 21 °C en moyenne, dans la plaine de Montréal et le long de la
+vallée du Saint-Laurent. La fraîcheur a dominé, sous 17 °C, sur les îles et les rives de l'estuaire et dans les hautes
+terres au nord de Québec. La surface interpolée est un modèle, et non une observation : les hexagones dont l'erreur
+type dépasse 1,5 °C restent en blanc.
 
-**Comment la carte est faite.**  Les moyennes mensuelles des stations d'ECCC au sud du 50° N comptant au moins 20 jours valides
-([data/eccc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/eccc) : station, coordonnées,
-moyenne) ; un variogramme exponentiel ajusté sur des classes de 40 km jusqu'à 400 km avec [geo_variogram](geo_variogram.md) ; les 30
-stations les plus proches pour chaque centre des hexagones de 100 km² des régions du Québec.  [geo_idw](geo_idw.md) et
-[geo_tps](geo_tps.md) donnent d'autres surfaces à partir des mêmes points.  Le script [krige.sh](../../scripts/maps/krige.sh)
-dessine la carte à partir des données.
+**Fabrication de la carte.** Nous sommes partis des moyennes mensuelles des stations d'ECCC situées au sud du 50° N
+et comptant au moins 20 jours valides
+([data/eccc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/eccc) : station,
+coordonnées, moyenne). [geo_variogram](geo_variogram.md) a ajusté un variogramme exponentiel sur des classes de 40 km,
+jusqu'à 400 km. Chaque centre des hexagones de 100 km² des régions du Québec est estimé à partir des 30 stations les
+plus proches. [geo_idw](geo_idw.md) et [geo_tps](geo_tps.md) tirent d'autres surfaces des mêmes points. Le script
+[krige.sh](../../scripts/maps/krige.sh) dessine la carte à partir des données.
 
-Les 25 stations à moins de 160 km de Montréal, le variogramme de la carte, la température en trois lieux, puis la
-validation croisée du krigeage et de l'IDW sur ces stations :
+Prenons les 25 stations situées à moins de 160 km de Montréal et le variogramme de la carte. Estimons la température
+en trois lieux, puis validons par exclusion le krigeage et l'IDW sur ces stations :
 
 ```mdtest-input july.json
 {"sid":"7014160","lon":-73.4347,"lat":45.8094,"t":21.49}
@@ -293,17 +311,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {method:"kriging",rmse:0.84}
 ```
 
-Le krigeage s'ajuste un peu mieux que l'IDW à ces stations (0,84 °C contre 0,89 °C).  Avec un effet de pépite de 0,78, son erreur
-type reste près de 1 °C même près des stations : des effets locaux (une rive, une colline) qu'aucune station voisine ne reproduit.
+Le krigeage s'ajuste un peu mieux que l'IDW à ces stations (0,84 °C contre 0,89 °C). Avec un effet de pépite de 0,78,
+son erreur type reste proche de 1 °C, même près des stations : elle traduit des effets locaux (une rive, une colline)
+qu'aucune station voisine ne reproduit.
 
 ---
 
-Utilisez le krigeage pour estimer une mesure entre des stations, avec une erreur type : `pred` est l'estimation, `sqrt(var)`
-son erreur type, plus grande loin des stations.  Utilisez les validations croisées pour comparer des méthodes : chaque station est
-retirée à tour de rôle et estimée à partir des autres ; plus les résidus sont petits, meilleure est la méthode.
+Le krigeage estime une mesure entre des stations et l'accompagne d'une erreur type : `pred` donne l'estimation, et
+`sqrt(var)` son erreur type, qui grandit loin des stations. Les validations croisées servent à comparer des méthodes :
+chaque station est retirée à tour de rôle, puis estimée à partir des autres. Plus les résidus sont petits, meilleure
+est la méthode.
 
-Quinze stations météorologiques autour de Québec, aux lieux des municipalités dont elles portent le nom, avec une
-température annuelle moyenne fictive `t` (°C) qui baisse vers le nord, et trois lieux à estimer :
+Prenons quinze stations météorologiques autour de Québec, placées dans les municipalités dont elles portent le nom.
+Chacune porte une température annuelle moyenne `t` (°C), fictive, qui baisse vers le nord. Trois lieux restent à
+estimer :
 
 ```mdtest-input meteo.json
 {"sid":1,"place":"L'Ancienne-Lorette","lon":-71.39,"lat":46.79,"t":3.8}
@@ -328,7 +349,7 @@ température annuelle moyenne fictive `t` (°C) qui baisse vers le nord, et troi
 {"cid":"Saint-Ferréol-les-Neiges","lon":-70.85,"lat":47.12}
 ```
 
-Le modèle est l'ajustement gaussien de [geo_variogram](geo_variogram.md#common-uses) sur ces stations.
+Le modèle reprend l'ajustement gaussien obtenu sur ces stations dans [geo_variogram](geo_variogram.md#common-uses).
 
 ---
 
@@ -343,11 +364,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:"Wendake",n:15,t:3.6,sd:0.22}
 ```
 
-Saint-Ferréol-les-Neiges, au-delà des stations, est estimé plus froid (2,5 °C) et avec deux fois l'erreur des lieux situés parmi elles.
+Saint-Ferréol-les-Neiges, au-delà des stations, ressort plus froid (2,5 °C), avec une erreur deux fois plus grande que
+celle des lieux situés parmi elles.
 
 ---
 
-**Krigeage ou IDW?**  La racine de l'erreur quadratique moyenne des résidus de validation croisée de chacun :
+**Krigeage ou IDW ?** Comparons la racine de l'erreur quadratique moyenne des résidus de validation croisée de chaque
+méthode :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values {tid:sid, lon, lat, v:t} | fork (geo_krige_cv 32198, {model:'Gau', nugget:0.044, psill:4.097, range:122694.0}, null, null | values {m:'kriging', r:residual}) (geo_idw_cv 32198, 2.0, null, null | values {m:'idw', r:residual}) | aggregate s:=avg(r * r) by m | values {method:m, rmse:round(sqrt(s) * 100) / 100} | sort method" ~/meteo.json
@@ -357,4 +380,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {method:"kriging",rmse:0.2}
 ```
 
-Le krigeage se trompe de 0,2 °C en moyenne, l'IDW de deux fois plus : en présence d'une tendance, le krigeage est le meilleur choix ici.
+Le krigeage se trompe de 0,2 °C en moyenne, et l'IDW de deux fois plus. En présence d'une tendance, le krigeage est
+donc ici le meilleur choix.

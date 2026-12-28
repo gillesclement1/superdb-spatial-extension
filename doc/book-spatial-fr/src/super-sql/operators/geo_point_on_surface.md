@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-un point à l'intérieur de chaque polygone, pour une étiquette ou un marqueur
+Place un point à l'intérieur de chaque polygone, pour une étiquette ou un marqueur
 
 ## Synopsis {#synopsis}
 
@@ -14,33 +14,34 @@ entrée:  {pid: any, geometry: Polygon | MultiPolygon}
 sortie:  {pid: any, x: float64, y: float64}
 ```
 
-Bibliothèque : `geo.spq` (avec `geo-types.spq`).  Équivalent dans PostGIS : `ST_PointOnSurface(geom)`.
+Bibliothèque : `geo.spq` (avec `geo-types.spq`). Équivalent PostGIS : `ST_PointOnSurface(geom)`.
 
 ## Description {#description}
 
-L'opérateur `geo_point_on_surface` donne, pour chaque polygone, un point situé à l'intérieur, ce que le centroïde ne
-garantit pas (le centroïde d'un croissant est à l'extérieur).  Il est calculé opération pour opération comme
-`InteriorPointArea` de GEOS, ce que rend PostGIS :
-- pour chaque polygone, la ligne de balayage est la droite horizontale à mi-chemin entre les deux latitudes de sommets
-  les plus proches du centre de sa boîte ;
-- le point est le milieu de la plus large section intérieure de cette ligne ;
-- pour un multipolygone, le premier polygone qui a la plus large section l'emporte.
+L'opérateur `geo_point_on_surface` renvoie, pour chaque polygone, un point situé à l'intérieur. Le centroïde n'offre
+pas cette garantie : celui d'un croissant tombe à l'extérieur. L'opérateur reproduit, opération par opération,
+l'algorithme `InteriorPointArea` de GEOS, celui qu'emploie PostGIS :
+- pour chaque polygone, la ligne de balayage est la droite horizontale située à mi-chemin entre les deux latitudes de
+  sommets les plus proches du centre de sa boîte ;
+- le point est le milieu de la plus large section intérieure de cette ligne ;
+- dans un multipolygone, le premier polygone qui offre la plus large section l'emporte.
 
-Une géométrie null ou vide ne donne aucune ligne ; un polygone que la ligne de balayage ne croise pas donne son premier
-sommet.  Une valeur qui n'est pas une géométrie valide donne la ligne `{pid, x, y}` avec l'erreur de `geo_typed`,
-`{message, on}`, dans `x` et `y`, et un autre genre, l'erreur « geo_point_on_surface: a Polygon or a MultiPolygon is
-expected » (2.0 ; la 1.x donnait `{x: null, y: null}` pour une ligne ou un polygone vide, et laissait tomber un
-polygone invalide).  Chaque géométrie est calculée par une fonction de sa ligne (sans jointure) ; les lignes se
-répartissent donc entre les fils d'exécution.
+Une géométrie null ou vide ne produit aucune ligne. Un polygone que la ligne de balayage ne croise pas renvoie son
+premier sommet. Une valeur qui n'est pas une géométrie valide produit la ligne `{pid, x, y}`, avec dans `x` et `y`
+l'erreur de `geo_typed`, `{message, on}`. Une géométrie d'un autre genre produit l'erreur « geo_point_on_surface : a
+Polygon or a MultiPolygon is expected » (depuis la 2.0 ; la 1.x renvoyait `{x: null, y: null}` pour une ligne ou un
+polygone vide, et écartait un polygone non valide). Une fonction calcule chaque géométrie à partir de sa seule ligne,
+sans jointure : les lignes se répartissent donc entre les fils d'exécution.
 
-Différences avec PostGIS : un opérateur sur un flux de lignes, pas une fonction scalaire ; joignez de nouveau sur `pid`
-pour garder les autres champs.  Les résultats sont ceux de GEOS (même ligne de balayage, même section).
+Différences avec PostGIS : `geo_point_on_surface` est un opérateur qui traite un flux de lignes, et non une fonction
+scalaire ; pour garder les autres champs, joignez de nouveau la sortie sur `pid`. Les résultats sont identiques à
+ceux de GEOS (même ligne de balayage, même section).
 
 ## Exemples {#examples}
 
 ---
 
-Un polygone en forme de U, dont le centroïde se trouve dans l'échancrure :
+Prenons un polygone en forme de U, dont le centroïde tombe dans l'échancrure :
 
 ```mdtest-input u.json
 {"pid":1,"geometry":{"type":"Polygon","coordinates":[[[0.0,0.0],[3.0,0.0],[3.0,3.0],[2.0,3.0],[2.0,1.0],[1.0,1.0],[1.0,3.0],[0.0,3.0],[0.0,0.0]]]}}
@@ -58,17 +59,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {what:"point on surface",p:[0.5,2.]}
 ```
 
-Le centroïde (1,5 ; 1,36) tombe dans l'échancrure, hors du polygone ; le point sur la surface (0,5 ; 2) est à
-l'intérieur.
+Le centroïde (1,5 ; 1,36) tombe dans l'échancrure, hors du polygone, alors que le point sur la surface (0,5 ; 2) se
+trouve à l'intérieur.
 
-La ligne de balayage est y = 2, à mi-chemin entre les latitudes de sommets 1 et 3, de part et d'autre du centre de la
-boîte (1,5) ; elle croise les deux branches en sections de largeur 1 et, entre sections égales, la plus à gauche
-l'emporte.  Seule l'appartenance à l'intérieur est garantie, pas une distance à la frontière : là où la plus large
-section est étroite, le point se trouve près d'une arête.
+La ligne de balayage est y = 2, à mi-chemin entre les latitudes de sommets 1 et 3, situées de part et d'autre du
+centre de la boîte (1,5). Elle croise les deux branches en deux sections de largeur 1 ; entre sections égales, la
+plus à gauche l'emporte. L'opérateur garantit seulement que le point est à l'intérieur, et non qu'il est éloigné de
+la frontière : là où la plus large section est étroite, le point se trouve près d'une arête.
 
 ---
 
-SQL :
+En SQL, placez l'opérateur dans une sous-requête :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "SELECT pid, x, y FROM (FROM '$HOME/u.json' | geo_point_on_surface)"
