@@ -15,8 +15,8 @@ Un point dans la ville de Québec, écrit en GeoJSON :
 ```
 {"type":"Point","coordinates":[-71.2,46.8]}
 ```
-L'extension n'ajoute aucun type géométrique au moteur. Telle qu'elle sort d'un fichier, une géométrie est une
-géométrie [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) que SuperDB lit comme un
+L'extension n'ajoute aucun type géométrique au moteur. Lue à partir d'un fichier, une géométrie est un objet
+[GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) que SuperDB traite comme un
 [enregistrement](https://superdb.org/super-sql/types/record.html) ordinaire. Son type est un type d'enregistrement
 ordinaire, que SuperDB infère, affiche et vérifie comme n'importe quel autre
 ([typeof](https://superdb.org/super-sql/functions/types/typeof.html) le renvoie sous la forme d'une
@@ -44,14 +44,14 @@ super -s -c "values typeof(this)" geometries.json
 
 La profondeur des tableaux de coordonnées fait partie du type : un point contient une position ; une ligne, un
 tableau de positions ; un polygone, un tableau d'anneaux ; un multipolygone, un tableau de polygones. Les
-[tableaux](https://superdb.org/super-sql/types/array.html) s'imbriquent comme la géométrie qu'ils décrivent, et le
-langage voit toute cette structure.
+[tableaux](https://superdb.org/super-sql/types/array.html) s'imbriquent selon la structure de la géométrie qu'ils
+décrivent, et cette structure est entièrement accessible au langage.
 
 ### Une couche est une collection de types {#a-layer-is-a-collection-of-types}
 
 Dans l'ADM, une collection n'a pas besoin d'un type unique
 ([Types, Not Tables](https://superdb.org/adm.html#types-not-tables)). Une couche qui mêle points, lignes et polygones
-contient tout simplement des valeurs de plusieurs types. SuperDB l'enregistre telle quelle, sans type de colonne commun
+contient simplement des valeurs de plusieurs types. SuperDB l'enregistre telle quelle, sans type de colonne commun
 et sans valeurs de remplissage :
 
 ```mdtest-command
@@ -81,10 +81,10 @@ super -s -c "aggregate fuse(this)" geometries.json
 ```
 
 Le type fusionné est une [union](https://superdb.org/super-sql/types/union.html) à chaque niveau d'imbrication. La
-fusion est inversible : chaque géométrie garde son propre type et ressort exactement comme elle est entrée.
-L'inférence de schéma d'un système relationnel, elle, ne permet pas ce retour en arrière.
+fusion est inversible : chaque géométrie conserve son propre type et peut être restituée à l'identique.
+L'inférence de schéma d'un système relationnel, à l'inverse, ne permet pas cette opération inverse.
 
-### Les parties s'atteignent avec les opérateurs ordinaires {#parts-are-reached-with-ordinary-operators}
+### Accès aux parties d'une géométrie par les opérateurs ordinaires {#parts-are-reached-with-ordinary-operators}
 
 Les opérateurs ordinaires de SuperSQL donnent accès aux parties d'une géométrie :
 les expressions [point](https://superdb.org/super-sql/expressions/dot.html),
@@ -93,7 +93,7 @@ les expressions [point](https://superdb.org/super-sql/expressions/dot.html),
 et [unnest](https://superdb.org/super-sql/operators/unnest.html) là où
 PostGIS a `ST_Dump` ou `ST_DumpRings` (en SQL, une jointure latérale :
 [Unnest Instead of Lateral Joins](https://superdb.org/adm.html#unnest-instead-of-lateral-joins)).
-Prenons un carré percé d'un trou carré et comptons les points de chacun de ses anneaux, en commençant par
+Considérons un carré comportant un trou carré, et comptons les points de chacun de ses anneaux, en commençant par
 l'anneau extérieur :
 
 ```mdtest-input holed.json
@@ -108,15 +108,15 @@ super -s -c "from holed.json | unnest ring:=geometry.coordinates with fid | valu
 ```
 
 Chaque anneau répète sa première position pour se fermer : un anneau carré compte donc 5 points. L'anneau
-extérieur sort en premier pour une seule raison : `unnest` respecte l'ordre du tableau, et GeoJSON place cet anneau en
-tête. Sur un MultiPolygon, `geometry.coordinates` contient des polygones et non des anneaux ; il faut alors un second
-`unnest`.
+extérieur est produit en premier uniquement parce que `unnest` respecte l'ordre du tableau et que GeoJSON place cet
+anneau en tête. Dans un MultiPolygon, `geometry.coordinates` contient des polygones et non des anneaux ; un second
+`unnest` est alors nécessaire.
 
 ### Les erreurs sont des valeurs {#errors-are-values}
 
 Une fonction qui reçoit une valeur qu'elle ne sait pas traiter ne renvoie pas `NULL`, mais une
 [erreur](https://superdb.org/super-sql/types/error.html) de première classe, qui contient la valeur fautive. L'erreur
-circule avec les données, et une requête peut la repérer avec
+est transmise avec les données, et une requête peut la détecter avec
 [is_error](https://superdb.org/super-sql/functions/errors/is_error.html) ou
 [has_error](https://superdb.org/super-sql/functions/errors/has_error.html)
 (voir [Error Functions](https://superdb.org/super-sql/functions/errors/intro.html)) :
@@ -128,12 +128,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoi
 error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
 ```
 
-L'erreur en donne la cause, et son champ `on` contient le cercle lui-même. Chaque fonction lit son argument au moyen
+L'erreur en indique la cause, et son champ `on` contient le cercle lui-même. Chaque fonction lit son argument au moyen
 de `geo_typed` (voir [Requêtes sur les géométries typées](super-sql/typed-geometries.md)) : une valeur qui n'est pas
 une géométrie valide produit donc l'erreur de `geo_typed`, la même pour toutes les fonctions. Un null produit
 `"st: null geometry"`. Une géométrie vide produit `"st: empty geometry"` quand la fonction n'a aucune valeur à rendre
-(la boîte englobante ou la distance d'une géométrie vide, par exemple). Un mauvais sous-type, une géométrie vide et une
-valeur absente restent donc bien distincts.
+(le rectangle englobant ou la distance d'une géométrie vide, par exemple). Un sous-type incorrect, une géométrie vide
+et une valeur absente demeurent ainsi distincts.
 
 ### Des coordonnées exactes {#exact-coordinates}
 
@@ -150,8 +150,8 @@ distances) se calculent en `float64` sur l'ellipsoïde WGS 84, ou dans le plan p
 
 ## Le traitement spatial comme requête {#spatial-processing-as-queries}
 
-Une question spatiale est une requête SuperSQL : elle lit des couches, les joint et écrit le résultat avec les
-opérateurs ordinaires du langage.
+Une question spatiale s'exprime par une requête SuperSQL : celle-ci lit des couches, les joint et écrit le résultat
+au moyen des opérateurs ordinaires du langage.
 
 Comme toute autre donnée, une couche se lit et s'écrit en JSON, en CSV, en Parquet ou en
 [BSUP](https://superdb.org/formats/bsup.html)
@@ -159,14 +159,14 @@ Comme toute autre donnée, une couche se lit et s'écrit en JSON, en CSV, en Par
 [Output](https://superdb.org/command/output.html)) : GeoJSON sert de format d'entrée et de sortie, et l'extension convertit le
 [GeoParquet](super-sql/operators/geo_geoarrow.md) à l'entrée.
 
-### Absent n'est pas null {#missing-is-not-null}
+### Valeur absente et valeur nulle {#missing-is-not-null}
 
-Un point qui ne tombe dans aucune région, ce n'est pas la même chose qu'une région au nom inconnu. Le `LEFT JOIN` de
-SQL remplit les deux cas avec `NULL`. En SuperSQL, une ligne sans correspondance n'a tout simplement pas de champ
-`right`, et la requête décide quoi en faire ([Join Is Record Composition](https://superdb.org/adm.html#join-is-record-composition),
+Un point situé hors de toute région et une région dont le nom est inconnu constituent deux situations différentes.
+Le `LEFT JOIN` de SQL représente pourtant les deux cas par `NULL`. En SuperSQL, une ligne sans correspondance ne
+comporte simplement pas de champ `right`, et la requête détermine le traitement à appliquer ([Join Is Record Composition](https://superdb.org/adm.html#join-is-record-composition),
 [No NULL Surprises](https://superdb.org/adm.html#no-null-surprises),
 [None and Missing](https://superdb.org/super-sql/types/none.html),
-[ok](https://superdb.org/super-sql/functions/generics/ok.html)). Prenons deux carrés, West (ouest) et East (est), et trois points, dont un se trouve hors des deux :
+[ok](https://superdb.org/super-sql/functions/generics/ok.html)). Soit deux carrés, West (ouest) et East (est), et trois points, dont un est situé hors des deux :
 
 ```mdtest-input regions.json
 {"fid":1,"name":"West","geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -190,24 +190,26 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {pid:3,region:"East"}
 ```
 
-Le point 2 se trouve au nord des deux carrés (latitude 46,95, au-delà de 46,9) : sa ligne n'a donc pas de champ
-`right`, et la requête l'étiquette « outside ». `st_contains` exclut la frontière : un point situé sur le méridien
+Le point 2 se trouve au nord des deux carrés (latitude 46,95, au-delà de 46,9) : sa ligne ne comporte donc pas de
+champ `right`, et la requête lui attribue l'étiquette « outside ». `st_contains` exclut la frontière : un point situé sur le méridien
 commun -71,2 serait lui aussi « outside », alors que `st_intersects` l'associerait aux deux carrés, en deux lignes.
 
 La jointure produit un enregistrement à deux champs, `left` et `right`, et non une seule ligne large : le point et
-la région gardent chacun leur type, et la géométrie de la région n'a jamais à s'étaler dans les colonnes du point.
+la
+région conservent chacun leur type, et la géométrie de la région n'est jamais répartie dans les colonnes du point.
 (Un prédicat scalaire dans `on` produit une boucle imbriquée, qui convient aux petites entrées ; pour des couches
 entières, voir [Joindre sur un prédicat spatial](joins.md).)
 
 ## Les index spatiaux comme tables {#spatial-indexes-as-tables}
 
-Ce que l'extension calcule à partir des géométries est fait, lui aussi, de valeurs. Les tables qui jouent le rôle
-d'un index spatial (arêtes, bandes, boîtes ; voir [geo_prepare](super-sql/operators/geo_prepare.md)) sont des
+Les structures que l'extension calcule à partir des géométries sont, elles aussi, des valeurs. Les tables qui jouent
+le rôle d'un index spatial (arêtes, bandes, rectangles englobants ; voir [geo_prepare](super-sql/operators/geo_prepare.md)) sont des
 [tables](https://superdb.org/database/intro.html) ordinaires de la base de données. Elles contiennent des
 enregistrements à coordonnées entières, que toute requête peut lire, et les prédicats deviennent des jointures sur
 leurs clés ([join](https://superdb.org/super-sql/operators/join.html),
-[JOIN in SQL](https://superdb.org/super-sql/sql/join.html)). Aucune méthode d'accès à apprendre, rien qu'une requête ne puisse voir. L'index grossier qu'exige un filtre par
-boîte se construit de la même façon : une boîte enregistrée dans chaque géométrie, un ordre de tri et les cartes de
+[JOIN in SQL](https://superdb.org/super-sql/sql/join.html)). Il n'existe aucune méthode d'accès particulière à apprendre, et
+aucune de ces structures n'échappe aux requêtes. L'index approximatif qu'exige un filtrage par rectangle englobant
+repose sur le même principe : un rectangle englobant enregistré dans chaque géométrie, un ordre de tri et les cartes de
 zones (*zone maps*) du stockage (voir
 [L'indexation spatiale à la manière de l'ADM](spatial-indexing.md)).
 
@@ -215,7 +217,7 @@ zones (*zone maps*) du stockage (voir
 
 La première sortie ci-dessus révèle une limite de GeoJSON : un MultiPoint et un LineString ont le même type
 d'enregistrement, tout comme un MultiLineString et un Polygon. Leur structure ne suffit pas à les distinguer. C'est
-pourquoi GeoJSON inscrit le genre dans un champ `type`, sous forme de chaîne. C'est la convention du champ `"type"`
+pourquoi GeoJSON inscrit le genre de géométrie dans un champ `type`, sous forme de chaîne. C'est la convention du champ `"type"`
 des formes du chapitre sur l'ADM, l'une de celles qu'emploient les applications pour écrire en JSON l'étiquette d'un
 type somme
 ([The Algebraic Boomerang](https://superdb.org/adm.html#the-algebraic-boomerang)).
@@ -246,10 +248,11 @@ type LineString={type:string,coordinates:[[float64]]}
 
 `-s` affiche la définition d'un type nommé avant sa première valeur. Le `cast` vérifie la structure, mais pas
 l'étiquette : un MultiPoint converti en `<LineString>` passe lui aussi, puisque les deux types sont identiques. Le nom
-n'est donc juste que si le `case` qui l'a choisi l'est.
+n'est donc correct que si l'expression `case` qui l'a attribué l'est.
 
 Une fois le genre inscrit dans le type, le champ `type` devient superflu. Chaque variante peut se réduire à ses
-coordonnées, et la requête aiguille sur le nom du type plutôt que sur une chaîne dans les données :
+coordonnées, et la requête effectue l'aiguillage d'après le nom du type plutôt que d'après une chaîne contenue dans les
+données :
 
 ```mdtest-command
 super -s -c '
@@ -272,7 +275,7 @@ where type in ["Point","LineString","Polygon"]
 ```
 
 Le polygone compte 4 sommets, car son anneau, un triangle, répète sa première position pour se fermer. Le `where`
-écarte le MultiPoint et le MultiPolygon : chaque genre présent dans une couche demande sa propre variante.
+écarte le MultiPoint et le MultiPolygon : chaque genre présent dans une couche exige sa propre variante.
 
 Une couche ainsi typée à l'entrée devient une somme de variantes nommées, `Point|LineString|Polygon|…`, soit
 exactement la forme pour laquelle l'ADM est conçu. Dans les termes du chapitre sur l'ADM, c'est l'`enum` Rust des
@@ -288,12 +291,13 @@ lit encore l'étiquette `type` de l'entrée GeoJSON, mais une seule fois, pour t
 ## Comparaison : le frankentype spatial {#comparison-the-spatial-frankentype}
 
 Le livre de SuperDB part d'un constat sur le JSON dans les bases de données relationnelles : SQL a absorbé le JSON
-sous la forme d'un type de colonne doté de son propre système de types, et les deux moitiés ne se sont jamais
-ajustées
+sous la forme d'un type de colonne doté de son propre système de types, et les deux systèmes ne se sont jamais
+véritablement accordés
 ([The Mismatch](https://superdb.org/adm.html#the-mismatch)). SuperDB appelle cet assemblage un
 [_frankentype_](https://superdb.org/adm.html#the-frankentype). Les données spatiales en sont le plus ancien exemple.
 
-Presque toutes les bases de données qui gèrent la géométrie procèdent de la même façon : un type de colonne, `geometry` (PostGIS, SQL Server, MySQL et d'autres),
+Presque toutes les bases de données qui gèrent la géométrie procèdent de la même façon : elles définissent un type de
+données spécialisé, `geometry` (PostGIS, SQL Server, MySQL et d'autres),
 `SDO_GEOMETRY` (Oracle) ou `GEOGRAPHY` (BigQuery, Snowflake), qui renferme un second système de types complet :
 * **ses propres sous-types** : Point, LineString, Polygon, leurs formes Multi et
   GeometryCollection, avec ou sans les dimensions Z et M ;
@@ -322,7 +326,7 @@ des défauts du frankentype JSON :
 * **le sous-type est une chaîne.** Pour connaître la nature d'une valeur, la requête appelle
   `ST_GeometryType(geom)` et compare la réponse à `'ST_Polygon'`. Pour atteindre les parties, elle appelle `ST_Dump`,
   `ST_GeometryN` ou `ST_ExteriorRing`, un langage de chemins à part ;
-* **deux mondes exigent des ponts.** Pour passer des mesures planaires aux mesures géodésiques, il faut convertir
+* **deux modèles exigent des conversions.** Pour passer des mesures planaires aux mesures géodésiques, il faut convertir
   vers un autre frankentype, `geom::geography`, qui a son propre jeu de fonctions, plus restreint ;
 * **les échecs reviennent sous forme de `NULL`** ou d'exception à l'exécution : une fonction qui reçoit le mauvais
   sous-type, une géométrie vide et une valeur absente deviennent impossibles à distinguer.
@@ -331,7 +335,7 @@ L'ADM répond à chacun de ces points, comme l'ont montré les sections précéd
 
 | Frankentype spatial | ADM | Livre de SuperDB |
 |---|---|---|
-| un type de colonne `geometry` opaque | une géométrie est un enregistrement ordinaire, d'un type que SuperDB infère | [Records](https://superdb.org/super-sql/types/record.html), [Data Model](https://superdb.org/formats/model.html) |
+| un type de données `geometry` opaque | une géométrie est un enregistrement ordinaire, d'un type que SuperDB infère | [Records](https://superdb.org/super-sql/types/record.html), [Data Model](https://superdb.org/formats/model.html) |
 | des couches de genres mêlés, forcées dans un seul type de colonne | des valeurs de plusieurs types, fusionnées pour le stockage sans perte | [Type Fusion](https://superdb.org/super-sql/type-fusion.html), [Shapes in SuperDB](https://superdb.org/adm.html#shapes-in-superdb) |
 | `ST_Dump`, `ST_GeometryN`, un langage de chemins à part | les opérateurs ordinaires : point, indice, `unnest` | [unnest](https://superdb.org/super-sql/operators/unnest.html), [Unnest Instead of Lateral Joins](https://superdb.org/adm.html#unnest-instead-of-lateral-joins) |
 | `NULL` pour tout genre d'échec | des erreurs de première classe, et `missing` distinct de `null` | [Errors](https://superdb.org/super-sql/types/error.html), [No NULL Surprises](https://superdb.org/adm.html#no-null-surprises) |

@@ -1,13 +1,13 @@
 # Trouver par tâche {#find-by-task}
 
-Partez de votre question. Chaque ligne indique l'entrée à employer et, pour qui découvre les données spatiales,
-la page du parcours qui en explique le principe.
+Cette page part de la question posée. Chaque ligne indique l'entrée à employer et, pour le lecteur qui aborde les
+données spatiales, la page du parcours qui en explique le principe.
 
 ## Charger, vérifier et convertir {#load-check-and-convert}
 
 | Je veux… | J'emploie | Pour comprendre |
 |---|---|---|
-| lire ligne par ligne un fichier GeoJSON tiré d'un portail de données ouvertes | `unnest features \| values {...properties, geometry}` | [Du GeoJSON à une couche](geospatial/geojson.md) |
+| lire ligne par ligne un fichier GeoJSON provenant d'un portail de données ouvertes | `unnest features \| values {...properties, geometry}` | [Du GeoJSON à une couche](geospatial/geojson.md) |
 | lire du GeoParquet, du Shapefile, du GeoPackage, du WKT, du WKB | [Lire les données](super-sql/preparer/lire.md), [Formats de fichiers](super-sql/preparer/formats.md) | [Du GeoJSON à une couche](geospatial/geojson.md) |
 | convertir une adresse civique du Québec en position | [geo_geocode](super-sql/operators/geo_geocode.md) | [Coordonnées et systèmes de référence](geospatial/coordinates.md) |
 | passer de la longitude et de la latitude à une projection, ou l'inverse, par exemple pour ramener en degrés une couche projetée avant `geo_prepare` ou `geo_knn`, qui n'acceptent que des degrés | [st_transform](super-sql/functions/st_transform.md) | [Coordonnées et systèmes de référence](geospatial/coordinates.md) |
@@ -22,14 +22,14 @@ la page du parcours qui en explique le principe.
 | Je veux… | J'emploie | Pour comprendre |
 |---|---|---|
 | savoir quel polygone contient un point | [st_contains, st_covers, st_intersects](super-sql/functions/st_predicates.md) | [Relations](geospatial/relations.md) |
-| savoir quel polygone contient chaque point d'une couche | [geo_locate](super-sql/operators/geo_locate.md) | [Boîtes, index et jointures spatiales](geospatial/boxes.md) |
-| garder rapidement les lignes proches d'un lieu | [Filtrer par boîte, puis affiner](super-sql/functions/st_bbox.md#filter-by-box-then-refine), [L'indexation spatiale à la manière de l'ADM](spatial-indexing.md) | [Boîtes, index et jointures spatiales](geospatial/boxes.md) |
-| savoir quels polygones de deux couches se rencontrent, ou lesquels sont situés dans d'autres | [geo_relate](super-sql/operators/geo_relate.md) | [Relations](geospatial/relations.md) |
+| savoir quel polygone contient chaque point d'une couche | [geo_locate](super-sql/operators/geo_locate.md) | [Rectangles englobants, index et jointures spatiales](geospatial/boxes.md) |
+| sélectionner rapidement les lignes proches d'un lieu | [Filtrer par rectangle englobant, puis affiner](super-sql/functions/st_bbox.md#filter-by-box-then-refine), [L'indexation spatiale à la manière de l'ADM](spatial-indexing.md) | [Rectangles englobants, index et jointures spatiales](geospatial/boxes.md) |
+| savoir quels polygones de deux couches s'intersectent, ou lesquels sont situés dans d'autres | [geo_relate](super-sql/operators/geo_relate.md) | [Relations](geospatial/relations.md) |
 | savoir si deux polygones se touchent, se chevauchent ou se croisent | [geo_de9im_staged](super-sql/operators/geo_de9im.md) | [La matrice DE-9IM, pas à pas](geospatial/relations.md#the-de-9im-matrix-step-by-step) |
 | trouver les points situés à une distance donnée d'un lieu | [st_dwithin](super-sql/functions/st_measures.md#st_dwithin) | [Comprendre les distances, les superficies et les unités](geospatial/units.md) |
 | trouver les N plus proches voisins de chaque point | [geo_knn](super-sql/operators/geo_knn.md) | [Comprendre les distances, les superficies et les unités](geospatial/units.md) |
-| préparer une couche une seule fois, pour y mettre en relation des couches entières | [geo_prepare](super-sql/operators/geo_prepare.md) | [Boîtes, index et jointures spatiales](geospatial/boxes.md) |
-| écrire une jointure de deux couches sur une condition spatiale, en SQL ou en pipeline | [Joindre sur un prédicat spatial](joins.md) | [Boîtes, index et jointures spatiales](geospatial/boxes.md) |
+| préparer une couche une seule fois, pour y mettre en relation des couches entières | [geo_prepare](super-sql/operators/geo_prepare.md) | [Rectangles englobants, index et jointures spatiales](geospatial/boxes.md) |
+| écrire une jointure de deux couches sur une condition spatiale, en SQL ou en pipeline | [Joindre sur un prédicat spatial](joins.md) | [Rectangles englobants, index et jointures spatiales](geospatial/boxes.md) |
 | regrouper les polygones qui se touchent, ou les points situés à une distance donnée les uns des autres | [geo_components, geo_cluster_intersecting](super-sql/operators/geo_cluster.md), [geo_cluster_within](super-sql/operators/geo_dbscan.md) | [Relations](geospatial/relations.md) |
 | répartir des points en k groupes (k-moyennes) | [geo-kmeans.sh](super-sql/operators/geo_cluster.md#geo-kmeanssh) | [Semis de points](super-sql/statistiques/points.md) |
 
@@ -52,15 +52,15 @@ la page du parcours qui en explique le principe.
 
 | Je veux… | J'emploie | Pour comprendre |
 |---|---|---|
-| un point à partir de colonnes de longitude et de latitude, une boîte ou une ligne à partir de nombres | [Constructeurs](super-sql/functions/st_constructors.md) | [Les géométries comme valeurs de l'ADM](geospatial/adm-values.md) |
+| un point à partir de colonnes de longitude et de latitude, un rectangle ou une ligne à partir de nombres | [Constructeurs](super-sql/functions/st_constructors.md) | [Les géométries comme valeurs de l'ADM](geospatial/adm-values.md) |
 | un point à l'intérieur de chaque polygone, pour y placer une étiquette ; le centre d'une forme | [geo_point_on_surface](super-sql/operators/geo_point_on_surface.md), [st_centroid](super-sql/functions/st_centroid.md) | [Construire des géométries](geospatial/building.md) |
-| la bande située à une distance donnée d'une rivière ou d'une route | [geo_buffer](super-sql/multi-step/geo_buffer.md) | [Construire des géométries](geospatial/building.md#the-places-within-a-distance) |
+| la zone tampon d'une largeur donnée autour d'une rivière ou d'une route | [geo_buffer](super-sql/multi-step/geo_buffer.md) | [Construire des géométries](geospatial/building.md#the-places-within-a-distance) |
 | des polygones à partir de segments de frontière | [geo_build](super-sql/multi-step/geo_build.md) | [Construire des géométries](geospatial/building.md) |
 | couper, fusionner ou diviser des lignes | [Lignes](super-sql/functions/st_lines.md) | [Construire des géométries](geospatial/building.md) |
 | l'intersection, la différence ou l'union de deux couches | [geo_overlay](super-sql/multi-step/geo_overlay.md) | [Construire des géométries](geospatial/building.md#cutting-and-combining-areas) |
 | la forme qui enveloppe un ensemble de points | [st_convexhull](super-sql/functions/st_hulls.md#st_convexhull), [geo_concavehull](super-sql/multi-step/geo_concavehull.md) | [Construire des géométries](geospatial/building.md#shapes-that-enclose) |
 | compter des points dans des hexagones, ou découper l'espace en cellules | [geo_hex_bin](super-sql/operators/geo_hex.md), [geo_voronoi](super-sql/operators/geo_voronoi.md) | [Des comptes en hexagones ou une densité par noyau ?](super-sql/operators/geo_kde.md#counts-in-hexagons-or-a-kernel-density) |
-| les cellules d'une grille dont le centre tombe dans chaque polygone, à la manière d'une image matricielle | [geo_scan](super-sql/operators/geo_scan.md) | [Pavages](super-sql/preparer/tessellations.md) |
+| les cellules d'une grille dont le centre se trouve dans chaque polygone, à la manière d'une image matricielle | [geo_scan](super-sql/operators/geo_scan.md) | [Pavages](super-sql/preparer/tessellations.md) |
 | une grille carrée sur une zone, ou des points aléatoires à l'intérieur | [geo_square_grid, st_generatepoints](super-sql/functions/st_points.md) | [Pavages](super-sql/preparer/tessellations.md) |
 | déplacer une géométrie, la faire pivoter, la mettre à l'échelle ou l'aligner sur la grille | [Affinités, grille et découpage](super-sql/functions/st_affine.md) | [Construire des géométries](geospatial/building.md) |
 
@@ -93,5 +93,5 @@ la page du parcours qui en explique le principe.
 | écrire du GeoJSON pour une carte ou une page Web | `geo_untyped`, [st_asgeojson](super-sql/functions/st_output.md) | [Migrer vers la 2.0](migration-2.0.md#what-the-constructors-return) |
 | écrire du WKT, du KML, du SVG ou une tuile vectorielle | [WKT, SVG, KML, GML, Geohash](super-sql/functions/st_formats.md), [geo_asmvt](super-sql/operators/geo_formats.md) | [Formats de fichiers](super-sql/preparer/formats.md) |
 
-Chaque nouvelle fonction et chaque nouvel opérateur recevront ici leur ligne. Le [Glossaire](glossary.md) définit
+Chaque nouvelle fonction et chaque nouvel opérateur seront ajoutés à cette page. Le [Glossaire](glossary.md) définit
 les termes du domaine ; [Différences avec PostGIS](postgis.md) donne le nom PostGIS de chaque entrée.

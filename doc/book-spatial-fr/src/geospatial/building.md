@@ -1,16 +1,17 @@
 # Construire des géométries {#building-geometries}
 
-**Le problème.** Jusqu'ici, les questions testaient des formes existantes. Bien des questions exigent pourtant une
-nouvelle forme : un point qui représente une municipalité sur une carte, la bande située à moins de 100 m d'une
-rivière, la partie d'un parc qui se trouve dans chaque municipalité, la surface que couvre un ensemble d'écoles. Cette
-page présente les constructions que vous rencontrerez en premier, et ce que chacune garantit.
+**Le problème.** Les pages précédentes portaient sur des tests appliqués à des formes existantes. De nombreuses
+questions exigent pourtant la construction d'une nouvelle forme : un point qui représente une municipalité sur une
+carte, la zone située à moins de 100 m d'une rivière, la partie d'un parc qui se trouve dans chaque municipalité, la
+surface couverte par un ensemble d'écoles. Cette page présente les constructions les plus courantes et les garanties
+qu'offre chacune d'elles.
 
 ## Un point qui représente un polygone {#a-point-that-stands-for-a-polygon}
 
-Le *centroïde* d'un polygone est son point d'équilibre, la moyenne de sa surface. Facile à calculer, il sert
-d'ordinaire à placer une étiquette ou à mesurer la distance entre deux surfaces. Il ne tombe toutefois pas toujours à
-l'intérieur : pour une forme recourbée, comme un U ou une municipalité enroulée autour d'une voisine, le point
-d'équilibre se retrouve dans le creux.
+Le *centroïde* d'un polygone est son centre de gravité, c'est-à-dire la position moyenne des points de sa surface.
+Simple à calculer, il sert habituellement à placer une étiquette ou à mesurer la distance entre deux surfaces. Il ne
+se trouve toutefois pas toujours à l'intérieur du polygone : pour une forme concave, comme un U ou une municipalité
+qui entoure en partie une municipalité voisine, le centre de gravité se situe dans la concavité.
 
 ![La municipalité de Westbury, enroulée autour d'une voisine : son centroïde, calculé par st_centroid, se trouve dans la voisine, hors de Westbury ; le point que donne geo_point_on_surface se trouve à l'intérieur](../images/maps/centroid-westbury.svg)
 
@@ -18,7 +19,7 @@ d'équilibre se retrouve dans le creux.
 
 Quand le point doit se trouver à l'intérieur, pour étiqueter la surface ou la joindre à une autre couche par position,
 employez [geo_point_on_surface](../super-sql/operators/geo_point_on_surface.md). Cet opérateur traite un flux de lignes
-`{pid, geometry}` et garantit un point intérieur. Refaisons la comparaison sur un U :
+`{pid, geometry}` et garantit un point intérieur. La comparaison suivante porte sur un polygone en forme de U :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
@@ -35,26 +36,26 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
 ## Les lieux situés à une distance donnée {#the-places-within-a-distance}
 
 Une *zone tampon* rassemble tous les lieux situés à une distance donnée d'une géométrie : un disque autour d'un point,
-une bande le long d'une rivière, un polygone élargi à sa bordure (ou rétréci, avec une distance négative). Elle répond
-à la question « qu'est-ce qui se trouve à moins de 100 m de la rivière ? » par un polygone, qu'on peut ensuite
+une bande de part et d'autre d'une rivière, un polygone agrandi (ou réduit, avec une distance négative). Elle répond
+à la question « qu'est-ce qui se trouve à moins de 100 m de la rivière ? » par un polygone, que l'on peut ensuite
 mesurer, dessiner ou superposer. La distance s'exprime en mètres au sol. L'extension construit les zones tampons par
-une opération en plusieurs étapes, [geo_buffer](../super-sql/multi-step/geo_buffer.md) : un script pilote qui exécute
-plusieurs requêtes à la suite. Sa page montre des bandes de 10 à 500 m le long de la rivière Saint-Charles.
+une opération en plusieurs étapes, [geo_buffer](../super-sql/multi-step/geo_buffer.md) : un script de pilotage qui exécute
+plusieurs requêtes successives. Sa page présente des zones tampons de 10 à 500 m le long de la rivière Saint-Charles.
 
-Pour *sélectionner* ce qui se trouve à proximité, nul besoin de zone tampon : le prédicat
+Pour *sélectionner* ce qui se trouve à proximité, une zone tampon n'est pas nécessaire : le prédicat
 `st_dwithin(geometry, point, 100.0)` répond directement, sans construire de forme (voir les écoles proches des zones
-inondables de Maniwaki dans l'[étude de cas](case-study.md)). Réservez la zone tampon aux cas où la bande elle-même
+inondables de Maniwaki dans l'[étude de cas](case-study.md)). Réservez la zone tampon aux cas où la zone elle-même
 constitue le résultat.
 
 ## Découper et combiner des surfaces {#cutting-and-combining-areas}
 
 Deux couches de polygones, par exemple des aires protégées et des municipalités, se combinent de quatre façons. Ces
-opérations ensemblistes de la géométrie forment une *superposition* :
-- l'**intersection** garde les parties communes aux deux couches, chaque morceau portant les identifiants de ses deux
+opérations ensemblistes de la géométrie forment une *superposition spatiale* :
+- l'**intersection** conserve les parties communes aux deux couches, chaque fragment portant les identifiants de ses deux
   parents (la partie protégée de chaque municipalité) ;
-- la **différence** garde ce qui se trouve dans la première couche, mais pas dans la seconde ;
-- l'**union** garde tout, en dissolvant les frontières communes ;
-- la **différence symétrique** garde ce qui se trouve dans l'une ou l'autre couche, mais pas dans les deux.
+- la **différence** conserve ce qui se trouve dans la première couche, mais pas dans la seconde ;
+- l'**union** conserve l'ensemble, en dissolvant les frontières communes ;
+- la **différence symétrique** conserve ce qui se trouve dans l'une ou l'autre couche, mais pas dans les deux.
 
 Le résultat est une nouvelle couche de polygones, et non une réponse par vrai ou faux.
 [geo_overlay](../super-sql/multi-step/geo_overlay.md), une autre opération en plusieurs étapes, calcule les quatre ;
@@ -64,8 +65,8 @@ de chaque intersection vous intéresse, et non sa forme,
 
 ## Des formes qui englobent {#shapes-that-enclose}
 
-Deux formes résument l'étendue d'un ensemble de positions :
-- l'**enveloppe**, la boîte englobante sous forme de polygone, alignée sur la longitude et la latitude
+Deux formes résument l'emprise d'un ensemble de positions :
+- l'**enveloppe**, le rectangle englobant sous forme de polygone, alignée sur la longitude et la latitude
   ([st_envelope](../super-sql/functions/st_bbox.md#st_envelope)) ;
 - l'**enveloppe convexe**, le plus petit polygone convexe qui contient toutes les positions, comme un élastique tendu
   autour d'elles ([st_convexhull](../super-sql/functions/st_hulls.md#st_convexhull)).
@@ -82,8 +83,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {envelope:[[[0.,0.],[0.,3.],[4.,3.],[4.,0.],[0.,0.]]],hull:[[[0.,0.],[4.,0.],[2.,3.],[0.,2.],[0.,0.]]]}
 ```
 
-Une enveloppe convexe recouvre aussi les baies vides entre les positions ; une *enveloppe concave*
-([geo_concavehull](../super-sql/multi-step/geo_concavehull.md)) épouse leur contour de plus près.
+Une enveloppe convexe recouvre aussi les concavités vides entre les positions ; une *enveloppe concave*
+([geo_concavehull](../super-sql/multi-step/geo_concavehull.md)) suit leur contour de plus près.
 
 Voir aussi : [Enveloppes et formes englobantes](../super-sql/functions/st_hulls.md),
 [geo_build](../super-sql/multi-step/geo_build.md) pour construire des polygones,
