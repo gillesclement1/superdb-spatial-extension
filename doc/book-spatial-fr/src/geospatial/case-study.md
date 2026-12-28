@@ -1,22 +1,23 @@
 # Étude de cas : écoles et zones inondables {#case-study-schools-and-flood-zones}
 
-**La question.**  Autour de Maniwaki, dans la MRC de La Vallée-de-la-Gatineau, quelles écoles se trouvent en zone
-inondable, ou près d'une telle zone?  La réponse emploie trois couches de données ouvertes du Québec, publiées sur
-Données Québec, et les idées des pages précédentes l'une après l'autre : les couches comme lignes, une jointure sur une
-relation plutôt que sur une clé, une distance en mètres, une superficie sur l'ellipsoïde.  Les extraits sont dans le
-dossier `data/` du dépôt ; les requêtes ci-dessous s'exécutent sur eux tels quels.
+**La question.** Autour de Maniwaki, dans la MRC de La Vallée-de-la-Gatineau, quelles écoles se trouvent en zone
+inondable, ou près d'une telle zone ? Pour répondre, on s'appuie sur trois couches de données ouvertes du Québec,
+publiées sur Données Québec, et on applique tour à tour les idées des pages précédentes : les couches vues comme des
+lignes, une jointure sur une relation plutôt que sur une clé, une distance en mètres, une superficie calculée sur
+l'ellipsoïde. Les extraits se trouvent dans le dossier `data/` du dépôt, et les requêtes ci-dessous les lisent tels
+quels.
 
 ## Les trois couches {#the-three-layers}
 
-- **Municipalités** : les limites municipales des *Découpages administratifs* (SDA), une ligne par municipalité,
-  `{fid, code, name, mrc, geometry}` ;
+- **Municipalités** : les limites municipales tirées des *Découpages administratifs* (SDA), une ligne par
+  municipalité, `{fid, code, name, mrc, geometry}` ;
 - **Écoles** : la *Localisation des établissements d'enseignement*, une ligne par école et par ordre d'enseignement,
-  `{lon, lat, level}` : une position donnée par deux nombres, pas encore une géométrie ;
+  `{lon, lat, level}`. La position y figure sous forme de deux nombres, et non encore d'une géométrie ;
 - **Zones inondables** : la *Base de données des zones à risque d'inondation* (BDZI), une ligne par genre de zone,
-  `0-20 years` (inondée en moyenne une fois en 20 ans ou plus souvent) et `20-100 years` (moins souvent, mais au moins
-  une fois en 100 ans en moyenne), chacune un MultiPolygon.
+  chacune sous forme de MultiPolygon : `0-20 years` (inondée en moyenne une fois en 20 ans, ou plus souvent) et
+  `20-100 years` (moins souvent, mais au moins une fois en 100 ans en moyenne).
 
-Les zones inondables, leur genre de géométrie et leur superficie :
+Affichons le genre de géométrie et la superficie de chaque zone inondable :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -27,15 +28,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {zone:"20-100 years",kind:"MultiPolygon",km2:2.82}
 ```
 
-La superficie est en mètres carrés sur l'ellipsoïde, divisée par 1e6 pour des km²
-([Comprendre les distances, les superficies et les unités](units.md)).  L'extrait est généralisé (voir
-[Qualité des données](quality.md#fidelity-and-level-of-detail)) : ce n'est pas la carte réglementaire officielle, et
-les superficies sont celles du dessin.
+`st_area` donne des mètres carrés mesurés sur l'ellipsoïde ; on divise par 1e6 pour obtenir des km²
+([Comprendre les distances, les superficies et les unités](units.md)). L'extrait est généralisé (voir
+[Qualité des données](quality.md#fidelity-and-level-of-detail)) : il ne s'agit pas de la carte réglementaire
+officielle, et les superficies sont celles du dessin.
 
-## Quelle municipalité contient chaque école? {#which-municipality-holds-each-school}
+## Quelle municipalité contient chaque école ? {#which-municipality-holds-each-school}
 
-Les écoles ne portent aucun code de municipalité ; le lien, c'est leur position.  Une jointure dont la condition est
-une relation, `st_contains(municipality, school)` ([Boîtes, index et jointures spatiales](boxes.md)) :
+Les écoles ne portent aucun code de municipalité : seule leur position les y rattache. Il faut donc une jointure dont
+la condition est une relation, `st_contains(municipality, school)` ([Boîtes, index et jointures spatiales](boxes.md)) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -51,16 +52,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {municipality:"Déléage",schools:1}
 ```
 
-Quinze lignes, chacune dans une municipalité.  Avec 15 points et 11 polygones, une boucle imbriquée convient ; pour une
-couche de milliers de points, préparez les municipalités et employez
+Les quinze lignes tombent chacune dans une municipalité. Avec 15 points et 11 polygones, une boucle imbriquée suffit.
+Pour une couche de milliers de points, préparez plutôt les municipalités et employez
 [geo_locate](../super-sql/operators/geo_locate.md) ([Joindre sur un prédicat spatial](../joins.md)).
 
-## Quelles écoles se trouvent en zone inondable, ou à proximité? {#which-schools-lie-in-a-flood-zone-or-near-one}
+## Quelles écoles se trouvent en zone inondable, ou à proximité ? {#which-schools-lie-in-a-flood-zone-or-near-one}
 
-Deux relations à la fois : dans une zone (`st_contains`), ou à moins de 100 m d'une zone (`st_dwithin`, en mètres sur
-l'ellipsoïde).  Chaque école est testée face aux deux zones, et une école compte une seule fois : par sa position et
-son ordre d'enseignement, comme sur la carte ci-dessous (plusieurs programmes d'un même ordre peuvent partager un
-bâtiment) :
+La requête combine deux relations : dans une zone (`st_contains`), ou à moins de 100 m d'une zone (`st_dwithin`, en
+mètres sur l'ellipsoïde). Elle teste chaque école face aux deux zones, et ne compte chaque école qu'une fois, d'après
+sa position et son ordre d'enseignement, comme sur la carte ci-dessous (plusieurs programmes d'un même ordre peuvent
+partager un bâtiment) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -80,25 +81,26 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 
 ![Carte de Maniwaki : les zones inondables de la BDZI (0–20 ans et 20–100 ans) le long de la Gatineau et de la Désert, et les écoles de la MRC de La Vallée-de-la-Gatineau : 5 dans une zone, 3 à moins de 100 m d'une zone, 5 plus loin](../images/maps/flood-schools-maniwaki.svg)
 
-<small>Données : Base de données des zones à risque d'inondation (BDZI), ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié. Ce n'est pas la carte réglementaire officielle des zones inondables ; le gouvernement du Québec n'approuve pas ce produit.</small><br>
+<small>Données : Base de données des zones à risque d'inondation (BDZI), ministère de l'Environnement, de la Lutte contre les changements climatiques, de la Protection de la biodiversité, de la Faune et des Parcs (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié. Ce n'est pas la carte réglementaire officielle des zones inondables ; le gouvernement du Québec n'approuve pas ce produit.</small><br>
 <small>Données : Localisation des établissements d'enseignement du réseau scolaire au Québec, ministère de l'Éducation et ministère de l'Enseignement supérieur (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié : localisation et type seulement.</small><br>
-<small>Limites : Découpages administratifs (SDA) ; hydrographie : Géobase du réseau hydrographique du Québec (GRHQ) ; ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
+<small>Limites : Découpages administratifs (SDA) ; hydrographie : Géobase du réseau hydrographique du Québec (GRHQ) ; ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-À regarder : la carte montre les 13 écoles de son cadre ; la requête compte les 14 de l'extrait.  Une école « dans »
-une zone est un point dans un polygone : la position de l'école, pas son bâtiment ni sa cour.  Une école située à
-l'extrême bord d'une zone serait *couverte*, mais pas *contenue* ([Relations](relations.md)) : `st_covers` la
+La carte montre les 13 écoles de son cadre, alors que la requête compte les 14 de l'extrait. Une école « dans » une
+zone, c'est un point dans un polygone : la position de l'école, et non son bâtiment ni sa cour. Une école située à
+l'extrême bord d'une zone serait *couverte*, mais non *contenue* ([Relations](relations.md)) : `st_covers` la
 compterait.
 
 ## Ce que la réponse dit, et ce qu'elle ne dit pas {#what-the-answer-says-and-what-it-does-not}
 
-- Elle dit où se trouvent les écoles par rapport aux zones dessinées, à la précision de l'extrait.
-- Elle ne dit pas qu'une école sera inondée : les zones sont des probabilités d'inondation, le dessin est généralisé,
-  et le plancher d'un bâtiment peut se trouver au-dessus de l'eau.
-- Le seuil de 100 m est un choix ; un autre seuil donne d'autres décomptes.  Dites quel seuil un résultat a employé.
+- Elle situe les écoles par rapport aux zones dessinées, avec la précision de l'extrait.
+- Elle n'affirme pas qu'une école sera inondée : les zones expriment des probabilités d'inondation, le dessin est
+  généralisé, et le plancher d'un bâtiment peut se trouver au-dessus de l'eau.
+- Le seuil de 100 m relève d'un choix ; un autre seuil donne d'autres décomptes. Précisez toujours le seuil employé
+  pour obtenir un résultat.
 
 ## Pour aller plus loin {#going-further}
 
-- La superficie de chaque municipalité en zone inondable :
+- La superficie de chaque municipalité située en zone inondable :
   [geo_intersection_area](../super-sql/operators/geo_intersection_area.md).
 - Une bande de 100 m autour des zones, sous forme de polygone à dessiner ou à mesurer :
   [geo_buffer](../super-sql/multi-step/geo_buffer.md).

@@ -1,43 +1,46 @@
 # Statistique spatiale {#spatial-statistics}
 
-Les valeurs élevées sont-elles voisines des valeurs élevées? Où sont les points chauds? Quelles petites villes ont un
-taux qui ne paraît extrême que parce qu'elles sont petites? Où est le centre d'un ensemble de lieux, et quelle est
-sa dispersion? En R, `spdep`, `spatstat` et `aspace` répondent à ces questions ; PostGIS n'a aucune fonction pour
-elles. L'extension donne les mêmes nombres que R, calculés en SuperSQL sur les lignes d'une base de données.
+Les valeurs élevées côtoient-elles d'autres valeurs élevées ? Où se trouvent les points chauds ? Quelles petites
+villes affichent un taux qui ne paraît extrême qu'en raison de leur taille ? Où se situe le centre d'un ensemble de
+lieux, et quelle est sa dispersion ? En R, `spdep`, `spatstat` et `aspace` répondent à ces questions, alors que
+PostGIS n'offre aucune fonction pour les traiter. L'extension produit les mêmes nombres que R, calculés en SuperSQL
+sur les lignes d'une base de données.
 
-| Catégorie | À quoi elle répond | R |
+| Catégorie | Questions traitées | R |
 |---|---|---|
 | [Pondérations spatiales](weights.md) | Quelles unités sont voisines, et avec quel poids : la matrice que lit chaque statistique d'autocorrélation et de points chauds. | `spdep` |
-| [Autocorrélation spatiale](autocorrelation.md) | Les valeurs semblables sont-elles voisines, sur toute la carte et autour de chaque unité? | `spdep` |
-| [Points chauds et taux](hotspots.md) | Où les valeurs se concentrent, comment cela change dans le temps, et quels taux ne paraissent extrêmes que parce que la population est petite. | `spdep`, `sfdep` |
-| [Semis de points](points.md) | Où se trouve un ensemble de points, sa dispersion, où il est dense, et si ses points se regroupent plus que le hasard ne les placerait. | `aspace`, `spatstat` |
-| [Interpolation](interpolation.md) | Une valeur en tout lieu, tirée de mesures prises aux points qui l'entourent. | `gstat`, `fields` |
+| [Autocorrélation spatiale](autocorrelation.md) | Les valeurs semblables sont-elles voisines, sur toute la carte et autour de chaque unité ? | `spdep` |
+| [Points chauds et taux](hotspots.md) | Où les valeurs se concentrent, comment cette concentration évolue dans le temps, et quels taux ne paraissent extrêmes qu'en raison d'une petite population. | `spdep`, `sfdep` |
+| [Semis de points](points.md) | Où se trouve un ensemble de points, quelle est sa dispersion, où il est dense, et si ses points se regroupent davantage que ne le voudrait le hasard. | `aspace`, `spatstat` |
+| [Interpolation](interpolation.md) | Une valeur estimée en tout lieu, à partir de mesures prises aux points environnants. | `gstat`, `fields` |
 | [Modèles géographiquement pondérés](gw.md) | Des moyennes, des corrélations et des régressions dont les valeurs varient d'un lieu à l'autre. | `GWmodel` |
-| [Lois de probabilité et outils](outils.md) | Les valeurs p des tests, et des points pour faire des tests. | `stats` |
+| [Lois de probabilité et outils](outils.md) | Les valeurs p des tests, et des points pour réaliser des tests. | `stats` |
 
 > [!NOTE]
-> **Sous `super db` seulement.** Les voisins d'une couche sont préparés une fois, sous forme de table, et chaque
-> statistique les lit. Les opérateurs qui prennent un jeu de pondérations (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn et geo_weights_dist](../operators/geo_weights.md) et [geo_kde](../operators/geo_kde.md) lisent des tables de la base de données (geo_weights, geo_knn_points, geo_knn_counts) : ils s'exécutent sous
-> `super db`, et sous `super -c` la requête s'arrête sur une erreur (voir
+> **Sous `super db` seulement.** On prépare une fois les voisins d'une couche, sous forme de table, et chaque
+> statistique les lit ensuite. Les opérateurs qui prennent un jeu de pondérations (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn et geo_weights_dist](../operators/geo_weights.md) et [geo_kde](../operators/geo_kde.md) lisent des tables de la base de données (geo_weights, geo_knn_points, geo_knn_counts). Ils s'exécutent
+> donc sous `super db` ; sous `super -c`, la requête s'arrête sur une erreur (voir
 > [Requêtes sur des fichiers, requêtes sur une base de données](../queries.md#queries-on-files-queries-on-a-database)).
 
 > [!IMPORTANT]
-> **Hypothèse clé : ce que dit une statistique.** Une petite valeur p dit qu'un motif est peu probable sous l'effet
-> du hasard, et non qu'il est grand ou qu'il compte : lisez la statistique elle-même (le I de Moran, une cote z, une
-> pente locale) pour en connaître l'ampleur. Une valeur p qui n'est pas petite ne montre pas l'absence d'effet,
-> seulement que les données ne permettent pas de trancher. Avec un test par zone, certaines zones ressortent
-> significatives par le seul hasard. Et une carte des lieux où quelque chose se concentre dit où, et non pourquoi.
+> **Hypothèse clé : ce que dit une statistique.** Une petite valeur p indique qu'un motif est peu probable sous
+> l'effet du seul hasard ; elle ne dit pas que ce motif est grand ni qu'il importe. Pour en connaître l'ampleur, lisez
+> la statistique elle-même (le I de Moran, une cote z, une pente locale). Une valeur p élevée ne démontre pas
+> l'absence d'effet : elle signale seulement que les données ne permettent pas de trancher. Avec un test par zone,
+> certaines zones ressortent significatives par le seul hasard. Enfin, une carte des lieux où quelque chose se
+> concentre montre où, mais n'explique pas pourquoi.
 
 ## Les mêmes nombres que R {#the-same-numbers-as-r}
 
-Les formules et les conventions sont celles de spdep, de spatstat et d'aspace, option pour option (les valeurs par
-défaut de R, sauf mention contraire sur une page), et `validation/geostat/validate.sh` compare chaque nombre à celui de
-R sur des données d'essai : voisins identiques, statistiques à 1e-12 près en valeur relative, ou mieux. Les valeurs p
-sont analytiques (l'approximation normale) et bilatérales, sauf celles des tests par permutation :
-`validation/geostat/validate2.sh` les vérifie sur les permutations de l'extension elle-même (R leur applique la
-statistique de spdep : les mêmes nombres) et par rapport à celles de R (à l'erreur de Monte-Carlo près).
-`validation/geostat/validate3.sh` vérifie le krigeage et les validations croisées par rapport à gstat, et le risque
-relatif par rapport à spatstat. La page de chaque opérateur nomme l'appel R qu'elle reproduit.
+L'extension reprend les formules et les conventions de spdep, de spatstat et d'aspace, option pour option (avec les
+valeurs par défaut de R, sauf mention contraire sur une page). Le script `validation/geostat/validate.sh` compare
+chaque nombre à celui de R sur des données d'essai : les voisins sont identiques, et les statistiques concordent à
+1e-12 près en valeur relative, ou mieux. Les valeurs p sont analytiques (approximation normale) et bilatérales, sauf
+celles des tests par permutation. `validation/geostat/validate2.sh` vérifie ces dernières de deux façons : sur les
+permutations de l'extension elle-même, auxquelles R applique la statistique de spdep pour obtenir les mêmes nombres,
+et par rapport aux permutations de R, à l'erreur de Monte-Carlo près. `validation/geostat/validate3.sh` compare le
+krigeage et les validations croisées à gstat, et le risque relatif à spatstat. La page de chaque opérateur nomme
+l'appel R qu'il reproduit.
 
 ## Exemple : autocorrélation de neuf quartiers {#example-autocorrelation-of-nine-districts}
 
@@ -53,8 +56,8 @@ relatif par rapport à spatstat. La page de chaque opérateur nomme l'appel R qu
 {"id":9,"v":12.0,"events":12,"pop":1500,"geometry":{"type":"Polygon","coordinates":[[[-71.23,46.82],[-71.22,46.82],[-71.22,46.83],[-71.23,46.83],[-71.23,46.82]]]}}
 ```
 
-Neuf quartiers carrés en grille de 3 × 3, numérotés à partir du sud-ouest ; `v` est une valeur par quartier, plus
-élevée vers le nord-est :
+Prenons neuf quartiers carrés disposés en grille de 3 × 3 et numérotés à partir du sud-ouest. Chaque quartier porte
+une valeur `v`, qui augmente vers le nord-est :
 
 ```
 7: 4   8: 8   9: 12
@@ -62,9 +65,9 @@ Neuf quartiers carrés en grille de 3 × 3, numérotés à partir du sud-ouest 
 1: 2   2: 3   3: 4
 ```
 
-Créez une base de données avec la table des pondérations, chargez les quartiers et construisez leurs voisins
-(contiguïté de type reine : un coin commun suffit), puis les mêmes pondérations standardisées par ligne (chaque ligne
-a une somme de 1, le style `"W"` de R) :
+Créez une base de données contenant la table des pondérations, chargez les quartiers et construisez leurs voisins
+(contiguïté de type reine : un coin commun suffit). Construisez ensuite les mêmes pondérations, standardisées par
+ligne (la somme de chaque ligne vaut 1, comme avec le style `"W"` de R) :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
@@ -86,11 +89,11 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'reine' and i == 
 9
 ```
 
-Le quartier du centre a les huit autres pour voisins.
+Le quartier central a pour voisins les huit autres.
 
 ---
 
-Le I de Moran sur la grille :
+Calculons le I de Moran sur la grille :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
@@ -101,13 +104,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 I est positif, bien au-dessus de son espérance en l'absence d'autocorrélation (-1 / (n - 1) = -0,125) : les valeurs
 semblables sont voisines. R donne le même résultat avec `moran.test(v, nb2listw(poly2nb(sf, queen = TRUE)), alternative =
-"two.sided")`. Avec neuf unités, l'approximation normale est grossière ; c'est la méthode de l'exemple, pas une
-recommandation.
+"two.sided")`. Avec neuf unités, l'approximation normale reste grossière ; l'exemple l'emploie pour illustrer la
+méthode, et non pour la recommander.
 
 ---
 
-La statistique locale dit où : chaque quartier par rapport à ses voisins, avec son quadrant (sa valeur et la moyenne
-de ses voisins, chacune élevée ou basse par rapport aux moyennes) :
+La statistique locale indique où se trouve le motif. Elle compare chaque quartier à ses voisins et lui attribue un
+quadrant, selon que sa valeur et la moyenne de ses voisins sont chacune élevées ou basses par rapport aux moyennes :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_lisa 'reine_w' | values {id, ii:round(ii * 100) / 100, p:round(p * 1000) / 1000, quadrant}"
@@ -124,14 +127,14 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 {id:9,ii:1.09,p:0.022,quadrant:"HH"}
 ```
 
-Le quartier 9 est une valeur élevée parmi des valeurs élevées (HH), le quartier 1 une valeur basse parmi des valeurs
-basses (LL). Les valeurs p ne sont pas corrigées pour les nombreux tests faits à la fois : lisez-les comme un
-classement, et non comme neuf tests indépendants.
+Le quartier 9 présente une valeur élevée entourée de valeurs élevées (HH), et le quartier 1 une valeur basse entourée
+de valeurs basses (LL). Les valeurs p ne sont pas corrigées pour la multiplicité des tests effectués à la fois :
+lisez-les comme un classement, et non comme neuf tests indépendants.
 
 ---
 
-Les points chauds selon le G*i de Getis et Ord, sur les pondérations binaires (le quartier lui-même compte, avec un
-poids de 1) :
+Cherchons les points chauds selon le G*i de Getis et Ord, avec les pondérations binaires (le quartier lui-même
+compte, avec un poids de 1) :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | values {id, z:round(z * 100) / 100}"
@@ -148,12 +151,12 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 {id:9,z:2.32}
 ```
 
-Un z positif marque une concentration de valeurs élevées autour du quartier (un point chaud), un z négatif une
+Un z positif signale une concentration de valeurs élevées autour du quartier (un point chaud) ; un z négatif, une
 concentration de valeurs basses.
 
 ## Exemple : points {#example-points}
 
 [geo_mean_center](../operators/geo_centrography.md), [geo_std_ellipse](../operators/geo_centrography.md),
 [geo_kde](../operators/geo_kde.md) et [geo_clark_evans](../operators/geo_clark_evans.md) décrivent un ensemble de
-points : où il se trouve, sa dispersion et dans quelle direction, où il est dense, et si les points sont plus proches
-les uns des autres que le hasard ne les placerait. Leurs pages donnent chacune un exemple.
+points : où il se trouve, quelle est sa dispersion et dans quelle direction, où il est dense, et si ses points sont plus
+rapprochés que ne le voudrait le hasard. Chacune de leurs pages en donne un exemple.

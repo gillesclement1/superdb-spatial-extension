@@ -1,11 +1,11 @@
 # Les géométries comme valeurs de l'ADM {#geometries-as-adm-values}
 
-**Une géométrie est une valeur SuperDB ordinaire dont le type dit le genre.**  Le moteur n'a ni colonne de géométrie
-ni type géométrique natif.  Une géométrie a deux formes : un enregistrement
-[GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946), dont le champ `type` nomme le genre, tel qu'il sort d'un
-fichier ; ou les mêmes coordonnées dans une valeur d'un type nommé, de `Point` à `GeometryCollection`, que la
-bibliothèque déclare en SuperSQL (`geo-types.spq`) : la forme typée.  `geo_typed` donne la forme typée ; son type est
-le genre :
+**Une géométrie est une valeur SuperDB ordinaire, dont le type indique le genre.** Le moteur n'a ni colonne de
+géométrie ni type géométrique natif. Une géométrie prend l'une de deux formes. La première est un enregistrement
+[GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946), tel qu'il sort d'un fichier, dont le champ `type` nomme le
+genre. La seconde, la forme typée, place les mêmes coordonnées dans une valeur d'un type nommé, de `Point` à
+`GeometryCollection`, que la bibliothèque déclare en SuperSQL (`geo-types.spq`). `geo_typed` produit la forme typée,
+dont le type est le genre :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -s -c "values geo_typed({type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}) | values {kind:nameof(this), type:typeof(this)}"
@@ -17,43 +17,44 @@ type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 {kind:"Polygon",type:<Polygon>}
 ```
 
-Les genres, d'abord en mots :
-- un **Point** est une seule position, `[longitude, latitude]` ;
-- une **LineString** est un tableau de positions, reliées dans l'ordre par des arêtes droites ;
-- un **Polygon** est une surface.  Son contour est un *anneau* : une ligne qui se referme sur elle-même, sa dernière
-  position répétant la première (le triangle ci-dessus a trois coins et quatre positions).  Le premier anneau est la
-  frontière extérieure, l'*anneau extérieur* ; les anneaux suivants sont des *trous*, des surfaces qu'on y découpe,
-  comme une enclave dans une municipalité ;
-- un **MultiPoint**, une **MultiLineString** ou un **MultiPolygon** est une seule entité faite de plusieurs parties :
-  une municipalité avec des îles est un seul MultiPolygon, pas plusieurs lignes.
+Décrivons d'abord les genres en mots :
+- un **Point** est une seule position, `[longitude, latitude]` ;
+- une **LineString** est un tableau de positions, reliées dans l'ordre par des arêtes droites ;
+- un **Polygon** est une surface. Son contour est un *anneau* : une ligne qui se referme sur elle-même, car sa
+  dernière position répète la première (le triangle ci-dessus a trois coins et quatre positions). Le premier anneau
+  forme la frontière extérieure, l'*anneau extérieur* ; les anneaux suivants sont des *trous*, des surfaces découpées
+  dans le polygone, comme une enclave dans une municipalité ;
+- un **MultiPoint**, une **MultiLineString** ou un **MultiPolygon** est une seule entité composée de plusieurs
+  parties : une municipalité qui compte des îles forme un seul MultiPolygon, et non plusieurs lignes.
 
 La profondeur des tableaux découle du genre :
 
-![Quatre petites cartes, chacune à côté du début de sa valeur SUP typée : une école comme Point, une seule position [-71.2454,46.8132] où x est la longitude et y la latitude ; la rivière Saint-Charles comme LineString de 45 positions ; Saint-Aimé comme Polygon dont le deuxième anneau est un trou, une enclave ; Côte-Saint-Luc comme MultiPolygon en trois parties](../images/maps/geometry-types.svg)
+![Quatre petites cartes, chacune accompagnée du début de sa valeur SUP typée : une école sous forme de Point, une seule position [-71.2454,46.8132] où x est la longitude et y la latitude ; la rivière Saint-Charles sous forme de LineString de 45 positions ; Saint-Aimé sous forme de Polygon dont le deuxième anneau est un trou, une enclave ; Côte-Saint-Luc sous forme de MultiPolygon en trois parties](../images/maps/geometry-types.svg)
 
-<small>Données : Localisation des établissements d'enseignement du réseau scolaire au Québec, ministère de l'Éducation et ministère de l'Enseignement supérieur (gouvernement du Québec), par Données Québec, CC BY 4.0, localisation seulement ; Géobase du réseau hydrographique du Québec (GRHQ) et Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 ; Limites administratives de l'agglomération de Montréal, données ouvertes de la Ville de Montréal, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
+<small>Données : Localisation des établissements d'enseignement du réseau scolaire au Québec, ministère de l'Éducation et ministère de l'Enseignement supérieur (gouvernement du Québec), par Données Québec, CC BY 4.0, localisation seulement ; Géobase du réseau hydrographique du Québec (GRHQ) et Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 ; Limites administratives de l'agglomération de Montréal, données ouvertes de la Ville de Montréal, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-Ce qui en découle pour un développeur SuperDB :
-- une couche est une table d'enregistrements avec un champ `geometry` à côté des autres (`{fid, name, geometry}`) :
-  aucune enveloppe, aucune colonne spéciale, et les opérateurs habituels (`where`, `join`, `aggregate`, `sort`)
-  s'appliquent.  Un fichier GeoJSON enveloppe chaque enregistrement dans une *Feature*,
-  `{type:"Feature", properties:{…}, geometry:{…}}`, et souvent l'ensemble dans une *FeatureCollection* ;
+Pour un développeur SuperDB, il en découle ceci :
+- Une couche est une table d'enregistrements où le champ `geometry` côtoie les autres (`{fid, name, geometry}`). Elle
+  n'exige ni enveloppe ni colonne spéciale, et les opérateurs habituels (`where`, `join`, `aggregate`, `sort`)
+  s'appliquent. Un fichier GeoJSON enveloppe chaque enregistrement dans une *Feature*,
+  `{type:"Feature", properties:{…}, geometry:{…}}`, et souvent l'ensemble dans une *FeatureCollection* ;
   `values {...properties, geometry}` transforme une Feature en ligne d'une couche (voir
-  [Formats de fichiers](../super-sql/preparer/formats.md)) ;
-- le vérificateur de types connaît les genres d'une colonne typée, l'union de ceux qu'elle contient, et refuse un
-  champ que seuls certains genres possèdent ; `geo_kind`, `geo_coords` et `geo_parts` lisent tout genre, sous l'une ou
-  l'autre forme ;
-- chaque fonction de l'extension prend l'une ou l'autre forme, et donne une géométrie calculée à partir de son
-  argument sous la forme de cet argument ; `geo_untyped` réécrit du GeoJSON pour la sortie ;
-- un polygone typé occupe environ la moitié de la mémoire de sa forme GeoJSON, ses coordonnées étant `float64` d'un
-  bout à l'autre.
+  [Formats de fichiers](../super-sql/preparer/formats.md)).
+- Le vérificateur de types connaît les genres présents dans une colonne typée, c'est-à-dire l'union de ceux qu'elle
+  contient, et refuse un champ que seuls certains de ces genres possèdent. `geo_kind`, `geo_coords` et `geo_parts`
+  lisent tous les genres, sous l'une ou l'autre forme.
+- Chaque fonction de l'extension accepte l'une ou l'autre forme. Quand elle calcule une géométrie à partir de son
+  argument, elle la renvoie sous la même forme que cet argument ; `geo_untyped` réécrit le résultat en GeoJSON pour la
+  sortie.
+- Un polygone typé occupe environ la moitié de la mémoire de sa forme GeoJSON, car ses coordonnées sont des `float64`
+  d'un bout à l'autre.
 
 ## Ce qui rend un polygone valide {#what-makes-a-polygon-valid}
 
-Les mesures et les tests supposent un polygone *valide* : chaque anneau fermé, aucune arête qui en croise une autre,
-des trous à l'intérieur de l'anneau extérieur et séparés les uns des autres.  Un polygone qui enfreint ces règles n'est
-pas refusé ; il donne un nombre faux.  Un anneau dessiné en nœud papillon, ses deux arêtes se croisant au milieu, a
-une superficie de 0 :
+Les mesures et les tests supposent un polygone *valide* : chaque anneau est fermé, aucune arête n'en croise une autre,
+et les trous se trouvent à l'intérieur de l'anneau extérieur, séparés les uns des autres. L'extension ne refuse pas un
+polygone qui enfreint ces règles : elle produit un nombre faux. Ainsi, un anneau dessiné en nœud papillon, dont deux
+arêtes se croisent au milieu, a une superficie nulle :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -64,25 +65,25 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {square_km2:84.79,bow_tie_km2:0.}
 ```
 
-Les quatre mêmes coins, parcourus dans un autre ordre : les deux triangles du nœud papillon tournent en sens opposés,
-et leurs superficies s'annulent.
+Le nœud papillon reprend les quatre coins du carré, parcourus dans un autre ordre. Ses deux triangles tournent en sens
+opposés, et leurs superficies s'annulent.
 
 > [!IMPORTANT]
-> **Hypothèse clé : la validité des géométries.**  Les mesures et les tests ne vérifient pas la validité.  Un anneau
-> qui se recoupe, ou un anneau non fermé, ne donne aucune erreur et peut donner une superficie, une longueur ou une
-> réponse fausse.  Les constructeurs `st_polygon` et `st_makepolygon` et les lecteurs de WKT et de WKB
-> (`st_geomfromtext`, `st_geomfromwkb`) refusent un anneau non fermé, comme PostGIS ; le GeoJSON est lu tel quel,
-> comme le lit `ST_GeomFromGeoJSON` de PostGIS.  Vérifiez une couche une fois, à son arrivée, avec
-> [geo_validate](../super-sql/operators/geo_validate.md), qui nomme la règle que chaque polygone enfreint ;
-> [geo_makevalid](../super-sql/multi-step/geo_makevalid.md) les répare.
+> **Hypothèse clé : la validité des géométries.** Les mesures et les tests ne vérifient pas la validité. Un anneau
+> qui se recoupe, ou qui n'est pas fermé, ne déclenche aucune erreur et peut produire une superficie, une longueur ou
+> une réponse fausse. Les constructeurs `st_polygon` et `st_makepolygon` ainsi que les lecteurs de WKT et de WKB
+> (`st_geomfromtext`, `st_geomfromwkb`) refusent un anneau non fermé, comme PostGIS. L'extension lit en revanche le
+> GeoJSON tel quel, comme le fait `ST_GeomFromGeoJSON` dans PostGIS. Vérifiez donc chaque couche une fois, à son
+> arrivée, avec [geo_validate](../super-sql/operators/geo_validate.md), qui nomme la règle enfreinte par chaque
+> polygone ; [geo_makevalid](../super-sql/multi-step/geo_makevalid.md) répare ces polygones.
 
 ## Pour aller plus loin {#further-reading}
 
-Pourquoi le modèle de données algébrique rend cela possible, et ce qu'il remplace dans une base de données spatiale :
-c'est le sujet de [Les données spatiales dans le modèle de données algébrique](../adm.md).  Les types employés dans
-les synopsis sont sur la page [Types](../super-sql/types.md) ; la forme typée, son vérificateur de types et Parquet
-dans [Requêtes sur les géométries typées](../super-sql/typed-geometries.md) ; ses fonctions dans
-[Formes typée et GeoJSON](../super-sql/functions/geo_types.md) ; les accesseurs qui lisent les parties d'une géométrie
-dans [Accesseurs](../super-sql/functions/st_accessors.md#the-kinds-of-geometry-typed).
+La page [Les données spatiales dans le modèle de données algébrique](../adm.md) explique pourquoi le modèle de données
+algébrique rend tout cela possible, et ce qu'il remplace dans une base de données spatiale. La page
+[Types](../super-sql/types.md) décrit les types employés dans les synopsis. La forme typée, son vérificateur de types
+et Parquet font l'objet de [Requêtes sur les géométries typées](../super-sql/typed-geometries.md) ; ses fonctions,
+de [Forme typée et forme GeoJSON](../super-sql/functions/geo_types.md). Enfin, les accesseurs qui lisent les parties d'une
+géométrie sont décrits dans [Accesseurs](../super-sql/functions/st_accessors.md#the-kinds-of-geometry-typed).
 
 Suivant : [Du GeoJSON à une couche](geojson.md).
