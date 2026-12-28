@@ -26,40 +26,40 @@ PostGIS n'a pas d'équivalent.
 | | |
 |---|---|
 | Unités | `I`, `EI`, `ii` : sans unité ; `z_*`, `z` : cotes z ; `p_*`, `p` : valeurs p bilatérales ; `n`, `n_islands` : nombres d'unités |
-| Cas limites | unités sans voisin : comptées dans `n_islands`, exclues de `n` ; dans `geo_lisa`, une île reçoit un `ii` de 0 et des `z` et `p` null ; valeurs toutes égales, ou moins de 4 unités ayant un voisin : une erreur ; variance de I nulle ou négative : `z` et `p` null ; valeur null ou NaN : écartée et renvoyée comme une erreur, mais encore comptée dans les sommes de ligne de ses voisins |
-| Limites | les valeurs p reposent sur l'approximation normale, médiocre quand les unités sont peu nombreuses ou les valeurs asymétriques ; les valeurs locales ne sont pas corrigées pour le nombre de tests ; les pondérations s'appliquent telles qu'enregistrées |
+| Cas limites | unités sans voisin : comptées dans `n_islands`, exclues de `n` ; dans `geo_lisa`, une île reçoit un `ii` de 0 et des `z` et `p` null ; valeurs toutes égales, ou moins de 4 unités ayant un voisin : erreur ; variance de I nulle ou négative : `z` et `p` null ; valeur null ou NaN : écartée et renvoyée comme une erreur, mais encore comptée dans les sommes de ligne de ses voisins |
+| Limites | les valeurs p reposent sur l'approximation normale, peu fiable lorsque les unités sont peu nombreuses ou les valeurs asymétriques ; les valeurs locales ne sont pas corrigées pour le nombre de tests ; les pondérations s'appliquent telles qu'enregistrées |
 | Lire le résultat | `I` au-dessus de `EI` : les valeurs semblables sont voisines ; au-dessous : les voisins diffèrent ; HH et LL désignent des grappes, HL et LH des valeurs aberrantes. Une petite valeur p indique que la configuration a peu de chances d'être due au hasard, et non qu'elle est forte ou importante |
 | Voir aussi | [geo_moran_mc, geo_lisa_perm](geo_moran_mc.md) pour les valeurs p par permutation, [geo_geary](geo_geary.md), [Autocorrélation spatiale](../statistiques/autocorrelation.md) |
 
 ## Description {#description}
 
-**`geo_moran`** mesure à quel point les valeurs voisines se ressemblent. Si `z` désigne les valeurs centrées
-(chaque valeur moins la moyenne) :
+**`geo_moran`** mesure le degré de ressemblance entre les valeurs d'unités voisines. Si `z` désigne les valeurs
+centrées (écarts à la moyenne) :
 
 ```
 I = n / S0 × Σ w_ij z_i z_j / Σ z_i²
 ```
 
-Quand les valeurs sont placées au hasard, I reste proche de `E(I) = -1 / (n - 1)`. Il le dépasse quand les valeurs
-semblables sont voisines, et descend au-dessous quand les voisins diffèrent. La ligne de sortie donne la variance de
-I sous deux hypothèses : la normalité (`VI_norm`) et la randomisation (`VI_rand`, qui tient compte du kurtosis des
+Lorsque les valeurs sont réparties aléatoirement, I reste proche de `E(I) = -1 / (n - 1)`. Il lui est supérieur lorsque
+des valeurs semblables sont voisines, et inférieur lorsque les voisins diffèrent. La ligne de sortie donne la variance
+de I sous deux hypothèses : la normalité (`VI_norm`) et la randomisation (`VI_rand`, qui tient compte du kurtosis des
 valeurs). Chaque variance s'accompagne de sa cote z et de sa valeur p bilatérale. `S0` est la somme des pondérations,
 `S1` la somme des `w_ij² + w_ij w_ji`, et `S2` la somme, sur toutes les unités, de (somme de ligne + somme de
-colonne)² : ce sont les constantes de moran.test.
+colonne)² : ce sont les constantes employées par moran.test.
 
 L'opérateur accepte les **pondérations négatives**, comme spdep : une pondération peut être un nombre quelconque. Un
 résultat qui n'est pas un nombre fini, par exemple avec des pondérations de somme nulle, produit une erreur. Comme
 spdep avec `adjust.n = TRUE`, `n` compte les unités qui ont un voisin parmi les lignes (`n_islands` compte les
 autres), alors que la moyenne, `z` et le kurtosis portent sur toutes les valeurs.
 
-L'opérateur renvoie une erreur quand moins de 4 unités ont un voisin, ou quand toutes les valeurs sont égales, ce
-qu'il constate si Σz² ne dépasse pas 1e-20 Σv². Ce seuil reconnaît, par exemple, dix fois la valeur 0,1 comme
-constante, même si la somme des carrés de ses écarts ne vaut pas exactement 0 en binaire. Une variance de I peut être
-nulle, voire négative : sous la randomisation, un fort kurtosis sur peu d'unités suffit. La cote z et la valeur p
+L'opérateur renvoie une erreur lorsque moins de 4 unités ont un voisin, ou lorsque toutes les valeurs sont égales,
+condition qu'il détecte lorsque Σz² ne dépasse pas 1e-20 Σv². Ce seuil reconnaît, par exemple, dix fois la valeur 0,1
+comme constante, même si la somme des carrés de ses écarts ne vaut pas exactement 0 en binaire. Une variance de I peut
+être nulle, voire négative : sous la randomisation, un fort kurtosis sur peu d'unités suffit. La cote z et la valeur p
 correspondantes sont alors null, là où R donne NaN.
 
-**`geo_lisa`** répartit I entre les unités. Il calcule le Moran local d'Anselin avec les valeurs par défaut de
-spdep, soit la randomisation conditionnelle de Sokal, Oden et Thomson et `mlvar = TRUE` :
+**`geo_lisa`** décompose I en contributions locales, une par unité. Il calcule le I de Moran local d'Anselin avec
+les valeurs par défaut de spdep, soit la randomisation conditionnelle de Sokal, Oden et Thomson et `mlvar = TRUE` :
 
 ```
 ii = z_i / m2 × Σ_j w_ij z_j               m2 = Σ z² / n
@@ -74,7 +74,7 @@ des décalages. HH et LL désignent des grappes, HL et LH des valeurs aberrantes
 `z` et `p` null. Il en va de même d'une unité de variance nulle, c'est-à-dire voisine de toutes les autres unités
 avec des pondérations standardisées par ligne ; R lui attribue une cote z infinie.
 
-Les valeurs p sont analytiques. Elles reposent sur l'approximation normale, médiocre quand les unités sont peu
+Les valeurs p sont analytiques. Elles reposent sur l'approximation normale, peu fiable lorsque les unités sont peu
 nombreuses ou les valeurs asymétriques, et ne sont pas corrigées pour le nombre de tests locaux. Pour des valeurs p
 par permutation (`moran.mc`, `localmoran_perm`), employez [geo_moran_mc et geo_lisa_perm](geo_moran_mc.md).
 
@@ -104,7 +104,7 @@ mais les pondérations de ses voisins la comptent encore dans leurs sommes de li
 {"id":9,"v":12.0,"events":12,"pop":1500,"geometry":{"type":"Polygon","coordinates":[[[-71.23,46.82],[-71.22,46.82],[-71.22,46.83],[-71.23,46.83],[-71.23,46.82]]]}}
 ```
 
-Prenons les neuf quartiers de [Statistique spatiale](../statistiques/intro.md) et calculons leurs pondérations de
+Considérons les neuf quartiers de [Statistique spatiale](../statistiques/intro.md) et calculons leurs pondérations de
 contiguïté de type reine, binaires puis standardisées :
 
 ```mdtest-command dir=lib
@@ -149,7 +149,7 @@ autres, sa variance est nulle et sa cote z est null.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de six circonscriptions de la ville de Québec par section de vote, 2022 : grappes de forte participation le jour du scrutin le long du fleuve à Sillery et à Sainte-Foy, dans Montcalm et dans le nord de Charlesbourg ; grappes de faible participation dans Limoilou et Vanier et dans une partie de Sainte-Foy ; la plupart des sections ne sont pas significatives](../../images/maps/lisa-turnout-quebec.svg)
 
@@ -157,28 +157,28 @@ autres, sa variance est nulle et sa cote z est null.
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small><br>
 <small>Hydrographie : Géobase du réseau hydrographique du Québec (GRHQ), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-Dans la ville de Québec, la participation le jour du scrutin dessine une configuration nette : sur les 777 sections
-de vote de six circonscriptions, le I de Moran atteint 0,31. Le Moran local repère 64 sections de forte
+Dans la ville de Québec, la participation le jour du scrutin présente une configuration spatiale marquée : sur les 777
+sections de vote de six circonscriptions, le I de Moran atteint 0,31. Le I de Moran local détecte 64 sections de forte
 participation entourées de sections semblables, le long du fleuve à Sillery et à Sainte-Foy, dans Montcalm et dans le
-nord de Charlesbourg. Il en repère aussi 72 de faible participation entourées de sections semblables, dans Limoilou,
+nord de Charlesbourg. Il en détecte aussi 72 de faible participation entourées de sections semblables, dans Limoilou,
 dans Vanier et dans une partie de Sainte-Foy. Le calcul ne compte que les bulletins déposés le jour du scrutin. En
-effet, Élections Québec publie le vote par anticipation par bureau de vote, et non par section ; ce vote abaisse
-le taux des sections où beaucoup d'électeurs ont voté tôt. Le taux présenté ici, de 42 % en moyenne, n'est donc pas
-le taux de participation officiel.
+effet, Élections Québec publie le vote par anticipation par bureau de vote, et non par section ; ce vote abaisse le taux
+des sections où beaucoup d'électeurs ont voté tôt. Le taux présenté ici, de 42 % en moyenne, n'est donc pas le taux de
+participation officiel.
 
-**Comment la carte est faite.** Les résultats par bureau de vote de l'élection générale du 3 octobre 2022 et les
-sections de vote de 2022 proviennent d'Élections Québec. Nous n'en gardons que la circonscription, la section, les
-électeurs inscrits et les bulletins valides et rejetés, jamais un candidat ni un parti
-([data/dgeq](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/dgeq)). Nous écartons les
-89 sections sans bulletin ce jour-là : leurs électeurs votent à un bureau itinérant, compté ailleurs. Les limites
-sont généralisées, si bien que la contiguïté omettrait des voisins. Les pondérations relient donc chaque section à
-ses 6 plus proches voisines ([geo_weights_knn](geo_weights.md) sur les centroïdes), avec une standardisation par
-ligne. Les valeurs p ne sont pas corrigées pour les 777 tests. Le script
-[lisa-turnout.sh](../../scripts/maps/lisa-turnout.sh) trace la carte à partir des données, en SuperSQL seulement
+**Construction de la carte.** Les résultats par bureau de vote de l'élection générale du 3 octobre 2022 et les sections
+de vote de 2022 proviennent d'Élections Québec. Nous n'en conservons que la circonscription, la section, les électeurs
+inscrits et les bulletins valides et rejetés, jamais un candidat ni un parti
+([data/dgeq](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/dgeq)). Nous écartons les 89
+sections sans bulletin ce jour-là : leurs électeurs votent à un bureau itinérant, compté ailleurs. Les limites sont
+généralisées, de sorte qu'un critère de contiguïté omettrait des voisins. Les pondérations relient donc chaque section à
+ses 6 plus proches voisines ([geo_weights_knn](geo_weights.md) sur les centroïdes), avec une standardisation par ligne.
+Les valeurs p ne sont pas corrigées pour les 777 tests. Le script [lisa-turnout.sh](../../scripts/maps/lisa-turnout.sh)
+produit la carte à partir des données, uniquement en SuperSQL
 (`sh doc/book-spatial/src/scripts/maps/lisa-turnout.sh data map.svg` à la racine du dépôt) ;
 [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et reconstruit les données.
 
-Reprenons les mêmes étapes sur deux circonscriptions, Taschereau et Jean-Lesage (codes 730 et 736) :
+Appliquons les mêmes étapes à deux circonscriptions, Taschereau et Jean-Lesage (codes 730 et 736) :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
@@ -200,17 +200,18 @@ super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats
 {quadrant:"LL",sections:17,turnout:34.}
 ```
 
-Sur ces 245 sections seules, 20 forment des grappes de forte participation (48 % en moyenne) et 17, des grappes de
+Sur ces seules 245 sections, 20 forment des grappes de forte participation (48 % en moyenne) et 17, des grappes de
 faible participation (34 %).
 
 ---
 
-Employez `geo_moran` pour savoir si une carte présente une configuration, et `geo_lisa` pour la situer. Un I positif
-(au-dessus de `EI`) signifie que les voisins ont des valeurs semblables : la carte forme des grappes. Un I proche de
-`EI` ne révèle aucune configuration. Un I négatif signifie que les voisins diffèrent, comme sur un damier. Lisez
-`p_rand` comme la probabilité d'obtenir un I au moins aussi éloigné de `EI` si les valeurs étaient placées au hasard.
+Employez `geo_moran` pour déterminer si une carte présente une configuration spatiale, et `geo_lisa` pour la localiser.
+Un I positif (au-dessus de `EI`) signifie que les voisins ont des valeurs semblables : la carte forme des grappes. Un I
+proche de `EI` n'indique aucune configuration particulière. Un I négatif signifie que les voisins diffèrent, comme sur
+un damier. Lisez `p_rand` comme la probabilité d'obtenir un I au moins aussi éloigné de `EI` si les valeurs étaient
+réparties aléatoirement.
 
-Prenons seize municipalités de la Beauce, dessinées comme des carrés de 0,1° dans une grille de 4 × 4 (numérotés à
+Considérons seize municipalités de la Beauce, représentées par des carrés de 0,1° dans une grille de 4 × 4 (numérotés à
 partir du sud-ouest). Leur population et leur nombre de terrains contaminés sont fictifs. Le taux de terrains pour
 1 000 habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce,
 Saint-Frédéric) :
@@ -266,7 +267,8 @@ Avec I = 0,58, bien au-dessus de `EI` = -0,067, les municipalités au taux élev
 
 ---
 
-**Où sont les grappes ?** `geo_lisa` retient les municipalités dont le I local est significatif, avec leur quadrant :
+**Où se situent les grappes ?** `geo_lisa` retient les municipalités dont le I local est significatif, avec leur
+quadrant :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
@@ -285,8 +287,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 HH désigne un taux élevé entouré de taux élevés : c'est la grappe du nord-ouest. LL désigne un taux faible entouré de
 taux faibles. HL et LH signalent des valeurs aberrantes, soit des unités qui se distinguent de leurs voisines ; aucune
-n'est significative dans cet exemple. Sur 16 tests, quelques valeurs p sous 0,05 peuvent venir du hasard : confirmez-les
-par les permutations de [geo_lisa_perm](geo_moran_mc.md).
+n'est significative dans cet exemple. Sur 16 tests, quelques valeurs p inférieures à 0,05 peuvent être dues au hasard :
+confirmez-les par les permutations de [geo_lisa_perm](geo_moran_mc.md).
 
 ---
 

@@ -24,33 +24,34 @@ Bibliothèque : `geo-rel.spq`. Équivalents PostGIS : `ST_Intersects(a, b)` et
 | | |
 |---|---|
 | Unités | aucune : `intersects` et `within` sont des bool |
-| Hypothèse sur les coordonnées | longitude et latitude, arrondies à 1e-7 degré ; arêtes droites en longitude et en latitude. Transformez d'abord une couche projetée avec [st_transform](../functions/st_transform.md) |
+| Hypothèse sur les coordonnées | longitude et latitude, arrondies à 1e-7 degré ; arêtes rectilignes en longitude et en latitude. Transformez d'abord une couche projetée avec [st_transform](../functions/st_transform.md) |
 | Cas limites | un anneau situé entièrement sur la frontière de l'autre polygone : `within` est null |
-| Limites | polygones seulement, censés être valides ; aucune matrice DE-9IM (pour touche, chevauche et la matrice, voir [geo_de9im_staged](geo_de9im.md)) |
+| Limites | uniquement des polygones, censés être valides ; aucune matrice DE-9IM (pour les prédicats « touche » et « chevauche », et pour la matrice, voir [geo_de9im_staged](geo_de9im.md)) |
 | Voir aussi | [Relations](../../geospatial/relations.md), [geo_locate](geo_locate.md) pour les points |
 
 ## Description {#description}
 
 Préparez d'abord les deux couches avec [geo_prepare](geo_prepare.md) (les cinq tables).
 
-`geo_contacts <la>, <lb>` cherche, une fois pour toutes pour les deux couches, les paires de polygones dont les
-frontières se rencontrent. `x` est vrai quand deux arêtes se croisent franchement, et `t` quand elles se touchent (un
-sommet posé sur une arête, ou deux arêtes qui se longent). Les lignes produites vont dans la table `geo_contacts`.
+`geo_contacts <la>, <lb>` recherche, en une seule passe pour les deux couches, les paires de polygones dont les
+frontières se rencontrent. `x` est vrai lorsque deux arêtes se croisent transversalement, et `t` lorsqu'elles se
+touchent (sommet situé sur une arête, ou arêtes qui se superposent le long d'un segment). Les lignes produites sont
+chargées dans la table `geo_contacts`.
 
 `geo_relate <la>, <lb>` transforme ensuite des paires `{a, b}` (le `fid` a de la couche `<la>`, le `fid` b de la
-couche `<lb>`) en lignes `{a, b, intersects, within}`. On lui fournit d'habitude les paires dont les boîtes se
-rencontrent. Dans la sortie :
-- `intersects` est vrai quand les polygones ont au moins un point en commun ;
-- `within` est vrai quand a se trouve à l'intérieur de b, contacts de frontière permis (`ST_Within(a, b)`).
+couche `<lb>`) en lignes `{a, b, intersects, within}`. On lui fournit habituellement les paires dont les
+rectangles englobants se rencontrent. Dans la sortie :
+- `intersects` est vrai lorsque les polygones ont au moins un point en commun ;
+- `within` est vrai lorsque a se trouve à l'intérieur de b, contacts de frontière permis (`ST_Within(a, b)`).
 
-Quand les frontières ne se croisent pas, l'opérateur tranche en situant un sommet de chaque anneau par rapport à
-l'autre polygone. Un seul cas reste indécis : celui d'un anneau situé entièrement sur la frontière de l'autre
-polygone ; `within` vaut alors null. Malgré son nom, `geo_relate` ne renvoie pas de matrice DE-9IM, contrairement à
-`ST_Relate` de PostGIS : employez [geo_de9im_staged](geo_de9im.md) pour obtenir la matrice complète et les autres
-prédicats.
+Lorsque les frontières ne se croisent pas, l'opérateur détermine la relation en situant un sommet de chaque anneau par
+rapport à l'autre polygone. Un seul cas reste indéterminé : celui d'un anneau situé entièrement sur la frontière de
+l'autre polygone ; `within` vaut alors null. Malgré son nom, `geo_relate` ne renvoie pas de matrice DE-9IM,
+contrairement à `ST_Relate` de PostGIS : employez [geo_de9im_staged](geo_de9im.md) pour obtenir la matrice complète et
+les autres prédicats.
 
-Pour borner la mémoire, vous pouvez fournir les paires par lots (par exemple les paires d'une plage de `fid` de
-`<la>`), à raison d'une requête par lot.
+Pour limiter l'utilisation de la mémoire, vous pouvez fournir les paires par lots (par exemple les paires d'une plage de
+`fid` de `<la>`), à raison d'une requête par lot.
 
 Différences avec PostGIS :
 - le test est exact sur des coordonnées arrondies à 1e-7 degré (tests d'orientation en `int64`) ;
@@ -75,7 +76,7 @@ La couche `regions` contient deux carrés adjacents. La couche `zones` contient 
 {"fid":3,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.0,46.8],[-70.9,46.8],[-70.9,46.9],[-71.0,46.9],[-71.0,46.8]]]]}}
 ```
 
-Préparez les deux couches, puis cherchez leurs contacts :
+Préparez les deux couches, puis recherchez leurs contacts :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
@@ -97,13 +98,13 @@ super db -attach ~/lake -s -c "from geo_contacts | values {a, b, x, t} | sort a,
 ```
 
 Seule la zone 1 a des contacts : ses côtés croisent le côté commun des deux carrés. La zone 2, à l'intérieur de West
-sans toucher sa frontière, et la zone 3, éloignée, n'en ont aucun. `geo_relate` tranche ces paires en situant un
-sommet de chaque anneau.
+sans toucher sa frontière, et la zone 3, éloignée, n'en ont aucun. `geo_relate` détermine la relation de ces paires
+en situant un sommet de chaque anneau.
 
 ---
 
-En syntaxe pipe, prenons chaque paire dont les boîtes se rencontrent (d'après la table `geo_boxes`), puis
-appliquons les prédicats :
+En syntaxe pipe, sélectionnons chaque paire dont les rectangles englobants se rencontrent (d'après la table
+`geo_boxes`), puis appliquons les prédicats :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-rel.spq -s -c "
@@ -120,14 +121,14 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 {a:2,b:1,intersects:true,within:true}
 ```
 
-La zone 3 n'obtient aucune ligne : sa boîte ne rencontre aucune boîte de région, et la jointure des candidats l'écarte
-donc avant `geo_relate`. Une paire absente de l'entrée n'est pas déclarée disjointe (`intersects` faux) : elle est
-simplement absente de la sortie.
+La zone 3 n'obtient aucune ligne : son rectangle englobant ne rencontre aucun rectangle englobant de région, et la
+jointure des candidats l'écarte donc avant `geo_relate`. Une paire absente de l'entrée n'est pas déclarée disjointe
+(`intersects` faux) : elle est simplement absente de la sortie.
 
 ---
 
-En SQL, une requête choisit les paires candidates ; l'opérateur et l'ajout des noms suivent, car une requête SQL
-peut se prolonger par des opérateurs de pipeline. Après un opérateur qui contient lui-même des jointures, écrivez la
+En SQL, une requête sélectionne les paires candidates ; l'opérateur et l'ajout des noms suivent, car une requête SQL
+peut être prolongée par des opérateurs de pipeline. Après un opérateur qui contient lui-même des jointures, écrivez la
 dernière jointure sous la forme `fork (pass) (from regions) | join as {R, M}`. La forme
 `join (from regions) as {R, M}` y est refusée (« join requires two upstream parallel query paths »).
 
@@ -149,12 +150,14 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs d'essai.*
+*Performances à grande échelle : [Jointures et relations](../../benchmarks.md#joins-and-relations) dans les Bancs
+d'essai.*
 
-Prenons deux municipalités régionales de comté (MRC) au nord de Québec et cinq aires protégées ou récréatives, toutes
-tracées en rectangles approximatifs. Le parc national chevauche les deux MRC ; le Mont-Sainte-Anne se trouve à
-l'intérieur de La Côte-de-Beaupré ; Duchesnay croise la limite ouest de La Jacques-Cartier ; la chute Montmorency
-reste hors des deux ; enfin, le parc de la Plage-Jacques-Cartier touche La Jacques-Cartier le long de sa limite sud.
+Considérons deux municipalités régionales de comté (MRC) au nord de Québec et cinq aires protégées ou récréatives,
+toutes représentées approximativement par des rectangles. Le parc national chevauche les deux MRC ; le Mont-Sainte-Anne
+se trouve à l'intérieur de La Côte-de-Beaupré ; Duchesnay croise la limite ouest de La Jacques-Cartier ; la chute
+Montmorency se trouve hors des deux ; enfin, le parc de la Plage-Jacques-Cartier touche La Jacques-Cartier le long de sa
+limite sud.
 
 ```mdtest-input mrc.json
 {"fid":10,"name":"La Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.6,46.85],[-71.25,46.85],[-71.25,47.3],[-71.6,47.3],[-71.6,46.85]]]]}}
@@ -168,7 +171,7 @@ reste hors des deux ; enfin, le parc de la Plage-Jacques-Cartier touche La Jac
 {"fid":5,"name":"Parc de la Plage-Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.45,46.82],[-71.4,46.82],[-71.4,46.85],[-71.45,46.85],[-71.45,46.82]]]]}}
 ```
 
-Chargez et préparez les deux couches dans la base de données des exemples, puis cherchez leurs contacts :
+Chargez et préparez les deux couches dans la base de données des exemples, puis recherchez leurs contacts :
 
 ```mdtest-command dir=lib
 for t in "fid mrc" "fid aires"; do super db -attach ~/lake create -q -orderby $t; done
@@ -218,7 +221,7 @@ Plage-Jacques-Cartier (5) touche cette MRC : `intersects` est vrai, même pour 
 
 ---
 
-**Compter les aires protégées entièrement à l'intérieur de chaque MRC**, avec les noms :
+**Dénombrer les aires protégées entièrement à l'intérieur de chaque MRC**, avec les noms :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-rel.spq -s -c "

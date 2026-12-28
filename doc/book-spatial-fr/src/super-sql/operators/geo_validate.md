@@ -2,7 +2,7 @@
 
 *Opérateur*
 
-Vérifie la validité des polygones d'une couche, avec la raison d'une non-validité, ainsi que leur simplicité
+Vérifie la validité des polygones d'une couche, en indiquant le motif de non-validité, ainsi que leur simplicité
 
 ## Synopsis {#synopsis}
 
@@ -23,48 +23,49 @@ Bibliothèque : `geo-rel.spq`, `geo-valid.spq`. Équivalents PostGIS : `ST_IsV
 ## Description {#description}
 
 `geo_validate <layer>` vérifie chaque polygone d'une couche selon les règles de l'OGC. Comme `ST_IsValidReason`, il
-renvoie la raison de la première règle enfreinte, avec le libellé de GEOS :
+renvoie le motif de la première règle enfreinte, avec le libellé de GEOS :
 
 | `reason` | Règle enfreinte |
 |---|---|
 | `Valid Geometry` | aucune |
 | `Ring is not closed` | la première et la dernière position d'un anneau diffèrent |
 | `Too few points in geometry component` | un anneau compte moins de 3 arêtes distinctes, une fois les points répétés retirés |
-| `Self-intersection` | deux arêtes se croisent ou se chevauchent sur une longueur, ou une arête revient sur la précédente (une pointe) |
+| `Self-intersection` | deux arêtes se croisent ou se superposent le long d'un segment, ou une arête revient sur la précédente (une pointe) |
 | `Ring Self-intersection` | un anneau se touche lui-même en un point |
 | `Hole lies outside shell` | un trou se trouve hors de son anneau extérieur |
 | `Holes are nested` | un trou se trouve à l'intérieur d'un autre trou du même polygone |
 | `Nested shells` | un polygone d'un MultiPolygon se trouve à l'intérieur d'un autre |
 | `Interior is disconnected` | les anneaux d'un polygone se touchent de façon à former un cycle |
 
-Comme dans l'OGC et GEOS, les cas suivants sont permis : des points consécutifs répétés (comptés dans `rep`), un trou
+Comme dans l'OGC et GEOS, les cas suivants sont admis : des points consécutifs répétés (comptés dans `rep`), un trou
 qui touche l'anneau extérieur ou un autre trou en un point, des polygones d'un MultiPolygon qui se touchent en des
 points, et toute orientation d'anneau. `simple` correspond à `ST_IsSimple` : aucun anneau ne se touche ni ne se
 croise lui-même, et aucun ne compte trop peu de points.
 
-La vérification se fait en trois étapes, d'une requête chacune :
+La vérification s'effectue en trois étapes, chacune constituée d'une requête :
 1. `geo_prepare_valid` charge les tables `geo_vrings`, `geo_vedges`, `geo_vcells` et `geo_vbands` (et les pointes
    dans `geo_vpairs`), au besoin par lots de `fid` (moins de 2^20 anneaux par lot) ;
-2. `geo_valid_pairs <layer>, <lo>, <hi>` cherche les contacts entre les arêtes des polygones `lo <= fid < hi` ;
+2. `geo_valid_pairs <layer>, <lo>, <hi>` recherche les contacts entre les arêtes des polygones `lo <= fid < hi` ;
    chargez-les dans `geo_vpairs`, par lots eux aussi ;
 3. `geo_validate <layer>` produit une ligne par polygone.
 
 Différences avec PostGIS :
 - chaque test est exact sur les coordonnées arrondies à 1e-7 degré. L'arrondi peut donc fusionner deux positions
-  distantes de moins d'environ 1 cm, que GEOS garde séparées. Les coordonnées doivent être des longitudes et des
+  distantes de moins d'environ 1 cm, que GEOS conserve séparées. Les coordonnées doivent être des longitudes et des
   latitudes : `geo_prepare_valid` refuse un polygone en coordonnées projetées, avec une erreur qui le désigne (voir
   [geo_prepare](geo_prepare.md)) ;
-- quand plusieurs règles sont enfreintes, la raison renvoyée est la plus grave selon l'ordre fixe du tableau, alors
+- lorsque plusieurs règles sont enfreintes, la raison renvoyée est la plus grave selon l'ordre fixe du tableau, alors
   que GEOS renvoie la première qu'il rencontre ;
-- pour décider si un anneau est inclus dans un autre, l'opérateur prend le premier de 6 points d'essai (3 positions,
-  3 milieux d'arêtes) qui n'est pas situé sur l'autre anneau. Si les 6 s'y trouvent, le cas est indéterminé et se
-  règle sans erreur : un trou est réputé à l'intérieur de son anneau extérieur, et un anneau, hors d'un autre.
+- pour déterminer si un anneau est inclus dans un autre, l'opérateur retient le premier des 6 points d'essai (3
+  positions, 3 milieux d'arêtes) qui n'est pas situé sur l'autre anneau. Si les 6 s'y trouvent, le cas est indéterminé
+  et se résout sans erreur : un trou est réputé à l'intérieur de son anneau extérieur, et un anneau, hors d'un autre.
 
 ## Exemples {#examples}
 
 ---
 
-Prenons un carré valide, un nœud papillon, un carré dont le trou est à l'extérieur, et un anneau non fermé :
+Considérons un carré valide, un polygone en nœud papillon, un carré dont le trou se trouve à l'extérieur, et un
+anneau non fermé :
 
 ```mdtest-input p.json
 {"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[0,0],[2,0],[2,2],[0,2],[0,0]]]]}}
@@ -97,7 +98,7 @@ simplicité porte sur les croisements et le nombre de points, et non sur la ferm
 
 ---
 
-En SQL, ne gardons que les polygones non valides :
+En SQL, ne conservons que les polygones non valides :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-rel.spq -I geo-valid.spq -s -c "

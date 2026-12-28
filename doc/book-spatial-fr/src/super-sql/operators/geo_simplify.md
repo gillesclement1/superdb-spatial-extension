@@ -2,7 +2,8 @@
 
 *Opérateur*
 
-Simplifie, selon Douglas-Peucker, des lignes et des couches de polygones, en gardant communes les frontières communes
+Simplifie, selon l'algorithme de Douglas-Peucker, des lignes et des couches de polygones, tout en préservant les
+frontières communes
 
 ## Synopsis {#synopsis}
 
@@ -33,67 +34,69 @@ couches de polygones.
 
 ## Description {#description}
 
-### Lignes : des tours plutôt que la récursion {#lines-rounds-instead-of-recursion}
+### Lignes : des passes successives plutôt que la récursion {#lines-rounds-instead-of-recursion}
 
-L'algorithme de Douglas-Peucker garde les deux extrémités d'une ligne. Il cherche ensuite le sommet le plus éloigné du
-segment qui les relie, le garde s'il dépasse la tolérance, puis recommence sur chaque moitié. Les fonctions SuperSQL
+L'algorithme de Douglas-Peucker conserve les deux extrémités d'une ligne. Il recherche ensuite le sommet le plus
+éloigné du segment qui les relie, le conserve si sa distance dépasse la tolérance, puis applique le même traitement à
+chaque moitié. Les fonctions SuperSQL
 peuvent être récursives, mais seulement sur des valeurs : il faudrait placer toute une couche dans un seul tableau, ce
-qui devient lent à cette échelle. Chaque niveau de la récursion devient donc un *tour*, c'est-à-dire une requête sur
+qui devient lent à cette échelle. Chaque niveau de la récursion devient donc une *passe*, c'est-à-dire une requête sur
 une table d'état :
 - `geo_dp_start` transforme chaque chaîne `{c, fr, coordinates}` en une ligne par sommet, avec le segment `[s, e]`
-  qui contient ce sommet (au départ, la chaîne entière). Les deux extrémités sortent avec `keep` vrai ;
+  qui contient ce sommet (au départ, la chaîne entière). Les deux extrémités sont produites avec `keep` vrai ;
 - `geo_dp_round <tol>, <metres>` mesure la distance de chaque sommet à son segment, avec la formule et l'ordre des
   opérations de `Distance::pointToSegment` de GEOS. Pour chaque segment, il retient le sommet le plus éloigné (le
   premier en cas d'égalité, comme GEOS) et coupe le segment à cet endroit si la distance dépasse `<tol>`, ou si `fr`,
   le nombre de coupures forcées restantes, est positif. Sinon, il retire les sommets du segment (`drop` vrai, avec le
   segment qui les remplace).
 
-Les tours s'arrêtent dès qu'un tour n'a plus d'entrée (« empty transaction ») : il y en a autant que de niveaux dans
-la récursion de GEOS. Les sommets conservés sont les lignes `keep` de tous les tours. `<tol>` s'exprime en degrés, ou
-en mètres quand `<metres>` est vrai ; la distance se mesure alors dans un repère local mis à l'échelle par les rayons
+Les passes s'arrêtent dès qu'une passe n'a plus d'entrée (« empty transaction ») : il y en a autant que de niveaux dans
+la récursion de GEOS. Les sommets conservés sont les lignes `keep` de toutes les passes. `<tol>` s'exprime en degrés, ou
+en mètres lorsque `<metres>` est vrai ; la distance se mesure alors dans un repère local mis à l'échelle par les rayons
 de courbure de WGS 84 au sommet. Les sommets conservés sont les mêmes qu'avec `ST_Simplify` de GDAL (GEOS).
 
-### Couches de polygones : chaque frontière commune simplifiée une fois {#polygon-layers-each-shared-boundary-simplified-once}
+### Couches de polygones : une seule simplification par frontière commune {#polygon-layers-each-shared-boundary-simplified-once}
 
-Simplifier chaque polygone isolément ouvre des interstices et des chevauchements entre voisins. La recette découpe
-donc la couche en *chaînes* et simplifie chacune une seule fois :
+La simplification de chaque polygone pris isolément crée des interstices et des chevauchements entre voisins. La
+procédure découpe donc la couche en *chaînes* et simplifie chacune une seule fois :
 - `geo_dp_vertices` énumère les sommets de chaque anneau sur la grille de 1e-7 degré, sans les sommets répétés. Une
-  géométrie nulle ou vide n'en produit aucun. Une valeur qui n'est pas une géométrie valide, ou d'un autre genre,
+  géométrie nulle ou vide n'en produit aucun. Une valeur qui n'est pas une géométrie valide, ou d'un autre type,
   produit une ligne d'erreur `{message, on}` : `geo_dp_degrees` et `geo_dp_chains` l'écartent, comme la jointure des
   chaînes plus bas (`where not is_error(this)`), et `geo_dp_rebuild` la renvoie telle quelle, après les polygones ;
-- `geo_dp_degrees` compte les voisins distincts de chaque point dans toute la couche. Un point qui n'a pas exactement
+- `geo_dp_degrees` dénombre les voisins distincts de chaque point dans toute la couche. Un point qui n'a pas exactement
   2 voisins est un *nœud* : un endroit où trois polygones se rencontrent, ou bien où une frontière commune prend fin ;
-- `geo_dp_chains` coupe les anneaux aux nœuds et ne garde qu'une fois chaque chaîne, dans un sens canonique ; un
-  anneau sans nœud forme une chaîne fermée. Les coupures forcées (`fr`) empêchent les petits anneaux de s'effondrer ;
-- les chaînes passent ensuite par les tours ;
+- `geo_dp_chains` coupe les anneaux aux nœuds et ne conserve qu'une fois chaque chaîne, dans un sens canonique ; un
+  anneau sans nœud forme une chaîne fermée. Les coupures forcées (`fr`) empêchent les petits anneaux de dégénérer ;
+- les chaînes sont ensuite traitées par les passes ;
 - `geo_dp_kept_points` donne les points que leur chaîne conserve (les nœuds sont toujours conservés), et
-  `geo_dp_rebuild` réduit les sommets de chaque polygone à ces points. Deux voisins gardent ainsi exactement les
+  `geo_dp_rebuild` réduit les sommets de chaque polygone à ces points. Deux voisins conservent ainsi exactement les
   mêmes sommets sur leur frontière commune. `geo_dp_rebuild` construit ses MultiPolygons à partir de ces nombres : il
   renvoie donc la forme typée, comme les constructeurs (voir
   [Ce que renvoient les constructeurs](../../migration-2.0.md#what-the-constructors-return)).
 
-Des segments simplifiés peuvent encore se croiser, ou avaler un petit anneau. Les opérateurs de réparation les
-repèrent :
+Des segments simplifiés peuvent encore se croiser, ou englober un petit anneau. Les opérateurs de réparation
+détectent ces cas :
 - `geo_dp_segments` et `geo_dp_cells <offs>` placent chaque segment simplifié dans des cellules carrées ;
   `geo_dp_conflicts` donne ensuite les segments qui en croisent ou en touchent un autre ailleurs qu'en une extrémité
   commune (tests d'orientation exacts en `int64`, par une autojointure de la table `geo_dp_cel`) ;
 - `geo_dp_loops` et `geo_dp_swallow <offs>` donnent les segments dont la partie retirée, refermée par le segment,
   entoure le début d'une autre chaîne.
 
-Les sommets que ces segments ont retirés retournent aux tours avec une coupure forcée et une tolérance divisée par 4,
-jusqu'à cinq fois ; au-delà, les segments restent entiers. `<offs>` est le tableau `[0, 1, …, 4095]`. Aucun script ne
-couvre toute la recette : les exemples ci-dessous en exécutent les étapes depuis le shell (les tables, les tours, la
-reconstruction et les contrôles), et c'est à l'appelant de répéter les tours et les réparations.
+Les sommets que ces segments ont retirés sont soumis de nouveau aux passes, avec une coupure forcée et une tolérance
+divisée par 4, jusqu'à cinq fois ; au-delà, les segments restent entiers. `<offs>` est le tableau `[0, 1, …, 4095]`.
+Aucun script ne couvre l'ensemble de la procédure : les exemples ci-dessous en exécutent les étapes depuis le shell
+(les tables, les passes, la reconstruction et les contrôles), et il revient à l'appelant de répéter les passes et les
+réparations.
 
 Différences avec PostGIS :
-- les tours sont des requêtes pilotées par une boucle shell, et non un seul appel de fonction ;
+- les passes sont des requêtes pilotées par une boucle shell, et non un seul appel de fonction ;
 - les coordonnées doivent être des `float64`. Avec des coordonnées entières (un fichier GeoJSON où une coordonnée
   s'écrit `4` au lieu de `4.0`), la formule de distance divise des entiers et donne un résultat faux. Convertissez-les
   d'abord, ou écrivez-les avec des décimales ;
 - la version pour les polygones se rapproche le plus de `ST_CoverageSimplify` (chaque frontière commune simplifiée
   une seule fois), avec le critère de Douglas-Peucker. Comme chaque frontière commune n'est simplifiée qu'une fois,
   les voisins ne présentent ni interstice ni chevauchement. La boucle de réparation retire les croisements qu'elle
-  repère, et une chaîne encore en conflit après cinq passes reste entière. Ce n'est pas une preuve de validité :
+  détecte, et une chaîne encore en conflit après cinq passes reste entière. Ce n'est pas une preuve de validité :
   vérifiez le résultat avec [geo_validate](geo_validate.md).
 
 ## Exemples {#examples}
@@ -136,15 +139,15 @@ Les sommets alignés 4, 5 et 6 (à moins de 0,07 de la ligne) disparaissent, de 
 
 ---
 
-Simplifions maintenant, avec une tolérance de 0,1, deux polygones dont la frontière commune ondule :
+Simplifions maintenant, avec une tolérance de 0,1, deux polygones dont la frontière commune est sinueuse :
 
 ```mdtest-input two.json
 {"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[0.0,0.0],[1.0,0.02],[2.0,-0.02],[3.0,0.01],[4.0,0.0],[4.0,4.0],[2.0,4.05],[0.0,4.0],[0.0,0.0]]]]}}
 {"fid":2,"geometry":{"type":"MultiPolygon","coordinates":[[[[0.0,0.0],[0.0,-4.0],[4.0,-4.0],[4.0,0.0],[3.0,0.01],[2.0,-0.02],[1.0,0.02],[0.0,0.0]]]]}}
 ```
 
-On obtient trois chaînes : la frontière commune, du nœud (0 ; 0) au nœud (4 ; 0), et le reste de chacun des deux
-anneaux.
+La couche se décompose en trois chaînes : la frontière commune, du nœud (0 ; 0) au nœud (4 ; 0), et le reste de chacun
+des deux anneaux.
 
 ```mdtest-command dir=lib
 I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
@@ -172,7 +175,7 @@ super db -attach ~/lakep -s -c "from geo_dp_ch | values {fr, chain:[unnest ch | 
 La frontière commune forme une seule chaîne, même si le fid 2 la parcourt dans l'autre sens, de (4 ; 0) à (0 ; 0) :
 le sens canonique réunit les deux parcours.
 
-Lançons les tours sur les chaînes, puis reconstruisons les polygones :
+Exécutons les passes sur les chaînes, puis reconstruisons les polygones :
 
 ```mdtest-command dir=lib
 I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
@@ -198,13 +201,13 @@ type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
 {fid:2,geometry:{coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}::MultiPolygon}
 ```
 
-Les deux polygones gardent le même sommet (1 ; 0,02) sur leur frontière commune : il n'y a ni interstice ni
+Les deux polygones conservent le même sommet (1 ; 0,02) sur leur frontière commune : il n'y a ni interstice ni
 chevauchement. Une coupure forcée conserve ce sommet (`fr` vaut 1, puisque la frontière est une chaîne entre deux
 nœuds), tout comme le sommet (2 ; 4,05) du côté nord.
 
 ---
 
-Appliquons au résultat les contrôles de réparation : aucun segment n'en croise un autre, et aucun n'avale d'anneau.
+Appliquons au résultat les contrôles de réparation : aucun segment n'en croise un autre, et aucun n'englobe d'anneau.
 
 ```mdtest-command dir=lib
 I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
@@ -223,11 +226,11 @@ swallowed: 0
 
 *La carte de cet exemple se trouve dans [Qualité des données](../../geospatial/quality.md#fidelity-and-level-of-detail).*
 
-**Simplifier sans briser les frontières communes.** `geo_simplify` simplifie chaque chaîne commune une seule fois :
-les deux voisins gardent donc les mêmes sommets. Sur les 73 municipalités de la vallée du bas Richelieu, à 100 m et
-à 500 m, aucun segment de frontière commune ne se brise. Polygone par polygone, en revanche, 309 et 265 segments se
-brisent, et les chevauchements passent de 66 ha à 369 ha, puis à 2 850 ha. Dans les deux cas, la pire distance de
-Hausdorff entre une municipalité et son contour simplifié reste égale à la tolérance. Voici le résumé produit par le
+**Simplifier sans rompre les frontières communes.** `geo_simplify` simplifie chaque chaîne commune une seule fois : les
+deux voisins conservent donc les mêmes sommets. Sur les 73 municipalités de la vallée du bas Richelieu, à 100 m et à
+500 m, aucun segment de frontière commune n'est rompu. Polygone par polygone, en revanche, 309 et 265 segments sont
+rompus, et les chevauchements passent de 66 ha à 369 ha, puis à 2 850 ha. Dans les deux cas, la distance de Hausdorff
+maximale entre une municipalité et son contour simplifié reste égale à la tolérance. Voici le résumé produit par le
 script de la carte :
 
 ```mdtest-command dir=lib
@@ -242,24 +245,24 @@ sh ../scripts/maps/simplify-richelieu.sh ../../../../data /dev/null 2>&1 >/dev/n
 {mode:"recipe",tol:500,vertices:1577,worst_m:499.,broken:0,overlaps_ha:64.2,crossings:114,swallowed:13}
 ```
 
-Pour lire le résultat :
+Interprétation du résultat :
 - `broken` : les segments simplifiés qui longent une frontière commune dans l'entrée et que le voisin n'a pas ;
   chacun ouvre un interstice ou un chevauchement. La méthode naïve retire les coordonnées de grille de chaque polygone
   avant `geo_dp_degrees`, pour que chaque anneau soit simplifié isolément, comme avec `ST_Simplify` ;
 - `overlaps_ha` : la superficie couverte par deux municipalités à la fois
   ([geo_intersection_area](geo_intersection_area.md) du résultat avec lui-même). L'entrée présente déjà des
   chevauchements, en 121 paires, là où le service cartographique a généralisé les voisins séparément. Ces frontières
-  ne sont pas communes sommet par sommet : la recette y simplifie donc aussi chaque côté isolément ;
-- `crossings` et `swallowed` : les contrôles de réparation de la recette. À 1 m, où presque rien n'est simplifié,
+  ne sont pas communes sommet par sommet : la procédure y simplifie donc aussi chaque côté isolément ;
+- `crossings` et `swallowed` : les contrôles de réparation de la procédure. À 1 m, où presque rien n'est simplifié,
   `geo_dp_conflicts` trouve déjà 575 segments qui en croisent ou en touchent un autre : ils proviennent des
-  chevauchements de l'entrée, et non de la simplification. La carte montre les tours et la reconstruction, sans la
-  boucle de réparation ; les segments qui avalent un anneau (12 et 13) sont ceux que cette boucle simplifie de
+  chevauchements de l'entrée, et non de la simplification. La carte montre les passes et la reconstruction, sans
+  la boucle de réparation ; les segments qui englobent un anneau (12 et 13) sont ceux que cette boucle simplifie de
   nouveau. Pour la méthode naïve, les contrôles examinent chaque polygone isolément.
 
-Le script [`scripts/maps/simplify-richelieu.sh`](../../scripts/maps/simplify-richelieu.sh) trace la carte (`sh
+Le script [`scripts/maps/simplify-richelieu.sh`](../../scripts/maps/simplify-richelieu.sh) produit la carte (`sh
 doc/book-spatial/src/scripts/maps/simplify-richelieu.sh data map.svg` à la racine du dépôt) à partir de l'extrait
-que [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`. Pour la pire
-distance, voir [st_hausdorffdistance](../functions/st_compare.md#st_hausdorffdistance).
+que [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`. Pour la distance
+maximale, voir [st_hausdorffdistance](../functions/st_compare.md#st_hausdorffdistance).
 
 ## Voir aussi {#see-also}
 

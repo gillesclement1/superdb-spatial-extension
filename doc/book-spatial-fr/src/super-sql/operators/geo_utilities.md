@@ -2,7 +2,8 @@
 
 *Opérateurs*
 
-Préparent des fichiers de polygones pour les jointures et joignent des points à des boîtes par une grille
+Préparent des fichiers de polygones pour les jointures et associent des points à des rectangles englobants au moyen
+d'une grille
 
 ## Synopsis {#synopsis}
 
@@ -25,31 +26,31 @@ et l'index GiST pour la jointure par grille.
 
 <a id="geo_polygons"></a>`geo_polygons` prépare un fichier de polygones pour les jointures. Il applique à chaque
 ligne les fonctions [geo_to_multipolygon et geo_bbox](../functions/geo_geometry.md) : la géométrie devient un
-`MultiPolygon`, la ligne reçoit un `fid` unique (son numéro de ligne) et les bornes de sa boîte.
+`MultiPolygon`, la ligne reçoit un `fid` unique (son numéro de ligne) et les bornes de son rectangle englobant.
 
-<a id="geo_box_cells"></a>`geo_box_cells` et `geo_point_cells` transforment une jointure « point dans une boîte » en
-jointure par hachage :
-- chaque boîte reçoit le niveau de grille où elle tient dans une seule cellule (des cellules de 32° au niveau 0, dont
-  le côté diminue de moitié à chaque niveau jusqu'au niveau 15, soit environ 0,001°) ; elle couvre donc de une à
-  quatre cellules ;
+<a id="geo_box_cells"></a>`geo_box_cells` et `geo_point_cells` transforment une jointure « point dans un rectangle
+englobant » en jointure par hachage :
+- chaque rectangle englobant reçoit le niveau de grille auquel il tient dans une seule cellule (des cellules de 32° au
+  niveau 0, dont le côté diminue de moitié à chaque niveau jusqu'au niveau 15, soit environ 0,001°) ; il couvre donc
+  de une à quatre cellules ;
 - chaque point reçoit sa cellule à chacun des 16 niveaux ;
-- un point et une boîte qui partagent une `geo_cell` forment une paire candidate ; le test de la boîte, puis le test
-  exact, tranchent.
+- un point et un rectangle englobant qui partagent une `geo_cell` forment une paire candidate ; le test d'appartenance
+  au rectangle, puis le test exact, déterminent le résultat.
 
-Un point ne rencontre une boîte qu'une seule fois, puisqu'il a une cellule par niveau et que la boîte n'occupe qu'un
-niveau. La grille a son origine en (-80 ; 44), mais elle fonctionne aussi pour les points et les boîtes situés
-ailleurs (les indices de cellule deviennent négatifs). [geo_locate](geo_locate.md) emploie sa propre grille à
-plusieurs niveaux sur les jeux de données préparés ; ces deux opérateurs servent quand les polygones se trouvent dans
-un fichier.
+Une paire formée d'un point et d'un rectangle englobant n'est produite qu'une seule fois, puisque le point a une cellule
+par niveau et que le rectangle n'occupe qu'un niveau. La grille a son origine en (-80 ; 44), mais elle fonctionne aussi
+pour les points et les rectangles situés ailleurs (les indices de cellule deviennent négatifs).
+[geo_locate](geo_locate.md) emploie sa propre grille à plusieurs niveaux sur les jeux de données préparés ; ces deux
+opérateurs sont destinés au cas où les polygones se trouvent dans un fichier.
 
-Différences avec PostGIS : les boîtes sont des enregistrements en degrés, et non un type `box2d`. La jointure par
-grille s'écrit dans la requête, alors que PostGIS emploie son index de façon implicite.
+Différences avec PostGIS : les rectangles englobants sont des enregistrements en degrés, et non un type `box2d`. La
+jointure par grille s'écrit dans la requête, alors que PostGIS emploie son index de façon implicite.
 
 ## Exemples {#examples}
 
 ---
 
-Normalisons des polygones et calculons leurs boîtes :
+Normalisons des polygones et calculons leurs rectangles englobants :
 
 ```mdtest-input polys.json
 {"code":"W","geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -64,12 +65,13 @@ super -I geo-types.spq -I geo.spq -s -c "geo_polygons | values {fid, code, type:
 {fid:2,code:"E",type:"MultiPolygon",xmin:-71.2,ymin:46.8,xmax:-71.1,ymax:46.9}
 ```
 
-La boîte de E, un triangle, est celle de ses trois sommets. `fid` suit l'ordre d'arrivée des lignes : un fichier
-ordonné autrement produit d'autres numéros. Conservez donc le `fid` avec la sortie plutôt que de le recalculer.
+Le rectangle englobant de E, un triangle, est celui de ses trois sommets. `fid` suit l'ordre d'arrivée des lignes : un
+fichier ordonné autrement produit d'autres numéros. Conservez donc le `fid` avec la sortie plutôt que de le recalculer.
 
 ---
 
-Cherchons les points situés dans les boîtes par la jointure par grille, puis appliquons le test exact
+Recherchons les points situés dans les rectangles englobants au moyen de la jointure par grille, puis appliquons le
+test exact
 ([st_covers](../functions/st_predicates.md#st_covers)) :
 
 ```mdtest-input pts.json
@@ -93,7 +95,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 {pid:2,code:"E"}
 ```
 
-Le point 3 se trouve dans la boîte du triangle est, mais hors du triangle.
+Le point 3 se trouve dans le rectangle englobant du triangle est, mais hors du triangle.
 
 ## Voir aussi {#see-also}
 

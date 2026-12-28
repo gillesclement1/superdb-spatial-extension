@@ -20,43 +20,47 @@ GDAL ; dans PostGIS, `ST_AsRaster` ou `ST_Intersects(raster, geometry)` sur un
 ## Description {#description}
 
 La grille est planaire : employez des coordonnées dans un système de référence projeté (en mètres), et non la
-longitude et la latitude. [st_transform](../functions/st_transform.md#supported-projections) fait la conversion ;
-d'autres projections s'ajouteront progressivement. La cellule de la colonne `c` et de la ligne `r` a son centre en
+longitude et la latitude. [st_transform](../functions/st_transform.md#supported-projections) effectue la conversion ;
+d'autres projections seront ajoutées progressivement. La cellule de la colonne `c` et de la ligne `r` a son centre en
 
 - x = `<x0>` + `c` × `<w>` (+ `<off>` quand `r` est impair),
 - y = `<y0>` + `r` × `<h>`.
 
-Avec `<off>` = 0 et `<h>` = `<w>`, les cellules sont carrées ; avec `<off>` = `<w>`/2 et `<h>` = `<w>`·√3/2, ce sont
-des hexagones pointe en haut. Les colonnes vont de 0 à `<nc>` − 1 et les lignes, de 0 à `<nr>` − 1 ; l'opérateur
-retranche les cellules hors de ces bornes.
+Avec `<off>` = 0 et `<h>` = `<w>`, les cellules sont carrées ; avec `<off>` = `<w>`/2 et `<h>` = `<w>`·√3/2, ce sont des
+hexagones orientés pointe vers le haut. Les colonnes vont de 0 à `<nc>` − 1 et les lignes, de 0 à `<nr>` − 1 ;
+l'opérateur écarte les cellules situées hors de ces bornes.
 
-Une cellule appartient à un polygone quand son centre se trouve à l'intérieur, comme avec `gdal_rasterize` (centres
-des pixels). Un centre situé sur une arête ne va que d'un seul côté, car les lignes comptent sur `[ymin, ymax)` et les
-intervalles sur `[xa, xb)`. Des polygones qui pavent le plan reçoivent donc chaque cellule une seule fois.
+Une cellule appartient à un polygone lorsque son centre se trouve à l'intérieur, comme avec `gdal_rasterize` (centres
+des pixels). Un centre situé sur une arête n'est attribué qu'à un seul côté, car les lignes sont prises en compte sur
+`[ymin, ymax)` et les intervalles sur `[xa, xb)`. Des polygones qui pavent le plan reçoivent donc chaque cellule une
+seule fois.
 
 L'opérateur n'effectue aucun test de point dans un polygone :
-1. chaque arête non horizontale produit son croisement avec chaque ligne dont elle couvre l'axe des centres ;
-2. pour chaque polygone et chaque ligne, l'opérateur trie les croisements par x et les prend deux à deux. Chaque paire
-   forme un intervalle, et les cellules dont le centre s'y trouve forment une suite `{id, r, c, n}` (les cellules `c` à
-   `c + n − 1`).
+1. chaque arête non horizontale produit son intersection avec chaque ligne de la grille dont elle franchit l'axe des
+   centres ;
+2. pour chaque polygone et chaque ligne, l'opérateur trie les intersections par x et les apparie deux à deux. Chaque
+   paire forme un intervalle, et les cellules dont le centre s'y trouve forment une suite `{id, r, c, n}` (les cellules
+   `c` à `c + n − 1`).
 
-Les trous se dégagent d'eux-mêmes (règle pair-impair). Le travail croît avec le nombre d'arêtes et de lignes, et non
-avec le nombre de cellules : il reste donc bien moindre que si l'on testait chaque centre avec `geo_locate`. Les
+Les trous sont exclus sans traitement particulier (règle pair-impair). Le coût du calcul croît avec le nombre d'arêtes
+et de lignes, et non avec le nombre de cellules : il reste donc bien inférieur à celui d'un test de chaque centre avec
+`geo_locate`. Les
 cellules sont celles de `gdal_rasterize`, sauf dans le rare cas d'un centre situé exactement sur une frontière.
 
 Différences avec GDAL :
-- la sortie est faite de suites, et non d'un fichier matriciel : agrégez-les, joignez-les ou écrivez-les là où vous en
+- la sortie se compose de suites, et non d'un fichier matriciel : agrégez-les, joignez-les ou écrivez-les là où vous en
   avez besoin ;
-- là où des polygones se chevauchent, chacun reçoit ses suites, si bien qu'une cellule peut compter deux fois. Trier
-  par `id` ne fait que les ordonner. Pour inscrire les valeurs comme GDAL (la dernière entité l'emporte), développez
-  les suites en cellules (`c` à `c + n - 1` sur la ligne `r`) et gardez, pour chaque cellule, le plus grand `id` ;
+- là où des polygones se chevauchent, chacun reçoit ses suites, si bien qu'une cellule peut être comptée deux fois. Trier
+  par `id` ne fait que les ordonner. Pour inscrire les valeurs comme GDAL (la valeur de la dernière entité est
+  retenue), développez les suites en cellules (`c` à `c + n - 1` sur la ligne `r`) et conservez, pour chaque cellule,
+  le plus grand `id` ;
 - l'option `ALL_TOUCHED` (toutes les cellules que touche une arête) n'est pas offerte.
 
 ## Exemples {#examples}
 
 ---
 
-Prenons un triangle et un carré de 10 × 10 percé d'un trou de 4 × 4, sur une grille de carrés unitaires centrés sur
+Considérons un triangle et un carré de 10 × 10 percé d'un trou de 4 × 4, sur une grille de carrés unitaires centrés sur
 les demi-unités :
 
 ```mdtest-input polys.json
@@ -81,7 +85,7 @@ pourquoi la ligne 3 n'a aucune suite. Un polygone placé de l'autre côté de l'
 
 ---
 
-Comptons les cellules de chaque polygone (pour le carré : 100 − 16) :
+Dénombrons les cellules de chaque polygone (pour le carré : 100 − 16) :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
@@ -92,14 +96,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
 {id:2,cells:84}
 ```
 
-Le triangle, d'aire 8, reçoit 6 cellules. Une cellule compte en entier ou pas du tout, selon la position de son
-centre : le compte ne fait donc qu'approcher l'aire, et d'autant plus grossièrement que les polygones sont petits ou
+Le triangle, d'aire 8, reçoit 6 cellules. Une cellule est comptée entièrement ou pas du tout, selon la position de son
+centre : le décompte ne fait donc qu'approcher l'aire, et d'autant plus grossièrement que les polygones sont petits ou
 minces. Le 84 du carré est exact parce que ses arêtes passent entre les centres.
 
 ---
 
-Passons à des hexagones de 2 unités de large (lignes espacées de √3, lignes impaires décalées de 1). Le carré troué,
-d'aire 84, en contient 24, de 3,46 d'aire chacun.
+Employons maintenant des hexagones de 2 unités de largeur (lignes espacées de √3, lignes impaires décalées de 1). Le
+carré troué, d'aire 84, en contient 24, de 3,46 d'aire chacun.
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "

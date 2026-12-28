@@ -2,8 +2,8 @@
 
 *Opérateur*
 
-Évalue en des cibles la spline de plaque mince d'une valeur mesurée en des points, soit la surface la plus lisse qui
-passe par les points ou près d'eux
+Évalue en des cibles la spline de plaque mince d'une variable mesurée en des points, c'est-à-dire la surface la plus
+lisse qui passe par les points ou à proximité de ceux-ci
 
 ## Synopsis {#synopsis}
 
@@ -27,43 +27,43 @@ contient les points dans la même projection. PostGIS n'a pas d'équivalent.
 |---|---|
 | Unités | `pred` : l'unité de `v` ; `<lambda>` : l'unité du noyau K, avec r en mètres, de 0 à 1e300 |
 | Hypothèse sur les coordonnées | points et cibles en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés et Web Mercator sont refusés |
-| Cas limites | moins de 3 points, ou des points alignés : une erreur ; deux points au même endroit : un système singulier quand `<lambda>` vaut 0, sinon des points lissés ensemble ; une cible sur un point de données : la valeur ajustée à cet endroit |
+| Cas limites | moins de 3 points, ou des points alignés : erreur ; deux points au même endroit : système singulier lorsque `<lambda>` vaut 0, sinon des points lissés ensemble ; une cible sur un point de données : la valeur ajustée à cet endroit |
 | Limites | la spline est globale : au-delà de 500 points, ou de 20 000 000 de paires formées d'une cible et d'un point, l'opérateur refuse le calcul ; `<lambda>` est un paramètre, et non une valeur choisie par validation croisée comme dans fields |
 | Lire le résultat | avec `<lambda>` à 0, la surface passe par chaque point ; plus `<lambda>` est grand, plus elle est lisse, jusqu'au plan des moindres carrés des points |
 | Voir aussi | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description {#description}
 
-La spline de plaque mince est la surface f qui se courbe le moins tout en suivant les points. Elle minimise
+La spline de plaque mince est la surface f de courbure minimale qui s'ajuste aux points. Elle minimise
 `sum (v_i - f(p_i))² + <lambda> J(f)`, où J est l'énergie de flexion (l'intégrale des carrés des dérivées secondes).
 Avec `<lambda>` à 0, elle passe par chaque point : c'est une interpolation, comme [geo_idw](geo_idw.md) et
 [geo_krige_points](geo_krige.md), mais lisse et sans variogramme. Plus `<lambda>` est grand, plus la surface est
 lisse, jusqu'à devenir le plan des moindres carrés des points.
 
 La surface s'écrit `f(p) = sum_i c_i K(|p - p_i|) + d0 + d1 x + d2 y`, avec `K(r) = r² log(r) / (8 pi)` (le noyau de
-fields) et r en mètres. `<lambda>` s'exprime donc dans l'unité de K, et une même valeur lisse davantage quand les
-points sont plus rapprochés. Elle va de 0 à 1e300 : l'opérateur divise le système par son plus grand élément
-diagonal avant de le résoudre, et à 1e200 la spline se confond avec le plan des moindres carrés des points. Quand on
-ne lui fournit pas lambda, `Tps` de fields le choisit par validation croisée généralisée ; l'extension en fait un
-paramètre.
+fields) et r en mètres. `<lambda>` s'exprime donc dans l'unité de K, et une même valeur produit un lissage plus fort
+lorsque les points sont plus rapprochés. Elle varie de 0 à 1e300 : l'opérateur divise le système par son plus grand
+élément diagonal avant de le résoudre, et à 1e200 la spline se confond avec le plan des moindres carrés des points.
+Lorsque lambda n'est pas fourni, `Tps` de fields le détermine par validation croisée généralisée ; l'extension en fait
+un paramètre explicite.
 
 L'opérateur projette les points et les cibles en mètres dans `<epsg>`, comme [geo_kest](geo_kest.md) : les codes en
 degrés et Web Mercator sont refusés. Le système contient tous les points, car la spline est globale. L'opérateur le
 résout une seule fois, en environ 1 s à 150 points, 2 s à 300 points, et 4,6 s et 560 Mo à 500 points. Au-delà de
 500 points, il renvoie une erreur et aucune prédiction ; il refuse de même plus de 20 000 000 de paires formées d'une
 cible et d'un point. Il exige au moins 3 points non alignés, sans quoi le plan serait indéterminé. Deux points au
-même endroit rendent le système singulier quand `<lambda>` vaut 0 (deux valeurs en un seul endroit) ; sinon, la
+même endroit rendent le système singulier lorsque `<lambda>` vaut 0 (deux valeurs en un seul endroit) ; sinon, la
 spline les lisse ensemble. Une cible située sur un point de données reçoit la valeur ajustée à cet endroit (sa
-valeur quand `<lambda>` vaut 0).
+valeur lorsque `<lambda>` vaut 0).
 
-**Les mêmes nombres que fields.** `validation/geostat/validate3.sh` compare à la spline de `Tps` de fields les
+**Concordance avec fields.** `validation/geostat/validate3.sh` compare à la spline de `Tps` de fields les
 valeurs aux cibles et aux points (2 222 nombres), sur deux couches : les 155 échantillons de meuse (logarithme du
 zinc, en fuseau UTM 31N) avec `<lambda>` à 0, 10, 1 000 et 100 000, et 400 points en conique conforme de Lambert du
 Québec avec 0, 10 000 et 10 000 000. Les nombres concordent à 2e-10 près en valeur relative, et à 2e-11 près sur
 meuse. `Tps` refuse `lambda = 0` ; pour ce cas, la référence résout les mêmes équations dans R. Sur les 400 points
 avec `<lambda>` à 0, le système est mal conditionné : des points distants de 42 m dans une couche de 85 km donnent un
-conditionnement de 1e7, et des termes un million de fois plus grands que les valeurs. R passe alors par ses points à
-2e-9 près, l'extension à 8e-10 près, et les deux concordent à 2,2e-9 près.
+conditionnement de 1e7, et des termes un million de fois plus grands que les valeurs. La surface de R passe alors par les
+points à 2e-9 près, celle de l'extension à 8e-10 près, et les deux concordent à 2,2e-9 près.
 
 Voici les mesures sur des sous-ensembles des 1 334 centroïdes municipaux du Québec (un champ synthétique), avec
 1 600 cibles et `<lambda>` à 1 000 000 :
@@ -142,14 +142,15 @@ la spline lisse suit la tendance générale, alors que la spline d'interpolation
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 Employez une spline de plaque mince pour obtenir une surface lisse qui passe par les stations, sans avoir à choisir
-de variogramme. Avec `lambda` à 0, la surface passe exactement par chaque station ; un `lambda` plus grand la lisse,
-ce qui convient à des mesures bruitées.
+de variogramme. Avec `lambda` à 0, la surface passe exactement par chaque station ; une valeur de `lambda` plus grande
+accentue le lissage, ce qui convient à des mesures bruitées.
 
-Prenons quinze stations météo autour de Québec, placées aux emplacements des municipalités dont elles portent le nom.
-Leur température annuelle moyenne `t` (°C), fictive, baisse vers le nord. Trois lieux restent à estimer :
+Considérons quinze stations météorologiques autour de Québec, placées aux emplacements des municipalités dont elles
+portent le nom. Leur température annuelle moyenne `t` (°C), fictive, baisse vers le nord. La température doit être
+estimée en trois lieux :
 
 ```mdtest-input meteo.json
 {"sid":1,"place":"L'Ancienne-Lorette","lon":-71.39,"lat":46.79,"t":3.8}
@@ -191,7 +192,7 @@ Comme le krigeage, la spline prolonge la tendance au-delà des stations (2,6 °C
 
 ---
 
-**Lisser.** Un grand `lambda` fait tendre la surface vers un plan, c'est-à-dire vers la tendance seule :
+**Lissage.** Un grand `lambda` fait tendre la surface vers un plan, c'est-à-dire vers la tendance seule :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_tps_points 32198, 1e9 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json

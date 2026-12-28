@@ -2,7 +2,7 @@
 
 *Opérateurs*
 
-Calculent le semi-variogramme empirique d'une valeur mesurée en des points, et l'ajustent par un modèle sphérique,
+Calculent le semi-variogramme empirique d'une variable mesurée en des points, et l'ajustent à un modèle sphérique,
 exponentiel ou gaussien
 
 ## Synopsis {#synopsis}
@@ -27,44 +27,46 @@ PostGIS n'a pas d'équivalent.
 |---|---|
 | Unités | `<cutoff>`, `<width>`, `dist`, `range` : mètres ; `gamma`, `nugget`, `psill` : le carré de l'unité de `v` ; `np` : un nombre de paires |
 | Hypothèse sur les coordonnées | points en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés et Web Mercator sont refusés |
-| Cas limites | classes vides : omises ; coordonnée ou valeur nulle, NaN ou non numérique : omise et renvoyée comme une erreur ; pour l'ajustement, moins de 3 classes, ou une classe dont `np` vaut 0, dont `dist` vaut 0 ou dont `gamma` est négatif : une erreur |
-| Limites | au-delà de 20 000 000 de paires à examiner, ou de 10 000 classes : une erreur ; `at_limit` vrai : la meilleure portée tombe à une extrémité de la recherche, et le modèle ne convient pas à ces classes |
-| Lire le résultat | la portée est la distance jusqu'à laquelle une mesure renseigne sur son voisinage ; l'effet de pépite est l'écart entre des points très proches, erreur de mesure comprise |
+| Cas limites | classes vides : omises ; coordonnée ou valeur nulle, NaN ou non numérique : omise et renvoyée comme une erreur ; pour l'ajustement, moins de 3 classes, ou une classe dont `np` vaut 0, dont `dist` vaut 0 ou dont `gamma` est négatif : erreur |
+| Limites | au-delà de 20 000 000 de paires à examiner, ou de 10 000 classes : erreur ; `at_limit` vrai : la meilleure portée se situe à une extrémité de l'intervalle de recherche, et le modèle ne convient pas à ces classes |
+| Lire le résultat | la portée est la distance jusqu'à laquelle une mesure apporte de l'information sur son voisinage ; l'effet de pépite est la variabilité résiduelle entre des points très proches, erreur de mesure comprise |
 | Voir aussi | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description {#description}
 
-Commençons par l'image. Prenons les 81 stations météo du sud du Québec en juillet 2026. Pour chaque paire de
-stations, on note la distance qui les sépare et l'écart entre leurs températures moyennes. On regroupe ensuite les
-paires par tranches de distance de 40 km, et chaque groupe donne un point.
+Le graphique ci-dessous illustre le concept. Il porte sur les 81 stations météorologiques du sud du Québec en
+juillet 2026. Pour chaque paire de stations, on relève la distance qui les sépare et l'écart entre leurs températures
+moyennes. Les paires sont ensuite regroupées en classes de distance de 40 km, et chaque classe fournit un point du
+graphique.
 
 ![Graphique du semi-variogramme des températures moyennes de juillet 2026 de 81 stations : dix points, un par classe de 40 km, qui montent de 1,26 °C² à 22 km jusqu'à environ 4,5 °C² à 381 km ; le modèle exponentiel ajusté à ces points part d'un effet de pépite de 0,78 °C², monte, puis se stabilise vers un palier de 4,66 °C² ; son paramètre de portée, 163 km, est indiqué](../../images/maps/variogram-july-stations.svg)
 
 <small>Source des données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly). Contient de l'information sous la licence d'utilisation finale du serveur de données d'Environnement et Changement climatique Canada (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_fr.md). Consulté le 2026-12-25. Environnement et Changement climatique Canada n'approuve pas ce produit.</small>
 
-Que faut-il y voir ? Les stations proches les unes des autres ont des températures semblables (les points bas, à
-gauche) ; l'écart augmente avec la distance, puis se stabilise. La courbe ajustée se résume en trois nombres :
+Le graphique se lit ainsi : les stations proches les unes des autres ont des températures semblables (les points
+bas, à gauche) ; l'écart augmente avec la distance, puis se stabilise. La courbe ajustée se résume par trois
+paramètres :
 - l'**effet de pépite** (0,78 °C²), là où la courbe rencontre la distance 0 : l'écart qui subsiste entre des stations
   même très proches, erreur de mesure comprise ;
 - le **palier** (4,66 °C²), le niveau vers lequel la courbe tend : des stations éloignées ne se ressemblent pas plus
   que deux stations quelconques ;
-- la **portée** : pour le modèle exponentiel, le paramètre de 163 km, distance à laquelle la courbe a parcouru 63 %
-  du chemin entre l'effet de pépite et le palier ; elle s'approche du palier vers trois fois cette distance.
+- la **portée** : pour le modèle exponentiel, le paramètre de 163 km, distance à laquelle la courbe a franchi 63 %
+  de l'écart entre l'effet de pépite et le palier ; elle approche le palier vers trois fois cette distance.
 
-Le script [variogram-stations.sh](../../scripts/maps/variogram-stations.sh) trace le graphique à partir des données.
+Le script [variogram-stations.sh](../../scripts/maps/variogram-stations.sh) produit le graphique à partir des données.
 
 Le semi-variogramme donne l'écart moyen entre deux mesures en fonction de la distance qui les sépare :
-`gamma(h) = Σ (v_i - v_j)² / (2 np)` sur les `np` paires distantes d'environ h. Il monte depuis l'effet de pépite
+`gamma(h) = Σ (v_i - v_j)² / (2 np)` sur les `np` paires distantes d'environ h. Il croît depuis l'effet de pépite
 (l'écart entre des points très proches, erreur de mesure comprise) jusqu'à un palier, atteint à la portée ; au-delà,
-les mesures ne sont plus liées. Le variogramme sert d'entrée au krigeage, mais il se lit aussi pour lui-même : il
-indique jusqu'à quelle distance une mesure renseigne sur son voisinage.
+les mesures ne sont plus corrélées. Le variogramme sert d'entrée au krigeage, mais il s'interprète aussi de façon
+autonome : il indique jusqu'à quelle distance une mesure apporte de l'information sur son voisinage.
 
 **geo_variogram** projette les points dans `<epsg>`, une projection en mètres comme la conique conforme de Lambert du
 Québec (32198). Comme les autres opérateurs planaires, il refuse les codes en degrés et Web Mercator. Il retient
-chaque paire distante de moins de `<cutoff>` mètres et la range, comme gstat, dans des classes de largeur `<width>` :
+chaque paire distante de moins de `<cutoff>` mètres et l'affecte, comme gstat, à des classes de largeur `<width>` :
 la classe 0 contient les distances de 0 à `<width>` (bornes incluses), et la classe k, les distances au-delà de
 k × width jusqu'à (k + 1) × width. `dist` est la distance moyenne des paires de la classe ; les classes vides sont
-omises. Une grille de cellules de `<cutoff>` de côté permet de trouver les paires. Au-delà de 20 000 000 de paires à
+omises. Une grille de cellules de `<cutoff>` de côté permet de repérer les paires. Au-delà de 20 000 000 de paires à
 examiner, ou de 10 000 classes, l'opérateur renvoie une erreur. Une coordonnée ou une valeur nulle, NaN ou non
 numérique est omise et renvoyée comme une erreur.
 
@@ -74,23 +76,23 @@ gstat (`vgm`) :
 - `"Exp"` : f(t) = 1 - exp(-t) ;
 - `"Gau"` : f(t) = 1 - exp(-t²).
 
-L'ajustement reprend celui de gstat par défaut : les moindres carrés pondérés, avec les poids `np / dist²`
+L'ajustement reproduit la méthode par défaut de gstat : les moindres carrés pondérés, avec les poids `np / dist²`
 (`fit.method = 7`), et `nugget` et `psill` positifs ou nuls. `sse` est la somme pondérée des carrés des résidus
-(`attr(fit, "SSErr")` de gstat). Pour une portée donnée, `nugget` et `psill` se calculent par moindres carrés
-linéaires. L'opérateur cherche la portée sur une grille de 241 valeurs, de 1/1000 à 100 fois la plus grande distance,
-puis l'affine par la méthode du nombre d'or. gstat, lui, itère à partir des valeurs de départ données à vgm() et peut
-s'arrêter trop tôt (il avertit alors « No convergence ») ; la recherche de l'extension atteint le minimum, et son
-`sse` ne dépasse donc jamais celui de gstat. `at_limit` est vrai quand la meilleure portée tombe à une extrémité de
-la grille : le modèle ne convient pas à ces classes (aucun palier dans les distances, ou aucune structure). Moins de
-3 classes, ou une classe dont `np` vaut 0, dont `dist` vaut 0 ou dont `gamma` est négatif, produisent une erreur.
-L'entrée peut être la sortie de geo_variogram, ou des classes choisies autrement (seulement les premières, par
-exemple).
+(`attr(fit, "SSErr")` de gstat). Pour une portée donnée, `nugget` et `psill` se calculent par moindres carrés linéaires.
+L'opérateur recherche la portée sur une grille de 241 valeurs, de 1/1000 à 100 fois la plus grande distance, puis
+l'affine par la méthode du nombre d'or. gstat procède au contraire par itérations à partir des valeurs de départ données
+à vgm() et peut s'arrêter prématurément (il émet alors l'avertissement « No convergence ») ; la recherche de l'extension
+atteint le minimum, et son `sse` ne dépasse donc jamais celui de gstat. `at_limit` est vrai lorsque la meilleure portée
+se situe à une extrémité de la grille : le modèle ne convient pas à ces classes (aucun palier dans les distances, ou
+aucune structure). Moins de 3 classes, ou une classe dont `np` vaut 0, dont `dist` vaut 0 ou dont `gamma` est négatif,
+produisent une erreur. L'entrée peut être la sortie de geo_variogram, ou des classes choisies autrement (seulement les
+premières, par exemple).
 
-Mesures sur les 1 281 municipalités (logarithme de la densité, en un point intérieur à chacune), avec une distance de
-coupure de 300 km et une largeur de 20 km : le variogramme prend 0,14 s et 130 Mo (gstat : 0,015 s) et donne les
-mêmes 15 classes à 1e-14 près ; l'ajustement sphérique prend 0,07 s, avec un sse au plus égal au meilleur de gstat
+Mesures effectuées sur les 1 281 municipalités (logarithme de la densité, en un point intérieur à chacune), avec une
+distance de coupure de 300 km et une largeur de 20 km : le variogramme prend 0,14 s et 130 Mo (gstat : 0,015 s) et donne
+les mêmes 15 classes à 1e-14 près ; l'ajustement sphérique prend 0,07 s, avec un sse au plus égal au meilleur de gstat
 sur six départs. Sur les 400 points d'essai, l'ajustement sphérique retrouve les paramètres de gstat à 1e-6 près, et
-l'ajustement gaussien obtient un sse plus petit que celui de gstat, qui s'était arrêté trop tôt.
+l'ajustement gaussien obtient un sse plus petit que celui de gstat, qui s'était arrêté prématurément.
 
 ## Exemples {#examples}
 
@@ -179,16 +181,17 @@ stations proches les unes des autres mesurent presque la même valeur.
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-Avant le krigeage, employez le variogramme pour voir à quelle vitesse une mesure change avec la distance. `gamma`
+Avant le krigeage, employez le variogramme pour évaluer à quel rythme une mesure varie avec la distance. `gamma`
 vaut la moitié de l'écart quadratique moyen des paires distantes d'environ `dist` : une valeur basse aux courtes
 distances signifie que les stations voisines concordent. Un modèle ajusté donne le `nugget` (l'écart à la distance 0,
 soit le bruit de mesure), le `psill` et le `range` (la distance au-delà de laquelle les stations ne se ressemblent
 plus).
 
-Prenons quinze stations météo autour de Québec, placées aux emplacements des municipalités dont elles portent le nom.
-Leur température annuelle moyenne `t` (°C), fictive, baisse vers le nord. Trois lieux restent à estimer :
+Considérons quinze stations météorologiques autour de Québec, placées aux emplacements des municipalités dont elles
+portent le nom. Leur température annuelle moyenne `t` (°C), fictive, baisse vers le nord. La température doit être
+estimée en trois lieux :
 
 ```mdtest-input meteo.json
 {"sid":1,"place":"L'Ancienne-Lorette","lon":-71.39,"lat":46.79,"t":3.8}
@@ -215,7 +218,7 @@ Leur température annuelle moyenne `t` (°C), fictive, baisse vers le nord. Troi
 
 ---
 
-**Comment l'écart de température augmente-t-il avec la distance ?** Prenons des classes de 5 km, jusqu'à 30 km :
+**Comment l'écart de température augmente-t-il avec la distance ?** Formons des classes de 5 km, jusqu'à 30 km :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1000) / 1000}" ~/meteo.json
@@ -229,13 +232,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {bin:5,np:18,dist:27161.,gamma:0.241}
 ```
 
-Gamma monte sans cesse : plus les stations sont éloignées, plus elles diffèrent. C'est la marque d'une tendance (le
+Gamma croît continûment : plus les stations sont éloignées, plus elles diffèrent. Ce comportement révèle une tendance (le
 nord plus froid que le sud) plutôt que d'une portée fixe.
 
 ---
 
-**Ajuster un modèle.** Un modèle sphérique bute sur la limite de sa portée (`at_limit`) ; un modèle gaussien
-convient :
+**Ajustement d'un modèle.** La portée d'un modèle sphérique atteint la limite de l'intervalle de recherche
+(`at_limit`) ; un modèle gaussien convient :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1000) / 1000, psill:round(psill * 1000) / 1000, range:round(range), at_limit} | sort model" ~/meteo.json

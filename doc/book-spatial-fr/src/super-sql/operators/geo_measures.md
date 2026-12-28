@@ -2,7 +2,7 @@
 
 *Opérateurs*
 
-Mesure la distance des points d'une couche aux polygones d'une autre, sur l'ellipsoïde WGS 84
+Mesure la distance entre les points d'une couche et les polygones d'une autre couche, sur l'ellipsoïde WGS 84
 
 ## Synopsis {#synopsis}
 
@@ -27,49 +27,53 @@ entières.
 
 | | |
 |---|---|
-| Unités | `d` en mètres : longueur de la géodésique jusqu'au point des arêtes le plus proche, trouvé dans un plan local ; 0 à l'intérieur ; coordonnées projetées : unité de la projection, dans le plan |
-| Hypothèse sur les coordonnées | chaque arête est droite en longitude et en latitude |
+| Unités | `d` en mètres : longueur de la géodésique jusqu'au point le plus proche des arêtes, déterminé dans un plan local ; 0 à l'intérieur ; coordonnées projetées : distance planaire, dans l'unité de la projection |
+| Hypothèse sur les coordonnées | chaque arête est un segment rectiligne en longitude et en latitude |
 | Cas limites | point à l'intérieur d'un polygone : 0 (règle pair-impair) |
-| Limites | le plan local peut retenir un point un peu trop éloigné : jusqu'à 1,3 m d'écart à moins de 7 km, et 29 m à moins de 130 km, sur les polygones municipaux du Québec |
-| Voir aussi | [st_distance](../functions/st_measures.md#st_distance), plus exacte, pour un point et un polygone |
+| Limites | le passage par un plan local peut retenir un point légèrement plus éloigné que le point le plus proche : écart d'au plus 1,3 m en deçà de 7 km et de 29 m en deçà de 130 km, mesuré sur les polygones municipaux du Québec |
+| Voir aussi | [st_distance](../functions/st_measures.md#st_distance), plus exacte, pour un seul point et un seul polygone |
 
 ## Description {#description}
 
-<a id="geo_point_distance"></a>Pour mesurer la distance de chaque point d'une couche aux polygones d'une autre, trois
-opérateurs travaillent sur des lignes :
-- `geo_edge_rows` liste les arêtes de chaque polygone, avec `cy`, la latitude du centre de sa boîte ;
-- `geo_near_boxes` garde, pour chaque point, les polygones susceptibles d'être les plus proches, d'après leurs seules
-  boîtes. Un polygone touche chaque côté de sa boîte : il n'est donc pas plus loin que la plus proche des extrémités
-  éloignées des quatre côtés (borne supérieure), ni plus près que la boîte elle-même (borne inférieure). L'opérateur
-  écarte un polygone dont la borne inférieure dépasse le double de la plus petite borne supérieure parmi les polygones
-  du point. Le facteur 2 couvre l'écart entre la mesure plane employée ici (longitudes multipliées par le cosinus de la
-  latitude) et la géodésique ;
-- `geo_point_distance` confronte chaque point à chaque arête d'un polygone, trouve dans un plan local le point des
-  arêtes le plus proche, puis mesure la géodésique jusqu'à lui avec la fonction
-  [geo_geodesic](../functions/geo_geodesy.md#geo_geodesic). Un point intérieur reçoit 0 (règle pair-impair).
+<a id="geo_point_distance"></a>La distance entre chaque point d'une couche et les polygones d'une autre couche se
+calcule en trois étapes, chacune assurée par un opérateur qui traite des lignes :
+- `geo_edge_rows` produit une ligne par arête de chaque polygone, avec `cy`, la latitude du centre de son rectangle
+  englobant ;
+- `geo_near_boxes` conserve, pour chaque point, les polygones susceptibles d'être les plus proches, d'après leurs seuls
+  rectangles englobants. Un polygone touche chacun des côtés de son rectangle englobant : sa distance au point n'excède
+  donc pas celle de la plus proche des extrémités éloignées des quatre côtés (borne supérieure) et n'est pas inférieure
+  à la distance au rectangle lui-même (borne inférieure). L'opérateur écarte un polygone dont la borne inférieure
+  dépasse le double de la plus petite borne supérieure parmi les polygones candidats du point. Le facteur 2 absorbe
+  l'écart entre la mesure plane employée à cette étape (longitudes multipliées par le cosinus de la latitude) et la
+  géodésique ;
+- `geo_point_distance` confronte chaque point à chaque arête d'un polygone, détermine dans un plan local le point le
+  plus proche des arêtes, puis mesure la géodésique jusqu'à ce point avec la fonction
+  [geo_geodesic](../functions/geo_geodesy.md#geo_geodesic). Un point situé à l'intérieur du polygone reçoit une distance
+  nulle (règle pair-impair).
 
-Les coordonnées sont projetées quand une coordonnée du point ou du polygone dépasse 360 en valeur absolue (voir
-[Mesures](../functions/st_measures.md)). `geo_near_boxes` et `geo_point_distance` ne mettent alors pas le plan à
-l'échelle : la distance est planaire, dans l'unité des coordonnées, comme avec le type `geometry` de PostGIS.
+Les coordonnées sont considérées comme projetées lorsqu'une coordonnée du point ou du polygone dépasse 360 en valeur
+absolue (voir [Mesures](../functions/st_measures.md)). `geo_near_boxes` et `geo_point_distance` n'appliquent alors
+aucun facteur d'échelle au plan : la distance est planaire et s'exprime dans l'unité des coordonnées, comme avec le type
+`geometry` de PostGIS.
 
 Pour un seul point et un seul polygone, [st_distance](../functions/st_measures.md#st_distance) renvoie la distance
-sous forme de scalaire, avec plus d'exactitude. Elle cherche le point le plus proche sur l'ellipsoïde, alors que
-`geo_point_distance` passe par un plan local, qui peut retenir un point un peu trop éloigné. Nous avons comparé
-5 000 points aux polygones municipaux du Québec avec le minimum géodésique calculé par force brute.
-`geo_point_distance` l'a dépassé d'au plus 1,3 m pour les points à moins de 7 km, de 29 m à moins de 130 km, et de
-2,2 km (0,17 %) jusqu'à 2 100 km ; `st_distance`, de moins de 0,01 mm.
+sous forme de valeur scalaire, avec une meilleure exactitude. Elle recherche le point le plus proche sur
+l'ellipsoïde, alors que `geo_point_distance` passe par un plan local, qui peut retenir un point légèrement plus
+éloigné. Pour 5 000 points et les polygones municipaux du Québec, nous avons comparé les résultats au minimum
+géodésique calculé par recherche exhaustive. `geo_point_distance` l'a dépassé d'au plus 1,3 m pour les points situés à
+moins de 7 km, de 29 m à moins de 130 km et de 2,2 km (0,17 %) jusqu'à 2 100 km ; `st_distance`, de moins de 0,01 mm.
 
 Différences avec PostGIS :
-- une arête est le segment droit en longitude et en latitude, alors que le type `geography` de PostGIS suit la
-  géodésique. Les distances concordent à 0,03 % près sur des arêtes ordinaires, et à 0,8 % près sur des arêtes de
-  plusieurs dizaines de kilomètres dans le Nord.
+- une arête est le segment rectiligne en longitude et en latitude, alors que le type `geography` de PostGIS lui fait
+  suivre la géodésique. Les distances concordent à 0,03 % près sur des arêtes ordinaires, et à 0,8 % près sur des arêtes
+  de plusieurs dizaines de kilomètres dans le Nord.
 
 ## Exemples {#examples}
 
 ---
 
-Cherchons le polygone le plus proche de chaque point, et sa distance, pour deux points et deux carrés (du SQL pour
-les paires, puis les opérateurs) :
+Recherchons le polygone le plus proche de chaque point, ainsi que sa distance, pour deux points et deux carrés (une
+jointure SQL forme les paires, puis les opérateurs s'appliquent) :
 
 ```mdtest-input polys.json
 {"code":"W","geometry":{"type":"Polygon","coordinates":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
@@ -100,19 +104,21 @@ super -I geo-types.spq -I geo.spq -s -c "
 {pid:2,fid:1,d:0.}
 ```
 
-Le point 1 se trouve entre les carrés, plus près de celui de l'ouest ; `geo_near_boxes` garde les deux, car celui de
-l'est reste en deçà du double de la borne. Le point 2 se trouve à l'intérieur du carré de l'ouest.
+Le point 1 se trouve entre les carrés, plus près de celui de l'ouest ; `geo_near_boxes` conserve les deux, car la
+borne inférieure du carré de l'est reste en deçà du double de la plus petite borne supérieure. Le point 2 se trouve à
+l'intérieur du carré de l'ouest.
 
 `geo_point_distance` produit une ligne pour chaque polygone retenu par `geo_near_boxes`, et non pour le seul plus
-proche : gardez la première ligne de chaque `pid` après le tri, ou prenez `min(d)` par `pid`. Les 3 813 m du point 1
-correspondent à la géodésique jusqu'au côté situé à -71,2°, le long de son parallèle, telle que la donne `geod`
-(3 813,4 m).
+proche : conservez la première ligne de chaque `pid` après le tri, ou calculez `min(d)` par `pid`. Les 3 813 m du
+point 1 correspondent à la géodésique jusqu'au côté situé à -71,2°, le long du parallèle du point, telle que la calcule
+`geod` (3 813,4 m).
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
+*Performances à grande échelle : [Mesures](../../benchmarks.md#measures) dans les Bancs d'essai.*
 
-Prenons cinq aires protégées au nord de Québec, tracées grossièrement en rectangles, et quatre écoles :
+Considérons cinq aires protégées au nord de Québec, représentées approximativement par des rectangles, et quatre
+écoles :
 
 ```mdtest-input aires.json
 {"fid":1,"name":"Parc national de la Jacques-Cartier","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.55,47.05],[-71.1,47.05],[-71.1,47.25],[-71.55,47.25],[-71.55,47.05]]]]}}
@@ -131,7 +137,7 @@ Prenons cinq aires protégées au nord de Québec, tracées grossièrement en re
 ---
 
 **À quelle distance chaque école se trouve-t-elle de l'aire protégée la plus proche ?** Produisons les lignes de
-`geo_point_distance`, puis gardons la plus petite par école :
+`geo_point_distance`, puis conservons la plus petite distance par école :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -o ~/ap.bsup -c "values {code:name, geometry} | geo_polygons" ~/aires.json
@@ -153,13 +159,13 @@ super -I geo-types.spq -I geo.spq -s -c "
 {pid:4,km:9.}
 ```
 
-Pour trouver ce qui se trouve « à moins de 100 m d'un cours d'eau », appliquez la même chaîne aux polygones des lacs,
-avec `where d <= 100.0` après `geo_point_distance`.
+Pour sélectionner les points situés « à moins de 100 m d'un plan d'eau », appliquez le même pipeline aux polygones
+des lacs, en ajoutant `where d <= 100.0` après `geo_point_distance`.
 
 ---
 
-**Quelle aire est la plus proche, et comment s'appelle-t-elle ?** `geo_polygons` numérote les polygones dans `fid` et
-garde le nom dans `code` :
+**Quelle aire est la plus proche, et quel est son nom ?** `geo_polygons` numérote les polygones dans `fid` et
+conserve le nom dans `code` :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -s -c "

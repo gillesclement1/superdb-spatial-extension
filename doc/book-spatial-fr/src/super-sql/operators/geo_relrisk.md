@@ -2,7 +2,8 @@
 
 *Opérateurs*
 
-Estiment, par lissage à noyau, le risque relatif des cas parmi les témoins, et choisissent la largeur de bande de ce lissage
+Estiment, par lissage à noyau, le risque relatif des cas par rapport aux témoins, et sélectionnent la largeur de bande
+de ce lissage
 
 ## Synopsis {#synopsis}
 
@@ -30,69 +31,71 @@ où X est un semis de points marqués témoin ou cas. PostGIS n'a pas d'équival
 |---|---|
 | Unités | `<sigma>`, `hmin`, `hmax`, `h` : mètres ; `p`, `p_norm` : probabilités ; `rr`, `rr_norm` : rapports, sans unité |
 | Hypothèse sur les coordonnées | points et cibles en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés et Web Mercator sont refusés. Fenêtre de `geo_relrisk_bw` : un rectangle dans `<epsg>`, ou un polygone ou un multipolygone en longitude et en latitude |
-| Cas limites | un lieu où les témoins ne pèsent rien (aucun `rr` fini), ou une cible sans aucun point à moins de 8 `<sigma>` : une erreur pour ce lieu, les autres lieux sont calculés ; moins de 2 points, ou une seule catégorie : une erreur ; dans `geo_relrisk_bw`, un point hors de la fenêtre : une erreur, et le point est écarté ; un `cv` non fini : null |
-| Limites | au-delà de 20 000 000 de paires (environ 4 400 points), l'opérateur refuse le calcul ; `geo_relrisk_bw` essaie 32 largeurs de bande de `hmin` à `hmax` : `at_limit` vrai signale une plage trop étroite |
+| Cas limites | un lieu où la densité des témoins est nulle (aucun `rr` fini), ou une cible sans aucun point à moins de 8 `<sigma>` : erreur pour ce lieu, les autres lieux sont calculés ; moins de 2 points, ou une seule catégorie : erreur ; dans `geo_relrisk_bw`, un point hors de la fenêtre : erreur, et le point est écarté ; un `cv` non fini : null |
+| Limites | au-delà de 20 000 000 de paires (environ 4 400 points), l'opérateur refuse le calcul ; `geo_relrisk_bw` évalue 32 largeurs de bande de `hmin` à `hmax` : `at_limit` vrai signale une plage trop étroite |
 | Lire le résultat | `rr_norm` vaut 1 là où les cas sont aussi fréquents qu'ailleurs, et dépasse 1 là où ils sont plus fréquents |
 | Voir aussi | [geo_kde](geo_kde.md), [geo_kest](geo_kest.md), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
-Où les cas sont-ils plus fréquents que les témoins ? Notons D_case et D_control les densités par noyau des deux
-catégories de points en un lieu, avec le noyau gaussien isotrope de spatstat, d'écart type `<sigma>` mètres :
+Il s'agit de déterminer où les cas sont plus fréquents que les témoins. Notons D_case et D_control les densités par
+noyau des deux catégories de points en un lieu, avec le noyau gaussien isotrope de spatstat, d'écart type `<sigma>`
+mètres :
 
 - `p = D_case / (D_case + D_control)` est la probabilité qu'un point situé là soit un cas (relrisk) ;
-- `rr = D_case / D_control` est le risque d'un cas relativement à un témoin (`relative = TRUE`) ;
+- `rr = D_case / D_control` est le risque relatif d'un cas par rapport à un témoin (`relative = TRUE`) ;
 - `p_norm = p × n / n_case` et `rr_norm = rr × n_control / n_case` (`normalise = TRUE`) : `rr_norm` est le rapport
   des deux densités, chacune ramenée à une masse totale de 1 ; il vaut 1 là où les cas sont aussi fréquents
   qu'ailleurs.
 
-En un point, les densités proviennent des autres points, par validation croisée par exclusion (*leave-one-out*), comme
-relrisk aux points. En une cible, elles proviennent de tous les points (le `densityfun` de spatstat pour chaque
-catégorie). L'opérateur projette les points et les cibles en mètres dans `<epsg>`, comme [geo_kest](geo_kest.md) : les
-codes en degrés et Web Mercator sont refusés. Comme dans spatstat, une somme retient les points situés à moins de
-8 `<sigma>` et, aux points, au moins ceux situés à moins de deux fois la plus grande distance entre un point et son
-plus proche voisin. La correction des effets de bord de relrisk divise les deux densités d'un lieu par la même masse
-du noyau dans la fenêtre : elle s'annule donc dans `p` et `rr`, et aucune fenêtre n'est nécessaire.
+En un point, les densités sont estimées à partir des autres points, par validation croisée par exclusion
+(*leave-one-out*), comme relrisk évalué aux points. En une cible, elles sont estimées à partir de tous les points (le
+`densityfun` de spatstat pour chaque catégorie). L'opérateur projette les points et les cibles en mètres dans `<epsg>`,
+comme [geo_kest](geo_kest.md) : les codes en degrés et Web Mercator sont refusés. Comme dans spatstat, chaque somme
+porte sur les points situés à moins de 8 `<sigma>` et, aux points, au moins sur ceux situés à moins de deux fois la plus
+grande distance entre un point et son plus proche voisin. La correction des effets de bord de relrisk divise les deux
+densités d'un lieu par la même masse du noyau dans la fenêtre : elle s'annule donc dans `p` et `rr`, et aucune fenêtre
+n'est nécessaire.
 
-L'opérateur met les sommes à l'échelle de la pondération du point le plus proche, pour qu'elles ne tombent jamais en
-dépassement inférieur de capacité. spatstat, lui, les calcule telles quelles ; quand le total tombe sous 8 fois
+L'opérateur normalise les sommes par la pondération du point le plus proche, afin d'éviter tout dépassement inférieur de
+capacité. spatstat calcule au contraire les sommes telles quelles ; lorsque le total devient inférieur à 8 fois
 l'epsilon machine (un seuil qui dépend de l'unité des coordonnées), il attribue à `p` la catégorie du point le plus
-proche. L'extension, elle, calcule `p`. Un lieu où les témoins ne pèsent rien n'a aucun `rr` fini, et une cible sans
-aucun point à moins de 8 `<sigma>` n'a aucun `p` : un tel lieu produit une erreur, et les autres lieux sont calculés.
-Moins de 2 points, ou une seule catégorie, produisent une erreur ; `case` doit valoir true ou false.
+proche. L'extension calcule effectivement `p`. Un lieu où la densité des témoins est nulle n'a aucun `rr` fini, et une
+cible sans aucun point à moins de 8 `<sigma>` n'a aucun `p` : un tel lieu produit une erreur, et les autres lieux sont
+calculés. Moins de 2 points, ou une seule catégorie, produisent une erreur ; `case` doit valoir true ou false.
 
-**geo_relrisk_bw** choisit `<sigma>` à la manière de bw.relrisk. Il essaie 32 largeurs de bande de `hmin` à `hmax`
-(une suite géométrique) et calcule pour chacune un score de validation croisée, `cv`. Le plus petit score désigne
-`sigma` ; `iopt` donne son rang, à partir de 1. `at_limit` est vrai quand ce rang est le premier ou le dernier :
-spatstat avertit alors que la plage est trop étroite. `<method>` vaut :
+**geo_relrisk_bw** sélectionne `<sigma>` selon la méthode de bw.relrisk. Il évalue 32 largeurs de bande de `hmin` à
+`hmax` (une suite géométrique) et calcule pour chacune un score de validation croisée, `cv`. La largeur de bande de plus
+petit score devient `sigma` ; `iopt` donne son rang, à partir de 1. `at_limit` est vrai lorsque ce rang est le premier
+ou le dernier : spatstat avertit alors que la plage est trop étroite. `<method>` vaut :
 - `"likelihood"` (la valeur par défaut de bw.relrisk) : cv = -moyenne de log p_i, où p_i est la probabilité de la
   catégorie du point i estimée d'après les autres points ;
 - `"leastsquares"` : cv = moyenne de (y_i - p_i)², où y_i vaut 1 pour un cas.
 
 `hmin` est le plus grand de deux nombres : la plus petite distance entre deux points différents (à des endroits
 distincts, ou de catégories distinctes) et 0,15 / sqrt(n_max / aire) / 5. `hmax` est le plus petit du quart de la
-diagonale de la boîte de la fenêtre et de 0,15 / sqrt(n_min / aire) × 20, sans descendre sous 2 `hmin` ; n_max et
-n_min sont les effectifs des deux catégories. La fenêtre est soit un rectangle `{xmin, ymin, xmax, ymax}` dans
-`<epsg>`, soit un polygone ou un multipolygone en longitude et en latitude, comme celle de geo_kest. Un point hors de
-la fenêtre produit une erreur et reste écarté (comme avec `ppp`). Un `cv` non fini (une catégorie d'un seul point :
-log 0) vaut null ; si aucun `cv` n'est fini, l'opérateur renvoie une erreur.
+diagonale du rectangle englobant de la fenêtre et de 0,15 / sqrt(n_min / aire) × 20, sans descendre sous 2 `hmin` ;
+n_max et n_min sont les effectifs des deux catégories. La fenêtre est soit un rectangle `{xmin, ymin, xmax, ymax}` dans
+`<epsg>`, soit un polygone ou un multipolygone en longitude et en latitude, comme celle de geo_kest. Un point hors de la
+fenêtre produit une erreur et est écarté (comme avec `ppp`). Un `cv` non fini (une catégorie d'un seul point : log 0)
+vaut null ; si aucun `cv` n'est fini, l'opérateur renvoie une erreur.
 
-**Les mêmes nombres que spatstat.** `validation/geostat/validate3.sh` compare chaque nombre sur trois semis marqués
+**Concordance avec spatstat.** `validation/geostat/validate3.sh` compare chaque nombre sur trois semis marqués
 de spatstat, transposés en conique conforme de Lambert du Québec : amacrine (294 points), les chênes noirs et rouges
 de Lansing Woods (481) et des nids de fourmis (97, dans un polygone). Le script compare p, rr et leurs versions
 normalisées aux points pour 7 largeurs de bande, en 160 cibles, ainsi que les 32 scores de bw.relrisk par les deux
-méthodes : tous concordent à 6e-11 près en valeur relative. Les écarts viennent de la projection : l'extension et
-PROJ diffèrent de quelques nanomètres, et l'exposant du noyau, d² / 2 sigma², amplifie ces écarts quand sigma est
-petit. Avec les mêmes coordonnées, l'écart tombe à 6e-14.
+méthodes : tous concordent à 6e-11 près en valeur relative. Les écarts proviennent de la projection : l'extension et
+PROJ diffèrent de quelques nanomètres, et l'exposant du noyau, d² / 2 sigma², amplifie ces écarts lorsque sigma est
+petit. Avec les mêmes coordonnées, l'écart se réduit à 6e-14.
 
-**Taille.** L'opérateur forme toutes les paires de points (les points multipliés par les points et les cibles) et
-refuse d'en former plus de 20 000 000 (environ 4 400 points). geo_relrisk_bw ne les forme qu'une fois ; son temps de
-calcul passe dans les pondérations et les sommes de chaque point pour chacune des 32 largeurs de bande, dans les
+**Volume de calcul.** L'opérateur forme toutes les paires de points (les points multipliés par les points et les cibles)
+et refuse d'en former plus de 20 000 000 (environ 4 400 points). geo_relrisk_bw ne les forme qu'une fois ; son temps de
+calcul est consacré aux pondérations et les sommes de chaque point pour chacune des 32 largeurs de bande, dans les
 distances de coupure. À 4 470 points, près de la limite, il prend 153 s et 3,9 Go. Les pondérations se calculent par
-`exp(-((d - d_min) / sigma) ((d + d_min) / sigma) / 2)`, si bien qu'aucun carré de distance ni de sigma ne tombe en
-dépassement inférieur de capacité : avec un sigma de 1e-200 mètre, p prend la catégorie du point le plus proche.
-Voici les mesures sur les 1 334 centroïdes municipaux du Québec (cas : une valeur au-dessus d'un seuil), avec un
-sigma de 20 km :
+`exp(-((d - d_min) / sigma) ((d + d_min) / sigma) / 2)`, si bien qu'aucun carré de distance ni de sigma ne provoque de
+dépassement inférieur de capacité : avec un sigma de 1e-200 mètre, p prend la catégorie du point le plus proche. Voici
+les mesures sur les 1 334 centroïdes municipaux du Québec (cas : une valeur au-dessus d'un seuil), avec un sigma de
+20 km :
 
 | Opération | Temps | Mémoire | spatstat |
 |---|---|---|---|
@@ -143,8 +146,8 @@ sigma de 20 km :
 {"cid":2,"lon":-71.1,"lat":46.75}
 ```
 
-Prenons trente points près de Québec, dont treize cas, groupés pour la plupart autour d'un même lieu. Choisissons
-d'abord la largeur de bande :
+Considérons trente points près de Québec, dont treize cas, groupés pour la plupart autour d'un même lieu.
+Sélectionnons d'abord la largeur de bande :
 
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "fork (geo_relrisk_bw 32198, {xmin:-218000.0, ymin:306000.0, xmax:-193000.0, ymax:330000.0}, 'likelihood') (geo_relrisk_bw 32198, {xmin:-218000.0, ymin:306000.0, xmax:-193000.0, ymax:330000.0}, 'leastsquares') | values {method, sigma:round(sigma * 10) / 10, iopt, at_limit, hmin:round(hmin * 10) / 10, hmax:round(hmax * 10) / 10} | sort method" ~/cases.json
@@ -169,7 +172,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {cid:2,p:0.0001,rr:0.0001,p_norm:0.0002,rr_norm:0.0001}
 ```
 
-Au premier lieu, les cas forment 96 % de la densité : leur densité vaut 32 fois celle des témoins (chacune
+Au premier lieu, les cas représentent 96 % de la densité : leur densité vaut 32 fois celle des témoins (chacune
 normalisée). Dans spatstat, `densityfun(split(X)$case, 2000, edge = FALSE)`, et son équivalent pour les témoins,
 donnent ces rapports aux deux lieux.
 
@@ -192,7 +195,7 @@ spatstat donne `relrisk(X, sigma = 2000, at = "points")` : 0,1549, 0, 0,9334, 0,
 
 ## Usages courants {#common-uses}
 
-*La vitesse à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
+*Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 ![Carte de l'île de Montréal en hexagones de 1 km², le risque relatif des collisions qui blessent un piéton par rapport aux autres collisions : au-dessus de 1,25 dans Côte-des-Neiges–Notre-Dame-de-Grâce et ses voisins, et dans une poche autour de Saint-Léonard et de Villeray ; sous 0,5 dans les zones industrielles de Saint-Laurent et de Dorval et dans l'est ; la plus grande partie de l'île près de 1](../../images/maps/relrisk-pedestrians-montreal.svg)
 
@@ -209,21 +212,21 @@ les données ne mesurent pas la marche, et `rr_norm` compare les collisions qui 
 collisions, et non au nombre de piétons ou de résidents. Un géocodage automatisé, parfois imprécis, localise les
 collisions, et les données ne couvrent pas le réseau autoroutier.
 
-**Comment la carte est faite.** Le dépôt ne contient que des comptes par hexagone de 0,25 km²
-([data/collisions](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/collisions) : `ped`
-pour les collisions avec un piéton blessé, `other` pour les autres), sans aucune collision, rue, date ni heure.
-geo_relrisk forme chaque paire de points et refuse d'en former plus de 20 millions. Le script tire donc, aux centres
-des hexagones, un échantillon reproductible : une collision avec piéton sur 9 et une autre collision sur 180, soit
-2 342 points. Cet échantillonnage laisse `rr_norm` inchangé en espérance, puisque chaque densité est divisée par son
-propre total. Les cibles sont les 494 hexagones de 1 km² dont le centre se trouve sur la terre ferme. Le noyau
-gaussien a un écart type de 1,2 km : le critère de vraisemblance de geo_relrisk_bw continue de baisser jusqu'à sa
-borne supérieure, 3,3 km, ce qui aplatirait la carte. Un hexagone qui compte moins de 20 collisions avec piéton à
-moins de 1,5 km reste en blanc, car son estimation viendrait des queues de noyaux éloignés. Le script
-[relrisk-pedestrians.sh](../../scripts/maps/relrisk-pedestrians.sh) trace la carte à partir des données, en SuperSQL
-seulement (`sh doc/book-spatial/src/scripts/maps/relrisk-pedestrians.sh data map.svg` à la racine du dépôt) ;
+**Construction de la carte.** Le dépôt ne contient que des comptes par hexagone de 0,25 km²
+([data/collisions](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/collisions) : `ped` pour
+les collisions avec un piéton blessé, `other` pour les autres), sans aucune collision, rue, date ni heure. geo_relrisk
+forme chaque paire de points et refuse d'en former plus de 20 millions. Le script prélève donc, aux centres des
+hexagones, un échantillon reproductible : une collision avec piéton sur 9 et une autre collision sur 180, soit 2 342
+points. Cet échantillonnage laisse `rr_norm` inchangé en espérance, puisque chaque densité est divisée par son propre
+total. Les cibles sont les 494 hexagones de 1 km² dont le centre se trouve sur la terre ferme. Le noyau gaussien a un
+écart type de 1,2 km : le critère de vraisemblance de geo_relrisk_bw continue de baisser jusqu'à sa borne supérieure,
+3,3 km, ce qui aplatirait la carte. Un hexagone qui compte moins de 20 collisions avec piéton à moins de 1,5 km est
+laissé en blanc, car son estimation viendrait des queues de noyaux éloignés. Le script
+[relrisk-pedestrians.sh](../../scripts/maps/relrisk-pedestrians.sh) produit la carte à partir des données, uniquement en
+SuperSQL (`sh doc/book-spatial/src/scripts/maps/relrisk-pedestrians.sh data map.svg` à la racine du dépôt) ;
 [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) télécharge les sources et reconstruit les données.
 
-Reprenons les mêmes étapes sur les 274 hexagones de 0,25 km² situés entre Saint-Laurent et Côte-des-Neiges (une
+Appliquons les mêmes étapes aux 274 hexagones de 0,25 km² situés entre Saint-Laurent et Côte-des-Neiges (une
 collision avec piéton sur 3, une autre collision sur 60), en deux cibles :
 
 ```mdtest-command dir=lib
@@ -248,8 +251,9 @@ dans le sud industriel de Saint-Laurent, 0,7 fois.
 
 ---
 
-Employez le risque relatif pour comparer des points d'intérêt (les cas) à un fond (les témoins). Par exemple, les
-terrains contaminés se regroupent là où les bâtiments se regroupent : la vraie question est donc de savoir où ils
+Employez le risque relatif pour comparer des points d'intérêt (les cas) à une population de référence (les
+témoins). Par exemple, les
+terrains contaminés se regroupent là où les bâtiments se regroupent : la question pertinente est donc de savoir où ils
 sont surreprésentés. Lisez `p` comme la probabilité qu'un point situé là soit un cas (de 0 à 1), et `rr` comme le
 rapport de la densité des cas à celle des témoins. `rr_norm` vaut 1 là où les cas sont aussi fréquents qu'ailleurs,
 et dépasse 1 là où ils sont plus fréquents.
@@ -316,7 +320,7 @@ moitié de l'ensemble des points. Les trois se trouvent dans la grappe de Saint-
 
 ---
 
-**Choisir le lissage.** Cherchons, par validation croisée de vraisemblance, la largeur de bande qui prédit le mieux
+**Choix du lissage.** Recherchons, par validation croisée de vraisemblance, la largeur de bande qui prédit le mieux
 quels points sont des cas :
 
 ```mdtest-command dir=lib
@@ -326,7 +330,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 {method:"likelihood",sigma:1293.,at_limit:false}
 ```
 
-`at_limit` est faux : le meilleur `sigma`, 1,3 km, se trouve à l'intérieur de la plage essayée.
+`at_limit` est faux : le meilleur `sigma`, 1,3 km, se trouve à l'intérieur de la plage évaluée.
 
 ---
 

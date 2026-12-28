@@ -50,8 +50,8 @@ certainty: read it as p < 1 / (nsim + 1).**
 the value of the unit stays, its neighbours' values are drawn from the other units, `nsim` times (with replacement,
 `localmoran_perm`'s default).  `e_ii` and `var_ii` are the mean and variance of the simulated values, `z = (ii -
 e_ii) / sqrt(var_ii)` and `p` its two-sided normal p-value; `p_sim` is the two-sided p-value from the rank
-(spdep's `Pr(z != E(Ii)) Sim`), `p_folded` the folded one (`Pr(folded) Sim`: the smaller tail, plus one, over `nsim
-+ 1`), `skewness` and `kurtosis` those of the simulated values (e1071's type 3, as spdep).  `quadrant` is
+(spdep's `Pr(z != E(Ii)) Sim`), `p_folded` the folded one (`Pr(folded) Sim`: the smaller tail, plus one, over
+`nsim + 1`), `skewness` and `kurtosis` those of the simulated values (e1071's type 3, as spdep).  `quadrant` is
 `geo_lisa`'s.  An island has no simulation: its columns are null.  `p_folded` is at least `1 / (nsim + 1)`;
 `p_sim`, like `p_two_sided` above, is 0 when `ii` is beyond every simulated value (read p < 1 / (nsim + 1)).
 
