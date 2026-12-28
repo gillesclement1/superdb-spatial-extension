@@ -1,13 +1,13 @@
 # Joindre sur un prédicat spatial {#joining-on-a-spatial-predicate}
 
-La requête spatiale la plus courante joint deux couches sur une relation : quelle région contient chaque point,
-quelles zones se trouvent dans quelle région. C'est une jointure ordinaire dont la condition est un test sur les
-formes plutôt qu'une égalité de clés (voir [Boîtes, index et jointures spatiales](geospatial/boxes.md) pour
-l'idée). Écrite naïvement, elle teste chaque paire ; tout le travail consiste à ne tester que les paires dont les
-boîtes se rencontrent. Cette page montre la requête de trois façons, de la plus simple à celle qui passe à
-l'échelle : un prédicat dans la condition de jointure, les boîtes ajoutées à la condition, et la façon SuperDB, un
-index fait de tables et une jointure sur des clés égales. Dans le livre de SuperDB, voir l'opérateur
-[join](https://superdb.org/super-sql/operators/join.html), le
+La requête spatiale la plus courante joint deux couches selon une relation : la région qui contient chaque point,
+les zones situées dans chaque région. Il s'agit d'une jointure ordinaire, dont la condition est un test sur les
+formes plutôt qu'une égalité de clés (la page [Boîtes, index et jointures spatiales](geospatial/boxes.md) en
+présente le principe). Écrite naïvement, elle teste chaque paire ; tout l'art consiste à ne tester que les paires
+dont les boîtes se rencontrent. Cette page écrit la requête de trois façons, de la plus simple à celle qui tient la
+charge : un prédicat dans la condition de jointure, puis les boîtes ajoutées à la condition, enfin la façon
+SuperDB, soit un index fait de tables et une jointure sur des clés égales. Dans le livre de SuperDB, voir
+l'opérateur [join](https://superdb.org/super-sql/operators/join.html), le
 [JOIN](https://superdb.org/super-sql/sql/join.html) de SQL, et
 [Join Is Record Composition](https://superdb.org/adm.html#join-is-record-composition).
 
@@ -23,18 +23,18 @@ index fait de tables et une jointure sur des clés égales. Dans le livre de Sup
 > JOIN regions AS m ON ST_Contains(m.geom, p.geom);
 > ```
 >
-> Le planificateur voit `ST_Contains`, qui porte un test `&&` caché (les boîtes se chevauchent), et transforme la
-> jointure en une recherche dans l'index GiST (un arbre R des boîtes englobantes des régions) pour chaque point,
-> puis en test exact dans GEOS sur chaque candidat. La requête dit *quoi* ; l'index et le planificateur décident
-> *comment*. SuperDB n'a pas de planificateur pour ce genre de condition : l'extension écrit donc les étapes en
-> toutes lettres.
+> Le planificateur reconnaît dans `ST_Contains` un test `&&` implicite (les boîtes se chevauchent-elles ?). Il
+> transforme donc la jointure en une recherche, pour chaque point, dans l'index GiST (un arbre R des boîtes
+> englobantes des régions), suivie d'un test exact dans GEOS sur chaque candidat. La requête dit *quoi* ; l'index
+> et le planificateur décident *comment*. SuperDB n'a pas de planificateur pour ce genre de condition : l'extension
+> écrit donc les étapes en toutes lettres.
 
 ## Un prédicat dans la condition de jointure {#a-predicate-in-the-join-condition}
 
-L'extension offre le prédicat sous forme de fonction scalaire,
-[st_contains](super-sql/functions/st_predicates.md), et SuperDB l'accepte
-dans une condition de jointure. Les exemples emploient deux carrés adjacents et quatre
-points : dans West (ouest), sur le côté commun, hors des deux, dans East (est).
+Mon extension spatiale pour SuperDB offre le prédicat sous forme de fonction scalaire,
+[st_contains](super-sql/functions/st_predicates.md), et SuperDB l'accepte dans une condition de jointure. Les
+exemples emploient deux carrés adjacents et quatre points : un dans West (ouest), un sur le côté commun, un hors
+des deux carrés, un dans East (est).
 
 ```mdtest-input regions.json
 {"fid":1,"name":"West","geometry":{"type":"MultiPolygon","coordinates":[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}
@@ -63,20 +63,18 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 {pid:4,name:"East"}
 ```
 
-Le résultat est juste (le point 2, sur la frontière, n'est pas *contenu* ; PostGIS
-donne la même réponse), mais le travail ne l'est pas. Une jointure dont la
-condition n'est pas une égalité s'exécute comme une **boucle imbriquée** : chaque point
-est testé contre chaque région, et chaque test lit toutes les arêtes du
-polygone. Le planificateur n'a aucun index à trouver.
+Le résultat est juste : le point 2, situé sur la frontière, n'est pas *contenu*, et PostGIS donne la même réponse.
+Le travail, en revanche, est mal ciblé. Une jointure dont la condition n'est pas une égalité s'exécute en **boucle
+imbriquée** : chaque point est testé contre chaque région, et chaque test lit toutes les arêtes du polygone. Le
+planificateur ne dispose d'aucun index.
 
 ### Première amélioration : les boîtes dans la condition {#first-improvement-the-boxes-in-the-condition}
 
-On peut écrire le test des boîtes dans la condition. Avec les boîtes calculées
-une fois par région, la plupart des paires sont rejetées par quatre comparaisons, et le
-test exact n'a besoin de s'exécuter que sur les candidats. Il y a deux façons de
-l'écrire.
+Rien n'empêche d'écrire le test des boîtes dans la condition. Une fois les boîtes calculées pour chaque région,
+quatre comparaisons suffisent à rejeter la plupart des paires, et le test exact ne doit plus s'exécuter que sur les
+candidats. Il existe deux façons de l'écrire.
 
-**Avec `AND`.** La forme que la plupart des utilisateurs de SQL écrivent d'abord :
+**Avec `AND`.** C'est la forme que la plupart des habitués de SQL écrivent d'abord :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -115,20 +113,17 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 {pid:4,name:"East"}
 ```
 
-(`st_intersects` garde le point 2, sur la frontière des deux carrés.) Le
-résultat est juste, mais le
-[`and`](https://superdb.org/super-sql/expressions/logic.html) de SuperDB ne fait
-**pas** d'évaluation en court-circuit : SuperDB évalue une expression sur tout un
-vecteur de lignes à la fois, et le `and` vectoriel évalue ses deux côtés sur chaque
-ligne. Le test exact s'exécute donc encore sur chaque paire, y compris celles que les
-boîtes rejettent. (Un `and` en court-circuit a été proposé à l'équipe de SuperDB ; il
-n'est pas offert : voir [Orientations futures](intro.md#future-directions).)
+(`st_intersects` garde le point 2, situé sur la frontière des deux carrés.) Le résultat est juste, mais le
+[`and`](https://superdb.org/super-sql/expressions/logic.html) de SuperDB **n'évalue pas** en court-circuit.
+SuperDB évalue en effet une expression sur tout un vecteur de lignes à la fois, et le `and` vectoriel évalue ses
+deux côtés sur chaque ligne. Le test exact s'exécute donc encore sur chaque paire, y compris celles que les boîtes
+rejettent. (Nous avons proposé un `and` en court-circuit à l'équipe de SuperDB, mais il n'existe pas encore : voir
+[Orientations futures](intro.md#future-directions).)
 
 **Aujourd'hui : une expression conditionnelle.** Une
-[expression conditionnelle](https://superdb.org/super-sql/expressions/conditional.html)
-n'évalue chaque branche que sur les lignes qui la prennent : le test exact ne s'exécute
-donc que là où les boîtes se rencontrent.
-En SQL, avec `CASE` :
+[expression conditionnelle](https://superdb.org/super-sql/expressions/conditional.html) n'évalue chaque branche
+que sur les lignes qui l'empruntent : le test exact ne s'exécute donc que là où les boîtes se rencontrent. En SQL,
+on l'écrit avec `CASE` :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -147,7 +142,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 {pid:4,name:"East"}
 ```
 
-et en syntaxe de pipeline, avec `? :` :
+et en syntaxe de pipeline, avec `? :` :
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
@@ -167,28 +162,24 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 {pid:4,name:"East"}
 ```
 
-Les deux formes restent des boucles imbriquées : le test des boîtes coûte peu, mais il
-se fait pour chaque paire. Il en va de même pour `where` : un filtre peu coûteux dans un
-premier `where`, suivi du filtre coûteux dans un second `where`, ne teste que les lignes
-qui passent le premier.
+Ces deux formes restent des boucles imbriquées : le test des boîtes coûte peu, mais il s'exécute sur chaque paire.
+Le même principe vaut pour `where` : un filtre peu coûteux dans un premier `where`, suivi du filtre coûteux dans
+un second `where`, ne soumet au second que les lignes retenues par le premier.
 
 ### La façon SuperDB : un index fait de tables, une jointure sur des clés égales {#the-superdb-way-an-index-made-of-tables-a-join-on-equal-keys}
 
-Une jointure sur des *clés égales*, c'est ce que SuperDB exécute bien : une jointure
-par hachage sur des colonnes entières. L'extension transforme donc l'index spatial en
-tables, et le prédicat en jointures sur des clés :
-1. **préparer** les polygones une fois,
-   [geo_prepare_locate](super-sql/operators/geo_locate.md) : leurs boîtes reçoivent
-   des clés dans une grille à plusieurs niveaux (table `geo_boxes`), et leurs arêtes
-   sont coupées en bandes horizontales (table `geo_bands`). Ces jeux de données
-   préparés jouent le rôle d'un index spatial (le `CREATE INDEX … USING GIST` de PostGIS) ;
-2. **situer** les points, [geo_locate](super-sql/operators/geo_locate.md) :
-   chaque point rencontre les boîtes de ses cellules de grille (la recherche dans
-   l'index), puis les arêtes des polygones candidats dans sa bande (le test exact, un
-   comptage de croisements en entiers). Il produit `{pid, fid, loc}`, `loc` valant 1 à
-   l'intérieur et 2 sur la frontière ;
-3. **joindre** le résultat au reste de la table sur `fid`, une jointure d'égalité
-   ordinaire.
+SuperDB excelle dans les jointures sur des *clés égales* : il les exécute par hachage sur des colonnes d'entiers.
+L'extension transforme donc l'index spatial en tables, et le prédicat en jointures sur des clés :
+1. **préparer** les polygones, une seule fois, avec
+   [geo_prepare_locate](super-sql/operators/geo_locate.md) : leurs boîtes reçoivent des clés dans une grille à
+   plusieurs niveaux (table `geo_boxes`), et leurs arêtes sont découpées en bandes horizontales (table
+   `geo_bands`). Ces jeux de données préparés jouent le rôle d'un index spatial (le
+   `CREATE INDEX … USING GIST` de PostGIS) ;
+2. **situer** les points avec [geo_locate](super-sql/operators/geo_locate.md) : chaque point rencontre les boîtes
+   de ses cellules de grille (c'est la recherche dans l'index), puis les arêtes des polygones candidats dans sa
+   bande (c'est le test exact, un comptage de croisements en entiers). L'opérateur produit `{pid, fid, loc}`, où
+   `loc` vaut 1 à l'intérieur et 2 sur la frontière ;
+3. **joindre** le résultat au reste de la table sur `fid`, par une jointure d'égalité ordinaire.
 
 ```mdtest-command dir=lib
 super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
@@ -204,37 +195,33 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 {pid:4,name:"East"}
 ```
 
-`geo_locate` renvoie lui-même le point 2 deux fois, une fois par carré, avec `loc` 2 :
-`WHERE p.loc = 1` donne la réponse de `st_contains`, et sans cette clause la
-requête donne celle de `st_intersects`. Le point 3 ne se trouve dans aucune boîte et
-n'obtient aucune ligne : un point dans aucun polygone est absent de la sortie, et non
-renvoyé avec un `fid` null.
+`geo_locate` renvoie le point 2 deux fois, une fois par carré, avec `loc` à 2 : `WHERE p.loc = 1` donne la
+réponse de `st_contains`, et sans cette clause, la requête donne celle de `st_intersects`. Le point 3 ne tombe dans
+aucune boîte et n'obtient aucune ligne : un point situé hors de tout polygone est absent de la sortie, au lieu d'y
+figurer avec un `fid` null.
 
-L'étape spatiale produit des clés (`pid`, `fid`), et tout le reste sur les
-points et les régions revient par des jointures sur ces clés : la
-géométrie ne voyage jamais avec les attributs.
+L'étape spatiale produit des clés (`pid`, `fid`) ; tous les autres renseignements sur les points et les régions
+reviennent par des jointures sur ces clés. La géométrie ne voyage donc jamais avec les attributs.
 
 ### Quelle forme employer {#which-form-to-use}
 
-Les formes diffèrent par la quantité de travail qu'elles font, pas par leur résultat.
-Le prédicat scalaire dans `ON`, avec ou sans les boîtes, est une boucle imbriquée : son
-travail croît comme points × polygones, et chaque test exact lit toutes les arêtes de
-son polygone (`st_contains` est écrit en SuperSQL). Cela convient à quelques
-centaines de points et à quelques polygones. Le test des boîtes épargne la plupart des
-tests exacts, mais seulement s'il est écrit comme une expression conditionnelle, et il
-se fait encore pour chaque paire.
+Ces formes donnent le même résultat ; elles diffèrent par la quantité de travail. Le prédicat scalaire dans `ON`,
+avec ou sans les boîtes, forme une boucle imbriquée : son travail croît comme le produit points × polygones, et
+chaque test exact lit toutes les arêtes de son polygone (`st_contains` est écrite en SuperSQL). Cette forme
+convient à quelques centaines de points et à quelques polygones. Le test des boîtes épargne la plupart des tests
+exacts, à condition d'être écrit comme une expression conditionnelle, mais il s'exécute encore sur chaque paire.
 
-Préparer puis situer fait un travail proportionnel aux points, aux polygones candidats
-de chaque point (ceux dont la boîte le contient) et aux arêtes de chaque candidat dans
-la bande du point. Pour des couches ordinaires, dont les boîtes se chevauchent peu et
-dont les frontières ne sont pas extrêmement détaillées, c'est presque linéaire dans la
-taille des entrées ; ce travail croît quand beaucoup de boîtes se chevauchent (polygones
-imbriqués ou longs et minces) ou quand les frontières portent un très grand nombre
-d'arêtes. Pour des couches, préparez puis situez.
+Préparer puis situer demande un travail proportionnel au nombre de points, au nombre de polygones candidats pour
+chaque point (ceux dont la boîte le contient) et au nombre d'arêtes de chaque candidat dans la bande du point. Pour
+des couches ordinaires, dont les boîtes se chevauchent peu et dont les frontières ne sont pas extrêmement
+détaillées, ce travail croît presque linéairement avec la taille des entrées. Il augmente quand beaucoup de boîtes
+se chevauchent (polygones imbriqués, ou longs et minces) ou quand les frontières comptent un très grand nombre
+d'arêtes. Pour des couches entières, préparez, puis situez.
 
 ## Polygones contre polygones {#polygons-against-polygons}
 
-Les zones qui se trouvent dans une région : deux couches de polygones.
+Cherchons maintenant les zones situées dans une région : la jointure porte cette fois sur deux couches de
+polygones.
 
 > [!NOTE]
 > **Pour les utilisateurs de PostGIS.** La même requête dans PostGIS :
@@ -245,22 +232,20 @@ Les zones qui se trouvent dans une région : deux couches de polygones.
 > JOIN regions AS m ON ST_Within(z.geom, m.geom);
 > ```
 
-L'extension n'a pas de prédicat scalaire pour deux polygones (`st_within` sur deux
-polygones renvoie une erreur qui renvoie aux opérateurs) : une paire de polygones peut
-coûter autant que toutes les arêtes des deux. Les étapes sont les mêmes que pour les
-points :
-1. **préparer** les deux couches, [geo_prepare](super-sql/operators/geo_prepare.md) ;
-2. **candidats** : les paires dont les boîtes se rencontrent, une jointure sur la table
-   `geo_boxes` (une jointure de boîtes ; les clés de grille de `geo_prepare` font de même
-   pour les grandes couches) ;
-3. **prédicat** : [geo_relate](super-sql/operators/geo_relate.md) transforme les
-   paires `{a, b}` en `{a, b, intersects, within}`, à partir des contacts de
-   leurs arêtes ([geo_contacts](super-sql/operators/geo_relate.md), calculés
-   une fois pour les deux couches) ;
-4. **joindre** aux attributs sur les clés.
+L'extension n'a pas de prédicat scalaire pour deux polygones (`st_within`, appliquée à deux polygones, renvoie
+une erreur qui oriente vers les opérateurs), car une paire de polygones peut coûter autant que toutes les arêtes
+des deux. Les étapes sont les mêmes que pour les points :
+1. **préparer** les deux couches avec [geo_prepare](super-sql/operators/geo_prepare.md) ;
+2. **trouver les candidats**, c'est-à-dire les paires dont les boîtes se rencontrent, par une jointure sur la
+   table `geo_boxes` (ici une jointure de boîtes ; pour les grandes couches, les clés de grille de `geo_prepare`
+   jouent ce rôle) ;
+3. **appliquer le prédicat** : [geo_relate](super-sql/operators/geo_relate.md) transforme les paires `{a, b}` en
+   `{a, b, intersects, within}` à partir des contacts entre leurs arêtes
+   ([geo_contacts](super-sql/operators/geo_relate.md), calculés une seule fois pour les deux couches) ;
+4. **joindre** les attributs sur les clés.
 
-Couche `zones` : un rectangle à cheval sur les deux carrés (1), un petit carré dans West
-(2), un carré éloigné (3).
+La couche `zones` contient un rectangle à cheval sur les deux carrés (1), un petit carré dans West (2) et un carré
+éloigné (3).
 
 ```mdtest-input zones.json
 {"fid":1,"geometry":{"type":"MultiPolygon","coordinates":[[[[-71.25,46.82],[-71.15,46.82],[-71.15,46.88],[-71.25,46.88],[-71.25,46.82]]]]}}
@@ -295,19 +280,18 @@ super db -attach ~/lake2 -I geo-rel.spq -s -c "
 {zone:2,region:"West"}
 ```
 
-La zone 1 intersecte les deux carrés, mais n'est dans aucun des deux ; la zone 3 n'a
-aucun candidat. Pour les autres prédicats (`ST_Touches`, `ST_Overlaps`, la matrice
-complète de `ST_Relate`), remplacez l'étape 3 par
-[geo_de9im_staged](super-sql/operators/geo_de9im.md) ; pour la superficie des
-intersections (`ST_Area(ST_Intersection(…))`), par
+La zone 1 intersecte les deux carrés, sans être contenue dans aucun ; la zone 3 n'a aucun candidat. Pour les
+autres prédicats (`ST_Touches`, `ST_Overlaps`, la matrice complète de `ST_Relate`), remplacez l'étape 3 par
+[geo_de9im_staged](super-sql/operators/geo_de9im.md) ; pour la superficie des intersections
+(`ST_Area(ST_Intersection(…))`), remplacez-la par
 [geo_intersection_area](super-sql/operators/geo_intersection_area.md).
 
 ## Côte à côte {#side-by-side}
 
 | | PostGIS | Extension |
 |---|---|---|
-| Index | `CREATE INDEX … USING GIST`, tenu à jour | opérateurs de préparation : tables ordinaires, reconstruites après une modification |
+| Index | `CREATE INDEX … USING GIST`, tenu à jour | opérateurs de préparation : tables ordinaires, à reconstruire après une modification |
 | Candidats | recherche dans l'arbre R, choisie par le planificateur | jointure sur des clés de grille ou sur des boîtes, écrite dans la requête |
 | Test exact | GEOS, virgule flottante | opérateurs sur des entiers (1e-7 degré), exact |
-| Attributs | dans la même ligne que la géométrie | rejoints sur `fid` / `pid` |
+| Attributs | dans la même ligne que la géométrie | rattachés par jointure sur `fid` / `pid` |
 | Prédicat dans `ON` | se sert de l'index | boucle imbriquée : petites entrées seulement |

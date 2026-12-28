@@ -1,14 +1,14 @@
 # En bref {#tldr}
 
-Parcourez ces commandes d'une ligne pour saisir l'essentiel de ce que l'extension sait faire.  Elles
-s'exécutent dans le dossier des fichiers de la bibliothèque (voir [Installation](install.md)),
-et prennent la longitude puis la latitude, en degrés.  `-s` affiche les résultats en
-texte ; sans cette option, `super` écrit son format binaire quand la sortie n'est pas un
-terminal.  Les mots du domaine sont dans le [Glossaire](../glossary.md), et
-les idées derrière chaque ligne, dans
-[Le géospatial pour les développeurs SuperDB](../geospatial/intro.md).
+Ces commandes d'une ligne donnent en un coup d'œil l'essentiel de ce que fait mon extension spatiale pour
+SuperDB. Lancez-les dans le dossier des fichiers de la bibliothèque (voir [Installation](install.md)). Les
+coordonnées s'écrivent en degrés, la longitude d'abord, puis la latitude. L'option `-s` affiche les résultats
+en texte ; sans elle, `super` écrit son format binaire dès que la sortie n'est pas un terminal. Le
+[Glossaire](../glossary.md) définit les termes du domaine, et
+[Le géospatial pour les développeurs SuperDB](../geospatial/intro.md) explique les notions derrière chaque
+commande.
 
-## Mesurer un polygone, en mètres carrés sur l'ellipsoïde {#measure-a-polygon-in-square-metres-on-the-ellipsoid}
+## Mesurer la superficie d'un polygone, en mètres carrés sur l'ellipsoïde {#measure-a-polygon-in-square-metres-on-the-ellipsoid}
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
 ```
@@ -16,14 +16,14 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(s
 84786180.
 ```
 ## Mesurer la distance entre deux points, en mètres {#measure-the-distance-between-two-points-in-metres}
-De Québec à Montréal, sur l'ellipsoïde :
+De Québec à Montréal, mesurée sur l'ellipsoïde :
 ```mdtest-command dir=lib
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_distance(st_point(-71.208, 46.814), st_point(-73.567, 45.509)))"
 ```
 ```mdtest-output
 232875.
 ```
-## Lire une FeatureCollection GeoJSON sous forme de lignes {#read-a-geojson-featurecollection-as-rows}
+## Lire une FeatureCollection GeoJSON, une entité par ligne {#read-a-geojson-featurecollection-as-rows}
 ```
 super -s -i json -c "unnest features | values {...properties, geometry}" layer.geojson
 ```
@@ -39,8 +39,8 @@ super -I geo-types.spq -I geo.spq -s -c "values {pid:fid, geometry} | geo_area" 
 ```
 super -I geo-types.spq -I geo.spq -s -c "values {pid:fid, geometry} | geo_point_on_surface" layer.json
 ```
-## Préparer une couche de polygones une fois, puis y situer un million de points {#prepare-a-polygon-layer-once-then-locate-a-million-points-in-it}
-Les tables `geo_bands` et `geo_boxes` doivent exister dans la base de données (voir
+## Préparer une couche de polygones une seule fois, puis y situer un million de points {#prepare-a-polygon-layer-once-then-locate-a-million-points-in-it}
+La base de données doit déjà contenir les tables `geo_bands` et `geo_boxes` (voir
 [geo_locate](../super-sql/operators/geo_locate.md)).
 ```
 super db -I geo-rel.spq -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"

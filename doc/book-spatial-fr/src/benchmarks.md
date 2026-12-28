@@ -3,37 +3,37 @@
 | | |
 |---|---|
 | **Dernière mise à jour** | 2026-12-26 (fin du cycle 11, la dernière campagne) |
-| **Mesures** | SuperDB, DuckDB et PostGIS : 2026-12-26, **même jour, même machine**, sous une charge moyenne médiane de 6,1 (voir [Méthode](#method)).  Statistique comparée à R : 2026-12-22 |
+| **Mesures** | SuperDB, DuckDB et PostGIS : 2026-12-26, **même jour, même machine**, sous une charge moyenne médiane de 6,1 (voir [Méthode](#method)). Statistique comparée à R : 2026-12-22 |
 | **SuperDB** | Moteur Rust de [superdb/super](https://github.com/superdb/super) au commit [`4d8853bce`](https://github.com/superdb/super/commit/4d8853bce), avec les correctifs 1 à 52 de la branche publique [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine), commit [`ec3c2faca`](https://github.com/gillesclement1/super/commit/ec3c2faca) (voir [Moteur](#engine)) |
 | **Extension** | la bibliothèque de `main` au commit [`2e42873`](https://github.com/gillesclement1/superdb-spatial-extension/commit/2e42873) |
 | **DuckDB** | 2.0.1 avec l'extension `spatial`, 14 fils d'exécution |
 | **PostgreSQL** | 19.0 avec PostGIS 3.7.0 (GEOS 3.15.1, PROJ 9.9.0), au plus 2 processus parallèles par requête |
-| **Machine** | un portable : Apple M4 Max, 14 cœurs, 36 Go, macOS |
+| **Machine** | un portable : Apple M4 Max, 14 cœurs, 36 Go, macOS |
 
-Cette page compare mon extension spatiale pour SuperDB avec DuckDB et PostGIS, famille par famille, sur les mêmes
-données et avec les mêmes réponses.  Elle s'adresse à l'équipe de SuperDB, qui y voit où le moteur passe son temps,
-et aux utilisateurs, qui y voient ce que les chiffres signifient pour les [usages courants](#impact-on-common-uses) du
-livre.  Ses chiffres sont ceux du cycle 11, la dernière campagne de travail sur le moteur et la bibliothèque ; les
-campagnes précédentes sont au [journal](#log).
+Cette page compare mon extension spatiale pour SuperDB à DuckDB et à PostGIS, famille par famille, sur les mêmes
+données et avec les mêmes réponses. Elle s'adresse à deux publics : l'équipe de SuperDB, qui y repère où le moteur
+passe son temps, et les utilisateurs, qui y trouvent la portée des chiffres pour les
+[usages courants](#impact-on-common-uses) du livre. Les chiffres proviennent du cycle 11, la dernière campagne de
+travail sur le moteur et la bibliothèque ; le [journal](#log) retrace les campagnes précédentes.
 
-Les chiffres sont observés, pas garantis.  Ce sont des médianes de 3 exécutions sur une machine qui faisait d'autres
-travaux en même temps : la charge moyenne a eu une médiane de 6,1 pendant la campagne, sur 14 cœurs, et la machine
-n'a jamais été au repos pendant les deux heures où la campagne l'a attendue.  Une charge plus lourde ralentit tous
-les systèmes ; les rapports bougent moins que les temps.  Les temps de SuperDB et de DuckDB sont ceux du processus
-entier, démarrage et bibliothèque compris ; les temps de PostGIS sont ceux de l'instruction seule, dans un serveur
-en marche (voir [Méthode](#method)).
+Ces chiffres sont observés, et non garantis. Ce sont des médianes de 3 exécutions, sur une machine qui menait
+d'autres travaux en parallèle : pendant la campagne, la charge moyenne a eu une médiane de 6,1 sur 14 cœurs, et la
+machine n'a jamais été au repos durant les deux heures où la campagne a attendu qu'elle le soit. Une charge plus
+lourde ralentit tous les systèmes, mais les rapports varient moins que les temps. Pour SuperDB et DuckDB, le temps
+couvre le processus entier, démarrage et bibliothèque compris ; pour PostGIS, il couvre l'instruction seule, dans un
+serveur déjà en marche (voir [Méthode](#method)).
 
 ## Synthèse par famille {#summary-by-family}
 
-**Rapport** = temps de SuperDB ÷ temps de l'autre système, en temps écoulé.  Sous 1, SuperDB est plus rapide.
-Chaque rapport est la moyenne géométrique sur les opérations de la famille que les deux systèmes ont exécutées avec
-la même réponse sur chaque ligne ; la colonne **Comparées** donne le nombre d'opérations de la famille sur lesquelles
-il repose.  Une seule échelle classe une opération comme une famille : **en avance** sous 0,9, **à égalité** de 0,9
-à 1,5 inclusivement, **en retard** au-dessus de 1,5.  Les totaux additionnent les temps de ces mêmes opérations.  Le
-rapport de mémoire est la moyenne géométrique des rapports de mémoire de pointe.
+**Rapport** = temps de SuperDB ÷ temps de l'autre système, en temps écoulé. Sous 1, SuperDB est plus rapide.
+Chaque rapport est la moyenne géométrique calculée sur les opérations de la famille que les deux systèmes ont
+exécutées avec la même réponse sur chaque ligne ; la colonne **Comparées** donne le nombre de ces opérations. Une
+même échelle classe les opérations et les familles : **en avance** sous 0,9, **à égalité** de 0,9 à 1,5
+inclusivement, **en retard** au-dessus de 1,5. Les totaux additionnent les temps de ces mêmes opérations. Le rapport
+de mémoire est la moyenne géométrique des rapports de mémoire de pointe.
 
-La lecture et l'écriture des formats autres que GeoJSON et GeoJSONSeq sont exclues ; convertissez-les avec `ogr2ogr`
-(voir [Formats de fichiers](super-sql/preparer/formats.md)).
+La comparaison exclut la lecture et l'écriture des formats autres que GeoJSON et GeoJSONSeq ; convertissez ces
+formats avec `ogr2ogr` (voir [Formats de fichiers](super-sql/preparer/formats.md)).
 
 ### Contre DuckDB, 14 fils chacun {#against-duckdb-14-threads-each}
 
@@ -51,13 +51,14 @@ La lecture et l'écriture des formats autres que GeoJSON et GeoJSONSeq sont excl
 | [Statistique spatiale](#statistics) | 13 | 0 | — | — | — | — | — |
 | **Toutes** | 92 | 37 | <span class="bm-ahead">11,20</span> | 20,48 | 0,84 | 1,58 | 20/8/9 |
 
-Couleur du temps de SuperDB, d'après le rapport des temps de la ligne, sur la même échelle : <span class="bm-ahead">en
-avance, sous 0,9</span>, <span class="bm-level">à égalité, de 0,9 à 1,5</span>, <span class="bm-behind">en retard,
-au-dessus de 1,5</span>.
+La couleur du temps de SuperDB suit le rapport des temps de la ligne, sur la même échelle :
+<span class="bm-ahead">en avance, sous 0,9</span>, <span class="bm-level">à égalité, de 0,9 à 1,5</span>,
+<span class="bm-behind">en retard, au-dessus de 1,5</span>.
 
 ### Contre PostGIS, SuperDB sur 2 fils {#against-postgis-superdb-on-2-threads}
 
-PostgreSQL exécute une requête sur au plus 2 processus parallèles par défaut ; SuperDB tourne donc ici sur 2 fils.
+Par défaut, PostgreSQL exécute une requête sur au plus 2 processus parallèles ; SuperDB tourne donc ici sur
+2 fils.
 
 | Famille | Opérations mesurées | Comparées | SuperDB, 2 fils (s) | PostGIS, ≤ 2 processus (s) | Rapport des temps (moy. géo.) | Rapport de mémoire (moy. géo.) | En avance / à égalité / en retard |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -73,33 +74,33 @@ PostgreSQL exécute une requête sur au plus 2 processus parallèles par défaut
 | [Statistique spatiale](#statistics) | 13 | 0 | — | — | — | — | — |
 | **Toutes** | 92 | 50 | <span class="bm-level">24,15</span> | 63,29 | 0,94 | 2,75 | 20/14/16 |
 
-En bref :
+En résumé :
 
 | Position de SuperDB | Familles |
 |---|---|
-| En avance sur les deux | [Jointures et relations](#joins-and-relations) : rapport de 0,25 contre DuckDB (1 opération sur 6 comparée), 0,21 contre PostGIS (2 sur 6), de 3 à 8 fois plus rapide sur ces opérations ; [Mesures](#measures) : rapport de 0,58 contre DuckDB (9 sur 18), 0,69 contre PostGIS (15 sur 18) |
-| En avance sur PostGIS, non comparé avec DuckDB | [Voisins et grappes](#neighbours-and-clusters) : 0,59 contre PostGIS (2 sur 3) |
-| En avance sur DuckDB, à égalité avec PostGIS | [Prédicats](#predicates) : rapport de 0,61 contre DuckDB (6 sur 7), 1,22 contre PostGIS (7 sur 7 ; 6 opérations à égalité, 1 en retard) |
-| À égalité (rapport de 0,9 à 1,5) | [Constructeurs et accesseurs](#constructors-and-accessors) : 0,96 contre DuckDB (13 sur 14), 1,18 contre PostGIS (14 sur 14) ; [Transformations](#transformations) : 1,00 (6 sur 14) et 0,99 (8 sur 14) |
-| En retard | [GeoJSON et GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) : 5,82 contre DuckDB (2 sur 2), 5,16 contre PostGIS (2 sur 2) |
-| Non comparées | [Superposition et construction](#overlay-and-build), [Préparation et simplification](#preparation-and-simplification) : les autres refusent les données invalides ou emploient un autre algorithme ; [Statistique spatiale](#statistics) : comparée avec R |
-| Mémoire | SuperDB utilise plus de mémoire dans la plupart des opérations : 1,6 fois celle de DuckDB et 2,8 fois celle de PostGIS, en moyenne géométrique |
+| En avance sur les deux | [Jointures et relations](#joins-and-relations) : rapport de 0,25 contre DuckDB (1 opération sur 6 comparée), 0,21 contre PostGIS (2 sur 6), de 3 à 8 fois plus rapide sur ces opérations ; [Mesures](#measures) : rapport de 0,58 contre DuckDB (9 sur 18), 0,69 contre PostGIS (15 sur 18) |
+| En avance sur PostGIS, non comparé avec DuckDB | [Voisins et grappes](#neighbours-and-clusters) : 0,59 contre PostGIS (2 sur 3) |
+| En avance sur DuckDB, à égalité avec PostGIS | [Prédicats](#predicates) : rapport de 0,61 contre DuckDB (6 sur 7), 1,22 contre PostGIS (7 sur 7 ; 6 opérations à égalité, 1 en retard) |
+| À égalité (rapport de 0,9 à 1,5) | [Constructeurs et accesseurs](#constructors-and-accessors) : 0,96 contre DuckDB (13 sur 14), 1,18 contre PostGIS (14 sur 14) ; [Transformations](#transformations) : 1,00 (6 sur 14) et 0,99 (8 sur 14) |
+| En retard | [GeoJSON et GeoJSONSeq](#geojson-and-geojsonseq-reading-and-writing) : 5,82 contre DuckDB (2 sur 2), 5,16 contre PostGIS (2 sur 2) |
+| Non comparées | [Superposition et construction](#overlay-and-build), [Préparation et simplification](#preparation-and-simplification) : les autres systèmes refusent les données non valides ou emploient un autre algorithme ; [Statistique spatiale](#statistics) : comparée avec R |
+| Mémoire | SuperDB consomme plus de mémoire dans la plupart des opérations : 1,6 fois celle de DuckDB et 2,8 fois celle de PostGIS, en moyenne géométrique |
 
 ## Effet sur les usages courants {#impact-on-common-uses}
 
-Chaque famille ci-dessous indique quels **usages courants** du livre elle couvre, ce que l'écart signifie pour eux,
-et où le moteur passe son temps quand c'est connu et mesuré.  Les orientations du moteur sont discutées dans le
-ticket public [superdb/super#7879](https://github.com/superdb/super/issues/7879).  Le tableau de toutes les
-opérations d'une famille est replié sous elle.
+Pour chaque famille, cette section indique les **usages courants** du livre qu'elle couvre, ce que l'écart
+représente pour eux et, quand on l'a mesuré, où le moteur passe son temps. Le signalement public
+[superdb/super#7879](https://github.com/superdb/super/issues/7879) traite des orientations du moteur. Sous chaque
+famille, un tableau replié donne toutes ses opérations.
 
 ### Jointures et relations {#joins-and-relations}
 
-Couvre [geo_locate](super-sql/operators/geo_locate.md), [geo_relate](super-sql/operators/geo_relate.md),
-[geo_de9im_staged](super-sql/operators/geo_de9im.md), les [Prédicats DE-9IM](super-sql/functions/geo9_predicates.md),
+Cette famille couvre [geo_locate](super-sql/operators/geo_locate.md), [geo_relate](super-sql/operators/geo_relate.md),
+[geo_de9im_staged](super-sql/operators/geo_de9im.md), les [Prédicats DE-9IM](super-sql/functions/geo9_predicates.md)
 et [geo_intersection_area](super-sql/operators/geo_intersection_area.md) (avec `geo_area_shares` et
 `geo_length_in`).
 
-6 opérations. Contre DuckDB (1) : 3,46 s contre 13,82 s, rapport de 0,25, mémoire 4,13. Contre PostGIS (2) : 7,92 s contre 44,37 s, rapport de 0,21, mémoire 6,90.
+6 opérations. Contre DuckDB (1) : 3,46 s contre 13,82 s, rapport de 0,25, mémoire 4,13. Contre PostGIS (2) : 7,92 s contre 44,37 s, rapport de 0,21, mémoire 6,90.
 
 <details>
 <summary>Toutes les opérations de la famille</summary>
@@ -117,19 +118,19 @@ et [geo_intersection_area](super-sql/operators/geo_intersection_area.md) (avec `
 
 | | |
 |---|---|
-| **Résultat** | En avance sur les deux.  `geo_relate` de 1 446 polygones contre 1 334 : 3,5 s, contre 13,8 s pour DuckDB et 10,9 s pour PostGIS.  Les matrices DE-9IM des mêmes paires : 4,3 s sur 2 fils, contre 33,5 s pour `ST_Relate` de PostGIS. |
-| **Mémoire** | De 1,3 à 1,6 Go en pointe, contre 0,2 à 0,3 Go. |
-| **Non comparées** | `geo_locate` (0,5 % des points placés autrement sur une frontière), `geo_intersection_area` et `geo_area_shares` (GEOS refuse un polygone invalide des données dans les deux systèmes), `geo_length_in` (10 longueurs sur 34 508 diffèrent). |
-| **Où va le temps** | Un net avantage de SuperDB : les opérateurs travaillent sur les tables d'arêtes et de bandes que [geo_prepare](super-sql/operators/geo_prepare.md) enregistre dans la base de données.  Les temps comprennent cette préparation.  Ces opérateurs restent sur un fil : à peu près le même temps sur 1, 2 et 14. |
-| **Pour les usages courants** | Mettre en relation deux couches entières (quels parcs croisent une limite de comté, quelles zones partagent une frontière) : c'est là que l'extension est la plus rapide, sur les opérations comparées ici (`geo_relate`, `geo_de9im_staged`) ; les superficies d'intersection ne sont pas comparées.  Prévoyez environ 2 Go de mémoire pour des couches de quelques milliers de polygones. |
+| **Résultat** | En avance sur les deux. `geo_relate` de 1 446 polygones contre 1 334 prend 3,5 s, contre 13,8 s pour DuckDB et 10,9 s pour PostGIS. Les matrices DE-9IM des mêmes paires prennent 4,3 s sur 2 fils, contre 33,5 s pour `ST_Relate` dans PostGIS. |
+| **Mémoire** | De 1,3 à 1,6 Go en pointe, contre 0,2 à 0,3 Go. |
+| **Non comparées** | `geo_locate` (0,5 % des points situés autrement sur une frontière), `geo_intersection_area` et `geo_area_shares` (dans les deux autres systèmes, GEOS refuse un polygone non valide des données), `geo_length_in` (10 longueurs sur 34 508 diffèrent). |
+| **Où va le temps** | SuperDB tient ici un net avantage : les opérateurs travaillent sur les tables d'arêtes et de bandes que [geo_prepare](super-sql/operators/geo_prepare.md) enregistre dans la base de données. Les temps incluent cette préparation. Ces opérateurs s'exécutent sur un seul fil : le temps reste à peu près le même sur 1, 2 et 14 fils. |
+| **Pour les usages courants** | C'est pour mettre en relation deux couches entières (les parcs qui croisent une limite de comté, les zones qui partagent une frontière) que l'extension est la plus rapide, sur les opérations comparées ici (`geo_relate`, `geo_de9im_staged`) ; les superficies d'intersection ne sont pas comparées. Prévoyez environ 2 Go de mémoire pour des couches de quelques milliers de polygones. |
 
 ### Prédicats {#predicates}
 
-Couvre les [Prédicats](super-sql/functions/st_predicates.md) (`st_intersects`, `st_contains`, `st_within`,
-`st_covers`, `st_disjoint`…), [st_dwithin](super-sql/functions/st_measures.md#st_dwithin), ainsi que `st_isclosed` et
-`st_isempty` des [Accesseurs](super-sql/functions/st_accessors.md).
+Cette famille couvre les [Prédicats](super-sql/functions/st_predicates.md) (`st_intersects`, `st_contains`,
+`st_within`, `st_covers`, `st_disjoint`…), [st_dwithin](super-sql/functions/st_measures.md#st_dwithin), ainsi que
+`st_isclosed` et `st_isempty`, tirées des [Accesseurs](super-sql/functions/st_accessors.md).
 
-7 opérations. Contre DuckDB (6) : 0,39 s contre 0,66 s, rapport de 0,61, mémoire 2,35. Contre PostGIS (7) : 1,16 s contre 1,05 s, rapport de 1,22, mémoire 3,44.
+7 opérations. Contre DuckDB (6) : 0,39 s contre 0,66 s, rapport de 0,61, mémoire 2,35. Contre PostGIS (7) : 1,16 s contre 1,05 s, rapport de 1,22, mémoire 3,44.
 
 <details>
 <summary>Toutes les opérations de la famille</summary>
@@ -148,17 +149,17 @@ Couvre les [Prédicats](super-sql/functions/st_predicates.md) (`st_intersects`, 
 
 | | |
 |---|---|
-| **Résultat** | Les 50 000 paires point × polygone prennent de 0,10 à 0,11 s sur 1 fil, de 0,07 à 0,08 s sur 2 et de 0,06 à 0,07 s sur 14, sans aucune boîte englobante enregistrée : en avance sur DuckDB (0,12 s), de 1,1 à 1,25 fois PostGIS (0,06 s).  `st_dwithin` à 1 000 m : 0,51 s sur 14 fils, 0,75 s sur 2, contre 0,71 s pour PostGIS. |
-| **Où va le temps** | La bibliothèque prépare chaque polygone une seule fois (une fonction d'un seul argument, que le moteur évalue une fois par valeur distincte, correctif 24) : ses arêtes sont classées sous les bandes de lignes qu'elles rencontrent, et un point ne teste que les arêtes de sa bande, trouvée par recherche dichotomique (`search_sorted`, correctif 25).  Depuis le correctif 31, le moteur prépare les polygones sur plusieurs fils ; les prédicats profitent donc de nouveau des fils. |
-| <a id="bbox"></a>**Boîte enregistrée** | Non utilisée dans cette campagne.  Le 2026-12-24, avec la boîte enregistrée par [st_addbbox](super-sql/functions/st_bbox.md#the-stored-bounding-box), les mêmes paires prenaient 0,08 s : la boîte répond pour un point hors d'elle sans parcourir les anneaux, et n'apporte rien pour un point à l'intérieur (ici, 20 points sur 50 000 sont dans leur polygone). |
-| **Pour les usages courants** | Filtrer des paires d'un point et d'un polygone (stations dans un parc, stations hors d'une zone) est aussi rapide que dans DuckDB, que les points soient à l'intérieur ou à l'extérieur.  Pour une couche entière de points contre une couche entière de polygones, employez [geo_locate](super-sql/operators/geo_locate.md). |
+| **Résultat** | Sans aucune boîte englobante enregistrée, les 50 000 paires point × polygone prennent de 0,10 à 0,11 s sur 1 fil, de 0,07 à 0,08 s sur 2 et de 0,06 à 0,07 s sur 14 : c'est mieux que DuckDB (0,12 s), et de 1,1 à 1,25 fois le temps de PostGIS (0,06 s). `st_dwithin` à 1 000 m prend 0,51 s sur 14 fils et 0,75 s sur 2, contre 0,71 s pour PostGIS. |
+| **Où va le temps** | La bibliothèque prépare chaque polygone une seule fois, par une fonction à un seul argument que le moteur évalue une fois par valeur distincte (correctif 24). Elle range les arêtes sous les bandes horizontales qu'elles rencontrent, et un point ne teste que les arêtes de sa bande, trouvée par recherche dichotomique (`search_sorted`, correctif 25). Depuis le correctif 31, le moteur prépare les polygones sur plusieurs fils : les prédicats tirent donc de nouveau parti des fils. |
+| <a id="bbox"></a>**Boîte enregistrée** | Non utilisée dans cette campagne. Le 2026-12-24, avec la boîte enregistrée par [st_addbbox](super-sql/functions/st_bbox.md#the-stored-bounding-box), les mêmes paires prenaient 0,08 s : la boîte tranche pour un point situé hors d'elle sans parcourir les anneaux, mais n'apporte rien pour un point situé à l'intérieur (ici, 20 points sur 50 000 sont dans leur polygone). |
+| **Pour les usages courants** | Filtrer des paires formées d'un point et d'un polygone (les stations situées dans un parc, ou hors d'une zone) va aussi vite que dans DuckDB, que les points soient à l'intérieur ou à l'extérieur. Pour confronter toute une couche de points à toute une couche de polygones, employez [geo_locate](super-sql/operators/geo_locate.md). |
 
 ### Voisins et grappes {#neighbours-and-clusters}
 
-Couvre [geo_knn](super-sql/operators/geo_knn.md), [geo_dbscan](super-sql/operators/geo_dbscan.md) et les
-[grappes](super-sql/operators/geo_cluster.md).
+Cette famille couvre [geo_knn](super-sql/operators/geo_knn.md), [geo_dbscan](super-sql/operators/geo_dbscan.md)
+et les [grappes](super-sql/operators/geo_cluster.md).
 
-3 opérations. Contre PostGIS (2) : 3,49 s contre 5,89 s, rapport de 0,59, mémoire 10,45.
+3 opérations. Contre PostGIS (2) : 3,49 s contre 5,89 s, rapport de 0,59, mémoire 10,45.
 
 <details>
 <summary>Toutes les opérations de la famille</summary>
@@ -173,22 +174,22 @@ Couvre [geo_knn](super-sql/operators/geo_knn.md), [geo_dbscan](super-sql/operato
 
 | | |
 |---|---|
-| **Résultat** | Les 8 plus proches parmi 300 000 points pour 20 000 requêtes : 1,47 s sur 14 fils et 1,68 s sur 2, contre 2,96 s pour PostGIS avec son index GiST (rapport de 0,57 ; 0,62 pour `geo_knn_others`).  DuckDB n'a pas été comparé. |
-| **Non comparée** | `geo_dbscan` : elle mesure des distances géodésiques, les autres des distances planaires. |
-| **Mémoire** | Environ 0,9 Go en pointe, contre 90 Mo pour PostGIS ; 2,2 Go pour `geo_dbscan`. |
-| **Où va le temps** | Aucun index persistant : les candidats sont construits à chaque requête, et cette préparation est comptée dans le temps.  PostGIS lit un index GiST construit d'avance (0,9 s pour toutes les couches, non compté). |
-| **Pour les usages courants** | Stations les plus proches, grappes de restaurants : de 1,5 à 2,5 s pour des centaines de milliers de points.  Prévoyez de 1 à 2 Go de mémoire. |
+| **Résultat** | Trouver les 8 plus proches parmi 300 000 points, pour 20 000 requêtes, prend 1,47 s sur 14 fils et 1,68 s sur 2, contre 2,96 s pour PostGIS avec son index GiST (rapport de 0,57 ; 0,62 pour `geo_knn_others`). DuckDB n'a pas été comparé. |
+| **Non comparée** | `geo_dbscan`, qui mesure des distances géodésiques, alors que les autres systèmes mesurent des distances planaires. |
+| **Mémoire** | Environ 0,9 Go en pointe, contre 90 Mo pour PostGIS ; 2,2 Go pour `geo_dbscan`. |
+| **Où va le temps** | Il n'y a aucun index persistant : chaque requête construit ses candidats, et cette préparation est comptée dans le temps. PostGIS, lui, lit un index GiST construit d'avance (0,9 s pour toutes les couches, non compté). |
+| **Pour les usages courants** | Trouver les stations les plus proches ou des grappes de restaurants prend de 1,5 à 2,5 s pour des centaines de milliers de points. Prévoyez de 1 à 2 Go de mémoire. |
 
 ### Mesures {#measures}
 
-Couvre les [Mesures](super-sql/functions/st_measures.md), la [Géodésie](super-sql/functions/geo_geodesy.md),
+Cette famille couvre les [Mesures](super-sql/functions/st_measures.md), la [Géodésie](super-sql/functions/geo_geodesy.md),
 [Distance sur la sphère et point le plus proche](super-sql/functions/st_closest.md),
 [Comparer deux géométries](super-sql/functions/st_compare.md), [Azimut et projection](super-sql/functions/st_azimuth.md),
 [geo_area](super-sql/operators/geo_area.md), les opérateurs de [Distances geo_*](super-sql/operators/geo_measures.md),
-la [Boîte englobante](super-sql/functions/st_bbox.md) ainsi que `st_x`, `st_y` et `st_npoints` des
+la [Boîte englobante](super-sql/functions/st_bbox.md), ainsi que `st_x`, `st_y` et `st_npoints`, tirées des
 [Accesseurs](super-sql/functions/st_accessors.md).
 
-18 opérations. Contre DuckDB (9) : 1,52 s contre 3,45 s, rapport de 0,58, mémoire 2,25. Contre PostGIS (15) : 4,23 s contre 6,42 s, rapport de 0,69, mémoire 2,08.
+18 opérations. Contre DuckDB (9) : 1,52 s contre 3,45 s, rapport de 0,58, mémoire 2,25. Contre PostGIS (15) : 4,23 s contre 6,42 s, rapport de 0,69, mémoire 2,08.
 
 <details>
 <summary>Toutes les opérations de la famille</summary>
@@ -218,20 +219,21 @@ la [Boîte englobante](super-sql/functions/st_bbox.md) ainsi que `st_x`, `st_y` 
 
 | | |
 |---|---|
-| **Résultat** | Contre DuckDB sur 14 fils : en avance sur `st_area` (0,29 s contre 0,85 s), `st_perimeter` (0,24 s contre 0,84 s), `st_length`, `geo_area`, `geo_bbox`, `st_npoints` et `st_x`, `st_y` ; en retard sur `geo_point_on_surface`.  Contre PostGIS sur 2 fils : en avance sur `st_area`, `st_x`, `st_y` et sur les distances (`st_closestpoint`, `st_shortestline`, `st_distancesphere`, `st_maxdistance`, `st_hausdorffdistance`), à égalité sur `geo_area`, `st_perimeter`, `st_length`, `st_npoints` et `st_azimuth`, en retard sur `st_centroid` et `geo_point_on_surface`. |
-| **En retard** | Contre PostGIS, `st_centroid` (2,2 fois) et `geo_point_on_surface` (3,1 fois ; 1,6 fois DuckDB). |
-| **Coordonnées projetées** | Une géométrie dont une coordonnée dépasse 360 est désormais mesurée dans le plan, dans les unités de ses coordonnées, comme PostGIS sur `geometry` : les mesures, `st_azimuth`, `st_project`, le référencement linéaire, `st_segmentize`, et les opérateurs `geo_area`, `geo_near_boxes` et `geo_point_distance` (voir [Changements](changes.md#2026-12-25-stored-bounding-box-threads-generic-array-primitives-needs-the-experimental-engine)).  Les couches de ce banc d'essai sont en longitude et latitude : leurs réponses ne changent pas. |
-| **Où va le temps** | Le travail par position, écrit en SuperSQL, que le moteur évalue en passes fusionnées (voir [Moteur](#engine)).  Les fils aident pour une couche de nombreuses lignes (`st_perimeter` 0,87 s sur 1 fil, 0,24 s sur 14 ; l'opérateur `geo_area` 0,73 s sur 2 fils, 0,39 s sur 14).  `geo_point_on_surface` calcule chaque ligne avec une seule fonction : 0,21 s sur 2 fils. |
-| **Pour les usages courants** | Les superficies, longueurs et périmètres d'une couche entière de 13 340 multipolygones prennent environ 0,25 s sur 14 fils, trois fois plus vite que DuckDB.  Les distances entre un point et un anneau, les points les plus proches et les distances de Hausdorff sont plus rapides que dans PostGIS. |
+| **Résultat** | Contre DuckDB sur 14 fils, SuperDB est en avance sur `st_area` (0,29 s contre 0,85 s), `st_perimeter` (0,24 s contre 0,84 s), `st_length`, `geo_area`, `geo_bbox`, `st_npoints` et `st_x`, `st_y`, et en retard sur `geo_point_on_surface`. Contre PostGIS sur 2 fils, il est en avance sur `st_area`, `st_x`, `st_y` et sur les distances (`st_closestpoint`, `st_shortestline`, `st_distancesphere`, `st_maxdistance`, `st_hausdorffdistance`), à égalité sur `geo_area`, `st_perimeter`, `st_length`, `st_npoints` et `st_azimuth`, en retard sur `st_centroid` et `geo_point_on_surface`. |
+| **En retard** | Contre PostGIS, `st_centroid` (2,2 fois son temps) et `geo_point_on_surface` (3,1 fois ; 1,6 fois le temps de DuckDB). |
+| **Coordonnées projetées** | Une géométrie dont une coordonnée dépasse 360 se mesure désormais dans le plan, dans l'unité de ses coordonnées, comme avec PostGIS sur `geometry`. La règle vaut pour les mesures, `st_azimuth`, `st_project`, le référencement linéaire, `st_segmentize`, et les opérateurs `geo_area`, `geo_near_boxes` et `geo_point_distance` (voir [Changements](changes.md#2026-12-25-stored-bounding-box-threads-generic-array-primitives-needs-the-experimental-engine)). Les couches de ce banc d'essai sont en longitude et en latitude : leurs réponses ne changent pas. |
+| **Où va le temps** | Dans le travail effectué sur chaque position, écrit en SuperSQL, que le moteur évalue en passes fusionnées (voir [Moteur](#engine)). Les fils accélèrent le traitement d'une couche de nombreuses lignes (`st_perimeter` : 0,87 s sur 1 fil, 0,24 s sur 14 ; l'opérateur `geo_area` : 0,73 s sur 2 fils, 0,39 s sur 14). `geo_point_on_surface` calcule chaque ligne avec une seule fonction : 0,21 s sur 2 fils. |
+| **Pour les usages courants** | Calculer les superficies, les longueurs et les périmètres d'une couche entière de 13 340 multipolygones prend environ 0,25 s sur 14 fils, trois fois moins que DuckDB. Les distances entre un point et un anneau, les points les plus proches et les distances de Hausdorff se calculent plus vite que dans PostGIS. |
 
 ### Transformations {#transformations}
 
-Couvre les [Projections](super-sql/functions/st_transform.md), [Affinités, grille et découpage](super-sql/functions/st_affine.md),
-le [Référencement linéaire](super-sql/functions/st_linear_referencing.md), les [Lignes](super-sql/functions/st_lines.md),
-les [Enveloppes et formes englobantes](super-sql/functions/st_hulls.md) ainsi que `st_expand` de la
+Cette famille couvre les [Projections](super-sql/functions/st_transform.md),
+[Affinités, grille et découpage](super-sql/functions/st_affine.md), le
+[Référencement linéaire](super-sql/functions/st_linear_referencing.md), les [Lignes](super-sql/functions/st_lines.md),
+les [Enveloppes et formes englobantes](super-sql/functions/st_hulls.md), ainsi que `st_expand`, tirée de la
 [Boîte englobante](super-sql/functions/st_bbox.md).
 
-14 opérations. Contre DuckDB (6) : 0,84 s contre 0,90 s, rapport de 1,00, mémoire 1,75. Contre PostGIS (8) : 1,89 s contre 3,23 s, rapport de 0,99, mémoire 2,21.
+14 opérations. Contre DuckDB (6) : 0,84 s contre 0,90 s, rapport de 1,00, mémoire 1,75. Contre PostGIS (8) : 1,89 s contre 3,23 s, rapport de 0,99, mémoire 2,21.
 
 <details>
 <summary>Toutes les opérations de la famille</summary>
@@ -257,18 +259,19 @@ les [Enveloppes et formes englobantes](super-sql/functions/st_hulls.md) ainsi qu
 
 | | |
 |---|---|
-| **Résultat** | `st_transform` est en avance sur DuckDB (0,18 s contre 0,42 s pour 13 340 multipolygones).  Le référencement linéaire est en avance sur PostGIS (de 0,38 à 0,43 de son temps).  Les fonctions affines prennent de 1,4 à 2,1 fois le temps de DuckDB et de 2,2 à 3,3 fois celui de PostGIS. |
-| **Non comparées** | `st_snaptogrid`, `st_clipbybox2d`, `st_segmentize`, et les enveloppes (`st_convexhull` 5,5 s sur 1 fil et 3,6 s sur 2, `st_orientedenvelope` 11,6 s et 7,4 s, sur les 1 334 municipalités). |
-| **Où va le temps** | L'écriture de la sortie BSUP prend une grande part du temps (ci-dessous).  L'écrivain BSUP fait partie des travaux sur le moteur (voir [Travaux en cours](#work-in-progress)). |
-| **Part de l'écriture BSUP** | Copier la seule sortie de la requête (la lire, l'écrire en BSUP, démarrer le processus) prend de 36 à 68 % du temps de `st_translate`, `st_rotate` et `st_affine` sur 14 fils, 25 % pour `st_transform`, 10 % pour `st_expand`, qui écrit peu.  C'est une borne supérieure : la copie comprend la lecture et le démarrage du processus. |
-| **Pour les usages courants** | Reprojeter une couche est plus rapide que dans DuckDB.  Déplacer des points le long de 13 340 lignes prend de 0,2 à 0,3 s sur 14 fils. |
+| **Résultat** | `st_transform` devance DuckDB (0,18 s contre 0,42 s pour 13 340 multipolygones). Le référencement linéaire devance PostGIS (de 0,38 à 0,43 fois son temps). Les fonctions affines prennent de 1,4 à 2,1 fois le temps de DuckDB, et de 2,2 à 3,3 fois celui de PostGIS. |
+| **Non comparées** | `st_snaptogrid`, `st_clipbybox2d`, `st_segmentize`, et les enveloppes (`st_convexhull` 5,5 s sur 1 fil et 3,6 s sur 2, `st_orientedenvelope` 11,6 s et 7,4 s, sur les 1 334 municipalités). |
+| **Où va le temps** | L'écriture de la sortie BSUP occupe une grande part du temps (voir ci-dessous). L'écrivain BSUP fait partie des travaux sur le moteur (voir [Travaux en cours](#work-in-progress)). |
+| **Part de l'écriture BSUP** | Copier la seule sortie de la requête (la lire, l'écrire en BSUP, démarrer le processus) représente de 36 à 68 % du temps de `st_translate`, `st_rotate` et `st_affine` sur 14 fils, 25 % pour `st_transform` et 10 % pour `st_expand`, qui écrit peu. C'est une borne supérieure, car la copie inclut la lecture et le démarrage du processus. |
+| **Pour les usages courants** | Reprojeter une couche va plus vite que dans DuckDB. Déplacer des points le long de 13 340 lignes prend de 0,2 à 0,3 s sur 14 fils. |
 
 ### Constructeurs et accesseurs {#constructors-and-accessors}
 
-Couvre les [Accesseurs](super-sql/functions/st_accessors.md), les [Constructeurs](super-sql/functions/st_constructors.md),
-les [Éditeurs](super-sql/functions/st_editors.md) et [Collections et étendue](super-sql/functions/st_collections.md).
+Cette famille couvre les [Accesseurs](super-sql/functions/st_accessors.md), les
+[Constructeurs](super-sql/functions/st_constructors.md), les [Éditeurs](super-sql/functions/st_editors.md) et
+[Collections et emprise](super-sql/functions/st_collections.md).
 
-14 opérations. Contre DuckDB (13) : 1,45 s contre 1,20 s, rapport de 0,96, mémoire 0,89. Contre PostGIS (14) : 1,55 s contre 1,42 s, rapport de 1,18, mémoire 2,50.
+14 opérations. Contre DuckDB (13) : 1,45 s contre 1,20 s, rapport de 0,96, mémoire 0,89. Contre PostGIS (14) : 1,55 s contre 1,42 s, rapport de 1,18, mémoire 2,50.
 
 <details>
 <summary>Toutes les opérations de la famille</summary>
@@ -294,16 +297,16 @@ les [Éditeurs](super-sql/functions/st_editors.md) et [Collections et étendue](
 
 | | |
 |---|---|
-| **Résultat** | En avance sur les deux pour construire des géométries à partir de nombres (1 million de points en 0,02 s, contre 0,08 s pour DuckDB et 0,25 s pour PostGIS ; enveloppes, lignes, collections de deux points), et sur `st_pointn` contre DuckDB.  En retard sur les fonctions qui écrivent une nouvelle géométrie à chaque ligne (`st_flipcoordinates`, `st_makepolygon` : de 1,6 à 3,1 fois) et sur `st_collect_array` par groupe.  `st_extent` par groupe lit les boîtes sans copier les positions : 0,10 s sur 2 fils, 1,3 fois DuckDB. |
-| **Où va le temps** | Surtout l'écriture de la sortie BSUP.  L'analyse de la bibliothèque n'est plus un coût fixe qui compte : 0,01 s pour `st.spq`, 0,03 s pour toute la bibliothèque (les déclarations inutilisées sont élaguées, voir [Moteur](#engine)) ; DuckDB paie 0,05 s pour démarrer et charger `spatial`. |
-| **Part de l'écriture BSUP** | Copier la seule sortie de la requête prend de 68 à 90 % du temps des fonctions qui écrivent des géométries (de 21 à 41 Mo de sortie : `st_reverse`, `st_flipcoordinates`, `st_makepolygon`, `st_multi`…) sur 14 fils, et de 6 à 11 % de celles qui écrivent peu (`st_extent`, `st_geometrytype`).  C'est une borne supérieure : la copie comprend la lecture et le démarrage du processus. |
-| **Pour les usages courants** | Chaque accesseur répond en moins de 0,3 s sur 13 340 multipolygones.  L'écart compte rarement pour une personne ; il s'additionne dans les scripts qui lancent beaucoup de petites requêtes. |
+| **Résultat** | SuperDB devance les deux autres pour construire des géométries à partir de nombres (1 million de points en 0,02 s, contre 0,08 s pour DuckDB et 0,25 s pour PostGIS ; enveloppes, lignes, collections de deux points), et devance DuckDB sur `st_pointn`. Il est en retard sur les fonctions qui écrivent une nouvelle géométrie à chaque ligne (`st_flipcoordinates`, `st_makepolygon` : de 1,6 à 3,1 fois le temps) et sur `st_collect_array` par groupe. `st_extent` par groupe lit les boîtes sans copier les positions : 0,10 s sur 2 fils, soit 1,3 fois le temps de DuckDB. |
+| **Où va le temps** | Surtout dans l'écriture de la sortie BSUP. L'analyse de la bibliothèque ne pèse plus comme coût fixe : 0,01 s pour `st.spq`, 0,03 s pour toute la bibliothèque (le moteur élague les déclarations inutilisées, voir [Moteur](#engine)) ; DuckDB, lui, met 0,05 s à démarrer et à charger `spatial`. |
+| **Part de l'écriture BSUP** | Sur 14 fils, copier la seule sortie de la requête représente de 68 à 90 % du temps des fonctions qui écrivent des géométries (de 21 à 41 Mo de sortie : `st_reverse`, `st_flipcoordinates`, `st_makepolygon`, `st_multi`…), et de 6 à 11 % de celui des fonctions qui écrivent peu (`st_extent`, `st_geometrytype`). C'est une borne supérieure, car la copie inclut la lecture et le démarrage du processus. |
+| **Pour les usages courants** | Chaque accesseur répond en moins de 0,3 s sur 13 340 multipolygones. Une personne remarque rarement l'écart ; il s'additionne toutefois dans les scripts qui lancent beaucoup de petites requêtes. |
 
 ### Superposition et construction {#overlay-and-build}
 
-Couvre [geo_build](super-sql/multi-step/geo_build.md), [geo_overlay](super-sql/multi-step/geo_overlay.md),
+Cette famille couvre [geo_build](super-sql/multi-step/geo_build.md), [geo_overlay](super-sql/multi-step/geo_overlay.md),
 [geo_buffer](super-sql/multi-step/geo_buffer.md), [geo_makevalid](super-sql/multi-step/geo_makevalid.md),
-[geo_concavehull](super-sql/multi-step/geo_concavehull.md) et `geo-subdivide.sh` des [Lignes](super-sql/functions/st_lines.md).
+[geo_concavehull](super-sql/multi-step/geo_concavehull.md) et `geo-subdivide.sh`, tiré des [Lignes](super-sql/functions/st_lines.md).
 
 9 opérations.
 
@@ -326,14 +329,14 @@ Couvre [geo_build](super-sql/multi-step/geo_build.md), [geo_overlay](super-sql/m
 
 | | |
 |---|---|
-| **Non comparées** | GEOS refuse un polygone invalide des données (TopologyException) dans DuckDB et PostGIS, ou emploie un autre algorithme (zone tampon, réparation, subdivision, enveloppe concave). |
-| **Où va le temps** | Ces scripts pilotes lancent plusieurs requêtes à la suite, chacune sur un fil : le même temps sur 1, 2 et 14 fils. |
-| **Pour les usages courants** | Superposer les 1 334 municipalités à une grille de 432 cellules : 12 s.  Une couche d'une centaine de polygones : de 1,5 à 3 s pour une superposition, une zone tampon ou une réparation ; 11 s pour une subdivision et 17 s pour une enveloppe concave. |
+| **Non comparées** | Dans DuckDB et PostGIS, GEOS refuse un polygone non valide des données (TopologyException), ou emploie un autre algorithme (zone tampon, réparation, subdivision, enveloppe concave). |
+| **Où va le temps** | Ces scripts pilotes lancent plusieurs requêtes à la suite, chacune sur un seul fil : le temps reste le même sur 1, 2 et 14 fils. |
+| **Pour les usages courants** | Superposer les 1 334 municipalités à une grille de 432 cellules prend 12 s. Pour une couche d'une centaine de polygones, comptez de 1,5 à 3 s pour une superposition, une zone tampon ou une réparation, 11 s pour une subdivision et 17 s pour une enveloppe concave. |
 
 ### Préparation et simplification {#preparation-and-simplification}
 
-Couvre [geo_validate](super-sql/operators/geo_validate.md) (avec `geo_prepare_valid` et `geo_valid_pairs`) et
-[geo_simplify](super-sql/operators/geo_simplify.md) (la simplification d'une couverture).
+Cette famille couvre [geo_validate](super-sql/operators/geo_validate.md) (avec `geo_prepare_valid` et
+`geo_valid_pairs`) et [geo_simplify](super-sql/operators/geo_simplify.md) (la simplification d'une couverture).
 
 6 opérations.
 
@@ -353,19 +356,20 @@ Couvre [geo_validate](super-sql/operators/geo_validate.md) (avec `geo_prepare_va
 
 | | |
 |---|---|
-| **Non comparées** | `geo_validate` a une autre définition de la validité que `ST_IsValid` ; la simplification de couverture emploie un autre algorithme que le leur. |
-| **Où va le temps** | La préparation (`geo_prepare_valid`, `geo_valid_pairs`) occupe la plus grande partie du temps et reste sur un fil ; la vérification elle-même prend de 0,3 à 0,4 s. |
-| **Pour les usages courants** | Vérifier les 1 334 municipalités : 7 s et 2 Go de mémoire en pointe, une fois par couche.  Les simplifier comme une couverture : 5 s. |
+| **Non comparées** | `geo_validate` ne définit pas la validité comme `ST_IsValid`, et la simplification de couverture emploie un autre algorithme que celui des deux autres systèmes. |
+| **Où va le temps** | La préparation (`geo_prepare_valid`, `geo_valid_pairs`) occupe l'essentiel du temps et s'exécute sur un seul fil ; la vérification elle-même prend de 0,3 à 0,4 s. |
+| **Pour les usages courants** | Vérifier les 1 334 municipalités prend 7 s et 2 Go de mémoire en pointe, une fois par couche. Les simplifier comme une couverture prend 5 s. |
 
 ### GeoJSON et GeoJSONSeq (lecture et écriture) {#geojson-and-geojsonseq-reading-and-writing}
 
-Couvre [st_geomfromgeojson](super-sql/functions/st_constructors.md#st_geomfromgeojson) en entrée et
-[st_asgeojson](super-sql/functions/st_output.md) en sortie : un texte GeoJSON contenu dans un champ, converti en
-géométrie et inversement.  Un *fichier* GeoJSON ou GeoJSONSeq est lu par le lecteur JSON de SuperDB lui-même, sans
-analyseur en SuperSQL (voir [GeoJSONSeq](super-sql/preparer/formats.md#geojsonseq)) ; la lecture et l'écriture d'un
-fichier GeoJSONSeq entier seront mesurées ensuite (la ligne **GeoJSONSeq, fichier entier** ci-dessous).
+Cette famille couvre [st_geomfromgeojson](super-sql/functions/st_constructors.md#st_geomfromgeojson) en entrée
+et [st_asgeojson](super-sql/functions/st_output.md) en sortie, c'est-à-dire la conversion d'un texte GeoJSON contenu
+dans un champ en géométrie, et inversement. Un *fichier* GeoJSON ou GeoJSONSeq, lui, est lu par le lecteur JSON de
+SuperDB lui-même, sans analyseur écrit en SuperSQL (voir [GeoJSONSeq](super-sql/preparer/formats.md#geojsonseq)).
+La lecture et l'écriture d'un fichier GeoJSONSeq entier seront mesurées plus tard (ligne
+**GeoJSONSeq, fichier entier** ci-dessous).
 
-2 opérations. Contre DuckDB (2) : 3,54 s contre 0,45 s, rapport de 5,82, mémoire 1,84. Contre PostGIS (2) : 3,91 s contre 0,92 s, rapport de 5,16, mémoire 4,72.
+2 opérations. Contre DuckDB (2) : 3,54 s contre 0,45 s, rapport de 5,82, mémoire 1,84. Contre PostGIS (2) : 3,91 s contre 0,92 s, rapport de 5,16, mémoire 4,72.
 
 <details>
 <summary>Toutes les opérations de la famille</summary>
@@ -379,17 +383,17 @@ fichier GeoJSONSeq entier seront mesurées ensuite (la ligne **GeoJSONSeq, fichi
 
 | | |
 |---|---|
-| **Résultat** | En retard : `st_geomfromgeojson` prend 12 fois le temps de DuckDB et 4 fois celui de PostGIS ; `st_asgeojson`, 3 et 7 fois. |
-| **Où va le temps** | `st_geomfromgeojson` analyse le texte en SuperSQL, ligne par ligne, et ne gagne rien des fils (le même temps sur 1, 2 et 14).  Pour `st_asgeojson`, la compression LZ4 de la sortie BSUP, qui contient de longues chaînes, domine. |
-| **Pour les usages courants** | Une couche est lue une seule fois depuis son fichier GeoJSONSeq et enregistrée sous forme typée en BSUP (voir [Requêtes sur les géométries typées](super-sql/typed-geometries.md)) ; les requêtes suivantes n'analysent plus jamais de texte.  Une couche entière de 13 340 multipolygones écrite en texte GeoJSON prend 0,6 s, contre 0,2 s pour DuckDB. |
-| **GeoJSONSeq, fichier entier** | mesuré ensuite |
+| **Résultat** | SuperDB est en retard : `st_geomfromgeojson` prend 12 fois le temps de DuckDB et 4 fois celui de PostGIS ; `st_asgeojson`, 3 et 7 fois. |
+| **Où va le temps** | `st_geomfromgeojson` analyse le texte en SuperSQL, ligne par ligne, et ne tire aucun parti des fils (même temps sur 1, 2 et 14). Pour `st_asgeojson`, c'est la compression LZ4 de la sortie BSUP, chargée de longues chaînes, qui domine. |
+| **Pour les usages courants** | On lit une couche une seule fois depuis son fichier GeoJSONSeq, puis on l'enregistre sous forme typée en BSUP (voir [Requêtes sur les géométries typées](super-sql/typed-geometries.md)) : les requêtes suivantes n'analysent plus jamais de texte. Écrire en texte GeoJSON une couche entière de 13 340 multipolygones prend 0,6 s, contre 0,2 s pour DuckDB. |
+| **GeoJSONSeq, fichier entier** | à mesurer |
 
 <a id="statistics"></a>
 ### Statistique spatiale {#spatial-statistics}
 
-Couvre toutes les pages de [Statistique spatiale](super-sql/statistiques/intro.md).  DuckDB et PostGIS n'ont aucun
-équivalent de ces opérateurs.  Les temps de SuperDB pour 13 opérateurs, mesurés le 2026-12-26 sur les mêmes données
-que ci-dessus :
+Cette famille couvre toutes les pages de [Statistique spatiale](super-sql/statistiques/intro.md). DuckDB et
+PostGIS n'offrent aucun équivalent de ces opérateurs. Voici les temps de SuperDB pour 13 opérateurs, mesurés le
+2026-12-26 sur les mêmes données que ci-dessus :
 
 13 opérations.
 
@@ -414,32 +418,33 @@ que ci-dessus :
 
 </details>
 
-Contre R, mesuré le 2026-12-22 avec la version Rust de SuperDB de ce jour-là (R n'a pas été relancé), sur les 1 334
-municipalités et les 3 617 écoles publiques du Québec ; chaque mesure, avec ses données, figure dans les
-[bancs d'essai sur GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md).
+La comparaison avec R date du 2026-12-22 et emploie la version Rust de SuperDB de ce jour-là (R n'a pas été
+relancé depuis). Elle porte sur les 1 334 municipalités et les 3 617 écoles publiques du Québec ; les
+[bancs d'essai sur GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md)
+donnent chaque mesure avec ses données.
 
 | Famille | Temps | Comparaison avec R |
 |---|---|---|
-| Pondérations (contiguïté, plus proches voisins, distance) | de 0,3 à 0,8 s ; 5 s pour des bandes de 50 km | plus rapide que `poly2nb` (1 s) |
-| Autocorrélation (Moran, LISA, Gi\*, Geary, comptage des jointures, Lee) | de 0,02 à 0,1 s ; de 0,3 à 0,8 s avec 999 permutations | aussi rapide ou plus rapide |
-| Semis de points (centrographie, KDE, K de Ripley, test des quadrats) | de 0,1 à 3,2 s | non mesuré |
-| Interpolation (IDW, variogramme, krigeage, spline) | de 0,14 à 4,6 s | gstat est de 2 à 50 fois plus rapide, sauf pour la validation croisée (0,9 s contre 20 s) |
-| Modèles géographiquement pondérés (GWR, GWSS) | de 0,15 à 0,3 s | GWmodel : de 0,04 à 0,34 s |
-| Points chauds émergents, 10 ans | 4 s | sfdep : 1,6 min |
-| Risque relatif | 1 s ; 13 s pour la largeur de bande | spatstat est de 70 à 100 fois plus rapide |
+| Pondérations (contiguïté, plus proches voisins, distance) | de 0,3 à 0,8 s ; 5 s pour des bandes de 50 km | plus rapide que `poly2nb` (1 s) |
+| Autocorrélation (Moran, LISA, Gi\*, Geary, comptage des jointures, Lee) | de 0,02 à 0,1 s ; de 0,3 à 0,8 s avec 999 permutations | aussi rapide ou plus rapide |
+| Semis de points (centrographie, KDE, K de Ripley, test des quadrats) | de 0,1 à 3,2 s | non mesuré |
+| Interpolation (IDW, variogramme, krigeage, spline) | de 0,14 à 4,6 s | gstat est de 2 à 50 fois plus rapide, sauf pour la validation croisée (0,9 s contre 20 s) |
+| Modèles géographiquement pondérés (GWR, GWSS) | de 0,15 à 0,3 s | GWmodel : de 0,04 à 0,34 s |
+| Points chauds émergents, 10 ans | 4 s | sfdep : 1,6 min |
+| Risque relatif | 1 s ; 13 s pour la largeur de bande | spatstat est de 70 à 100 fois plus rapide |
 
-La mémoire croît avec le nombre de paires des pondérations, environ 360 octets par paire.  La limite : des bandes de
-distance assez larges pour donner des milliers de voisins à chaque unité.
+La mémoire croît avec le nombre de paires de pondérations, à raison d'environ 360 octets par paire. La limite
+tient donc aux bandes de distance assez larges pour donner des milliers de voisins à chaque unité.
 
 ## Travaux en cours {#work-in-progress}
 
-Les correctifs du moteur mesurés ici sont publics : la branche
-[`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) de `gillesclement1/super`, discutée
-dans [superdb/super#7879](https://github.com/superdb/super/issues/7879).  Ses corrections sont proposées en amont dans
-[superdb/super#7876](https://github.com/superdb/super/pull/7876) et
-[superdb/super#7891](https://github.com/superdb/super/pull/7891).  L'écrivain BSUP explique la plus grande partie de
-l'écart qui reste sur les constructeurs, les accesseurs et les transformations.  Le cycle 11 était la dernière
-campagne ; le seul chiffre encore à venir est la mesure d'un fichier GeoJSONSeq entier.
+Les correctifs du moteur mesurés ici sont publics : ils forment la branche
+[`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) de `gillesclement1/super`, dont
+traite le signalement [superdb/super#7879](https://github.com/superdb/super/issues/7879). Nous avons proposé ses
+corrections en amont, dans [superdb/super#7876](https://github.com/superdb/super/pull/7876) et
+[superdb/super#7891](https://github.com/superdb/super/pull/7891). L'écrivain BSUP explique l'essentiel de l'écart
+qui subsiste sur les constructeurs, les accesseurs et les transformations. Le cycle 11 était la dernière campagne ;
+seule reste à venir la mesure d'un fichier GeoJSONSeq entier.
 
 ## Méthode {#method}
 
@@ -448,15 +453,15 @@ campagne ; le seul chiffre encore à venir est la mesure d'un fichier GeoJSONSe
 <a id="engine"></a>
 | Élément | Réglage |
 |---|---|
-| Machine | un portable, Apple M4 Max, 14 cœurs (10 de performance, 4 d'efficacité), 36 Go de mémoire, macOS 27.3 |
-| Charge | partagée avec d'autres travaux : la charge moyenne a été relevée à chaque exécution ; sa médiane sur la campagne était de 6,1 (2,8 au cycle 9, 5,3 au cycle 10) |
-| SuperDB | `superdb/super` à `4d8853bce`, avec les correctifs 1 à 52 de la branche publique [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) (commit [`ec3c2faca`](https://github.com/gillesclement1/super/commit/ec3c2faca)), compilé avec `--release` : les corrections proposées dans [#7876](https://github.com/superdb/super/pull/7876) et [#7891](https://github.com/superdb/super/pull/7891) ; les travaux sur le moteur de [#7879](https://github.com/superdb/super/issues/7879) (`pack` et `unpack`, `map` avec arguments, `reduce`, `range`, `values` et `where` sur plusieurs fils, élagage par carte de zones (*zone map*) à travers les fonctions de l'utilisateur, primitives génériques sur les tableaux, élagage des déclarations inutilisées de la bibliothèque, un écrivain BSUP qui encode les trames de colonnes sur plusieurs fils) ; puis 24, une fonction d'un seul argument évaluée une fois par valeur distincte ; 25, `search_sorted` ; 26, une lambda arithmétique évaluée en une seule passe ; 27, une correction du vérificateur de types ; 28, les portées dans la passe sémantique ; 29, `unnest` livre ses valeurs une tranche de lignes à la fois ; 30, la recherche de type sous le verrou de lecture ; 31, les valeurs du mémo d'une fonction évaluées sur plusieurs fils ; 32, `unnest` ne découpe que les longues sorties ; 33, une fonction récursive n'est pas répartie pour son mémo ; 34, une récursion est répartie à raison d'un morceau par fil ; 35, l'optimiseur ne remonte plus un filtre au-delà d'un `values` qui calcule son champ avec une fonction, si bien que ce champ n'est plus calculé deux fois ; 36, une lambda fusionnée peut rendre un tableau de longueur fixe ; 37, un indice littéral est lu une seule fois ; 38, les morceaux de la fonction de `map` sont réassemblés sans constructeur ; 39, un nombre converti vers son propre type reste lui-même ; 40, `sum` additionne chaque suite d'un groupe dans une variable locale ; 41, une lambda fusionnée peut rendre un enregistrement à champs fixes ; 42, les fonctions mathématiques lisent un vecteur de `float64` comme une tranche ; 43, analyse statique et mise en forme, sans changement de comportement ; 44, une lambda fusionnée appelle les fonctions mathématiques (`sin`, `cos`, `atan2`, `pow`…) et compare un chemin à une chaîne ; 45, une lambda fusionnée parcourt les enregistrements, les tableaux et une récursion bornée par un littéral ; 46, une conditionnelle fusionnée calcule chaque branche coûteuse sur les éléments qui la prennent ; 47, `[unnest e | sort this]` trie chaque tableau comme un vecteur ; 48, un tri sur une seule clé numérique trie par les préfixes seuls ; 49, une fonction récursive est évaluée une fois par entier distinct ; 50, des tests seulement ; 51, `values` et `where` sur plusieurs fils fusionnent les vecteurs d'un même type d'une valeur dynamique ; 52, l'optimiseur garde un `values` qui appelle une fonction devant un agrégat.  Le nombre de fils se règle avec la variable d'environnement `SUPER_THREADS` (1, 2, ou 0 pour un par cœur). |
-| Fils de SuperDB | `SUPER_THREADS` : 1, 2 (le réglage d'un petit serveur de production), et 0, un par cœur (14) |
+| Machine | un portable, Apple M4 Max, 14 cœurs (10 de performance, 4 d'efficacité), 36 Go de mémoire, macOS 27.3 |
+| Charge | partagée avec d'autres travaux ; la charge moyenne, relevée à chaque exécution, a eu une médiane de 6,1 sur la campagne (2,8 au cycle 9, 5,3 au cycle 10) |
+| SuperDB | `superdb/super` à `4d8853bce`, avec les correctifs 1 à 52 de la branche publique [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) (commit [`ec3c2faca`](https://github.com/gillesclement1/super/commit/ec3c2faca)), compilé avec `--release` : les corrections proposées dans [#7876](https://github.com/superdb/super/pull/7876) et [#7891](https://github.com/superdb/super/pull/7891) ; les travaux sur le moteur de [#7879](https://github.com/superdb/super/issues/7879) (`pack` et `unpack`, `map` avec arguments, `reduce`, `range`, `values` et `where` sur plusieurs fils, élagage par carte de zones (*zone map*) à travers les fonctions de l'utilisateur, primitives génériques sur les tableaux, élagage des déclarations inutilisées de la bibliothèque, un écrivain BSUP qui encode les trames de colonnes sur plusieurs fils) ; puis 24, une fonction d'un seul argument évaluée une fois par valeur distincte ; 25, `search_sorted` ; 26, une lambda arithmétique évaluée en une seule passe ; 27, une correction du vérificateur de types ; 28, les portées dans la passe sémantique ; 29, `unnest` livre ses valeurs une tranche de lignes à la fois ; 30, la recherche de type sous le verrou de lecture ; 31, les valeurs du mémo d'une fonction évaluées sur plusieurs fils ; 32, `unnest` ne découpe que les longues sorties ; 33, une fonction récursive n'est pas répartie pour son mémo ; 34, une récursion est répartie à raison d'un morceau par fil ; 35, l'optimiseur ne remonte plus un filtre au-delà d'un `values` qui calcule son champ avec une fonction, si bien que ce champ n'est plus calculé deux fois ; 36, une lambda fusionnée peut rendre un tableau de longueur fixe ; 37, un indice littéral est lu une seule fois ; 38, les morceaux de la fonction de `map` sont réassemblés sans constructeur ; 39, un nombre converti vers son propre type reste lui-même ; 40, `sum` additionne chaque suite d'un groupe dans une variable locale ; 41, une lambda fusionnée peut rendre un enregistrement à champs fixes ; 42, les fonctions mathématiques lisent un vecteur de `float64` comme une tranche ; 43, analyse statique et mise en forme, sans changement de comportement ; 44, une lambda fusionnée appelle les fonctions mathématiques (`sin`, `cos`, `atan2`, `pow`…) et compare un chemin à une chaîne ; 45, une lambda fusionnée parcourt les enregistrements, les tableaux et une récursion bornée par un littéral ; 46, une conditionnelle fusionnée calcule chaque branche coûteuse sur les éléments qui la prennent ; 47, `[unnest e | sort this]` trie chaque tableau comme un vecteur ; 48, un tri sur une seule clé numérique trie par les préfixes seuls ; 49, une fonction récursive est évaluée une fois par entier distinct ; 50, des tests seulement ; 51, `values` et `where` sur plusieurs fils fusionnent les vecteurs d'un même type d'une valeur dynamique ; 52, l'optimiseur garde un `values` qui appelle une fonction devant un agrégat. Le nombre de fils se règle avec la variable d'environnement `SUPER_THREADS` (1, 2, ou 0 pour un par cœur). |
+| Fils de SuperDB | `SUPER_THREADS` : 1, 2 (le réglage d'un petit serveur de production), et 0, un par cœur (14) |
 | Extension | la bibliothèque de `main` à [`2e42873`](https://github.com/gillesclement1/superdb-spatial-extension/commit/2e42873), la même pendant toute la campagne |
-| DuckDB | CLI 2.0.1, version officielle macOS arm64, extension `spatial` ; réglages par défaut (14 fils, limite de mémoire de 80 %), plus `geometry_always_xy = true` |
-| PostGIS | PostgreSQL 19.0, PostGIS 3.7.0 (GEOS 3.15.1, PROJ 9.9.0), image arm64 native construite comme `postgis/postgis`, dans un conteneur Docker limité à 14 processeurs et 6 Go ; les réglages de l'image (`max_parallel_workers_per_gather` 2, `shared_buffers` 128 MB, `work_mem` 4 MB, `jit` désactivé) ; index GiST sur les couches des jointures et des plus proches voisins |
+| DuckDB | CLI 2.0.1, version officielle macOS arm64, extension `spatial` ; réglages par défaut (14 fils, limite de mémoire de 80 %), plus `geometry_always_xy = true` |
+| PostGIS | PostgreSQL 19.0, PostGIS 3.7.0 (GEOS 3.15.1, PROJ 9.9.0), image arm64 native construite comme `postgis/postgis`, dans un conteneur Docker limité à 14 processeurs et 6 Go ; les réglages de l'image (`max_parallel_workers_per_gather` 2, `shared_buffers` 128 MB, `work_mem` 4 MB, `jit` désactivé) ; index GiST sur les couches des jointures et des plus proches voisins |
 | Boîte englobante enregistrée | non utilisée |
-| Tours | 3 exécutions de chaque opération sur chaque système, médiane retenue ; DuckDB et PostGIS d'abord, en ordre alterné, puis SuperDB |
+| Tours | 3 exécutions de chaque opération sur chaque système, dont on retient la médiane ; DuckDB et PostGIS d'abord, en alternance, puis SuperDB |
 
 ### Ce que mesure chaque comparaison {#what-each-comparison-measures}
 
@@ -464,34 +469,38 @@ campagne ; le seul chiffre encore à venir est la mesure d'un fichier GeoJSONSe
 |---|---|---|---|
 | Opération | la fonction ou l'opérateur de l'extension | la fonction `ST_*` équivalente | la fonction `ST_*` équivalente |
 | Données | les couches ci-dessous, typées, dans des fichiers BSUP | les mêmes couches, exportées avec des géométries natives, dans des tables | les mêmes couches, dans des tables `geometry(4326)`, avec des copies `geography` |
-| Ressources | 14 fils contre DuckDB ; 2 fils contre PostGIS | 14 fils | au plus 2 processus parallèles et le processus meneur |
-| Temps mesuré | le processus `super` entier : démarrage, analyse de la bibliothèque, lecture de l'entrée BSUP, la requête, écriture de la sortie BSUP ; pour les opérateurs qui demandent une préparation (`geo_relate`, `geo_knn`…), la préparation aussi | le processus CLI entier, démarrage et `LOAD spatial` compris (0,05 s), sortie écrite en Parquet | l'instruction seule (`\timing` de `COPY (query) TO` un fichier binaire du serveur) : connexion, démarrage et lecture à froid du disque exclus |
+| Ressources | 14 fils contre DuckDB ; 2 fils contre PostGIS | 14 fils | au plus 2 processus parallèles et le processus meneur |
+| Temps mesuré | le processus `super` entier : démarrage, analyse de la bibliothèque, lecture de l'entrée BSUP, la requête, écriture de la sortie BSUP ; pour les opérateurs qui demandent une préparation (`geo_relate`, `geo_knn`…), la préparation aussi | le processus CLI entier, démarrage et `LOAD spatial` compris (0,05 s), sortie écrite en Parquet | l'instruction seule (`\timing` de `COPY (query) TO` un fichier binaire du serveur) : connexion, démarrage et lecture à froid du disque exclus |
 | Mémoire | mémoire résidente de pointe du processus | mémoire résidente de pointe du processus | pointe du processus serveur et de ses processus parallèles, échantillonnée toutes les 10 ms |
 
 Le temps mesuré avantage PostGIS : son instruction s'exécute sur des données déjà en mémoire partagée, alors que
-SuperDB et DuckDB démarrent un processus et lisent un fichier.  Le chargement des couches n'est chronométré pour
+SuperDB et DuckDB démarrent un processus et lisent un fichier. Le chargement des couches n'est chronométré pour
 aucun système.
 
-**Mêmes réponses.**  Le 2026-12-24, chaque sortie de DuckDB et de PostGIS a été relue et comparée avec celle de
-SuperDB, ligne par ligne : positions à 1e-9 degré près (1e-8 pour les fonctions géodésiques, 1e-6 m après
-`st_transform`), nombres à 1e-12 près en valeur relative (1e-6 pour les mesures géodésiques), textes identiques.  Une
-opération dont une seule ligne diffère n'est pas comparée.  Le 2026-12-26, SuperDB donne les mêmes réponses sur 1, 2
-et 14 fils, et les mêmes réponses que la version 2.0 sur chaque opération comparée.  Sept scripts pilotes
-(construction, superposition, zone tampon, réparation, subdivision) diffèrent de la 2.0 sur 1 à 27 lignes, dans la
-structure du résultat ; ils ne sont pas comparés avec les autres.
+**Mêmes réponses.** Le 2026-12-24, nous avons relu chaque sortie de DuckDB et de PostGIS et l'avons comparée, ligne
+par ligne, à celle de SuperDB : positions à 1e-9 degré près (1e-8 pour les fonctions géodésiques, 1e-6 m après
+`st_transform`), nombres à 1e-12 près en valeur relative (1e-6 pour les mesures géodésiques), textes identiques.
+Il suffit qu'une seule ligne diffère pour que l'opération soit exclue de la comparaison. Le 2026-12-26, SuperDB
+donne les mêmes réponses sur 1, 2 et 14 fils, et les mêmes réponses que la version 2.0 sur chaque opération
+comparée. Sept scripts pilotes (construction, superposition, zone tampon, réparation, subdivision) s'écartent de la
+2.0 sur 1 à 27 lignes, dans la structure du résultat ; ils restent hors de la comparaison avec les autres
+systèmes.
 
-**L'écriture à part du calcul.**  Pour les 14 opérations dont le résultat est une géométrie (constructeurs et
-transformations), les lignes **Part de l'écriture BSUP** comparent la requête avec `super -f bsup` qui copie seulement
-son fichier de sortie (même taille, aucun calcul), sur 14 et 2 fils ; la différence approche le temps du calcul.  Les
-autres familles écrivent un nombre ou un booléen par ligne, et leur temps d'écriture est négligeable.
+**L'écriture à part du calcul.** Pour les 14 opérations dont le résultat est une géométrie (constructeurs et
+transformations), les lignes **Part de l'écriture BSUP** comparent la requête à une commande `super -f bsup` qui se
+contente de copier son fichier de sortie (même taille, aucun calcul), sur 14 et sur 2 fils ; la différence donne une
+approximation du temps de calcul. Les autres familles écrivent un nombre ou un booléen par ligne : leur temps
+d'écriture est négligeable.
 
-**Rapports.**  La moyenne géométrique, sur les opérations d'une famille que les deux systèmes ont exécutées avec les
-mêmes réponses, du temps de SuperDB sur 14 fils ÷ celui de DuckDB et sur 2 fils ÷ celui de PostGIS.
+**Rapports.** Pour chaque famille, on prend la moyenne géométrique, sur les opérations que les deux systèmes ont
+exécutées avec les mêmes réponses, du temps de SuperDB sur 14 fils ÷ celui de DuckDB, et du temps de SuperDB sur
+2 fils ÷ celui de PostGIS.
 
-**L'historique à part.**  SuperDB contre lui-même (1.x, 2.0, les cycles successifs) figure au [journal](#log) et dans
-les [bancs d'essai sur GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md).
-Les rapports contre DuckDB et PostGIS ne sont jamais reportés d'une campagne à l'autre : les trois systèmes sont
-mesurés de nouveau dans la même fenêtre chaque fois.
+**L'historique à part.** La comparaison de SuperDB avec lui-même (1.x, 2.0, cycles successifs) figure au
+[journal](#log) et dans les
+[bancs d'essai sur GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/BENCHMARKS.md).
+Les rapports à DuckDB et à PostGIS ne sont jamais reportés d'une campagne à l'autre : chaque fois, les trois
+systèmes sont mesurés de nouveau dans la même fenêtre.
 
 | Campagne | Moteur | Charge médiane |
 |---|---|---|
@@ -503,39 +512,39 @@ mesurés de nouveau dans la même fenêtre chaque fois.
 
 | Données | Lignes |
 |---|---|
-| Municipalités du Québec | 1 334 multipolygones ; dix fois, 13 340 multipolygones, 3,1 millions de positions |
-| Leurs anneaux extérieurs | 1 334 ou 13 340 lignes ; 1 334 paires d'anneaux consécutifs |
+| Municipalités du Québec | 1 334 multipolygones ; dix fois, 13 340 multipolygones, 3,1 millions de positions |
+| Leurs anneaux extérieurs | 1 334 ou 13 340 lignes ; 1 334 paires d'anneaux consécutifs |
 | Points sur le Québec | 1 million, 300 000, et 20 000 requêtes pour les plus proches voisins |
 | Paires point × polygone et point × ligne | 50 000, chaque point apparié à une municipalité par un code |
 | Une seconde couche de polygones | 1 446 multipolygones, et 31 688 multilignes, contre les 1 334 municipalités |
-| Superposition et construction | 114 polygones avec une grille de 476 cellules ; 1 334 polygones avec une grille de 432 cellules |
+| Superposition et construction | 114 polygones avec une grille de 476 cellules ; 1 334 polygones avec une grille de 432 cellules |
 | Textes GeoJSON | 13 340 textes GeoJSON |
 
 <a id="update"></a>
 ## Tenir cette page à jour {#keeping-this-page-up-to-date}
 
-Le cycle 11 est la dernière campagne.  Si les systèmes sont mesurés de nouveau, suivez la méthode ci-dessus,
-remplacez les deux tableaux de synthèse et les tableaux repliés, mettez à jour les lignes **Résultat** (une cause
-n'est écrite que si elle est mesurée), ajoutez une ligne au [journal](#log), et gardez les ancres vers lesquelles
+Le cycle 11 est la dernière campagne. Si vous mesurez de nouveau les systèmes, suivez la méthode ci-dessus,
+remplacez les deux tableaux de synthèse et les tableaux repliés, mettez à jour les lignes **Résultat** (n'écrivez
+une cause que si elle est mesurée), ajoutez une ligne au [journal](#log), et conservez les ancres vers lesquelles
 pointe le livre (`#joins-and-relations`, `#predicates`, `#neighbours-and-clusters`, `#measures`, `#transformations`,
-`#constructors-and-accessors`, `#geojson-and-geojsonseq-reading-and-writing`, `#statistics`).  La lecture et
-l'écriture des formats autres que GeoJSON et GeoJSONSeq restent hors de la comparaison.  L'échelle et ses couleurs
-sont celles de la [synthèse](#summary-by-family) (classes dans `theme/benchmarks.css`).
+`#constructors-and-accessors`, `#geojson-and-geojsonseq-reading-and-writing`, `#statistics`). La lecture et
+l'écriture des formats autres que GeoJSON et GeoJSONSeq restent hors de la comparaison. L'échelle et ses couleurs
+reprennent celles de la [synthèse](#summary-by-family) (classes dans `theme/benchmarks.css`).
 
 ## Journal {#log}
 
 | Date | Changement |
 |---|---|
-| 2026-12-26 | Fin du cycle 11, la dernière campagne : moteur `spatial-engine` avec les correctifs 1 à 52 (`ec3c2faca`), bibliothèque `2e42873` ; les trois systèmes mesurés le même jour sous une charge médiane de 6,1.  Contre DuckDB 0,84 (37 opérations comparées, en avance), contre PostGIS 0,94 (50, à égalité).  Voisins et grappes de 0,98 à 0,59 contre PostGIS ; mesures de 0,65 à 0,58 contre DuckDB ; prédicats de 0,69 à 0,61.  Nouvelle section Méthode, par comparaison.  Les chiffres des cycles précédents cités dans les familles ne figurent plus que dans ce journal. |
-| 2026-12-26 | Lecture et écriture des formats autres que GeoJSON et GeoJSONSeq retirées de la comparaison (convertissez-les avec `ogr2ogr`) ; les familles Lecture des formats et Écriture des formats sont remplacées par GeoJSON et GeoJSONSeq (2 opérations), et les totaux sont recalculés sans les autres : 92 opérations mesurées, 37 comparées avec DuckDB (rapport de 0,90), 50 avec PostGIS (1,01). |
-| 2026-12-26 | Fin du cycle 9 : moteur `spatial-engine` avec les correctifs 1 à 47 (`4474cbc51`), bibliothèque `main` (`6f7119a`, `geo_area` par `map` en une seule passe fusionnée) ; DuckDB et PostGIS mesurés de nouveau juste avant SuperDB, même jour, même machine.  Mesures à 0,65 contre DuckDB et 0,73 contre PostGIS (`st_area` de 0,67 s à 0,54 s sur 1 fil).  Le temps de `st_azimuth` est bimodal d'une exécution à l'autre : 0,14 ou 0,56 s sur 14 fils, avec le moteur du cycle 8 comme avec celui-ci ; ses 0,58 s dans cette campagne ne sont donc pas une régression. |
-| 2026-12-26 | Fin du cycle 8 : moteur `spatial-engine` avec les correctifs 1 à 42 (`49fde1b4a`), bibliothèque `main` (`655ea4f`) ; DuckDB et PostGIS mesurés de nouveau juste avant SuperDB, même jour, même machine.  Les rapports à PostGIS de cette ligne viennent de cette nouvelle mesure de PostGIS : les constructeurs et accesseurs passent de 1,18 à 1,26 bien que SuperDB n'ait pas ralenti (une exécution A/B des correctifs 35 et 42 concorde à 1 ms près).  Mesures en avance sur les deux (0,67 contre DuckDB, 0,72 contre PostGIS) avec les correctifs 36 à 42. |
-| 2026-12-26 | Fin du cycle 7 : moteur `spatial-engine` avec les correctifs 1 à 35 (`08adb69da`), bibliothèque `main` (`1778d8a`) ; DuckDB et PostGIS : les temps du même jour que la ligne ci-dessous.  `geo_point_on_surface` calcule chaque ligne avec une seule fonction (de 0,55 s à 0,24 s sur 2 fils, sans limite de 4 096 croisements par polygone) ; `st_extent` lit les boîtes avec `_gt_box` (de 0,18 s à 0,10 s) ; le correctif 34 corrige `st_extent` sous le correctif 33 ; le correctif 35 empêche qu'un champ calculé par une fonction soit calculé deux fois. |
-| 2026-12-26 | Fin du cycle 6 : SuperDB, DuckDB et PostGIS mesurés le même jour, sur la même machine ; moteur `spatial-engine` avec les correctifs 1 à 33 (`0ab5c91ee`), bibliothèque `main` (`6010b8c`).  Le correctif 32 corrige le recul des plus proches voisins (rapport de 1,07 contre PostGIS) ; le correctif 33 corrige l'opérateur `geo_area` sur 14 fils ; la règle planaire au-delà de 360 couvre désormais les directions, le référencement linéaire, `st_segmentize` et les opérateurs de mesure. |
-| 2026-12-26 | Mise à jour intermédiaire, SuperDB seulement : moteur `spatial-engine` avec les correctifs 1 à 31 (`4abd2a244`), bibliothèque `main` (`31a3655`) ; DuckDB et PostGIS encore du 2026-12-24, à mesurer de nouveau le même jour à la fin du cycle.  Prédicats en avance sur DuckDB ; un recul sur les plus proches voisins (correctif 29, corrigé par le correctif 32 après la campagne) ; mesures sur les coordonnées projetées désormais planaires. |
-| 2026-12-25 | SuperDB mesuré de nouveau : moteur avec les 27 correctifs de `spatial-engine` (`a2e40ec2f`), bibliothèque `main` (`891f060`) ; DuckDB et PostGIS du 2026-12-24.  Nouvelle famille Préparation et simplification ; temps de SuperDB pour 13 opérateurs de statistique ; part de l'écriture BSUP pour les constructeurs, les accesseurs et les transformations. |
-| 2026-12-25 | La couleur jaune couvre désormais les rapports de 0,9 à 1,5 (proches) ; le rouge commence au-dessus de 1,5. |
-| 2026-12-25 | Couleurs sur les temps de SuperDB des tableaux de synthèse.  Anciennes mesures isolées retirées : leurs chiffres sont maintenant sur les pages des fonctions, ou remplacés par les familles. |
-| 2026-12-25 | Page refaite par famille, contre DuckDB et PostGIS (campagne du 2026-12-24 : moteur `4d8853bce` + 20 correctifs, bibliothèque `161e1d0`). |
+| 2026-12-26 | Fin du cycle 11, la dernière campagne : moteur `spatial-engine` avec les correctifs 1 à 52 (`ec3c2faca`), bibliothèque `2e42873` ; les trois systèmes mesurés le même jour sous une charge médiane de 6,1. Contre DuckDB 0,84 (37 opérations comparées, en avance), contre PostGIS 0,94 (50, à égalité). Voisins et grappes de 0,98 à 0,59 contre PostGIS ; mesures de 0,65 à 0,58 contre DuckDB ; prédicats de 0,69 à 0,61. Nouvelle section Méthode, par comparaison. Les chiffres des cycles précédents cités dans les familles ne figurent plus que dans ce journal. |
+| 2026-12-26 | Lecture et écriture des formats autres que GeoJSON et GeoJSONSeq retirées de la comparaison (convertissez-les avec `ogr2ogr`) ; les familles Lecture des formats et Écriture des formats sont remplacées par GeoJSON et GeoJSONSeq (2 opérations), et les totaux sont recalculés sans les autres : 92 opérations mesurées, 37 comparées avec DuckDB (rapport de 0,90), 50 avec PostGIS (1,01). |
+| 2026-12-26 | Fin du cycle 9 : moteur `spatial-engine` avec les correctifs 1 à 47 (`4474cbc51`), bibliothèque `main` (`6f7119a`, `geo_area` par `map` en une seule passe fusionnée) ; DuckDB et PostGIS mesurés de nouveau juste avant SuperDB, même jour, même machine. Mesures à 0,65 contre DuckDB et 0,73 contre PostGIS (`st_area` de 0,67 s à 0,54 s sur 1 fil). Le temps de `st_azimuth` est bimodal d'une exécution à l'autre : 0,14 ou 0,56 s sur 14 fils, avec le moteur du cycle 8 comme avec celui-ci ; ses 0,58 s dans cette campagne ne sont donc pas une régression. |
+| 2026-12-26 | Fin du cycle 8 : moteur `spatial-engine` avec les correctifs 1 à 42 (`49fde1b4a`), bibliothèque `main` (`655ea4f`) ; DuckDB et PostGIS mesurés de nouveau juste avant SuperDB, même jour, même machine. Les rapports à PostGIS de cette ligne viennent de cette nouvelle mesure de PostGIS : les constructeurs et accesseurs passent de 1,18 à 1,26 bien que SuperDB n'ait pas ralenti (une exécution A/B des correctifs 35 et 42 concorde à 1 ms près). Mesures en avance sur les deux (0,67 contre DuckDB, 0,72 contre PostGIS) avec les correctifs 36 à 42. |
+| 2026-12-26 | Fin du cycle 7 : moteur `spatial-engine` avec les correctifs 1 à 35 (`08adb69da`), bibliothèque `main` (`1778d8a`) ; DuckDB et PostGIS : les temps du même jour que la ligne ci-dessous. `geo_point_on_surface` calcule chaque ligne avec une seule fonction (de 0,55 s à 0,24 s sur 2 fils, sans limite de 4 096 croisements par polygone) ; `st_extent` lit les boîtes avec `_gt_box` (de 0,18 s à 0,10 s) ; le correctif 34 corrige `st_extent` sous le correctif 33 ; le correctif 35 empêche qu'un champ calculé par une fonction soit calculé deux fois. |
+| 2026-12-26 | Fin du cycle 6 : SuperDB, DuckDB et PostGIS mesurés le même jour, sur la même machine ; moteur `spatial-engine` avec les correctifs 1 à 33 (`0ab5c91ee`), bibliothèque `main` (`6010b8c`). Le correctif 32 corrige le recul des plus proches voisins (rapport de 1,07 contre PostGIS) ; le correctif 33 corrige l'opérateur `geo_area` sur 14 fils ; la règle planaire au-delà de 360 couvre désormais les directions, le référencement linéaire, `st_segmentize` et les opérateurs de mesure. |
+| 2026-12-26 | Mise à jour intermédiaire, SuperDB seulement : moteur `spatial-engine` avec les correctifs 1 à 31 (`4abd2a244`), bibliothèque `main` (`31a3655`) ; DuckDB et PostGIS encore du 2026-12-24, à mesurer de nouveau le même jour à la fin du cycle. Prédicats en avance sur DuckDB ; un recul sur les plus proches voisins (correctif 29, corrigé par le correctif 32 après la campagne) ; mesures sur les coordonnées projetées désormais planaires. |
+| 2026-12-25 | SuperDB mesuré de nouveau : moteur avec les 27 correctifs de `spatial-engine` (`a2e40ec2f`), bibliothèque `main` (`891f060`) ; DuckDB et PostGIS du 2026-12-24. Nouvelle famille Préparation et simplification ; temps de SuperDB pour 13 opérateurs de statistique ; part de l'écriture BSUP pour les constructeurs, les accesseurs et les transformations. |
+| 2026-12-25 | La couleur jaune couvre désormais les rapports de 0,9 à 1,5 (proches) ; le rouge commence au-dessus de 1,5. |
+| 2026-12-25 | Couleurs sur les temps de SuperDB des tableaux de synthèse. Anciennes mesures isolées retirées : leurs chiffres sont maintenant sur les pages des fonctions, ou remplacés par les familles. |
+| 2026-12-25 | Page refaite par famille, contre DuckDB et PostGIS (campagne du 2026-12-24 : moteur `4d8853bce` + 20 correctifs, bibliothèque `161e1d0`). |
 | 2026-12-23 | Version 2.0 contre 1.x, et une première comparaison avec DuckDB et PostGIS (moteur `4d8853b`, bibliothèque 2.0.0). |
 | 2026-12-22 | Statistique spatiale contre R. |
