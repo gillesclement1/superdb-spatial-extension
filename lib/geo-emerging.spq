@@ -3,7 +3,7 @@
 -- Mann-Kendall trend, and the class of the place (new, consecutive, intensifying, persistent, diminishing,
 -- sporadic, oscillating or historical hot or cold spot, or no pattern).
 --
--- geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: rows {id, t, v}, a value at each place and time (a complete
+-- emerging_hotspots W, K, NSIM, SEED, THRESHOLD: rows {id, t, v}, a value at each place and time (a complete
 -- cube: every id at every t) -> one row per place {id, tau, p_value, classification, series:[{t, gi_star, p_sim}]}.
 -- As sfdep, with the neighbours of the weights W (the pairs i != j of geo_weights; their weights are not used):
 --   - the neighbours of a place are itself and its neighbours (spdep::include.self), each weighing 1 / card, card
@@ -16,18 +16,18 @@
 --   - the trend: Mann-Kendall on the series of Gi* (Kendall::MannKendall: tau-b, and a two-sided p-value, normal
 --     with continuity correction and the variance corrected for ties);
 --   - the class, a time being significant when p_sim <= THRESHOLD: by ArcGIS Pro's definitions (_ge_cls_arcgis);
---     geo_emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES with RULES "sfdep" takes instead the first
+--     emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES with RULES "sfdep" takes instead the first
 --     rule of sfdep's list that holds, its quirks included (its results, to compare), and "arcgis" is the default.
 -- Draws: the generator of geo-points.spq (stream SEED), with replacement among the N - 1 other observations (sfdep
 -- draws without replacement; at L card draws among thousands, the difference is far below the Monte Carlo error).
 -- Draw (o NSIM + p) M + s is slot s of simulation p of observation o = (t's rank - 1) n + the place's rank, M the
 -- largest number of slots.
 
-op geo_emerging_hotspots W, K, NSIM, SEED, THRESHOLD: ( _ge_run W, K, NSIM, SEED, THRESHOLD, "arcgis" )
-op geo_emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES: ( _ge_run W, K, NSIM, SEED, THRESHOLD, RULES )
+op emerging_hotspots W, K, NSIM, SEED, THRESHOLD: ( _ge_run W, K, NSIM, SEED, THRESHOLD, "arcgis" )
+op emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES: ( _ge_run W, K, NSIM, SEED, THRESHOLD, RULES )
 op _ge_run W, K, NSIM, SEED, THRESHOLD, RULES: (
-  values id is null or t is null ? error({message:"geo_emerging_hotspots: null id or t", on:this})
-    : not _gp_num(v) or not _gs_val(v) ? error({message:"geo_emerging_hotspots: v must be a finite number within ±1e150", on:this})
+  values id is null or t is null ? error({message:"geos.emerging_hotspots: null id or t", on:this})
+    : not _gp_num(v) or not _gs_val(v) ? error({message:"geos.emerging_hotspots: v must be a finite number within ±1e150", on:this})
     : {id, t, x:v * 1.0}
   | fork
     ( where is_error(this) )
@@ -58,15 +58,15 @@ op _ge_run W, K, NSIM, SEED, THRESHOLD, RULES: (
   | sort id
 )
 fn _ge_chk(gcn, gcnt, gcm, gcd, gck, gcnsim, gcseed, gcthr, gcrules): (
-  gcrules != "arcgis" and gcrules != "sfdep" ? error({message:"geo_emerging_hotspots: RULES is arcgis or sfdep", on:gcrules})
-    : gcd != gcm ? error({message:"geo_emerging_hotspots: an id twice at the same t", on:gcm - gcd})
-    : gcm != gcn * gcnt ? error({message:"geo_emerging_hotspots: the cube is not complete (every id at every t)", on:{ids:gcn, times:gcnt, rows:gcm}})
-    : gcnt < 3 ? error({message:"geo_emerging_hotspots: fewer than 3 times (Mann-Kendall)", on:gcnt})
-    : gcn < 3 ? error({message:"geo_emerging_hotspots: fewer than 3 places", on:gcn})
-    : not _gp_int(gck) or gck < 0 or gck >= gcnt ? error({message:"geo_emerging_hotspots: K must be an integer from 0 to the number of times - 1", on:gck})
-    : not _gp_int(gcnsim) or gcnsim < 1 or gcnsim > 9999 ? error({message:"geo_emerging_hotspots: NSIM must be an integer between 1 and 9999", on:gcnsim})
-    : not _gp_int(gcseed) or gcseed < 1 ? error({message:"geo_emerging_hotspots: the seed must be an integer >= 1", on:gcseed})
-    : not _gp_num(gcthr) or not (gcthr > 0.0) or not (gcthr < 1.0) ? error({message:"geo_emerging_hotspots: THRESHOLD must be a number between 0 and 1", on:gcthr})
+  gcrules != "arcgis" and gcrules != "sfdep" ? error({message:"geos.emerging_hotspots: RULES is arcgis or sfdep", on:gcrules})
+    : gcd != gcm ? error({message:"geos.emerging_hotspots: an id twice at the same t", on:gcm - gcd})
+    : gcm != gcn * gcnt ? error({message:"geos.emerging_hotspots: the cube is not complete (every id at every t)", on:{ids:gcn, times:gcnt, rows:gcm}})
+    : gcnt < 3 ? error({message:"geos.emerging_hotspots: fewer than 3 times (Mann-Kendall)", on:gcnt})
+    : gcn < 3 ? error({message:"geos.emerging_hotspots: fewer than 3 places", on:gcn})
+    : not _gp_int(gck) or gck < 0 or gck >= gcnt ? error({message:"geos.emerging_hotspots: K must be an integer from 0 to the number of times - 1", on:gck})
+    : not _gp_int(gcnsim) or gcnsim < 1 or gcnsim > 9999 ? error({message:"geos.emerging_hotspots: NSIM must be an integer between 1 and 9999", on:gcnsim})
+    : not _gp_int(gcseed) or gcseed < 1 ? error({message:"geos.emerging_hotspots: the seed must be an integer >= 1", on:gcseed})
+    : not _gp_num(gcthr) or not (gcthr > 0.0) or not (gcthr < 1.0) ? error({message:"geos.emerging_hotspots: THRESHOLD must be a number between 0 and 1", on:gcthr})
     : {n:gcn, nt:gcnt}
 )
 -- rows {id, t, x, r, k, o, n, nt} -> {id, t, r, gi_star, p_sim}, or an error (a time whose values are all equal)
@@ -89,7 +89,7 @@ op _ge_gi W, K, NSIM, SEED: (
   | join as {X, Z} on X.z = Z.z
   | fork
     ( where Z.n0 > 0 and X.k == 0 and X.t == Z.t0
-      | values error({message:"geo_emerging_hotspots: all the values are equal at a time (variance 0)", on:Z.t0}) )
+      | values error({message:"geos.emerging_hotspots: all the values are equal at a time (variance 0)", on:Z.t0}) )
     ( where Z.n0 == 0 | values X
       -- each place's neighbours, by their rank k, the place first
       | fork
@@ -180,7 +180,7 @@ fn _ge_mk2(gm2n, gm2s, gm2t): (
 )
 fn _ge_mk3(gm3s, gm3n0, gm3a, gm3b, gm3v): (
   {tau:gm3n0 - gm3b > 0.0 ? gm3s / sqrt(gm3n0 * (gm3n0 - gm3b)) : null,
-   sl:gm3s == 0.0 or not (gm3v > 0.0) ? 1.0 : 2.0 * geo_norm_sf((abs(gm3s) - 1.0) / sqrt(gm3v))}
+   sl:gm3s == 0.0 or not (gm3v > 0.0) ? 1.0 : 2.0 * norm_sf((abs(gm3s) - 1.0) / sqrt(gm3v))}
 )
 -- sfdep's rules, in its order (its names, "oscilating" included); the first that holds
 fn _ge_cls(gcg, gcs, gct, gcp, gcthr, gcrules): (

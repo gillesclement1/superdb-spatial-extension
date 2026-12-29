@@ -21,8 +21,8 @@ geo_form "$2"
 # a geometry null, absent or not valid: its row, the error in geometry, never left out (and not cut)
 geo_check "$2" "$T/ok.bsup" "$T/bad.bsup"
 # the parts, numbered: {fid, pid, geometry, done}; the pieces keep their feature's fid in the map pid -> fid
-run -o "$T/cur.bsup" -c "values {fid, geometry} | unnest g:=_sd_parts(geometry) with fid | values {fid, geometry:g}
-  | count {fid, geometry, pid} | geo_subdivide_mark $M" "$T/ok.bsup"
+run -o "$T/cur.bsup" -c "values {fid, geometry} | unnest g:=geos._sd_parts(geometry) with fid | values {fid, geometry:g}
+  | count {fid, geometry, pid} | geos.subdivide_mark $M" "$T/ok.bsup"
 run -o "$T/out.bsup" -c "where done | values {fid, geometry}" "$T/cur.bsup"
 i=0
 while :; do
@@ -31,21 +31,21 @@ while :; do
   i=$((i + 1)); [ "$i" -le 30 ] || { echo "geo-subdivide: still too many positions after 30 cuts" >&2; exit 1; }
   run -o "$T/todo.bsup" -c "where not done" "$T/cur.bsup"
   # lines: clipped by the half boxes
-  run -o "$T/lines.bsup" -c "where geo_kind(geometry) == 'LineString' | values {pid, geometry} | geo_subdivide_lines" "$T/todo.bsup"
+  run -o "$T/lines.bsup" -c "where geos.kindof(geometry) == 'LineString' | values {pid, geometry} | geos.subdivide_lines" "$T/todo.bsup"
   # polygons: intersected with the half boxes by the overlay; only a piece's own halves count
-  run -o "$T/a.bsup" -c "where geo_kind(geometry) == 'Polygon' | values {fid:pid, geometry}" "$T/todo.bsup"
+  run -o "$T/a.bsup" -c "where geos.kindof(geometry) == 'Polygon' | values {fid:pid, geometry}" "$T/todo.bsup"
   : > "$T/poly.bsup"
   if [ "$(run -f line -c "count()" "$T/a.bsup")" != 0 ]; then
-    run -o "$T/b.bsup" -c "values {pid:fid, geometry} | geo_subdivide_boxes" "$T/a.bsup"
+    run -o "$T/b.bsup" -c "values {pid:fid, geometry} | geos.subdivide_boxes" "$T/a.bsup"
     geo_sub geo-overlay.sh intersection "$T/a.bsup" "$T/b.bsup" "$T/x.bsup"
-    run -o "$T/poly.bsup" -c "where b / 2 == a | unnest g:=_sd_parts(geometry) with a | values {pid:a, geometry:g}" "$T/x.bsup"
+    run -o "$T/poly.bsup" -c "where b / 2 == a | unnest g:=geos._sd_parts(geometry) with a | values {pid:a, geometry:g}" "$T/x.bsup"
   fi
   # the new pieces take their feature's fid and new numbers
   run -o "$T/cur.bsup" -c "fork ( from '$T/lines.bsup' | values {pid, geometry, fid:null} ) ( from '$T/poly.bsup' | values {pid, geometry, fid:null} )
                              ( from '$T/todo.bsup' | values {pid, geometry:null, fid} )
     | aggregate pieces:=collect(geometry) filter (geometry is not null), fid:=any(fid) filter (fid is not null) by pid
     | unnest g:=pieces with fid | values {fid, geometry:g}
-    | count {fid, geometry, pid} | geo_subdivide_mark $M"
+    | count {fid, geometry, pid} | geos.subdivide_mark $M"
   run -o "$T/new.bsup" -c "where done | values {fid, geometry}" "$T/cur.bsup"
   "$S" -o "$T/o2.bsup" "$T/out.bsup" "$T/new.bsup"; mv "$T/o2.bsup" "$T/out.bsup"
 done

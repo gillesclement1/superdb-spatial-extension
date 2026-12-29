@@ -1,5 +1,5 @@
 -- DE-9IM matrix of polygon × polygon pairs (ST_Relate), in SuperSQL only (needs geo.spq, geo-rel.spq and
--- geo-area.spq, whose geo_prepare_area fills the tables: geo_acells, geo_aedges, geo_bands, geo_boxes).
+-- geo-area.spq, whose prepare_area fills the tables: geo_acells, geo_aedges, geo_bands, geo_boxes).
 --
 -- No perturbation here: every test is exact in int64 on the coordinates rounded to 1e-7 degree.
 -- * A proper crossing of the boundaries (an edge of a crossing an edge of b at a point inside both) fixes everything
@@ -17,8 +17,8 @@
 -- (an open region of a ∩ b, a − b or b − a has its boundary on the two boundaries: some piece of one is inside or
 -- outside the other, or the region is bounded by shared edges with the interiors on the matching sides).
 --
--- Use (see the book, geo_de9im): prepare both layers (geo_prepare_area), load geo9_contacts LA, LB into geo9_contacts, then
--- geo_de9im LA, LB -> {a, b, im} for every pair whose boxes meet (im "FF2FF1212" when they are apart).
+-- Use (see the book, de9im): prepare both layers (prepare_area), load de9im_contacts LA, LB into de9im_contacts, then
+-- de9im LA, LB -> {a, b, im} for every pair whose boxes meet (im "FF2FF1212" when they are apart).
 
 fn _geo9_overlap(A, B): (
   abs(A.x2 - A.x1) >= abs(A.y2 - A.y1)
@@ -27,8 +27,8 @@ fn _geo9_overlap(A, B): (
 )
 
 -- the pairs of edges of layers LA and LB that touch or cross -> {a, b, x, col, A, B, o1, o2, o3, o4}: x a proper
--- crossing, col a collinear overlap of positive length (load them into geo9_contacts)
-op geo9_contacts LA, LB: (
+-- crossing, col a collinear overlap of positive length (load them into de9im_contacts)
+op de9im_contacts LA, LB: (
   from geo_acells@main | where layer == LA
   | join (from geo_acells@main | where layer == LB) as {A, B} on A.key = B.key
   | where _geo_boxes_meet(A, B)
@@ -49,7 +49,7 @@ op geo9_contacts LA, LB: (
 -- The point must lie on one edge only (a midpoint of a piece cut at the polygon's vertices).
 op _geo9_nlocate L: (
   unnest i:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] with pid, fid, g, X, Y, nx, ny
-  | values {pid, fid, g, X, Y, nx, ny, key:_geo_band_key(fid, i, (Y / 2) / GEO_SIZES[i])}
+  | values {pid, fid, g, X, Y, nx, ny, key:_geo_band_key(fid, i, (Y / 2) / SIZES[i])}
   | join (from geo_bands@main | where layer == L) as {P, E} on P.key = E.key
   | values {pid:P.pid, fid:P.fid, g:P.g, X:P.X, Y:P.Y, nx:P.nx, ny:P.ny, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2,
             w:_geo_edge_sw(E.x1, E.y1, E.x2, E.y2)}
@@ -72,14 +72,14 @@ op _geo9_pairs_nx LA, LB: (
       | join (from geo_boxes@main | where layer == LB | distinct this) as {A, B}
           on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
       | values {a:A.fid, b:B.fid, x:false} )
-    ( from geo9_contacts@main | where la == LA and lb == LB | aggregate x:=or(x) by a, b )
+    ( from de9im_contacts@main | where la == LA and lb == LB | aggregate x:=or(x) by a, b )
   | aggregate x:=or(x) by a, b
   | where not x
   | values {a, b}
 )
 
 -- -> {a, b, im} for every polygon a of layer LA and b of layer LB whose boxes meet
-op geo_de9im LA, LB: (
+op de9im LA, LB: (
   fork
     -- the pairs whose boxes meet
     ( from geo_boxes@main | where layer == LA | distinct this
@@ -88,13 +88,13 @@ op geo_de9im LA, LB: (
       | values {a:A.fid, b:B.fid, x:false, col:false, t:false, aIn:false, aOut:false, same:false, opp:false,
                 bIn:false, bOut:false} )
     -- the contacts: proper crossing, overlap
-    ( from geo9_contacts@main | where la == LA and lb == LB
+    ( from de9im_contacts@main | where la == LA and lb == LB
       | aggregate x:=or(x), col:=or(col) by a, b
       | values {a, b, x, col, t:true, aIn:false, aOut:false, same:false, opp:false, bIn:false, bOut:false} )
     -- the pieces of the edges that meet the other boundary, pairs with no proper crossing only
     ( fork
-        ( from geo9_contacts@main | where la == LA and lb == LB | aggregate x:=or(x) by a, b | where not x )
-        ( from geo9_contacts@main | where la == LA and lb == LB
+        ( from de9im_contacts@main | where la == LA and lb == LB | aggregate x:=or(x) by a, b | where not x )
+        ( from de9im_contacts@main | where la == LA and lb == LB
           | values {a, b, cuts:[
               {side:0, e:A, x:A.x1, y:A.y1}, {side:0, e:A, x:A.x2, y:A.y2},
               {side:0, e:A, x:B.x1, y:B.y1, ok:o1 == 0 and _geo_inbox(B.x1, B.y1, A.x1, A.y1, A.x2, A.y2)},
@@ -158,34 +158,34 @@ op geo_de9im LA, LB: (
 )
 
 -- the predicates from the matrix (OGC / PostGIS semantics for two polygons)
-fn geo9_intersects(im): ( not geo9_disjoint(im) )
-fn geo9_disjoint(im): ( im[0:1] == "F" and im[1:2] == "F" and im[3:4] == "F" and im[4:5] == "F" )
-fn geo9_touches(im): ( im[0:1] == "F" and (im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") )
-fn geo9_within(im): ( im[0:1] != "F" and im[2:3] == "F" and im[5:6] == "F" )
-fn geo9_contains(im): ( im[0:1] != "F" and im[6:7] == "F" and im[7:8] == "F" )
-fn geo9_covers(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") and im[6:7] == "F" and im[7:8] == "F" )
-fn geo9_coveredby(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") and im[2:3] == "F" and im[5:6] == "F" )
-fn geo9_overlaps(im): ( im[0:1] == "2" and im[2:3] == "2" and im[6:7] == "2" )
-fn geo9_equals(im): ( im[0:1] != "F" and im[2:3] == "F" and im[5:6] == "F" and im[6:7] == "F" and im[7:8] == "F" )
+fn im_intersects(im): ( not im_disjoint(im) )
+fn im_disjoint(im): ( im[0:1] == "F" and im[1:2] == "F" and im[3:4] == "F" and im[4:5] == "F" )
+fn im_touches(im): ( im[0:1] == "F" and (im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") )
+fn im_within(im): ( im[0:1] != "F" and im[2:3] == "F" and im[5:6] == "F" )
+fn im_contains(im): ( im[0:1] != "F" and im[6:7] == "F" and im[7:8] == "F" )
+fn im_covers(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") and im[6:7] == "F" and im[7:8] == "F" )
+fn im_coveredby(im): ( (im[0:1] != "F" or im[1:2] != "F" or im[3:4] != "F" or im[4:5] != "F") and im[2:3] == "F" and im[5:6] == "F" )
+fn im_overlaps(im): ( im[0:1] == "2" and im[2:3] == "2" and im[6:7] == "2" )
+fn im_equals(im): ( im[0:1] != "F" and im[2:3] == "F" and im[5:6] == "F" and im[6:7] == "F" and im[7:8] == "F" )
 -- PostGIS ST_ContainsProperly: T**FF*FF* (b meets neither the boundary nor the exterior of a; II not empty)
-fn geo9_containsproperly(im): (
+fn im_containsproperly(im): (
   im[0:1] != "F" and im[3:4] == "F" and im[4:5] == "F" and im[6:7] == "F" and im[7:8] == "F"
 )
 
 -- ---------------------------------------------------------------- by stages (less memory)
 -- The same matrix in five queries, each loading a database table, so that a query's peak is its own (the branches of one
--- query run at once): geo9_points LA, LB -> geo9_pts; geo9_locate_points LB, 0 and geo9_locate_points LA, 1 and
--- geo9_nlocate_points LB -> geo9_locs; geo_de9im_staged LA, LB -> {a, b, im}.  The pieces of an edge are formed from
+-- query run at once): de9im_points LA, LB -> geo9_pts; de9im_locate_points LB, 0 and de9im_locate_points LA, 1 and
+-- de9im_nlocate_points LB -> geo9_locs; de9im_staged LA, LB -> {a, b, im}.  The pieces of an edge are formed from
 -- its cut points gathered in a small sorted array, not by sorting all the points and joining each to the next.
 
 -- -> {a, b, side, kind, pid, X, Y, nx, ny}: the points to locate, pairs with no proper crossing only: the midpoint of
 -- each piece of an edge cut at the other polygon's vertices (kind "p", (nx, ny) towards the interior of the edge's
 -- polygon), and one vertex of each ring (kind "v")
-op geo9_points LA, LB: (
+op de9im_points LA, LB: (
   fork
     ( fork
-        ( from geo9_contacts@main | where la == LA and lb == LB | aggregate x:=or(x) by a, b | where not x )
-        ( from geo9_contacts@main | where la == LA and lb == LB
+        ( from de9im_contacts@main | where la == LA and lb == LB | aggregate x:=or(x) by a, b | where not x )
+        ( from de9im_contacts@main | where la == LA and lb == LB
           | values {a, b, cuts:[
               {side:0, e:A, x:A.x1, y:A.y1, ok:true}, {side:0, e:A, x:A.x2, y:A.y2, ok:true},
               {side:0, e:A, x:B.x1, y:B.y1, ok:o1 == 0 and _geo_inbox(B.x1, B.y1, A.x1, A.y1, A.x2, A.y2)},
@@ -214,7 +214,7 @@ op geo9_points LA, LB: (
 )
 
 -- geo9_pts of one side, located in the other polygon (layer L: LB for side 0, LA for side 1) -> {a, b, side, kind, pid, loc}
-op geo9_locate_points L, SIDE: (
+op de9im_locate_points L, SIDE: (
   from geo9_pts@main | where side == SIDE
   | values {pid, fid:SIDE == 0 ? b : a, g:{a, b, side, kind}, X, Y}
   | _geo_locate L
@@ -222,22 +222,22 @@ op geo9_locate_points L, SIDE: (
 )
 
 -- the pieces of a on b's boundary: loc 4 when the point moved off them towards a's interior is inside b
-op geo9_nlocate_points LB: (
+op de9im_nlocate_points LB: (
   from geo9_pts@main | where side == 0 and kind == "p"
   | values {pid, fid:b, g:{a, b}, X, Y, nx, ny}
   | _geo9_nlocate LB
   | values {a:g.a, b:g.b, side:0, kind:"p", pid, loc:4}
 )
 
--- -> {a, b, im} from geo9_contacts, geo9_pts and geo9_locs
-op geo_de9im_staged LA, LB: (
+-- -> {a, b, im} from de9im_contacts, geo9_pts and geo9_locs
+op de9im_staged LA, LB: (
   fork
     ( from geo_boxes@main | where layer == LA | distinct this
       | join (from geo_boxes@main | where layer == LB | distinct this) as {A, B}
           on A.x0 <= B.x1 and A.x1 >= B.x0 and A.y0 <= B.y1 and A.y1 >= B.y0
       | values {a:A.fid, b:B.fid, x:false, col:false, t:false, aIn:false, aOut:false, same:false, opp:false,
                 bIn:false, bOut:false} )
-    ( from geo9_contacts@main | where la == LA and lb == LB
+    ( from de9im_contacts@main | where la == LA and lb == LB
       | aggregate x:=or(x), col:=or(col) by a, b
       | values {a, b, x, col, t:true, aIn:false, aOut:false, same:false, opp:false, bIn:false, bOut:false} )
     ( fork

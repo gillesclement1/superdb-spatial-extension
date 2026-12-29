@@ -5,14 +5,14 @@
 # Polygons built from oriented segments, in SuperSQL only (lib/geo-build.spq, with geo.spq and geo-rel.spq), no
 # native function:
 #   SEGMENTS   {g, x1, y1, x2, y2}: int64 on the 1e-7 degree grid, interior on the left; g the result they belong to
-#   POLYGONS   {g, geometry}: with -polygons, their segments are taken (geo_build_segments); with -dissolve, a segment
+#   POLYGONS   {g, geometry}: with -polygons, their segments are taken (geos.build_segments); with -dissolve, a segment
 #              and its exact reverse in the same g cancel out first (neighbours of the same g merge: a union of a
 #              coverage)
 #   OUTPUT     in BSUP, {g, geometry (MultiPolygon, degrees)}: typed; with -polygons, in the form of POLYGONS
 #              (GeoJSON or typed), and a geometry null or absent, not valid, empty or not a polygon gives, after the
 #              polygons, {g, geometry: the error}, never a lost row (geo_check)
 # Rings come from pointer doubling (about log2 of the longest ring rounds, one query each), holes go to the smallest
-# shell of their g that holds a point of them (geo_locate).
+# shell of their g that holds a point of them (geos.locate).
 # SuperDB binary: $SUPER, else super on the PATH (any build).  Library: $GEO_LIB, else ../lib next to this script.
 # GEO_WORK=DIR keeps the work files there.  GEO_RECURSIVE=1 builds the rings in one recursive query
 # (lib/geo-build-rec.spq) instead of the rounds: needs a SuperDB build with get() (#7816).  The g's whose rings are
@@ -37,8 +37,8 @@ case $M in
   # (-polygons: a geometry null or absent, not valid, empty, or not a polygon gives {g, geometry: the error}, at the
   # end; geo_check)
   polygons) geo_check "$1" "$T/p.bsup" "$T/pbad.bsup" g=g area,nonempty
-            "$S" $I -o "$T/s.bsup" -c "geo_build_segments" "$T/p.bsup" ;;
-  dissolve) "$S" $IB -o "$T/s.bsup" -c "geo_build_cancel" "$1" ;;
+            "$S" $I -o "$T/s.bsup" -c "geos.build_segments" "$T/p.bsup" ;;
+  dissolve) "$S" $IB -o "$T/s.bsup" -c "geos.build_cancel" "$1" ;;
   segments) "$S" -o "$T/s.bsup" -c "values {g, x1, y1, x2, y2}" "$1" ;;
 esac
 # sids in a fixed order, so that every ring starts at the same point from run to run
@@ -51,7 +51,7 @@ if [ -z "$m" ] || [ "$m" = 0 ]; then
   exit 0
 fi
 "$S" db -attach "$L" load -q -use geo_bseg "$T/sid.bsup"
-q "geo_build_succ | load geo_bnode"
+q "geos.build_succ | load geo_bnode"
 # a segment without successor: the boundary is not closed (an error in the segments, not a gap to hide)
 n=$("$S" db -attach "$L" -f line -c "from geo_bseg | values sid | join (from geo_bnode | values sid) as {A, B} on A = B | aggregate count()")
 m=$("$S" db -attach "$L" -f line -c "from geo_bseg | aggregate count()")
@@ -74,38 +74,38 @@ tour() {  # OP: rounds until no change, the table replaced each time
   done
   echo "$i"
 }
-split() {  # geo_bnode labelled -> $T/sp.bsup (geo_build_split) and $T/aff.bsup (the labels of the rings cut);
+split() {  # geo_bnode labelled -> $T/sp.bsup (geos.build_split) and $T/aff.bsup (the labels of the rings cut);
            # prints the number of segments whose successor changed
-  "$S" db -attach "$L" $IB -o "$T/sp.bsup" -c "geo_build_split" < /dev/null
+  "$S" db -attach "$L" $IB -o "$T/sp.bsup" -c "geos.build_split" < /dev/null
   "$S" -o "$T/aff.bsup" -c "where ch | values {lab:old} | distinct this" "$T/sp.bsup"
   c=$("$S" -f line -c "aggregate count()" "$T/aff.bsup")
   [ -z "$c" ] || [ "$c" = 0 ] || c=$("$S" -f line -c "where ch | aggregate count()" "$T/sp.bsup")
   echo "${c:-0}"
 }
-ns=0  # segments whose successor changed at a pinch (geo_build_split)
+ns=0  # segments whose successor changed at a pinch (geos.build_split)
 rounds() {  # steps 2-4 by pointer doubling, on the rings of geo_bnode -> geo_brings (appended)
-  r1=$(tour geo_build_lab_round)
+  r1=$(tour geos.build_lab_round)
   # rings that pass a vertex more than once are cut there, then labelled again (once is enough; at most 4 times)
   j=0
   while :; do
-    c=$(split) || { echo "geo-build: geo_build_split failed" >&2; exit 1; }
+    c=$(split) || { echo "geo-build: geos.build_split failed" >&2; exit 1; }
     [ "$c" != 0 ] || break
-    j=$((j + 1)); [ $j -le 4 ] || { echo "geo-build: geo_build_split does not converge" >&2; exit 1; }
+    j=$((j + 1)); [ $j -le 4 ] || { echo "geo-build: geos.build_split does not converge" >&2; exit 1; }
     ns=$((ns + c))
     # only the rings cut are labelled again: the others keep their label (p := nxt, in the same ring)
     "$S" -o "$T/n.bsup" -c "from '$T/sp.bsup'
       | left join (from '$T/aff.bsup' | values {lab, a:true}) as {N, A} on N.old = A.lab
       | values {...N, lab:coalesce(A?.a, false) ? N.sid : N.old}" < /dev/null
     setnodes "$T/n.bsup"
-    r1=$((r1 + $(tour geo_build_lab_round)))
+    r1=$((r1 + $(tour geos.build_lab_round)))
   done
-  "$S" db -attach "$L" $IB -o "$T/n.bsup" -c "geo_build_cut" < /dev/null
+  "$S" db -attach "$L" $IB -o "$T/n.bsup" -c "geos.build_cut" < /dev/null
   setnodes "$T/n.bsup"
-  r2=$(tour geo_build_rank_round)
-  q "geo_build_rings | load geo_brings"
+  r2=$(tour geos.build_rank_round)
+  q "geos.build_rings | load geo_brings"
 }
-rec() {  # geo_bnode -> $T/rec.bsup (geo_build_rings_rec), stops on a failed walk
-  "$S" db -attach "$L" $IB -I "$P/geo-build-rec.spq" -o "$T/rec.bsup" -c "geo_build_rings_rec" < /dev/null
+rec() {  # geo_bnode -> $T/rec.bsup (geos.build_rings_rec), stops on a failed walk
+  "$S" db -attach "$L" $IB -I "$P/geo-build-rec.spq" -o "$T/rec.bsup" -c "geos.build_rings_rec" < /dev/null
   e=$("$S" -f line -c "values is_error(this) ? true : is_error(ring) or is_error(a2) or is_error(sids)
     | where this | aggregate count()" "$T/rec.bsup")
   [ -z "$e" ] || [ "$e" = 0 ] || { echo "geo-build: $e walks failed in the recursive query (no output)" >&2; exit 1; }
@@ -117,7 +117,7 @@ if [ -n "${GEO_RECURSIVE:-}" ]; then
   # rounds below
   "$S" db -attach "$L" -o "$T/all.bsup" -c "from geo_bnode" < /dev/null
   rec
-  # rings that pass a vertex more than once: their segments get the labels of the walk, geo_build_split cuts them,
+  # rings that pass a vertex more than once: their segments get the labels of the walk, geos.build_split cuts them,
   # and the walk runs again on the segments of those rings only (the other rings are kept as they are)
   j=0 RK=
   while [ -s "$T/rec.bsup" ]; do
@@ -128,7 +128,7 @@ if [ -n "${GEO_RECURSIVE:-}" ]; then
     c=$(split)
     j=$((j + 1)); cp "$T/rec.bsup" "$T/rk$j.bsup"
     [ "$c" != 0 ] || { RK="$RK $T/rk$j.bsup"; break; }
-    [ $j -le 4 ] || { echo "geo-build: geo_build_split does not converge" >&2; exit 1; }
+    [ $j -le 4 ] || { echo "geo-build: geos.build_split does not converge" >&2; exit 1; }
     ns=$((ns + c))
     "$S" -o "$T/rk$j.bsup" -c "from '$T/rec.bsup'
       | left join (from '$T/aff.bsup' | values {lab, a:true}) as {R, A} on R.lab = A.lab
@@ -170,12 +170,12 @@ nh=$("$S" db -attach "$L" -f line -c "from geo_brings | where a2 < 0.0 | aggrega
 if [ -n "$nh" ] && [ "$nh" != 0 ]; then
   "$S" db -attach "$L" create -q -orderby fid shells
   "$S" db -attach "$L" load -q -use shells "$T/shells.bsup"
-  "$S" db -attach "$L" $I -o /dev/null -c "from shells | geo_prepare_locate" < /dev/null
+  "$S" db -attach "$L" $I -o /dev/null -c "from shells | geos.prepare_locate" < /dev/null
   "$S" db -attach "$L" -o "$T/hp.bsup" -c "from geo_brings | where a2 < 0.0
     | values {pid:lab, lon:(ring[0][0] + ring[1][0])::float64 / 2e7, lat:(ring[0][1] + ring[1][1])::float64 / 2e7}"
   "$S" db -attach "$L" create -q -orderby pid pts
   "$S" db -attach "$L" load -q -use pts "$T/hp.bsup"
-  "$S" db -attach "$L" $I -o "$T/loc.bsup" -c "from pts | geo_locate 's'" < /dev/null
+  "$S" db -attach "$L" $I -o "$T/loc.bsup" -c "from pts | geos.locate 's'" < /dev/null
   "$S" db -attach "$L" create -q -orderby pid loc
   "$S" db -attach "$L" load -q -use loc "$T/loc.bsup"
   "$S" db -attach "$L" -o "$T/holes.bsup" -c "from loc | where loc == 1
@@ -188,7 +188,7 @@ if [ -n "$nh" ] && [ "$nh" != 0 ]; then
     | aggregate shell:=min(e.shell) by hole"
   "$S" db -attach "$L" load -q -use geo_bholes "$T/holes.bsup"
 fi
-"$S" db -attach "$L" $I -o "$T/out.bsup" -c "geo_build_polygons" < /dev/null
+"$S" db -attach "$L" $I -o "$T/out.bsup" -c "geos.build_polygons" < /dev/null
 geo_emit "values this" "$T/out2.bsup" "$T/out.bsup"
 # the polygons, then the rows of -polygons that were not polygons (sorted by g)
 if [ -s "$T/pbad.bsup" ]; then

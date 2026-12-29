@@ -4,33 +4,33 @@
 --
 -- Centre and dispersion, on rows {g, lon, lat, w}: g a group (one result per group: give the same value to all the
 -- rows for one result), w a weight (1.0 for none).  The computation is planar, in the projected CRS of EPSG code
--- SRID (st_transform's codes: 32198 Québec Lambert, UTM, MTM; 4326 for degrees as they are); the centre is given back
+-- SRID (transform's codes: 32198 Québec Lambert, UTM, MTM; 4326 for degrees as they are); the centre is given back
 -- in longitude/latitude too.  Same formulas as R's aspace (CrimeStat's conventions: n - 2, or the sum of the weights
 -- - 2, in the denominators; √2 on the axes of the ellipse).
---   op geo_mean_center SRID           -> {g, n, w_sum, x, y, lon, lat}                           (aspace::calc_mnc)
---   op geo_std_distance SRID          -> {g, n, x, y, lon, lat, sdd, area}                       (aspace::calc_sdd)
---   op geo_std_ellipse SRID           -> {g, n, x, y, lon, lat, sigma_x, sigma_y, theta, major, area,
+--   op mean_center SRID           -> {g, n, w_sum, x, y, lon, lat}                           (aspace::calc_mnc)
+--   op std_distance SRID          -> {g, n, x, y, lon, lat, sdd, area}                       (aspace::calc_sdd)
+--   op std_ellipse SRID           -> {g, n, x, y, lon, lat, sigma_x, sigma_y, theta, major, area,
 --                                         eccentricity, geometry}                                 (aspace::calc_sde)
 -- Kernel density, quartic kernel of support h metres (geodesic distances), with no edge correction:
 --   K(d) = 3 / (π h²) (1 - d² / h²)² for d < h, 0 beyond; the same kernel as spatstat's density.ppp(kernel =
 --   "quartic", sigma = h / (2 √2)): spatstat's sigma is the standard deviation of the kernel.
---   op geo_kde_bandwidth SRID, METHOD rows {g, lon, lat} -> {g, n, sigma, h}: sigma by Scott's rule
+--   op kde_bandwidth SRID, METHOD rows {g, lon, lat} -> {g, n, sigma, h}: sigma by Scott's rule
 --                                     (METHOD "scott": spatstat::bw.scott.iso) or Silverman's (METHOD "silverman":
 --                                     stats::bw.nrd0 on each axis), the geometric mean of the two axes; h = 2 √2 sigma
---   op geo_kde L, H                   centres {cid, lon, lat} -> {cid, lon, lat, n, density}: the points of layer L
---                                     (geo_prepare_knn) within H metres, density in points per km²
---   op geo_kde_sum H                  rows {cid, d, w} (a centre, the distance in metres to a point, its weight)
+--   op kde L, H                   centres {cid, lon, lat} -> {cid, lon, lat, n, density}: the points of layer L
+--                                     (prepare_knn) within H metres, density in points per km²
+--   op kde_sum H                  rows {cid, d, w} (a centre, the distance in metres to a point, its weight)
 --                                     -> {cid, n, density}: the sum of w K(d), per km²
 -- Nearest neighbours:
---   op geo_clark_evans A, P           rows {d} (the distance in metres from each point to its nearest neighbour, as
---                                     geo_knn_others L, 1 gives) -> {n, d_obs, d_exp, r, z, p, r_donnelly,
+--   op clark_evans A, P           rows {d} (the distance in metres from each point to its nearest neighbour, as
+--                                     knn_others L, 1 gives) -> {n, d_obs, d_exp, r, z, p, r_donnelly,
 --                                     z_donnelly, p_donnelly}: Clark and Evans' index for a region of area A m² and
 --                                     perimeter P m (P null: no Donnelly correction) (spatstat::clarkevans.test)
 -- PostGIS (planar, on the coordinates as they are, as PostGIS on a geometry in EPSG:4326):
---   st_geometricmedian(g, tol, max_iter, fail)        ST_GeometricMedian (Weiszfeld, Vardi and Zhang's step)
---   geo_geometric_median(g, ws, tol, max_iter, fail)  the same with a weight for each point (PostGIS: the M values)
---   op geo_square_grid SIZE           rows {geometry} -> {...row, i, j, cell}: ST_SquareGrid(size, geometry)
---   st_generatepoints(g, npoints, seed)               ST_GeneratePoints with a seed: a MultiPoint of npoints
+--   geometricmedian(g, tol, max_iter, fail)        ST_GeometricMedian (Weiszfeld, Vardi and Zhang's step)
+--   geometric_median(g, ws, tol, max_iter, fail)  the same with a weight for each point (PostGIS: the M values)
+--   op square_grid SIZE           rows {geometry} -> {...row, i, j, cell}: ST_SquareGrid(size, geometry)
+--   generatepoints(g, npoints, seed)               ST_GeneratePoints with a seed: a MultiPoint of npoints
 --                                     points in a Polygon or MultiPolygon, from a documented deterministic generator
 --                                     (L'Ecuyer's, one stream per seed, independent of random(); not PostGIS's
 --                                     numbers)
@@ -79,13 +79,13 @@ op _gp_xy SRID, NAME: (
 
 -- ---------------------------------------------------------------- centre and dispersion
 
-op geo_mean_center SRID: (
-  _gp_xy SRID, "geo_mean_center"
+op mean_center SRID: (
+  _gp_xy SRID, "mean_center"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | sort this | aggregate n:=count(), _a1:=collect(w), _a2:=collect(w * x), _a3:=collect(w * y) by g | values {g, n, ws:_gs_fsum(_a1), sx:_gs_fsum(_a2), sy:_gs_fsum(_a3)}
-      | values ws <= 0.0 ? error({message:"geo_mean_center: the weights sum to 0", on:g})
+      | values ws <= 0.0 ? error({message:"geos.mean_center: the weights sum to 0", on:g})
           : {g, n, w_sum:ws, x:sx / ws, y:sy / ws, ll:_gp_inv(SRID, sx / ws, sy / ws)}
       | values is_error(this) ? this : {g, n, w_sum, x, y, lon:ll[0], lat:ll[1]} )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
@@ -101,15 +101,15 @@ op _gp_centre: (
   | values {...R, n:C.n, ws:C.ws, cx:C.sx / C.ws, cy:C.sy / C.ws}
 )
 
-op geo_std_distance SRID: (
-  _gp_xy SRID, "geo_std_distance"
+op std_distance SRID: (
+  _gp_xy SRID, "std_distance"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | _gp_centre
       | sort this | aggregate _a1:=collect(w * ((x - cx) * (x - cx) + (y - cy) * (y - cy))), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, s:_gs_fsum(_a1), n, ws, cx, cy}
-      | values n < 3 ? error({message:"geo_std_distance: fewer than 3 points", on:g})
-          : ws <= 2.0 ? error({message:"geo_std_distance: the weights sum to 2 or less", on:g})
+      | values n < 3 ? error({message:"geos.std_distance: fewer than 3 points", on:g})
+          : ws <= 2.0 ? error({message:"geos.std_distance: the weights sum to 2 or less", on:g})
           : {g, n, x:cx, y:cy, ll:_gp_inv(SRID, cx, cy), sdd:sqrt(s / (ws - 2.0))}
       | values is_error(this) ? this : {g, n, x, y, lon:ll[0], lat:ll[1], sdd, area:pi() * sdd * sdd} )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
@@ -122,15 +122,15 @@ op geo_std_distance SRID: (
 --   σy = √2 sqrt((Σx'² sin²θ + 2 Σx'y' sin θ cos θ + Σy'² cos²θ) / (Σw - 2)).
 -- The outline is aspace's: 360 positions, φ = 2π k / 359, r = σx σy / sqrt(B² + (A² - B²) sin²φ) with A and B the
 -- larger and smaller σ, turned by 90 - θ degrees, the last position made equal to the first.
-op geo_std_ellipse SRID: (
-  _gp_xy SRID, "geo_std_ellipse"
+op std_ellipse SRID: (
+  _gp_xy SRID, "std_ellipse"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | _gp_centre
       | sort this | aggregate _a1:=collect(w * (x - cx) * (x - cx)), _a2:=collect(w * (y - cy) * (y - cy)), _a3:=collect(w * (x - cx) * (y - cy)), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, sxx:_gs_fsum(_a1), syy:_gs_fsum(_a2), sxy:_gs_fsum(_a3), n, ws, cx, cy}
-      | values n < 3 ? error({message:"geo_std_ellipse: fewer than 3 points", on:g})
-          : ws <= 2.0 ? error({message:"geo_std_ellipse: the weights sum to 2 or less", on:g})
+      | values n < 3 ? error({message:"geos.std_ellipse: fewer than 3 points", on:g})
+          : ws <= 2.0 ? error({message:"geos.std_ellipse: the weights sum to 2 or less", on:g})
           : _gp_sde(SRID, {g, n, ws, cx, cy, sxx, syy, sxy}) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort g
@@ -173,16 +173,16 @@ fn _gp_close(clpos): ( _gt_build("Polygon", [[...clpos[0:len(clpos) - 1], clpos[
 
 -- ---------------------------------------------------------------- kernel density
 
-op geo_kde_bandwidth SRID, METHOD: (
+op kde_bandwidth SRID, METHOD: (
   values {g, lon, lat, w:1.0}
-  | _gp_xy SRID, "geo_kde_bandwidth"
+  | _gp_xy SRID, "kde_bandwidth"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | sort this | aggregate n:=count(), _a1:=collect(x), _a2:=collect(y), xs:=collect(x), ys:=collect(y) by g | values {g, n, sx:_gs_fsum(_a1), sy:_gs_fsum(_a2), xs, ys}
-      | values n < 2 ? error({message:"geo_kde_bandwidth: fewer than 2 points", on:g})
+      | values n < 2 ? error({message:"geos.kde_bandwidth: fewer than 2 points", on:g})
           : METHOD != "scott" and METHOD != "silverman"
-            ? error({message:"geo_kde_bandwidth: the method is \"scott\" or \"silverman\"", on:METHOD})
+            ? error({message:"geos.kde_bandwidth: the method is \"scott\" or \"silverman\"", on:METHOD})
           : _gp_bw(METHOD == "scott", {g, n, xs:[unnest xs | sort this], ys:[unnest ys | sort this], mx:sx / n, my:sy / n}) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort g
@@ -209,11 +209,11 @@ fn _gp_bw3(bw3r, bws): ( {g:bw3r.g, n:bw3r.n, sigma:bws, h:2.0 * sqrt(2.0) * bws
 
 -- the quartic kernel of support kh at the distance kd, per m²
 fn _gp_quartic(kd, kh): ( kd < kh ? 3.0 / (pi() * kh * kh) * (1.0 - kd * kd / (kh * kh)) * (1.0 - kd * kd / (kh * kh)) : 0.0 )
-op geo_kde_sum H: (
-  values not _gp_num(H) or H <= 0.0 ? error({message:"geo_kde_sum: H must be a number > 0", on:H})
-    : d is null or w is null ? error({message:"geo_kde_sum: null distance or weight", on:this})
-    : not _gp_num(d) or d < 0.0 ? error({message:"geo_kde_sum: the distance d must be a number >= 0", on:this})
-    : not _gp_num(w) ? error({message:"geo_kde_sum: the weight w must be a number", on:this})
+op kde_sum H: (
+  values not _gp_num(H) or H <= 0.0 ? error({message:"geos.kde_sum: H must be a number > 0", on:H})
+    : d is null or w is null ? error({message:"geos.kde_sum: null distance or weight", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"geos.kde_sum: the distance d must be a number >= 0", on:this})
+    : not _gp_num(w) ? error({message:"geos.kde_sum: the weight w must be a number", on:this})
     : {cid, k:w * _gp_quartic(d * 1.0, H * 1.0), inside:d < H}
   | fork
     ( where is_error(this) )
@@ -224,10 +224,10 @@ op geo_kde_sum H: (
   | sort cid
 )
 
-op geo_kde L, H: (
-  values not _gp_num(H) or H <= 0.0 ? error({message:"geo_kde: H must be a number > 0", on:H})
+op kde L, H: (
+  values not _gp_num(H) or H <= 0.0 ? error({message:"geos.kde: H must be a number > 0", on:H})
     : lon is null or lat is null or not _gp_ll(lon, lat)
-      ? error({message:"geo_kde: the coordinates of a centre must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
+      ? error({message:"geos.kde: the coordinates of a centre must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : {cid, lon, lat}
   | fork
     ( where is_error(this) )
@@ -254,17 +254,17 @@ op geo_kde L, H: (
 -- r = d_obs / d_exp, standard error sqrt((4 - π) A / (4π)) / n / d_exp, z = (r - 1) / se, p two-sided.  Donnelly's
 -- correction (spatstat: rectangular windows only; here any region of perimeter P): d_exp + (0.0514 + 0.0412 /
 -- sqrt(n)) P / n in place of d_exp.
-op geo_clark_evans A, P: (
-  values d is null ? error({message:"geo_clark_evans: null distance", on:this})
-    : not _gp_num(d) or d < 0.0 ? error({message:"geo_clark_evans: the distance d must be a number >= 0", on:this})
+op clark_evans A, P: (
+  values d is null ? error({message:"geos.clark_evans: null distance", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"geos.clark_evans: the distance d must be a number >= 0", on:this})
     : {d:d * 1.0}
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | sort this | aggregate n:=count(), _a1:=collect(d) | values {n, s:_gs_fsum(_a1)}
-      | values A is null or not _gp_num(A) or A <= 0.0 ? error({message:"geo_clark_evans: the area A must be a number > 0", on:A})
-          : P is not null and (not _gp_num(P) or P < 0.0) ? error({message:"geo_clark_evans: the perimeter P must be null or a number >= 0", on:P})
-          : n < 2 ? error({message:"geo_clark_evans: fewer than 2 points", on:n})
+      | values A is null or not _gp_num(A) or A <= 0.0 ? error({message:"geos.clark_evans: the area A must be a number > 0", on:A})
+          : P is not null and (not _gp_num(P) or P < 0.0) ? error({message:"geos.clark_evans: the perimeter P must be null or a number >= 0", on:P})
+          : n < 2 ? error({message:"geos.clark_evans: fewer than 2 points", on:n})
           : _gp_ce(n * 1.0, s / n, A * 1.0, P) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort this
@@ -278,10 +278,10 @@ fn _gp_ce2(ce2n, ce2obs, ceexp, cese, ce2p): (
 )
 fn _gp_ce3(ce3n, ce3obs, ce3exp, ce3se, cedon): (
   {n:ce3n::int64, d_obs:ce3obs, d_exp:ce3exp, r:ce3obs / ce3exp, z:(ce3obs / ce3exp - 1.0) / (ce3se / ce3exp),
-   p:geo_norm_p2((ce3obs / ce3exp - 1.0) / (ce3se / ce3exp)),
+   p:norm_p2((ce3obs / ce3exp - 1.0) / (ce3se / ce3exp)),
    r_donnelly:cedon is null ? null : ce3obs / cedon,
    z_donnelly:cedon is null ? null : (ce3obs / cedon - 1.0) / (ce3se / cedon),
-   p_donnelly:cedon is null ? null : geo_norm_p2((ce3obs / cedon - 1.0) / (ce3se / cedon))}
+   p_donnelly:cedon is null ? null : norm_p2((ce3obs / cedon - 1.0) / (ce3se / cedon))}
 )
 
 -- ---------------------------------------------------------------- PostGIS: ST_GeometricMedian
@@ -292,18 +292,18 @@ fn _gp_ce3(ce3n, ce3obs, ce3exp, ce3se, cedon): (
 -- distances goes down by less than tol, or after max_iter steps.  tol null: 1e-6 × the smaller side of the bounding
 -- box, at least 1e-8 (PostGIS's default).  fail true: an error when max_iter steps did not converge.  Points of zero
 -- weight are left out.  max_iter at most 1,000 here (the steps are recursive calls).  A Point gives itself.
-fn st_geometricmedian(gmg, gmtol, gmmax, gmfail): ( geo_geometric_median(gmg, null, gmtol, gmmax, gmfail) )
+fn geometricmedian(gmg, gmtol, gmmax, gmfail): ( geometric_median(gmg, null, gmtol, gmmax, gmfail) )
 -- (either form: the median has the form of g)
-fn geo_geometric_median(gwg, gww, gwtol, gwmax, gwfail): ( _gm_t(gwg, _gt_in(gwg), gww, gwtol, gwmax, gwfail) )
+fn geometric_median(gwg, gww, gwtol, gwmax, gwfail): ( _gm_t(gwg, _gt_in(gwg), gww, gwtol, gwmax, gwfail) )
 fn _gm_t(gmt0, gwt, gww, gwtol, gwmax, gwfail): (
   is_error(_st_tbad(gmt0, gwt, false)) ? _st_tbad(gmt0, gwt, false)
     : is(gwt, <Point>) ? _gt_out(gmt0, gwt)
-    : not is(gwt, <MultiPoint>) ? error({message:"st_geometricmedian: a MultiPoint is expected", on:gmt0})
-    : gwmax is null or not _gp_int(gwmax) or gwmax < 0 or gwmax > 1000 ? error({message:"st_geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
+    : not is(gwt, <MultiPoint>) ? error({message:"geos.geometricmedian: a MultiPoint is expected", on:gmt0})
+    : gwmax is null or not _gp_int(gwmax) or gwmax < 0 or gwmax > 1000 ? error({message:"geos.geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
     : gwtol is not null and (not _gp_num(gwtol) or gwtol < 0.0)
-      ? error({message:"st_geometricmedian: the tolerance must be a number >= 0", on:gwtol})
+      ? error({message:"geos.geometricmedian: the tolerance must be a number >= 0", on:gwtol})
     : gww is not null and len(gww) != len(gwt.coordinates)
-      ? error({message:"geo_geometric_median: one weight per point is expected", on:gww})
+      ? error({message:"geos.geometric_median: one weight per point is expected", on:gww})
     : len(gwt.coordinates) == 0 ? _gt_out(gmt0, cast({coordinates:[]}, <Point>))
     : _gt_out(gmt0, _gm_start(_gm_points(gwt.coordinates, gww), gwtol, gwmax, gwfail is not null and gwfail, gmt0))
 )
@@ -314,8 +314,8 @@ fn _gm_points(gmpc, gmpw): (
    | where m < 0.0 or m > 2.220446049250313e-16]
 )
 fn _gm_start(start_gsp, gstol, gsmax, gsfail, start_gsg): (
-  len([unnest start_gsp | where m < 0.0]) > 0 ? error({message:"st_geometricmedian: negative weight", on:start_gsg})
-    : len(start_gsp) == 0 ? error({message:"st_geometricmedian: no point with a positive weight", on:start_gsg})
+  len([unnest start_gsp | where m < 0.0]) > 0 ? error({message:"geos.geometricmedian: negative weight", on:start_gsg})
+    : len(start_gsp) == 0 ? error({message:"geos.geometricmedian: no point with a positive weight", on:start_gsg})
     : _gm_start2(start_gsp, gstol is null ? _gm_deftol(start_gsp) : gstol * 1.0, gsmax, gsfail, start_gsg,
                  [unnest start_gsp | aggregate sx:=sum(x * m), sy:=sum(y * m), sm:=sum(m) | values {x:sx / sm, y:sy / sm}][0])
 )
@@ -327,7 +327,7 @@ fn _gm_start2(gs2p, gs2tol, gs2max, gs2fail, gs2g, gs2c): (
 )
 fn _gm_end(gei, gemax, gefail, geg, getol): (
   gefail and gei.iter >= gemax
-    ? error({message:"st_geometricmedian: no convergence", on:{tolerance:getol, max_iter:gemax}})
+    ? error({message:"geos.geometricmedian: no convergence", on:{tolerance:getol, max_iter:gemax}})
     : _gt_point(gei.c.x, gei.c.y)
 )
 -- the weighted sum of the distances from c: sum of d × m
@@ -371,13 +371,13 @@ fn _gm_step3(gs3c, gs3a, gnx, gny, gdsq): (
 -- lower left corner, as lwpoly_construct_envelope.  SIZE <= 0 or an empty geometry: no row (as PostGIS).  At most
 -- 1,048,576 squares per geometry.  PostGIS takes the bounding box in single precision (rounded outwards), this one in
 -- double precision: a bound that lies on a grid line within that rounding can give one more row or column there.
-op geo_square_grid SIZE: (
+op square_grid SIZE: (
   values {r:this, b:_gp_bbox(geometry)}
   | where _gp_num(SIZE) and SIZE > 0.0 and not is_error(b) and b is not null
   | values {r, i0:floor(b.xmin / SIZE)::int64, i1:floor(b.xmax / SIZE)::int64, j0:floor(b.ymin / SIZE)::int64,
             j1:floor(b.ymax / SIZE)::int64}
   | values (i1 - i0 + 1) * (j1 - j0 + 1) > 1048576
-      ? error({message:"geo_square_grid: more than 1,048,576 squares", on:r})
+      ? error({message:"geos.square_grid: more than 1,048,576 squares", on:r})
       : {r, i0, j0, nj:j1 - j0 + 1, k:_st_range((i1 - i0 + 1) * (j1 - j0 + 1))}
   | fork
     ( where is_error(this) )
@@ -422,12 +422,12 @@ fn _gp_bbox2(bbp): (
 -- every engine; the points are not PostGIS's (its generator is another one).  It is good for sampling and tests,
 -- not for cryptography.
 -- (either form: the points have the form of g)
-fn st_generatepoints(stgeneratepoints_gng, gnn, gnseed): ( _gn_t(stgeneratepoints_gng, _gt_in(stgeneratepoints_gng), gnn, gnseed) )
+fn generatepoints(stgeneratepoints_gng, gnn, gnseed): ( _gn_t(stgeneratepoints_gng, _gt_in(stgeneratepoints_gng), gnn, gnseed) )
 fn _gn_t(gnt0, gntt, gnn, gnseed): (
   is_error(_st_tbad(gnt0, gntt, false)) ? _st_tbad(gnt0, gntt, false)
-    : not _gt_is_area(gntt) ? error({message:"st_generatepoints: a Polygon or a MultiPolygon is expected", on:gnt0})
-    : gnn is null or not _gp_int(gnn) or gnn < 0 ? error({message:"st_generatepoints: npoints must be an integer >= 0", on:gnn})
-    : gnseed is null or not _gp_int(gnseed) or gnseed < 1 ? error({message:"st_generatepoints: the seed must be an integer >= 1", on:gnseed})
+    : not _gt_is_area(gntt) ? error({message:"geos.generatepoints: a Polygon or a MultiPolygon is expected", on:gnt0})
+    : gnn is null or not _gp_int(gnn) or gnn < 0 ? error({message:"geos.generatepoints: npoints must be an integer >= 0", on:gnn})
+    : gnseed is null or not _gp_int(gnseed) or gnseed < 1 ? error({message:"geos.generatepoints: the seed must be an integer >= 1", on:gnseed})
     : gnn == 0 or _gt_npts(gntt) == 0 ? _gt_out(gnt0, cast({coordinates:[]}, <MultiPoint>))
     : _gt_out(gnt0, _gn_go(gnt0, gnn::int64, _gn_stream(gnseed::int64), _gn_parts(gntt)))
 )
@@ -452,19 +452,19 @@ fn _gn_ring(grr): (
        | values r[k][0] * r[k + 1][1] - r[k + 1][0] * r[k][1] | aggregate s:=sum(this) | values s / 2.0][0], 0.0))
 )
 fn _gn_go(gog, gon, gos, gop): (
-  len(gop) == 0 ? error({message:"st_generatepoints: the polygon has no area", on:gog})
+  len(gop) == 0 ? error({message:"geos.generatepoints: the polygon has no area", on:gog})
     : _gn_go2(gog, gon, gos, gop,
               1.25 * gon * [unnest gop | aggregate s:=sum((b.xmax - b.xmin) * (b.ymax - b.ymin)) / sum(a) | values s][0])
 )
 fn _gn_go2(go2g, go2n, go2s, go2p, gocand): (
   gocand > 524288.0
-    ? error({message:"st_generatepoints: the polygon fills too little of its bounding box: more than 524,288 candidates would be drawn; ask fewer points, or split the polygon",
+    ? error({message:"geos.generatepoints: the polygon fills too little of its bounding box: more than 524,288 candidates would be drawn; ask fewer points, or split the polygon",
              on:{npoints:go2n, candidates:ceil(gocand)::int64}})
     : _gn_batch(go2g, go2n, go2s, go2p, least(1048576, ceil(gocand)::int64 + 16), 0, [], 0)
 )
 fn _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart, gbacc, gbround): (
   len(gbacc) >= gbn ? cast({coordinates:gbacc[0:gbn]}, <MultiPoint>)
-    : gbround >= 20 ? error({message:"st_generatepoints: too few points inside after 20 batches", on:gbg})
+    : gbround >= 20 ? error({message:"geos.generatepoints: too few points inside after 20 batches", on:gbg})
     : _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart + gbsize,
                 [...gbacc, ...[unnest [{q:gbp, s:gbs, k0:gbstart, ks:_st_range(gbsize)}]
                                | unnest k:=ks with q, s, k0

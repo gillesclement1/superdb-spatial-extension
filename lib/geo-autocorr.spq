@@ -1,11 +1,11 @@
 -- More statistics of global spatial autocorrelation on the weights of geo_weights (after geo.spq, geo-knn.spq and
 -- geo-stats.spq): Geary's C (spdep::geary.test), join counts of a categorical value (spdep::joincount.test) and Lee's
 -- L between two values (spdep::lee.test).
---   op geo_geary W          rows {id, v} -> one row {n, n_islands, C, EC, VC_rand, VC_norm, z_rand, z_norm,
+--   op geary W          rows {id, v} -> one row {n, n_islands, C, EC, VC_rand, VC_norm, z_rand, z_norm,
 --                           p_rand, p_norm, p_rand_greater, p_norm_greater}
---   op geo_joincount W      rows {id, v} (v a category: a string, a number, a bool) -> one row per category {v, n_v,
+--   op joincount W      rows {id, v} (v a category: a string, a number, a bool) -> one row per category {v, n_v,
 --                           jc, E, V, z, p_greater, p}: the same-category joins, with nonfree sampling
---   op geo_lee W            rows {id, x, y} -> one row {n, L, EL, VL, z, p_greater, p}
+--   op lee W            rows {id, x, y} -> one row {n, L, EL, VL, z, p_greater, p}
 -- z is (statistic - expectation) / sqrt(variance), signed so that a positive z means positive autocorrelation
 -- (Geary: (1 - C) / sqrt(VC), as spdep); p is two-sided and p_greater one-sided toward positive autocorrelation
 -- (spdep's default alternative "greater").  The values are taken from their smallest one before centring (as
@@ -31,8 +31,8 @@ op _ga_consts: (
 
 -- ---------------------------------------------------------------- Geary's C
 
-op geo_geary W: (
-  _gs_values "geo_geary"
+op geary W: (
+  _gs_values "geary"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -47,14 +47,14 @@ op geo_geary W: (
           | values {...C, d:D.d} )
       | left join as {M, C} on M.k = C.k
       | values _ga_geary({...M, s0:C.s0, s1:C.s1, s2:C.s2, nnb:coalesce(ok(C.nnb), 0), d:C.d}) )
-  | values is_error(this) ? this : _gs_fin(this, "geo_geary")
+  | values is_error(this) ? this : _gs_fin(this, "geary")
   | sort this
 )
 fn _ga_geary(gm): (
-  gm.zz <= 1e-20 * gm.v2 ? error({message:"geo_geary: all the values are equal (variance 0)", on:gm.nall})
-    : gm.nnb < 4 ? error({message:"geo_geary: fewer than 4 ids with a neighbour", on:gm.nnb})
-    : not (gm.s0 > 0.0) or _gs_nan(gm.s0) ? error({message:"geo_geary: the weights sum to S0 <= 0 (C divides by S0: not defined)", on:gm.s0})
-    : _gs_wsub(gm.s0, gm.s1) ? error({message:"geo_geary: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:gm.s1})
+  gm.zz <= 1e-20 * gm.v2 ? error({message:"geos.geary: all the values are equal (variance 0)", on:gm.nall})
+    : gm.nnb < 4 ? error({message:"geos.geary: fewer than 4 ids with a neighbour", on:gm.nnb})
+    : not (gm.s0 > 0.0) or _gs_nan(gm.s0) ? error({message:"geos.geary: the weights sum to S0 <= 0 (C divides by S0: not defined)", on:gm.s0})
+    : _gs_wsub(gm.s0, gm.s1) ? error({message:"geos.geary: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:gm.s1})
     : _ga_geary2(gm, gm.nnb * 1.0, gm.nall * 1.0, gm.nnb * gm.z4 / (gm.zz * gm.zz))
 )
 -- spdep's geary.test: n adjusted (the ids with a neighbour) except where geary.test writes length(neighbours)
@@ -69,17 +69,17 @@ fn _ga_geary2(g2m, g2n, g2na, g2k): (
 fn _ga_geary3(g3m, g3n, gc, vcr, vcn): (
   {n:g3m.nnb, n_islands:g3m.nall - g3m.nnb, C:gc, EC:1.0, VC_rand:vcr, VC_norm:vcn,
    z_rand:_gs_pos(vcr) ? (1.0 - gc) / sqrt(vcr) : null, z_norm:_gs_pos(vcn) ? (1.0 - gc) / sqrt(vcn) : null,
-   p_rand:_gs_pos(vcr) ? geo_norm_p2((1.0 - gc) / sqrt(vcr)) : null,
-   p_norm:_gs_pos(vcn) ? geo_norm_p2((1.0 - gc) / sqrt(vcn)) : null,
-   p_rand_greater:_gs_pos(vcr) ? geo_norm_sf((1.0 - gc) / sqrt(vcr)) : null,
-   p_norm_greater:_gs_pos(vcn) ? geo_norm_sf((1.0 - gc) / sqrt(vcn)) : null}
+   p_rand:_gs_pos(vcr) ? norm_p2((1.0 - gc) / sqrt(vcr)) : null,
+   p_norm:_gs_pos(vcn) ? norm_p2((1.0 - gc) / sqrt(vcn)) : null,
+   p_rand_greater:_gs_pos(vcr) ? norm_sf((1.0 - gc) / sqrt(vcr)) : null,
+   p_norm_greater:_gs_pos(vcn) ? norm_sf((1.0 - gc) / sqrt(vcn)) : null}
 )
 
 -- ---------------------------------------------------------------- join counts
 
-op geo_joincount W: (
-  values v is null ? error({message:"geo_joincount: null category", on:id})
-    : kind(v) != "primitive" or _ga_isnan(v) ? error({message:"geo_joincount: a category is a string, a number or a bool", on:{id, v}})
+op joincount W: (
+  values v is null ? error({message:"geos.joincount: null category", on:id})
+    : kind(v) != "primitive" or _ga_isnan(v) ? error({message:"geos.joincount: a category is a string, a number or a bool", on:{id, v}})
     : {id, v}
   | fork
     ( where is_error(this) )
@@ -98,13 +98,13 @@ op geo_joincount W: (
       | values _ga_jc(T.v, T.nv, C) )
   -- one output, in order of the categories (an error of the weights once)
   | sort v
-  | values is_error(this) ? this : _gs_fin(this, "geo_joincount")
+  | values is_error(this) ? this : _gs_fin(this, "joincount")
   | uniq
 )
 -- NaN is not a category (any number that is not equal to itself, or the NaN of this build)
 fn _ga_isnan(gnv): ( typeof(gnv) == <float64> and _gs_nan(gnv) )
 fn _ga_jc(jv, jnv, jc): (
-  coalesce(ok(jc.nnb), 0) < 4 ? error({message:"geo_joincount: fewer than 4 ids with a neighbour", on:coalesce(ok(jc.nnb), 0)})
+  coalesce(ok(jc.nnb), 0) < 4 ? error({message:"geos.joincount: fewer than 4 ids with a neighbour", on:coalesce(ok(jc.nnb), 0)})
     : _ga_jc2(jv, jnv * 1.0, jc, jc.nnb * 1.0,
               jnv > 1 ? coalesce([unnest [{b:jc.bbs, v:jv}] | unnest e:=b with v | where e.v == v | values e.bb][0], 0.0) : 0.0)
 )
@@ -117,20 +117,20 @@ fn _ga_jc2(j2v, t, j2c, nn, bb): (
 fn _ga_jc3(j3v, j3t, jcv, je, jvar): (
   {v:j3v, n_v:j3t::int64, jc:jcv, E:je, V:jvar - je * je,
    z:_gs_pos(jvar - je * je) ? (jcv - je) / sqrt(jvar - je * je) : null,
-   p_greater:_gs_pos(jvar - je * je) ? geo_norm_sf((jcv - je) / sqrt(jvar - je * je)) : null,
-   p:_gs_pos(jvar - je * je) ? geo_norm_p2((jcv - je) / sqrt(jvar - je * je)) : null}
+   p_greater:_gs_pos(jvar - je * je) ? norm_sf((jcv - je) / sqrt(jvar - je * je)) : null,
+   p:_gs_pos(jvar - je * je) ? norm_p2((jcv - je) / sqrt(jvar - je * je)) : null}
 )
 
 -- ---------------------------------------------------------------- Lee's L
 
-op geo_lee W: (
-  values x is null or y is null ? error({message:"geo_lee: null value", on:id})
-    : not _ga_num(x) or not _ga_num(y) ? error({message:"geo_lee: x and y must be finite numbers within ±1e150", on:{id, x, y}})
+op lee W: (
+  values x is null or y is null ? error({message:"geos.lee: null value", on:id})
+    : not _ga_num(x) or not _ga_num(y) ? error({message:"geos.lee: x and y must be finite numbers within ±1e150", on:{id, x, y}})
     : {id, x:x::float64, v:y::float64}
   | fork
     ( where is_error(this) )
     ( where not is_error(this) | _ga_lee W )
-  | values is_error(this) ? this : _gs_fin(this, "geo_lee")
+  | values is_error(this) ? this : _gs_fin(this, "lee")
   | sort this
 )
 fn _ga_num(gnum): (
@@ -185,9 +185,9 @@ op _ga_lee W: (
   | values _ga_lee2(U, has(this, "P") ? P : null)
 )
 fn _ga_lee2(lu, lp): (
-  lu.n < 4 ? error({message:"geo_lee: fewer than 4 units", on:lu.n})
-    : not (lu.sxx > 0.0) or not (lu.syy > 0.0) ? error({message:"geo_lee: x or y has all its values equal (variance 0)", on:lu.n})
-    : lp is null or lp.t is null or not (lp.t > 0.0) ? error({message:"geo_lee: no unit has a neighbour", on:lu.n})
+  lu.n < 4 ? error({message:"geos.lee: fewer than 4 units", on:lu.n})
+    : not (lu.sxx > 0.0) or not (lu.syy > 0.0) ? error({message:"geos.lee: x or y has all its values equal (variance 0)", on:lu.n})
+    : lp is null or lp.t is null or not (lp.t > 0.0) ? error({message:"geos.lee: no unit has a neighbour", on:lu.n})
     : _ga_lee3(lu, lp, lu.n * 1.0, sqrt(lu.sxx / lu.n * lu.syy / lu.n))
 )
 -- spdep's EGamma and VarGamma, with P = W'W / Σ(W'W) and Q = outer(zx, zy) / c (c = sqrt(mean zx² mean zy²)) in
@@ -218,5 +218,5 @@ fn _ga_lee5(n5, n5i, l5, P, Q, eoff, eon): (
 )
 fn _ga_lee6(n6, l6, el, vl): (
   {n:n6, L:l6, EL:el, VL:vl, z:_gs_pos(vl) ? (l6 - el) / sqrt(vl) : null,
-   p_greater:_gs_pos(vl) ? geo_norm_sf((l6 - el) / sqrt(vl)) : null, p:_gs_pos(vl) ? geo_norm_p2((l6 - el) / sqrt(vl)) : null}
+   p_greater:_gs_pos(vl) ? norm_sf((l6 - el) / sqrt(vl)) : null, p:_gs_pos(vl) ? norm_p2((l6 - el) / sqrt(vl)) : null}
 )

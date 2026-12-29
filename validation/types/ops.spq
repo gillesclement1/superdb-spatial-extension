@@ -4,9 +4,9 @@
 --     -I <base>/geo-formats.spq -I validation/types/ops.spq -s -c 'sort i | ops_results' <layer>
 op ops_results: (
   fork
-    ( geo_asflatgeobuf 'layer', 'g' | values {fgb:hex(fgb)} )
-    ( values {i, g:st_asmvtgeom(g, st_tileenvelope(10, 309, 361), 4096, 64)} | geo_asmvt 'qc', 4096, 'g' | values {mvt_qc:hex(mvt)} )
-    ( values {i, g:st_asmvtgeom(g, st_tileenvelope(10, 512, 511), 4096, 64)} | geo_asmvt 'zero', 4096, 'g' | values {mvt_0:hex(mvt)} )
-    ( geo_asflatgeobuf 'layer', 'g' | geo_fromflatgeobuf 'fgb' | sort i | aggregate back:=collect(this) )
+    ( geos.asflatgeobuf 'layer', 'g' | values {fgb:hex(fgb)} )
+    ( values {i, g:geos.asmvtgeom(g, geos.tileenvelope(10, 309, 361), 4096, 64)} | geos.asmvt 'qc', 4096, 'g' | values {mvt_qc:hex(mvt)} )
+    ( values {i, g:geos.asmvtgeom(g, geos.tileenvelope(10, 512, 511), 4096, 64)} | geos.asmvt 'zero', 4096, 'g' | values {mvt_0:hex(mvt)} )
+    ( geos.asflatgeobuf 'layer', 'g' | geos.fromflatgeobuf 'fgb' | sort i | aggregate back:=collect(this) )
   | sort this
 )

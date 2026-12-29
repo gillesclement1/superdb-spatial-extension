@@ -2,14 +2,14 @@
 # shellcheck disable=SC2086  # $L is split on purpose (super -I options)
 # usage: sh validation/knn/validate.sh   (exit 1 on a difference; about 40 s)
 # Needs: super on the PATH or $SUPER; python3.
-# geo_knn, geo_knn_others, geo_dbscan and geo_cluster_within (lib/geo-knn.spq) against all the pairs, in a throwaway
+# geos.knn, geos.knn_others, geos.dbscan and geos.cluster_within (lib/geo-knn.spq) against all the pairs, in a throwaway
 # database: 3,000 points of
 # a fixed pseudo-random draw over Quebec (clusters around towns, isolated points in the north, duplicates, points on
 # cell edges), 400 query points, N = 1, 4 and 25. Same neighbours, ranks and distances, or the test fails.
 set -eu
 cd "$(dirname "$0")/../.."
 S=${SUPER:-super}
-L="-I lib/geo-types.spq -I lib/geo.spq -I lib/geo-knn.spq"
+L="-I validation/import.spq"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 python3 -I - "$T" <<'EOF'
 import json, random, sys
@@ -33,7 +33,7 @@ for i in range(3000):
 with open(sys.argv[1] + "/targets.jsonl", "w") as f:
     for t, x, y in pts:
         f.write(json.dumps({"layer": "c", "tid": t, "lon": x, "lat": y}) + "\n")
-# 200 points of the layer itself (pid = their tid, for geo_knn_others) and 200 elsewhere (pid > 100000), all distinct
+# 200 points of the layer itself (pid = their tid, for geos.knn_others) and 200 elsewhere (pid > 100000), all distinct
 with open(sys.argv[1] + "/queries.jsonl", "w") as f:
     for t, x, y in r.sample(pts, 200):
         f.write(json.dumps({"pid": t, "lon": x, "lat": y}) + "\n")
@@ -45,16 +45,16 @@ $S db create -attach "$T/lake" -q -orderby key geo_knn_points
 $S db create -attach "$T/lake" -q -orderby key geo_knn_counts
 $S db create -attach "$T/lake" -q -orderby tid targets
 $S db -attach "$T/lake" load -q -use targets "$T/targets.jsonl"
-$S db -attach "$T/lake" $L -o /dev/null -c "from targets | geo_prepare_knn" < /dev/null
+$S db -attach "$T/lake" $L -o /dev/null -c "from targets | geos.prepare_knn" < /dev/null
 $S db create -attach "$T/lake" -q -orderby pid q
 $S db -attach "$T/lake" load -q -use q "$T/queries.jsonl"
 failed=0
 for n in 1 4 25; do
-  for op in geo_knn geo_knn_others; do
-    x=$([ $op = geo_knn_others ] && echo "where left.pid != right.tid |" || echo "")
+  for op in geos.knn geos.knn_others; do
+    x=$([ $op = geos.knn_others ] && echo "where left.pid != right.tid |" || echo "")
     $S db -attach "$T/lake" $L -f bsup -o "$T/k.bsup" -c "from q | $op 'c', $n"
     $S db -attach "$T/lake" $L -f bsup -o "$T/b.bsup" -c "from q | join (from targets | values {tid, tlon:lon, tlat:lat}) on true | $x
-      values {pid:left.pid, tid:right.tid, d:geo_geodesic(left.lon, left.lat, right.tlon, right.tlat)}
+      values {pid:left.pid, tid:right.tid, d:geos.geodesic(left.lon, left.lat, right.tlon, right.tlat)}
       | aggregate c:=collect({d, tid}) by pid | values {pid, best:[unnest c | sort d, tid | head $n]}
       | unnest i:=[$(seq 0 $((n - 1)) | paste -sd, -)] with pid, best | where i < len(best)
       | values {pid, tid:best[i].tid, rang:i + 1, d:best[i].d}"
@@ -66,17 +66,17 @@ for n in 1 4 25; do
     else echo "FAILED  $op N=$n: $k neighbours, brute force $b, the same $m"; failed=1; fi
   done
 done
-# geo_dbscan and geo_cluster_within: the clusters of the points of the layer (all, then one in three), against
+# geos.dbscan and geos.cluster_within: the clusters of the points of the layer (all, then one in three), against
 # DBSCAN computed in Python on all the pairs within eps
 for eps in 1500 20000; do
   for m in 1 4; do
     for part in all third; do
       w=$([ $part = third ] && echo "where tid % 3 == 0 |" || echo "")
-      op=$([ $m = 1 ] && echo "geo_cluster_within 'c', $eps" || echo "geo_dbscan 'c', $eps, $m")
+      op=$([ $m = 1 ] && echo "geos.cluster_within 'c', $eps" || echo "geos.dbscan 'c', $eps, $m")
       $S db -attach "$T/lake" $L -j -o "$T/g.json" -c "from targets | $w values {pid:tid, lon, lat} | $op"
       $S db -attach "$T/lake" $L -j -o "$T/p.json" -c "from targets | $w values {a:tid, lon, lat}
         | join (from targets | $w values {b:tid, blon:lon, blat:lat}) on true
-        | where left.a < right.b and geo_geodesic(left.lon, left.lat, right.blon, right.blat)::float64 <= $eps
+        | where left.a < right.b and geos.geodesic(left.lon, left.lat, right.blon, right.blat)::float64 <= $eps
         | values {a:left.a, b:right.b}"
       r=$($S db -attach "$T/lake" -j -c "from targets | $w values tid" | python3 -I -c '
 import json, sys
@@ -117,9 +117,9 @@ r = random.Random(7); ids = list(range(1, 3001)); r.shuffle(ids)
 for i, t in enumerate(ids): print(json.dumps({"layer": "ch", "tid": t, "lon": -74.0 + i * 0.00127, "lat": 46.0}))' > "$T/chain.jsonl"
 $S db create -attach "$T/lake" -q -orderby tid chain
 $S db -attach "$T/lake" load -q -use chain "$T/chain.jsonl"
-$S db -attach "$T/lake" $L -o /dev/null -c "from chain | geo_prepare_knn" < /dev/null
-r=$($S db -attach "$T/lake" $L -s -c "from chain | values {pid:tid, lon, lat} | geo_cluster_within 'ch', 150
+$S db -attach "$T/lake" $L -o /dev/null -c "from chain | geos.prepare_knn" < /dev/null
+r=$($S db -attach "$T/lake" $L -s -c "from chain | values {pid:tid, lon, lat} | geos.cluster_within 'ch', 150
   | aggregate e:=count() filter (is_error(this)), g:=count(distinct cluster) filter (not is_error(this)) | values f'{e} {g}'" | tr -d '"')
-if [ "$r" = "0 1" ]; then echo "ok      geo_cluster_within: a chain of 3,000 points, one cluster"
-else echo "FAILED  geo_cluster_within: a chain of 3,000 points: errors and clusters $r"; failed=1; fi
+if [ "$r" = "0 1" ]; then echo "ok      geos.cluster_within: a chain of 3,000 points, one cluster"
+else echo "FAILED  geos.cluster_within: a chain of 3,000 points: errors and clusters $r"; failed=1; fi
 exit $failed

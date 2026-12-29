@@ -1,6 +1,6 @@
--- Geocoding, stage 1: normalizing addresses.  geo_address_parse(text) splits a civic address written freely
+-- Geocoding, stage 1: normalizing addresses.  address_parse(text) splits a civic address written freely
 -- ("app. 4, 1234 boul. St-Joseph E., Québec (Qc) G1K 3B2") into a record whose fields compare with those of an
--- address database normalized the same way (geo_address_key).  No other file needed.
+-- address database normalized the same way (address_key).  No other file needed.
 
 -- lower case, no accents, no punctuation, single spaces
 fn _gc_fold(gfs): (
@@ -27,7 +27,7 @@ fn _gc_word(gwd): ( not is_error(_GC_ABBR[gwd]) ? _GC_ABBR[gwd] : regexp_replace
 -- the direction at the end of a street name
 const _GC_DIR = {"n":"nord","e":"est","s":"sud","o":"ouest","w":"ouest","ne":"nord est","no":"nord ouest","se":"sud est","so":"sud ouest","nord":"nord","est":"est","sud":"sud","ouest":"ouest","north":"nord","east":"est","south":"sud","west":"ouest"}
 fn _gc_words(gws): ( _gc_space(join([unnest split(gws, " ") | values _gc_word(this)], " ")) )
-fn geo_address_key(gak): ( _gc_words(_gc_fold(gak)) )
+fn address_key(gak): ( _gc_words(_gc_fold(gak)) )
 
 -- the parts.  The postal code is recognized anywhere and the province "(Qc)" dropped; the commas separate the street,
 -- the municipality and the rest (a civic number alone before the first comma goes with the street); the units (app.,
@@ -35,7 +35,7 @@ fn geo_address_key(gak): ( _gc_words(_gc_fold(gak)) )
 -- municipality is not known here: it stays at the end of street, and stage 2 finds it among the names of the base.
 -- a unit: a number (with letters after it) or one letter, after its word; "appalaches" is not "app. alaches"
 const _GC_UNIT = "(?:^| )(?:(?:app|apt|appartement|bureau|suite|local|unite|porte) ?|# ?)([0-9][0-9a-z]*|[a-z])(?: |$)"
-fn geo_address_parse(gap): (
+fn address_parse(gap): (
   _gc_p1(gap, _gc_re("(?i)(?:^|[^a-z0-9])([a-z][0-9][a-z]) ?([0-9][a-z][0-9])(?:$|[^a-z0-9])", gap),
          regexp_replace(regexp_replace(regexp_replace(gap, "(?i)\\((?:qc|québec|quebec)\\)", " "),
                                        "(?i)(^|[^a-z0-9])[a-z][0-9][a-z] ?[0-9][a-z][0-9]($|[^a-z0-9])", "$1 $2"),
@@ -102,7 +102,7 @@ fn _gc_dir2(gd2s, gd2w): (
 --   gc_muni  {key, muni, kind}                                                names: municipality, borough, former name
 --   gc_fsa   {fsa, muni, n}                                                   municipalities of each FSA
 --   gc_post  {pc, muni, seqodo}                                               postal codes (FSA and full) of each street
--- key: generic, particle and specific, normalized (geo_address_key); core: the same without generic nor particles,
+-- key: generic, particle and specific, normalized (address_key); core: the same without generic nor particles,
 -- what people least often get wrong.  Coordinates as in the RQA (NAD83(CSRS), about 1.5 m from WGS 84).
 const _GC_PART = ["a", "au", "aux", "chez", "d", "de", "des", "du", "en", "l", "la", "le", "les", "sur", "et"]
 fn _gc_core(gcc): (
@@ -112,26 +112,26 @@ fn _gc_core(gcc): (
 -- a name made only of particles ("rang A") keeps them
 fn _gc_core2(gc2s, gc2w): ( len(gc2w) == 0 ? gc2s : _gc_space(join(gc2w, " ")) )
 fn _gc_str(gst): ( gst is null ? null : f"{gst}" )
-fn _gc_generic(ggn): ( ggn is null ? "" : geo_address_key(ggn) )
+fn _gc_generic(ggn): ( ggn is null ? "" : address_key(ggn) )
 -- a value read from CSV as text: null when empty, numbers without decimals
 fn _gc_txt(gtx): ( gtx is null or f"{gtx}" == "" ? null : typeof(gtx) == <float64> ? f"{gtx::int64}" : lower(f"{gtx}") )
-op geo_gc_addresses: (
+op gc_addresses: (
   where etat == "Certifiée" and (date_fin is null or f"{date_fin}" == "")
   | values {muni:code_municipalite::int64, seqodo:seqodo::int64, civic:numero_municipal::int64,
             suffix:_gc_txt(numero_municipal_suffixe), unit:_gc_txt(numero_unite), postal:_gc_txt(code_postal),
             lon:longitude::float64, lat:latitude::float64, quality:qualite_positionnement_geometrique}
 )
-op geo_gc_streets: (
+op gc_streets: (
   where etat == "Certifiée" and (date_fin is null or f"{date_fin}" == "")
   | aggregate n:=count(), lon:=avg(longitude::float64), lat:=avg(latitude::float64),
               generic:=any(generique_odonyme), particle:=any(particule_odonyme), specific:=any(specifique_odonyme),
               direction:=any(point_cardinal_odonyme)
       by muni:=code_municipalite::int64, seqodo:=seqodo::int64
-  | values {muni, seqodo, key:geo_address_key(f"{coalesce(_gc_txt(generic), '')} {coalesce(_gc_txt(particle), '')} {coalesce(_gc_txt(specific), '')}"),
-            core:_gc_core(geo_address_key(coalesce(_gc_txt(specific), ""))), generic:_gc_generic(generic),
-            direction:direction is null or direction == "" ? null : geo_address_key(direction), n, lon, lat}
+  | values {muni, seqodo, key:address_key(f"{coalesce(_gc_txt(generic), '')} {coalesce(_gc_txt(particle), '')} {coalesce(_gc_txt(specific), '')}"),
+            core:_gc_core(address_key(coalesce(_gc_txt(specific), ""))), generic:_gc_generic(generic),
+            direction:direction is null or direction == "" ? null : address_key(direction), n, lon, lat}
 )
-op geo_gc_words: (
+op gc_words: (
   values {muni, seqodo, core, spec:generic == "" ? key : key[len(generic) + 1:]}
   -- the words of the core, the core and the name with its particles written in one word ("lafontaine")
   | unnest w:=[...split(core, " "), ...(grep(" ", core) ? [replace(core, " ", "")] : []),
@@ -140,25 +140,25 @@ op geo_gc_words: (
   | count() by muni, c:=w[0:1], w, seqodo
   | values {muni, c, w, seqodo}
 )
-op geo_gc_munis: (
+op gc_munis: (
   where etat == "Certifiée"
   | values {muni:code_municipalite::int64, names:[{n:_gc_str(nom_municipalite), kind:"municipality"}, {n:_gc_str(nom_arrondissement), kind:"borough"},
                                           {n:_gc_str(discriminant_odonyme), kind:"former"}]}
   | unnest nm:=names with muni
   | where nm.n is not null and nm.n != ""
   | count() by n:=nm.n, muni, kind:=nm.kind
-  | count() by key:=geo_address_key(n), muni, kind
+  | count() by key:=address_key(n), muni, kind
   | values {key, muni, kind}
 )
 -- from gc_addr
-op geo_gc_post: (
+op gc_post: (
   where postal is not null and len(postal) == 6
   | values [{pc:upper(postal), muni, seqodo}, {pc:upper(postal[0:3]), muni, seqodo}]
   | unnest this
   | count() by pc, muni, seqodo
   | values {pc, muni, seqodo}
 )
-op geo_gc_fsa: (
+op gc_fsa: (
   where etat == "Certifiée" and code_postal is not null and len(f"{code_postal}") == 6
   | count() by fsa:=upper(f"{code_postal}"[0:3]), muni:=code_municipalite::int64
   | values {fsa, muni, n:count}
@@ -182,18 +182,18 @@ op _gc_sides: (
   | unnest this
   | where seqodo is not null and muni is not null
 )
-op geo_gc_segments: (
+op gc_segments: (
   _gc_sides
   | values {muni, seqodo:seqodo::int64, parity, amin:coalesce(amin, 0)::int64, amax:coalesce(amax, 0)::int64, coords}
 )
-op geo_gc_streets_rqrr: (
+op gc_streets_rqrr: (
   _gc_sides
   | values {muni, seqodo:seqodo::int64, generic, particle, specific, direction, mid:coords[len(coords) / 2]}
   | aggregate lon:=avg(mid[0]), lat:=avg(mid[1]), generic:=any(generic), particle:=any(particle), specific:=any(specific),
               direction:=any(direction) by muni, seqodo
-  | values {muni, seqodo, key:geo_address_key(f"{coalesce(_gc_txt(generic), '')} {coalesce(_gc_txt(particle), '')} {coalesce(_gc_txt(specific), '')}"),
-            core:_gc_core(geo_address_key(coalesce(_gc_txt(specific), ""))), generic:_gc_generic(generic),
-            direction:direction is null or direction == "" ? null : geo_address_key(direction), n:0, lon, lat}
+  | values {muni, seqodo, key:address_key(f"{coalesce(_gc_txt(generic), '')} {coalesce(_gc_txt(particle), '')} {coalesce(_gc_txt(specific), '')}"),
+            core:_gc_core(address_key(coalesce(_gc_txt(specific), ""))), generic:_gc_generic(generic),
+            direction:direction is null or direction == "" ? null : address_key(direction), n:0, lon, lat}
 )
 -- the point at fraction f of a line, measured in metres (east-west scaled by the cosine of the latitude)
 fn _gc_along(gac, gaf): ( _gc_along2(gac, gaf, [unnest [{c:gac}] | unnest k:=_gc_idx(len(c) - 1) with c
@@ -216,7 +216,7 @@ const _GC_IDX = [unnest [0,1,2,3,4,5,6,7,8,9] | values {h:this} | unnest l:=[0,1
 
 -- ---------------------------------------------------------------- matching (stage 2)
 --
--- geo_geocode: rows {id, address} -> {id, address, parsed, muni, seqodo, street, score, how, lon, lat, quality, level,
+-- geocode: rows {id, address} -> {id, address, parsed, muni, seqodo, street, score, how, lon, lat, quality, level,
 -- candidates}, from the tables above (in the database attached).
 --   level: "address" (the point of the address), "interpolated" (between the two neighbours of the same parity on
 --   the street), "street" (the middle of the street's addresses), or an error value with the reason.
@@ -251,8 +251,8 @@ fn _gc_nums(gnm): ( [unnest split(gnm, " ") | where _gc_re("^[0-9]+$", this) is 
 fn _gc_sim(gsa, gsb): ( 1.0 - levenshtein(gsa, gsb)::float64 / (len(gsa) > len(gsb) ? len(gsa) : len(gsb))::float64 )
 -- the quality of a point, best first
 fn _gc_qrank(gqr): ( gqr == "Bâtiment" ? 0 : gqr == "Front lot" ? 1 : gqr == "Centre lot" ? 2 : gqr == "Accès propriété" ? 3 : gqr == "Site" ? 4 : gqr == "Géocodée" ? 5 : 6 )
-op geo_geocode: (
-  values {id, address, parsed:geo_address_parse(address)}
+op geocode: (
+  values {id, address, parsed:address_parse(address)}
   -- municipalities: the text, the last words of the street, the postal code
   | fork
     ( unnest o:=_gc_opts(parsed) with id, address, parsed

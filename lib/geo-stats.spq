@@ -7,44 +7,44 @@
 --   super db create -orderby wid geo_weights
 -- A pair (i, j) is a neighbour j of i with the weight w; a matrix lists both directions of a symmetric relation.
 -- An id without any row is an island: no neighbour.
---   op geo_weights_contig W, Q        polygons {id, geometry} -> {wid, i, j, w:1.}: polygons that share a vertex
+--   op weights_contig W, Q        polygons {id, geometry} -> {wid, i, j, w:1.}: polygons that share a vertex
 --                                     (Q true: queen) or two (Q false: rook), as spdep::poly2nb
---   op geo_weights_knn W, L, K        points {pid, lon, lat} of layer L (geo_prepare_knn) -> the K nearest others,
+--   op weights_knn W, L, K        points {pid, lon, lat} of layer L (prepare_knn) -> the K nearest others,
 --                                     as spdep::knearneigh + knn2nb (not symmetric); ties at the K-th distance
 --                                     (a regular grid) are broken differently from spdep: the K-th neighbour can differ
---   op geo_weights_dist W, L, D1, D2, A   the points of layer L at a geodesic distance in [D1, D2] metres, as
+--   op weights_dist W, L, D1, D2, A   the points of layer L at a geodesic distance in [D1, D2] metres, as
 --                                     spdep::dnearneigh; w = 1 when A is 0, d^-A otherwise (nb2listwdist "idw"),
 --                                     d in metres: spdep's d is in km for longitude/latitude, its weights 1000^A
 --                                     times ours (the same after row standardisation)
---   op geo_weights_self W             rows {id} -> {wid, i:id, j:id, w:1.}: each id its own neighbour (include.self)
---   op geo_weights_row                rows {wid, i, j, w} -> w / (sum of the row's w): row standardisation (style "W")
+--   op weights_self W             rows {id} -> {wid, i:id, j:id, w:1.}: each id its own neighbour (include.self)
+--   op weights_row                rows {wid, i, j, w} -> w / (sum of the row's w): row standardisation (style "W")
 -- Statistics, on rows {id, v} (v a number) and the weights W among them (pairs whose i or j is not among the rows
 -- are left out; a null or NaN v is left out and given back as an error).  The weights are used as stored: R
 -- standardises again the rows of the units kept (na.omit, subset), this library does not; filter the units first,
--- then geo_weights_row.  Values are constant (variance 0) when Σ(v - mean)² <= 1e-20 Σv².
---   op geo_spatial_lag W              -> {id, v, lag, nn}: lag = sum of w v_j over the neighbours, nn their count
+-- then weights_row.  Values are constant (variance 0) when Σ(v - mean)² <= 1e-20 Σv².
+--   op spatial_lag W              -> {id, v, lag, nn}: lag = sum of w v_j over the neighbours, nn their count
 --                                     (spdep::lag.listw, zero.policy = TRUE: 0 for an island)
---   op geo_moran W                    -> one row: global Moran's I, expectation, variances under normality and
+--   op moran W                    -> one row: global Moran's I, expectation, variances under normality and
 --                                     randomisation, z and two-sided p (spdep::moran.test)
---   op geo_lisa W                     -> {id, v, ii, e_ii, var_ii, z, p, quadrant} (spdep::localmoran)
---   op geo_gi W, op geo_gi_star W     -> {id, v, g, e_g, var_g, z, p} (spdep::localG, Gi and G*i)
+--   op lisa W                     -> {id, v, ii, e_ii, var_ii, z, p, quadrant} (spdep::localmoran)
+--   op gi W, op gi_star W     -> {id, v, g, e_g, var_g, z, p} (spdep::localG, Gi and G*i)
 -- Rates, on rows {id, events, pop}:
---   op geo_eb_rate W                  -> {id, events, pop, raw, eb, eb_local}: empirical Bayes rates, global
+--   op eb_rate W                  -> {id, events, pop, raw, eb, eb_local}: empirical Bayes rates, global
 --                                     (spdep::EBest) and local over each id and its neighbours (spdep::EBlocal)
--- p-values are analytic (the normal distribution, geo_norm_sf), two-sided.
+-- p-values are analytic (the normal distribution, norm_sf), two-sided.
 
 -- ---------------------------------------------------------------- the normal distribution
 --
--- geo_norm_sf(x) = P(Z > x) and geo_norm_cdf(x) = P(Z <= x) for a standard normal Z: W. J. Cody's rational
+-- norm_sf(x) = P(Z > x) and norm_cdf(x) = P(Z <= x) for a standard normal Z: W. J. Cody's rational
 -- Chebyshev approximations (Math. Comp. 23, 1969, 631-637), coefficients and ranges as in R's pnorm (nmath/pnorm.c,
 -- pnorm_both), relative error near 1e-16; 0 beyond 38.4674 standard deviations.  SuperDB has no erf().  NaN gives
 -- NaN, null gives null.
-fn geo_norm_sf(nsx): (
+fn norm_sf(nsx): (
   nsx is null ? null : _gs_nan(nsx) ? nsx : nsx >= 0.0 ? _gs_q(nsx * 1.0) : 1.0 - _gs_q(0.0 - nsx)
 )
-fn geo_norm_cdf(ncx): ( ncx is null ? null : _gs_nan(ncx) ? ncx : ncx >= 0.0 ? 1.0 - _gs_q(ncx * 1.0) : _gs_q(0.0 - ncx) )
+fn norm_cdf(ncx): ( ncx is null ? null : _gs_nan(ncx) ? ncx : ncx >= 0.0 ? 1.0 - _gs_q(ncx * 1.0) : _gs_q(0.0 - ncx) )
 -- the two-sided p-value of z: 2 P(Z > |z|)
-fn geo_norm_p2(npz): ( npz is null ? null : _gs_nan(npz) ? npz : 2.0 * _gs_q(abs(npz * 1.0)) )
+fn norm_p2(npz): ( npz is null ? null : _gs_nan(npz) ? npz : 2.0 * _gs_q(abs(npz * 1.0)) )
 -- true for NaN, whatever the build.  SuperDB orders NaN above the numbers (but +Inf) and makes it equal to itself, as
 -- Postgres does (since super #7687); older builds follow IEEE 754 (NaN unequal to itself, unordered).  `x != x`
 -- alone misses NaN on current builds, and `x > 0` lets it through: test with _gs_nan, and write guards as
@@ -92,15 +92,15 @@ fn _gs_qdel2(qdel2_dy, qdel2_dt, xsq): ( exp(0.0 - xsq * xsq / 2.0) * exp(0.0 - 
 
 -- ---------------------------------------------------------------- the chi-squared distribution
 --
--- geo_chisq_sf(x, df) = P(X > x) and geo_chisq_cdf(x, df) = P(X <= x) for X chi-squared with df > 0 degrees of
+-- chisq_sf(x, df) = P(X > x) and chisq_cdf(x, df) = P(X <= x) for X chi-squared with df > 0 degrees of
 -- freedom: the regularised incomplete gamma function P(df / 2, x / 2), by its series below a + 1 and Lentz's
 -- continued fraction above (Numerical Recipes, 3rd ed., 6.2), ln Γ by Lanczos's approximation (6.1, 14 terms); the
 -- smaller tail is computed, the other is 1 less it; for df / 2 > 200 near the mean (|x - df| < 0.4 df), where the
 -- series and the fraction would need tens of thousands of terms, Temme's uniform asymptotic expansion (DiDonato and
 -- Morris 1986, with the 53-bit coefficients of Boost.Math's igamma_temme_large).  Checked against R's pchisq from
 -- df 0.5 to 1e7.  null for null or bad arguments (df <= 0 or infinite), NaN for NaN.
-fn geo_chisq_sf(csx, csdf): ( _gs_chi(csx, csdf, true) )
-fn geo_chisq_cdf(ccx, ccdf): ( _gs_chi(ccx, ccdf, false) )
+fn chisq_sf(csx, csdf): ( _gs_chi(csx, csdf, true) )
+fn chisq_cdf(ccx, ccdf): ( _gs_chi(ccx, ccdf, false) )
 fn _gs_chi(chx, chdf, chup): (
   chx is null or chdf is null ? null
     : _gs_nan(chx * 1.0) or _gs_nan(chdf * 1.0) ? 0.0 / 0.0
@@ -197,13 +197,13 @@ fn _gs_tiny(tnv): ( abs(tnv) < 1e-300 ? 1e-300 : tnv )
 -- a vertex on the 1e-7 degree grid of the extension
 fn _gs_vkey(vp): ( {x:round(vp[0] * 10000000.0)::int64, y:round(vp[1] * 10000000.0)::int64} )
 
-op geo_weights_contig W, Q: (
+op weights_contig W, Q: (
   -- (geometry in either form, typed once)
   values {id, gnull:geometry is null, gt:_gt_in(geometry)}
-  | values gnull ? error({message:"geo_weights_contig: null geometry", on:id})
+  | values gnull ? error({message:"geos.weights_contig: null geometry", on:id})
     : is_error(gt) or not _gt_is_area(gt)
-      ? error({message:"geo_weights_contig: a Polygon or a MultiPolygon is expected", on:id})
-    : len(geo_coords(gt)) == 0 ? error({message:"geo_weights_contig: empty geometry", on:id})
+      ? error({message:"geos.weights_contig: a Polygon or a MultiPolygon is expected", on:id})
+    : len(coords(gt)) == 0 ? error({message:"geos.weights_contig: empty geometry", on:id})
     : {gid:id, parts:_gt_polys(gt)}
   | fork
     ( where is_error(this) )
@@ -225,14 +225,14 @@ op geo_weights_contig W, Q: (
   | sort i, j
 )
 
-op geo_weights_knn W, L, K: (
-  geo_knn_others L, K
+op weights_knn W, L, K: (
+  knn_others L, K
   | values {wid:W, i:pid, j:tid, w:1.0}
 )
 
-op geo_weights_dist W, L, D1, D2, A: (
+op weights_dist W, L, D1, D2, A: (
   values _gs_nan(D1 * 1.0) or _gs_nan(D2 * 1.0) or _gs_nan(A * 1.0) or D2 <= 0.0 or D1 < 0.0 or D1 > D2 or A < 0.0
-      ? error({message:"geo_weights_dist: 0 <= D1 <= D2, D2 > 0 and A >= 0 are expected", on:{d1:D1, d2:D2, a:A}})
+      ? error({message:"geos.weights_dist: 0 <= D1 <= D2, D2 > 0 and A >= 0 are expected", on:{d1:D1, d2:D2, a:A}})
       : {pid, lon, lat, lr:_knn_level_raw(D2 * 1.0, lat)}
   | fork
     ( where is_error(this) )
@@ -245,15 +245,15 @@ op geo_weights_dist W, L, D1, D2, A: (
       | where tid != pid and d >= D1 * 1.0 and d <= D2 * 1.0
       | values {wid:W, i:pid, j:tid,
                 w:A == 0 ? 1.0
-                  : d == 0.0 ? error({message:"geo_weights_dist: two points at the same place, inverse distance", on:{i:pid, j:tid}})
+                  : d == 0.0 ? error({message:"geos.weights_dist: two points at the same place, inverse distance", on:{i:pid, j:tid}})
                   : pow(d, 0.0 - A)} )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort i, j
 )
 
-op geo_weights_self W: ( values {wid:W, i:id, j:id, w:1.0} )
+op weights_self W: ( values {wid:W, i:id, j:id, w:1.0} )
 
-op geo_weights_row: (
+op weights_row: (
   fork
     ( pass )
     ( sort this | aggregate _a1:=collect(w) by wid, i | values {wid, i, rs:_gs_fsum(_a1)} )
@@ -340,8 +340,8 @@ op _gs_lag W: (
 
 -- ---------------------------------------------------------------- spatial lag
 
-op geo_spatial_lag W: (
-  _gs_values "geo_spatial_lag"
+op spatial_lag W: (
+  _gs_values "spatial_lag"
   | fork
     ( where is_error(this) )
     ( where not is_error(this) | values {id, v, x:v} | _gs_lag W | values {id, v, lag, nn} )
@@ -358,8 +358,8 @@ op geo_spatial_lag W: (
 --   I = n / S0 × sum w_ij z_i z_j / sum z²,  E(I) = -1 / (n - 1)
 --   V_norm = (n² S1 - n S2 + 3 S0²) / (S0² (n² - 1)) - E(I)²
 --   V_rand = (n ((n² - 3n + 3) S1 - n S2 + 3 S0²) - K ((n² - n) S1 - 2n S2 + 6 S0²)) / ((n-1)(n-2)(n-3) S0²) - E(I)²
-op geo_moran W: (
-  _gs_values "geo_moran"
+op moran W: (
+  _gs_values "moran"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -381,14 +381,14 @@ op geo_moran W: (
       | join as {A, B} on A.k = B.k
       | values _gs_moran({...A, s2:B.s2, nnb:B.nnb}) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
-  | values is_error(this) ? this : _gs_fin(this, "geo_moran")
+  | values is_error(this) ? this : _gs_fin(this, "moran")
   | sort this
 )
 -- the statistic from {s0, s1, s2, c, nall, zz, z4, v2, nnb}
 fn _gs_moran(moran_mo): (
-  moran_mo.zz <= 1e-20 * moran_mo.v2 ? error({message:"geo_moran: all the values are equal (variance 0)", on:moran_mo.nall})
-    : moran_mo.nnb < 4 ? error({message:"geo_moran: fewer than 4 ids with a neighbour", on:moran_mo.nnb})
-    : _gs_wsub(moran_mo.s0, moran_mo.s1) ? error({message:"geo_moran: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:moran_mo.s1})
+  moran_mo.zz <= 1e-20 * moran_mo.v2 ? error({message:"geos.moran: all the values are equal (variance 0)", on:moran_mo.nall})
+    : moran_mo.nnb < 4 ? error({message:"geos.moran: fewer than 4 ids with a neighbour", on:moran_mo.nnb})
+    : _gs_wsub(moran_mo.s0, moran_mo.s1) ? error({message:"geos.moran: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:moran_mo.s1})
     : _gs_moran2(moran_mo, moran_mo.nnb * 1.0, moran_mo.nall * moran_mo.z4 / (moran_mo.zz * moran_mo.zz), -1.0 / (moran_mo.nnb - 1.0))
 )
 fn _gs_moran2(moran2_mo, moran2_n, K, moran2_EI): (
@@ -401,8 +401,8 @@ fn _gs_moran2(moran2_mo, moran2_n, K, moran2_EI): (
 fn _gs_moran3(moran3_mo, moran3_n, moran3_EI, I, vn, vr): (
   {n:moran3_mo.nnb, n_islands:moran3_mo.nall - moran3_mo.nnb, I, EI:moran3_EI, VI_norm:vn, VI_rand:vr,
    z_norm:_gs_pos(vn) ? (I - moran3_EI) / sqrt(vn) : null, z_rand:_gs_pos(vr) ? (I - moran3_EI) / sqrt(vr) : null,
-   p_norm:_gs_pos(vn) ? geo_norm_p2((I - moran3_EI) / sqrt(vn)) : null,
-   p_rand:_gs_pos(vr) ? geo_norm_p2((I - moran3_EI) / sqrt(vr)) : null,
+   p_norm:_gs_pos(vn) ? norm_p2((I - moran3_EI) / sqrt(vn)) : null,
+   p_rand:_gs_pos(vr) ? norm_p2((I - moran3_EI) / sqrt(vr)) : null,
    s0:moran3_mo.s0, s1:moran3_mo.s1, s2:moran3_mo.s2}
 )
 
@@ -415,10 +415,10 @@ fn _gs_moran3(moran3_mo, moran3_n, moran3_EI, I, vn, vr): (
 -- with W_i and W_i2 the sums of w_ij and w_ij²; z = (I_i - E) / sqrt(Var).  quadrant: "HH", "LL", "HL", "LH",
 -- the value against the mean of the values, then the spatial lag of the values against the mean of the lags
 -- (spdep's attribute quadr, column mean); an island gives I_i 0 and a null z and p.
-op geo_lisa W: ( _gs_lisa_raw W | values is_error(this) ? this : _gs_fin(this, "geo_lisa") | sort id )
--- geo_lisa without the check of finite results (geo_lisa_perm checks its own)
+op lisa W: ( _gs_lisa_raw W | values is_error(this) ? this : _gs_fin(this, "lisa") | sort id )
+-- lisa without the check of finite results (lisa_perm checks its own)
 op _gs_lisa_raw W: (
-  _gs_values "geo_lisa"
+  _gs_values "lisa"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -439,8 +439,8 @@ op _gs_lisa_raw W: (
 -- variance has lost its digits (subnormal weights give a variance 0, weights of 1e-160 a z from a few digits)
 fn _gs_wsub(wsw, wsw2): ( wsw != 0.0 and abs(wsw2) < 2.2250738585072014e-308 )
 fn _gs_lisa(lisa_lr, lisa_lm): (
-  lisa_lr.zz <= 1e-20 * lisa_lr.v2 ? error({message:"geo_lisa: all the values are equal (variance 0)", on:lisa_lr.id})
-    : _gs_wsub(lisa_lr.wi, lisa_lr.wi2) ? error({message:"geo_lisa: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:lisa_lr.id})
+  lisa_lr.zz <= 1e-20 * lisa_lr.v2 ? error({message:"geos.lisa: all the values are equal (variance 0)", on:lisa_lr.id})
+    : _gs_wsub(lisa_lr.wi, lisa_lr.wi2) ? error({message:"geos.lisa: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:lisa_lr.id})
     : _gs_lisa2(lisa_lr, lisa_lm, lisa_lr.zz / lisa_lr.n)
 )
 fn _gs_lisa2(lisa2_lr, lisa2_lm, m2): (
@@ -450,7 +450,7 @@ fn _gs_lisa2(lisa2_lr, lisa2_lm, m2): (
 )
 fn _gs_lisa3(lisa3_lr, lisa3_lm, ii, e, vi): (
   {id:lisa3_lr.id, v:lisa3_lr.v, ii, e_ii:e, var_ii:vi,
-   z:_gs_pos(vi) ? (ii - e) / sqrt(vi) : null, p:_gs_pos(vi) ? geo_norm_p2((ii - e) / sqrt(vi)) : null,
+   z:_gs_pos(vi) ? (ii - e) / sqrt(vi) : null, p:_gs_pos(vi) ? norm_p2((ii - e) / sqrt(vi)) : null,
    quadrant:f"{lisa3_lr.v > lisa3_lr.m ? 'H' : 'L'}{lisa3_lr.lag > lisa3_lm ? 'H' : 'L'}"}
 )
 
@@ -461,8 +461,8 @@ fn _gs_lisa3(lisa3_lr, lisa3_lm, ii, e, vi): (
 --   Gi:  x̄_i and s_i² over the other values, EG = W_i x̄_i, VG = s_i² ((n - 1) S1_i - W_i²) / (n - 2)
 --   G*i: x̄ and s² over all the values,      EG = W_i x̄,   VG = s² (n S1_i - W_i²) / (n - 1)
 --   z = (lag - EG) / sqrt(VG); g = lag / (sum of x, without x_i for Gi)
-op geo_gi W: ( _gs_g W, false, "geo_gi" )
-op geo_gi_star W: ( _gs_g W, true, "geo_gi_star" )
+op gi W: ( _gs_g W, false, "gi" )
+op gi_star W: ( _gs_g W, true, "gi_star" )
 op _gs_g W, STAR, NAME: (
   _gs_values NAME
   | fork
@@ -494,7 +494,7 @@ fn _gs_g1(g1_gr, g1_lag, g1_wi, g1_s1i, hs, g1_star): (
 -- -(v - m) / (n - 1) for Gi.
 fn _gs_g2(g2_gr, g2_lag, g2_wi, g2_s1i, g2_star): (
   _gs_wsub(g2_wi, g2_s1i)
-    ? error({message:f"{g2_star ? 'geo_gi_star' : 'geo_gi'}: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:g2_gr.id})
+    ? error({message:f"{g2_star ? 'gi_star' : 'gi'}: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:g2_gr.id})
   : g2_star ? _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.m, 0.0, _gs_var0(g2_gr.ss / g2_gr.n, g2_gr), g2_gr.s, g2_star)
     : _gs_g3(g2_gr, g2_lag, g2_wi, g2_s1i, g2_gr.n * 1.0, g2_gr.m - g2_gr.z / (g2_gr.n - 1.0), 0.0 - g2_gr.z / (g2_gr.n - 1.0),
              _gs_var0(greatest(0.0, g2_gr.ss - g2_gr.n / (g2_gr.n - 1.0) * g2_gr.z * g2_gr.z) / (g2_gr.n - 1.0), g2_gr),
@@ -506,7 +506,7 @@ fn _gs_g3(g3_gr, g3_lag, g3_wi, g3_s1i, g3_n, xb, xbd, s2, g3_xs, g3_star): (
 )
 fn _gs_g4(g4_gr, g4_lag, eg, gdev, vg, g4_xs): (
   {id:g4_gr.id, v:g4_gr.v, g:g4_lag / g4_xs, e_g:eg / g4_xs, var_g:vg / (g4_xs * g4_xs),
-   z:_gs_pos(vg) ? gdev / sqrt(vg) : null, p:_gs_pos(vg) ? geo_norm_p2(gdev / sqrt(vg)) : null}
+   z:_gs_pos(vg) ? gdev / sqrt(vg) : null, p:_gs_pos(vg) ? norm_p2(gdev / sqrt(vg)) : null}
 )
 
 -- ---------------------------------------------------------------- empirical Bayes rates
@@ -518,10 +518,10 @@ fn _gs_g4(g4_gr, g4_lag, eg, gdev, vg, g4_xs): (
 --           m_i = Σ events / Σ pop, C_i = Σ pop_j (p_j - m_i)², a_i = max(0, C_i / Σ pop - m_i / (mean of pop)),
 --           eb_local = m_i + (p - m_i) a_i / (a_i + m_i / pop).
 -- pop must be > 0 and events >= 0, or the row is an error and left out.  0 / 0 (a and m both 0) gives NaN, as R.
-op geo_eb_rate W: (
-  values events is null or pop is null ? error({message:"geo_eb_rate: null events or pop", on:id})
-    : pop <= 0 ? error({message:"geo_eb_rate: pop must be > 0", on:{id, pop}})
-    : events < 0 ? error({message:"geo_eb_rate: events must be >= 0", on:{id, events}})
+op eb_rate W: (
+  values events is null or pop is null ? error({message:"geos.eb_rate: null events or pop", on:id})
+    : pop <= 0 ? error({message:"geos.eb_rate: pop must be > 0", on:{id, pop}})
+    : events < 0 ? error({message:"geos.eb_rate: events must be >= 0", on:{id, events}})
     : {id, events, pop, e:events * 1.0, x:pop * 1.0}
   | fork
     ( where is_error(this) )

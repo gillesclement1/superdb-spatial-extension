@@ -40,7 +40,7 @@ fn _geo_dp_distm3(px, py, ax, ay, bx, by, kx, ky): (
 )
 
 -- chains {c, coordinates: [[u, v], ...], fr} -> the first state, and the two ends as kept rows (keep true)
-op geo_dp_start: (
+op dp_start: (
   values {c, fr, ps:[unnest coordinates | count {p:this, k} | values {k:k - 1, u:p[0], v:p[1]}]}
   | values {c, fr, n:len(ps), ps}
   | values {c, fr, n, a:ps[0], b:ps[n - 1], ps}
@@ -51,7 +51,7 @@ op geo_dp_start: (
 
 -- one round on the state rows (TOL in degrees, or in metres when METRES) (keep and drop false) -> the next state rows, the newly kept vertices (keep true) and
 -- the dropped ones (drop true, with the segment [s, e] that replaces them)
-op geo_dp_round TOL, METRES: (
+op dp_round TOL, METRES: (
   values {...this, d:METRES ? _geo_dp_distm(u, v, su, sv, eu, ev) : _geo_dp_dist(u, v, su, sv, eu, ev)}
   | fork
     ( pass )
@@ -94,9 +94,9 @@ fn _geo_dp_lt2(a, b, c, d): ( _geo_dp_lt(a, c) or (a.X == c.X and a.Y == c.Y and
 -- polygons {fid, geometry (MultiPolygon)} -> vertices {fid, j, h, rid, k, X, Y, x, y, NX, NY}: (X, Y) the vertex on
 -- the 1e-7 grid, (NX, NY) the next one; consecutive repeated vertices dropped.  A null or empty geometry gives no row;
 -- a value that is not a valid geometry, or another kind, an error row {message, on} (_gt_area_row)
-op geo_dp_vertices: (
+op dp_vertices: (
   values {fid, g0:geometry, gt:_gt_in(geometry)}
-  | values {fid, gt, e:_gt_area_row(g0, gt, "geo_dp_vertices")}
+  | values {fid, gt, e:_gt_area_row(g0, gt, "dp_vertices")}
   | fork
     ( where is_error(e) | values e )
     ( where not is_error(e) | _geo_dp_vertex_rows )
@@ -115,8 +115,8 @@ op _geo_dp_vertex_rows: (
 )
 
 -- vertices -> {X, Y, deg}: the number of distinct neighbours of each point over the layer (the error rows of
--- geo_dp_vertices are left out here; geo_dp_rebuild gives them back)
-op geo_dp_degrees: (
+-- dp_vertices are left out here; dp_rebuild gives them back)
+op dp_degrees: (
   where not is_error(this)
   | fork
     ( values {X, Y, NX, NY} )
@@ -127,8 +127,8 @@ op geo_dp_degrees: (
 
 -- vertices joined to their degree {..., node} -> chains {key, fr, ch}, one per chain of the layer (ch: the vertices
 -- {X, Y, x, y} from node to node, in the canonical direction: the smaller of (first, second) and (last, last but one))
--- (the error rows of geo_dp_vertices are left out here; geo_dp_rebuild gives them back)
-op geo_dp_chains: (
+-- (the error rows of dp_vertices are left out here; dp_rebuild gives them back)
+op dp_chains: (
   where not is_error(this)
   | aggregate vs:=collect({k, X, Y, x, y, node}), nodes:=sum(node ? 1 : 0) by rid
   | values {nodes, a:[unnest vs | sort k | values {X, Y, x, y, node}]}
@@ -150,7 +150,7 @@ op geo_dp_chains: (
 )
 
 -- kept vertices {c, k} (see the book, geo_simplify) and chains {c, ch} -> the kept points {X, Y}; the nodes are each chain's ends
-op geo_dp_kept_points: (
+op dp_kept_points: (
   fork
     ( from geo_dp_ch@main | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
       | unnest p:=ps with c | values {c, k:p.k, X:p.X, Y:p.Y} )
@@ -162,9 +162,9 @@ op geo_dp_kept_points: (
 
 -- vertices {fid, j, h, rid, k, X, Y, x, y} and the kept points {X, Y} -> {fid, geometry} (MultiPolygon, typed: built
 -- from numbers, as the constructors, _gt_build), rings closed;
--- the error rows of geo_dp_vertices (a geometry that is not valid, or not polygonal) come out as they are; sorted
+-- the error rows of dp_vertices (a geometry that is not valid, or not polygonal) come out as they are; sorted
 -- (the polygons in the order of fid, then the errors)
-op geo_dp_rebuild: (
+op dp_rebuild: (
   fork
     ( _geo_dp_rebuild_rows )
     ( from geo_dp_v@main | where is_error(this) )
@@ -188,7 +188,7 @@ op _geo_dp_rebuild_rows: (
 -- two segments of a cell conflict when they meet (exact orientation tests in int64) without sharing an end.  The
 -- chains of conflicting segments are simplified again with a smaller tolerance (see the book, geo_simplify).
 
-const GEO_DP_CELL = 16384
+const DP_CELL = 16384
 
 fn _geo_dp_or(ax, ay, bx, by, cx, cy): ( (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) )
 fn _geo_dp_in(px, py, ax, ay, bx, by): (
@@ -211,7 +211,7 @@ fn _geo_dp_share(P, Q): (
 )
 
 -- geo_dp_ch and geo_dp_keep -> the simplified segments {c, i, s, X1, Y1, X2, Y2} (s: the first vertex), X1 <= X2
-op geo_dp_segments: (
+op dp_segments: (
   fork
     ( from geo_dp_ch@main | values {c, ps:[unnest ch | count {p:this, k} | values {k:k - 1, X:p.X, Y:p.Y}]}
       | unnest p:=ps with c | values {c, k:p.k, X:p.X, Y:p.Y} )
@@ -228,21 +228,21 @@ op geo_dp_segments: (
 )
 
 -- segments -> cells {key, c, i, s, X1, Y1, X2, Y2}: the cells each segment passes through
-op geo_dp_cells OFFS: (
-  values {...this, gx0:floor(X1::float64 / GEO_DP_CELL)::int64, gx1:floor(X2::float64 / GEO_DP_CELL)::int64}
+op dp_cells OFFS: (
+  values {...this, gx0:floor(X1::float64 / DP_CELL)::int64, gx1:floor(X2::float64 / DP_CELL)::int64}
   | unnest d:=OFFS[0:gx1 - gx0 + 1] with c, i, s, X1, Y1, X2, Y2, gx0, gx1
   | values {c, i, s, X1, Y1, X2, Y2, gx:gx0 + d,
-            xa:greatest(X1, (gx0 + d) * GEO_DP_CELL)::float64, xb:least(X2, (gx0 + d + 1) * GEO_DP_CELL)::float64}
+            xa:greatest(X1, (gx0 + d) * DP_CELL)::float64, xb:least(X2, (gx0 + d + 1) * DP_CELL)::float64}
   | values {c, i, s, X1, Y1, X2, Y2, gx,
             ya:X1 == X2 ? Y1::float64 : Y1 + (Y2 - Y1) * (xa - X1) / (X2 - X1),
             yb:X1 == X2 ? Y2::float64 : Y1 + (Y2 - Y1) * (xb - X1) / (X2 - X1)}
-  | values {c, i, s, X1, Y1, X2, Y2, gx, gy0:floor(least(ya, yb) / GEO_DP_CELL)::int64,
-            gy1:floor(greatest(ya, yb) / GEO_DP_CELL)::int64}
+  | values {c, i, s, X1, Y1, X2, Y2, gx, gy0:floor(least(ya, yb) / DP_CELL)::int64,
+            gy1:floor(greatest(ya, yb) / DP_CELL)::int64}
   | unnest d:=OFFS[0:gy1 - gy0 + 1] with c, i, s, X1, Y1, X2, Y2, gx, gy0, gy1
   | values {key:gx * 1048576 + gy0 + d, c, i, s, X1, Y1, X2, Y2}
 )
--- geo_dp_cel (geo_dp_cells loaded in the database: a self join of two from's builds one side only) -> the segments {c, s}
-op geo_dp_conflicts: (
+-- geo_dp_cel (dp_cells loaded in the database: a self join of two from's builds one side only) -> the segments {c, s}
+op dp_conflicts: (
   from geo_dp_cel@main
   | join (from geo_dp_cel@main) as {P, Q} on P.key = Q.key
   | where P.c < Q.c or (P.c == Q.c and P.i < Q.i)
@@ -258,10 +258,10 @@ op geo_dp_conflicts: (
 -- ring (each chain's first vertex, always kept) is tested against the loops whose box holds it (ray parity); a point
 -- inside a loop puts the loop's chain in conflict.  The chain's own ends are not tested against it.
 
-const GEO_DP_BIG = 1048576
+const DP_BIG = 1048576
 
 -- the dropped vertices (geo_dp_drop) -> loops {c, s, x0, y0, x1, y1, loop: closed [[u, v], ...]}
-op geo_dp_loops: (
+op dp_loops: (
   from geo_dp_drop@main
   | aggregate vs:=collect({k, u, v}), su:=any(su), sv:=any(sv), eu:=any(eu), ev:=any(ev),
               x0:=min(u), y0:=min(v), x1:=max(u), y1:=max(v) by c, s
@@ -270,20 +270,20 @@ op geo_dp_loops: (
 )
 
 -- loops (geo_dp_lp) and chains (geo_dp_ch) -> the segments {c, s} that swallow a tested point
-op geo_dp_swallow OFFS: (
+op dp_swallow OFFS: (
   fork
     ( from geo_dp_lp@main
-      | values {c, s, loop, x0, y0, x1, y1, gx0:floor(x0 * 10000000.0 / GEO_DP_BIG)::int64,
-                gx1:floor(x1 * 10000000.0 / GEO_DP_BIG)::int64, gy0:floor(y0 * 10000000.0 / GEO_DP_BIG)::int64,
-                gy1:floor(y1 * 10000000.0 / GEO_DP_BIG)::int64}
+      | values {c, s, loop, x0, y0, x1, y1, gx0:floor(x0 * 10000000.0 / DP_BIG)::int64,
+                gx1:floor(x1 * 10000000.0 / DP_BIG)::int64, gy0:floor(y0 * 10000000.0 / DP_BIG)::int64,
+                gy1:floor(y1 * 10000000.0 / DP_BIG)::int64}
       | unnest d:=OFFS[0:gx1 - gx0 + 1] with c, s, loop, x0, y0, x1, y1, gx0, gy0, gy1
       | values {c, s, loop, x0, y0, x1, y1, gx:gx0 + d, gy0, gy1}
       | unnest d:=OFFS[0:gy1 - gy0 + 1] with c, s, loop, x0, y0, x1, y1, gx, gy0
       | values {key:gx * 1048576 + gy0 + d, c, s, loop, x0, y0, x1, y1} )
     ( from geo_dp_ch@main
       | values {pc:c, px:ch[0].x, py:ch[0].y,
-                key:floor(ch[0].x * 10000000.0 / GEO_DP_BIG)::int64 * 1048576
-                    + floor(ch[0].y * 10000000.0 / GEO_DP_BIG)::int64} )
+                key:floor(ch[0].x * 10000000.0 / DP_BIG)::int64 * 1048576
+                    + floor(ch[0].y * 10000000.0 / DP_BIG)::int64} )
   | join as {L, P} on L.key = P.key
   | where P.px >= L.x0 and P.px <= L.x1 and P.py >= L.y0 and P.py <= L.y1 and P.pc != L.c
   | values {c:L.c, s:L.s, pc:P.pc, px:P.px, py:P.py, loop:L.loop}

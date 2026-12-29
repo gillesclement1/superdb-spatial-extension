@@ -16,7 +16,7 @@
 -- border (aligned positions) are dropped.  A triangulation is accepted when every edge
 -- has one or two triangles, their number is 2 n - 2 - h (n positions, h on the border) and they cover the convex hull
 -- exactly: otherwise the feature is
--- filled (geo_concave_fill, below), or else an error.
+-- filled (concave_fill, below), or else an error.
 
 -- the position i, moved by less than 0.1 step of the grid (grid steps, floats)
 fn _cv_pp(cvp, cvi): (
@@ -142,7 +142,7 @@ op _cv_finish R: (
 -- positions on the border of the triangles found, or positions with no triangle: the Delaunay triangles of those
 -- positions alone, checked against every position of the feature, fill the gaps.
 -- rows {fid, n, pts, ok, ts} (not ok) -> {fid, n, pts, ok, ts, t, done}
-op geo_concave_fill R: (
+op concave_fill R: (
   values {fid, n, pts, ts, used:[unnest ts | unnest v | sort this | uniq]}
   | values {fid, n, pts, ts,
             s:[unnest [...[unnest _cv_border(ts) | where n == 1 | unnest [u, w] | values {i:this}],
@@ -217,17 +217,17 @@ op _cv_round: (
   values done ? this : {...this, ..._cv_step(ts, t)}
 )
 -- eight rounds
-op geo_concave_rounds: (
+op concave_rounds: (
   _cv_round | _cv_round | _cv_round | _cv_round | _cv_round | _cv_round | _cv_round | _cv_round
 )
 
 -- the triangulations: rows {fid, geometry} -> {fid, n, ok, ts, t, done}; K neighbours (0: all), R the ratio
-op geo_concave_start K, R: (
+op concave_start K, R: (
   _cv_corners K | _cv_triangulate R | values {...this, done:not ok}
 )
 
 -- the border as oriented segments, the hull on the left, for geo-build.sh: {g: fid, x1, y1, x2, y2}
-op geo_concave_segments: (
+op concave_segments: (
   where ok
   | values {fid, es:[unnest [{ts}] | unnest q:=ts with ts
                      | values {q, ccw:(q.p[1][0] - q.p[0][0])::float64 * (q.p[2][1] - q.p[0][1])::float64
