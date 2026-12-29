@@ -19,7 +19,7 @@ geo_form "$A"
 geo_check "$A" "$T/ok.bsup" "$T/bad.bsup" fid area
 A=$T/ok.bsup
 run -o "$T/a.bsup" \
-  -c "where geos.kindof(geometry) in ['Polygon', 'MultiPolygon'] | geos.makevalid_segments" "$A"
+  -c "where spatial.kindof(geometry) in ['Polygon', 'MultiPolygon'] | spatial.makevalid_segments" "$A"
 : > "$T/res.bsup"
 n=$("$S" -f line -c "count()" "$T/a.bsup")
 if [ -n "$n" ] && [ "$n" != 0 ]; then

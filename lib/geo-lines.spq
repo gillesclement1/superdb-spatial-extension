@@ -13,11 +13,11 @@
 fn linelocatepoint(lla, llp): ( _gl_llp_t(lla, _gt_in(lla), _gt_in(llp), llp) )
 fn _gl_llp_t(gll0, gllt, gllq, gllq0): (
   is_error(_st_lr_bad(gll0, gllt, "linelocatepoint")) ? _st_lr_bad(gll0, gllt, "linelocatepoint")
-    : gllq0 is null or is_error(gllq) or not is(gllq, <Point>) ? error({message:"geos.linelocatepoint: a Point expected", on:gllq0})
+    : gllq0 is null or is_error(gllq) or not is(gllq, <Point>) ? error({message:"spatial.linelocatepoint: a Point expected", on:gllq0})
     : _gl_llp2(gllt.coordinates, gllq.coordinates, gllq0, _geo_projd2(gllt, gllq))
 )
 fn _gl_llp2(gl2c, gl2p, gl2p0, gl2pj): (
-  len(gl2p) == 0 ? error({message:"geos.linelocatepoint: a Point expected", on:gl2p0})
+  len(gl2p) == 0 ? error({message:"spatial.linelocatepoint: a Point expected", on:gl2p0})
     : gl2pj ? _gl_locatep(gl2c, _st_lenp_edges(gl2c), _gl_near_segi(gl2c, gl2p[0]::float64, gl2p[1]::float64))
     : _gl_locate(gl2c, _st_lens(gl2c), _st_near_edge_l([gl2c], gl2p[0], gl2p[1]))
 )
@@ -38,10 +38,10 @@ fn _gl_locate2(glt, gld): ( glt == 0.0 ? 0.0 : least(1.0, gld / glt) )
 -- interpolated: new positions have none).
 fn segmentize(gsg, sgmax): ( _gl_seg_t(gsg, _gt_in(gsg), sgmax) )
 fn _gl_seg_t(gsgt0, gsgt, sgtm): (
-  sgtm <= 0.0 ? error({message:"geos.segmentize: the maximum length must be > 0", on:sgtm})
+  sgtm <= 0.0 ? error({message:"spatial.segmentize: the maximum length must be > 0", on:sgtm})
     : gsgt0 is null ? error({message:"st: null geometry", on:gsgt0})
     : is_error(gsgt) ? gsgt
-    : is(gsgt, <GeometryCollection>) ? error({message:"geos.segmentize: unsupported geometry type", on:gsgt0})
+    : is(gsgt, <GeometryCollection>) ? error({message:"spatial.segmentize: unsupported geometry type", on:gsgt0})
     : is(gsgt, <Point>) or is(gsgt, <MultiPoint>) ? _gt_out(gsgt0, gsgt)
     : is(gsgt, <LineString>) ? _gt_out(gsgt0, _gt_with(gsgt, _gl_seg(gsgt.coordinates, sgtm * 1.0, _geo_projd(gsgt))))
     : is(gsgt, <MultiLineString>) or is(gsgt, <Polygon>)
@@ -193,7 +193,7 @@ fn split_geom(gsp, bsp): ( _gl_split_t(gsp, _gt_in(gsp), _gt_in(bsp), bsp) )
 fn _gl_split_t(gst0, gstt, gstb, gstb0): (
   gst0 is null ? error({message:"st: null geometry", on:gst0})
     : is_error(gstt) ? gstt
-    : _gt_is_area(gstt) ? error({message:"geos.split_geom: a line or a multiline is expected (a polygon is not split)", on:gst0})
+    : _gt_is_area(gstt) ? error({message:"spatial.split_geom: a line or a multiline is expected (a polygon is not split)", on:gst0})
     : gstb0 is null ? error({message:"st: null geometry", on:gstb0})
     : is_error(gstb) ? gstb
     : _gl_split_t2(gst0, _gl_lines(gstt), gstb, gstb0)
@@ -205,7 +205,7 @@ fn _gl_split_t2(gs20, gs2l, gs2b, gs2b0): (
 )
 fn _gl_split_t3(gs30, gs3l, gs3b, gs3b0): ( is_error(gs3b) ? _gt_err_on(gs3b0, gs3b) : _gt_out(gs30, _gl_split_l(gs3l, _gl_segs(gs3b), gs3b0)) )
 fn _gl_split_l(gsll, gslb, gslg): (
-  _gl_runs_along(_gl_segs(gsll), gslb) ? error({message:"geos.split_geom: the blade runs along the input (a linear intersection)", on:gslg})
+  _gl_runs_along(_gl_segs(gsll), gslb) ? error({message:"spatial.split_geom: the blade runs along the input (a linear intersection)", on:gslg})
     : _gl_split(gsll, gslb, [])
 )
 fn _gl_runs_along(gras, grab): (
@@ -292,8 +292,8 @@ fn _lm_t(glmt0, glmt): (
   glmt0 is null ? error({message:"st: null geometry", on:glmt0})
     : is_error(glmt) ? glmt
     : is(glmt, <LineString>) ? _gt_out(glmt0, glmt)
-    : not is(glmt, <MultiLineString>) ? error({message:"geos.linemerge: a LineString or MultiLineString expected", on:glmt0})
-    : len(glmt.coordinates) > 2048 ? error({message:"geos.linemerge: more than 2048 lines", on:len(glmt.coordinates)})
+    : not is(glmt, <MultiLineString>) ? error({message:"spatial.linemerge: a LineString or MultiLineString expected", on:glmt0})
+    : len(glmt.coordinates) > 2048 ? error({message:"spatial.linemerge: more than 2048 lines", on:len(glmt.coordinates)})
     : _gt_out(glmt0, _lm_merge([unnest glmt.coordinates | where len(this) >= 2]))
 )
 fn _lm_merge(lml): ( _lm_merge2(lml, _lm_next(lml)) )

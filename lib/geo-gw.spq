@@ -55,10 +55,10 @@ op gwss KERNEL, BW: (
   | sort cid
 )
 fn _gw_ss_row(gsr): (
-  gsr.cid is null or gsr.tid is null ? error({message:"geos.gwss: null cid or tid", on:gsr})
-    : not _gp_num(gsr.d) or gsr.d < 0.0 ? error({message:"geos.gwss: the distance d must be a number >= 0", on:gsr})
-    : not _gp_num(gsr.x) or not _gs_val(gsr.x) ? error({message:"geos.gwss: x must be a finite number within ±1e150", on:gsr})
-    : has(gsr, "y") and gsr.y is not null and (not _gp_num(gsr.y) or not _gs_val(gsr.y)) ? error({message:"geos.gwss: y must be a finite number within ±1e150, or null", on:gsr})
+  gsr.cid is null or gsr.tid is null ? error({message:"spatial.gwss: null cid or tid", on:gsr})
+    : not _gp_num(gsr.d) or gsr.d < 0.0 ? error({message:"spatial.gwss: the distance d must be a number >= 0", on:gsr})
+    : not _gp_num(gsr.x) or not _gs_val(gsr.x) ? error({message:"spatial.gwss: x must be a finite number within ±1e150", on:gsr})
+    : has(gsr, "y") and gsr.y is not null and (not _gp_num(gsr.y) or not _gs_val(gsr.y)) ? error({message:"spatial.gwss: y must be a finite number within ±1e150, or null", on:gsr})
     : {cid:gsr.cid, tid:gsr.tid, d:gsr.d * 1.0, x:gsr.x * 1.0, y:has(gsr, "y") and gsr.y is not null ? gsr.y * 1.0 : null}
 )
 fn _gw_ss_out(gso): (
@@ -196,7 +196,7 @@ fn _gw_fit(gfs): (
 )
 fn _gw_fit2(gf2s, gf2i, gf2x): (
   gf2i is null
-    ? {cid:gf2s.cid, err:error({message:"geos.gwr: the local regression is singular (too few points of weight > 0 within BW, or collinear covariates); no output but these errors", on:gf2s.cid})}
+    ? {cid:gf2s.cid, err:error({message:"spatial.gwr: the local regression is singular (too few points of weight > 0 within BW, or collinear covariates); no output but these errors", on:gf2s.cid})}
     : {cid:gf2s.cid, inv:gf2i, beta:_gw_mv(gf2i, [gf2s.b0, gf2s.b1, gf2s.b2]), xi:gf2x, yi:gf2s.yi, k2:gf2s.k2,
        ox:[gf2s.ox1, gf2s.ox2]}
 )
@@ -286,9 +286,9 @@ fn _gw_out2(go2r, go2d, go2se): (
 -- without i, X'WX loses x_i x_i' and X'Wy x_i y_i.
 op gwr_bw KERNEL, BWS: (
   values {r:this, ok:kind(BWS) != "array" or len(BWS) == 0 or len(BWS) > 200
-                       ? error({message:"geos.gwr_bw: BWS must be an array of 1 to 200 bandwidths", on:BWS})
+                       ? error({message:"spatial.gwr_bw: BWS must be an array of 1 to 200 bandwidths", on:BWS})
                        : len([unnest BWS | where not _gp_num(this) or not (this > 0.0)]) > 0
-                         ? error({message:"geos.gwr_bw: every bandwidth must be a number > 0", on:BWS}) : true}
+                         ? error({message:"spatial.gwr_bw: every bandwidth must be a number > 0", on:BWS}) : true}
   | values is_error(ok) ? ok : r
   | fork
     ( where is_error(this) | uniq )

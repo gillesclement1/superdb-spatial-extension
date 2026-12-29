@@ -14,7 +14,7 @@ fn _geo_to_mp_t(gmp0, gmpt): (
     : is_error(gmpt) ? gmpt
     : is(gmpt, <Polygon>) ? _gt_out(gmp0, cast({coordinates:len(gmpt.coordinates) == 0 ? [] : [gmpt.coordinates]}, <MultiPolygon>))
     : is(gmpt, <MultiPolygon>) ? _gt_out(gmp0, cast({coordinates:gmpt.coordinates}, <MultiPolygon>))
-    : error({message:"geos.to_multipolygon: not a Polygon or MultiPolygon", on:gmp0})
+    : error({message:"spatial.to_multipolygon: not a Polygon or MultiPolygon", on:gmp0})
 )
 
 -- Indexed point-in-polygon join, as a hash join: each polygon box gets the grid level where it fits in a cell (1 to 4
@@ -65,8 +65,8 @@ fn bbox(g): ( _geo_bbox_t(g, _gt_in(g)) )
 fn _geo_bbox_t(gbb0, gbbt): (
   gbb0 is null ? null
     : is_error(gbbt) ? gbbt
-    : not _gt_is_area(gbbt) ? error({message:"geos.bbox: a Polygon or a MultiPolygon is expected", on:gbb0})
-    : len(gbbt.coordinates) == 0 ? error({message:"geos.bbox: empty geometry", on:gbb0})
+    : not _gt_is_area(gbbt) ? error({message:"spatial.bbox: a Polygon or a MultiPolygon is expected", on:gbb0})
+    : len(gbbt.coordinates) == 0 ? error({message:"spatial.bbox: empty geometry", on:gbb0})
     : _geo_bbox_of(_gt_pts(gbbt))
 )
 fn _geo_bbox_of(pts): (

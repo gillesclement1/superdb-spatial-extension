@@ -16,7 +16,7 @@ op components: (
   | _db_tour | _db_tour | _db_tour | _db_tour | _db_tour
   | _db_tour | _db_tour | _db_tour | _db_tour | _db_tour
   | _db_passe
-  | values label != before ? error({message:"geos.components: not converged after 10 rounds", on:pid}) : {pid, cluster:label}
+  | values label != before ? error({message:"spatial.components: not converged after 10 rounds", on:pid}) : {pid, cluster:label}
 )
 
 -- cluster_intersecting L: the polygons of layer L (prepared by prepare, its contacts with itself loaded into

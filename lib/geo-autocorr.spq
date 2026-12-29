@@ -51,10 +51,10 @@ op geary W: (
   | sort this
 )
 fn _ga_geary(gm): (
-  gm.zz <= 1e-20 * gm.v2 ? error({message:"geos.geary: all the values are equal (variance 0)", on:gm.nall})
-    : gm.nnb < 4 ? error({message:"geos.geary: fewer than 4 ids with a neighbour", on:gm.nnb})
-    : not (gm.s0 > 0.0) or _gs_nan(gm.s0) ? error({message:"geos.geary: the weights sum to S0 <= 0 (C divides by S0: not defined)", on:gm.s0})
-    : _gs_wsub(gm.s0, gm.s1) ? error({message:"geos.geary: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:gm.s1})
+  gm.zz <= 1e-20 * gm.v2 ? error({message:"spatial.geary: all the values are equal (variance 0)", on:gm.nall})
+    : gm.nnb < 4 ? error({message:"spatial.geary: fewer than 4 ids with a neighbour", on:gm.nnb})
+    : not (gm.s0 > 0.0) or _gs_nan(gm.s0) ? error({message:"spatial.geary: the weights sum to S0 <= 0 (C divides by S0: not defined)", on:gm.s0})
+    : _gs_wsub(gm.s0, gm.s1) ? error({message:"spatial.geary: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:gm.s1})
     : _ga_geary2(gm, gm.nnb * 1.0, gm.nall * 1.0, gm.nnb * gm.z4 / (gm.zz * gm.zz))
 )
 -- spdep's geary.test: n adjusted (the ids with a neighbour) except where geary.test writes length(neighbours)
@@ -78,8 +78,8 @@ fn _ga_geary3(g3m, g3n, gc, vcr, vcn): (
 -- ---------------------------------------------------------------- join counts
 
 op joincount W: (
-  values v is null ? error({message:"geos.joincount: null category", on:id})
-    : kind(v) != "primitive" or _ga_isnan(v) ? error({message:"geos.joincount: a category is a string, a number or a bool", on:{id, v}})
+  values v is null ? error({message:"spatial.joincount: null category", on:id})
+    : kind(v) != "primitive" or _ga_isnan(v) ? error({message:"spatial.joincount: a category is a string, a number or a bool", on:{id, v}})
     : {id, v}
   | fork
     ( where is_error(this) )
@@ -104,7 +104,7 @@ op joincount W: (
 -- NaN is not a category (any number that is not equal to itself, or the NaN of this build)
 fn _ga_isnan(gnv): ( typeof(gnv) == <float64> and _gs_nan(gnv) )
 fn _ga_jc(jv, jnv, jc): (
-  coalesce(ok(jc.nnb), 0) < 4 ? error({message:"geos.joincount: fewer than 4 ids with a neighbour", on:coalesce(ok(jc.nnb), 0)})
+  coalesce(ok(jc.nnb), 0) < 4 ? error({message:"spatial.joincount: fewer than 4 ids with a neighbour", on:coalesce(ok(jc.nnb), 0)})
     : _ga_jc2(jv, jnv * 1.0, jc, jc.nnb * 1.0,
               jnv > 1 ? coalesce([unnest [{b:jc.bbs, v:jv}] | unnest e:=b with v | where e.v == v | values e.bb][0], 0.0) : 0.0)
 )
@@ -124,8 +124,8 @@ fn _ga_jc3(j3v, j3t, jcv, je, jvar): (
 -- ---------------------------------------------------------------- Lee's L
 
 op lee W: (
-  values x is null or y is null ? error({message:"geos.lee: null value", on:id})
-    : not _ga_num(x) or not _ga_num(y) ? error({message:"geos.lee: x and y must be finite numbers within ±1e150", on:{id, x, y}})
+  values x is null or y is null ? error({message:"spatial.lee: null value", on:id})
+    : not _ga_num(x) or not _ga_num(y) ? error({message:"spatial.lee: x and y must be finite numbers within ±1e150", on:{id, x, y}})
     : {id, x:x::float64, v:y::float64}
   | fork
     ( where is_error(this) )
@@ -185,9 +185,9 @@ op _ga_lee W: (
   | values _ga_lee2(U, has(this, "P") ? P : null)
 )
 fn _ga_lee2(lu, lp): (
-  lu.n < 4 ? error({message:"geos.lee: fewer than 4 units", on:lu.n})
-    : not (lu.sxx > 0.0) or not (lu.syy > 0.0) ? error({message:"geos.lee: x or y has all its values equal (variance 0)", on:lu.n})
-    : lp is null or lp.t is null or not (lp.t > 0.0) ? error({message:"geos.lee: no unit has a neighbour", on:lu.n})
+  lu.n < 4 ? error({message:"spatial.lee: fewer than 4 units", on:lu.n})
+    : not (lu.sxx > 0.0) or not (lu.syy > 0.0) ? error({message:"spatial.lee: x or y has all its values equal (variance 0)", on:lu.n})
+    : lp is null or lp.t is null or not (lp.t > 0.0) ? error({message:"spatial.lee: no unit has a neighbour", on:lu.n})
     : _ga_lee3(lu, lp, lu.n * 1.0, sqrt(lu.sxx / lu.n * lu.syy / lu.n))
 )
 -- spdep's EGamma and VarGamma, with P = W'W / Σ(W'W) and Q = outer(zx, zy) / c (c = sqrt(mean zx² mean zy²)) in

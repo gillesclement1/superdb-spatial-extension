@@ -23,14 +23,14 @@ geo_form "$A"
 geo_check "$A" "$T/ok.bsup" "$T/inv.bsup" fid all,nonempty
 run -o "$T/in.bsup" -c "values {fid, geometry}" "$T/ok.bsup"
 # the triangulations; the gaps of those not proven filled
-# (either form: the geometry typed, geos._gt_in; null, invalid or a GeometryCollection: no triangulation, the error below)
-run -o "$T/t0.bsup" -c "values {fid, geometry:geos._gt_in(geometry)}
-  | where not is_error(geos._st_tbad(geometry, geometry, false)) | geos.concave_start $K, ($R)::float64" "$T/in.bsup"
-run -o "$T/t.bsup" -c "fork ( where ok or n < 3 ) ( where not ok and n >= 3 | geos.concave_fill ($R)::float64 )" "$T/t0.bsup"
+# (either form: the geometry typed, spatial._gt_in; null, invalid or a GeometryCollection: no triangulation, the error below)
+run -o "$T/t0.bsup" -c "values {fid, geometry:spatial._gt_in(geometry)}
+  | where not is_error(spatial._st_tbad(geometry, geometry, false)) | spatial.concave_start $K, ($R)::float64" "$T/in.bsup"
+run -o "$T/t.bsup" -c "fork ( where ok or n < 3 ) ( where not ok and n >= 3 | spatial.concave_fill ($R)::float64 )" "$T/t0.bsup"
 # erosion, eight rounds a pass, until nothing changes
-geo_repeat geo-concavehull 1000 "not done" "$T/t.bsup" "geos.concave_rounds"
+geo_repeat geo-concavehull 1000 "not done" "$T/t.bsup" "spatial.concave_rounds"
 # the border -> polygons; the features without a triangulation: their convex hull, or an error
-run -o "$T/seg.bsup" -c "geos.concave_segments" "$T/t.bsup"
+run -o "$T/seg.bsup" -c "spatial.concave_segments" "$T/t.bsup"
 : > "$T/poly.bsup"
 n=$(run -f line -c "count()" "$T/seg.bsup")
 if [ -n "$n" ] && [ "$n" != 0 ]; then
@@ -41,8 +41,8 @@ run -o "$T/bad.bsup" -c "where not ok | values {fid, bad:true}" "$T/t.bsup"
 geo_emit "aggregate p:=any(p) filter (p is not null), bad:=count() filter (bad is not null),
                           g:=any(geometry) filter (geometry is not null) by fid
   | values {fid, geometry:p is not null ? p
-                        : (bad > 0 and geos.geometrytype(geos.convexhull(g)) == 'ST_Polygon')
+                        : (bad > 0 and spatial.geometrytype(spatial.convexhull(g)) == 'ST_Polygon')
                           ? error({message:'geo-concavehull: triangulation not proven', on:fid})
-                        : geos.convexhull(g)}
+                        : spatial.convexhull(g)}
   | sort fid" "$T/out.bsup" "$T/res.bsup" "$T/bad.bsup" "$T/in.bsup"
 run -o "$O" -c "sort fid" "$T/out.bsup" "$T/inv.bsup"

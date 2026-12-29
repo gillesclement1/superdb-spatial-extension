@@ -66,7 +66,7 @@ fn _wb_dims(wdg): ( len([unnest _gt_pts(wdg) | where len(this) >= 3 | head 1]) >
 fn _wb_code(wct): (
   wct == "Point" ? 1 : wct == "LineString" ? 2 : wct == "Polygon" ? 3 : wct == "MultiPoint" ? 4
     : wct == "MultiLineString" ? 5 : wct == "MultiPolygon" ? 6 : wct == "GeometryCollection" ? 7
-    : error({message:"geos.asbinary: unsupported geometry type", on:wct})
+    : error({message:"spatial.asbinary: unsupported geometry type", on:wct})
 )
 -- the positions of a sequence as float64s, d (2 or 3) values each (a missing altitude is 0)
 fn _wb_f64s(wsq, wsd): (
@@ -158,7 +158,7 @@ fn _wr_part2(wqs, wqh, wqo, wqn): (
   wqh.t == 1 ? _wr_put(wqs, wqh, wqo + 8 * wqh.d, {g:wqs.g + 1, k:1, o:wqo, n:1, d:wqh.d, le:wqh.le}, 0)
     : wqh.t == 2 ? _wr_put(wqs, wqh, wqo + 4 + 8 * wqh.d * wqn, {g:wqs.g + 1, k:2, o:wqo + 4, n:wqn, d:wqh.d, le:wqh.le}, 0)
     : wqh.t == 3 ? _wr_put(wqs, wqh, wqo + 4, {g:wqs.g + 1, k:0, o:wqo + 4, n:0, d:wqh.d, le:wqh.le}, wqn)
-    : error({message:"geos.geomfromwkb: nested collections are not supported", on:wqh.t})
+    : error({message:"spatial.geomfromwkb: nested collections are not supported", on:wqh.t})
 )
 fn _wr_put(wus, wuh, wuo, wui, wur): (
   {h:wus.h, o:wuo, parts:wus.parts - 1, rings:wur, g:wus.g + 1, le:wuh.le, d:wuh.d, items:[...wus.items, wui], done:false}
@@ -205,7 +205,7 @@ fn _wr_top2(wt2h, wt2t): (
 )
 -- phase 2: the positions of every item, then the parts
 fn _wr_end(weh, wet, wes): (
-  not wes.done ? error({message:"geos.geomfromwkb: more than 1024 parts and rings", on:wes.o})
+  not wes.done ? error({message:"spatial.geomfromwkb: more than 1024 parts and rings", on:wes.o})
     : _wr_build(wet, [unnest [{h:weh, its:wes.items}] | unnest it:=its with h
                       | values {g:it.g, k:it.k, p:it.k == 0 ? [] : _wr_pos(h, it.o, it.n, it.d, it.le)}
                       | aggregate k:=max(k), rs:=collect(p) filter (k == 3), p0:=any(p) filter (k != 3) by g
@@ -245,7 +245,7 @@ fn asencodedpolyline_p(gpp, epp): ( _pl_enc_t(gpp, _gt_in(gpp), epp) )
 fn _pl_enc_t(gpt0, gpt, gptp): (
   gpt0 is null ? error({message:"st: null geometry", on:gpt0})
     : is_error(gpt) ? gpt
-    : not (is(gpt, <LineString>) or is(gpt, <MultiPoint>)) ? error({message:"geos.asencodedpolyline: a LineString expected", on:gpt0})
+    : not (is(gpt, <LineString>) or is(gpt, <MultiPoint>)) ? error({message:"spatial.asencodedpolyline: a LineString expected", on:gpt0})
     : _pl_enc([unnest [{c:gpt.coordinates, p:gptp}] | unnest q:=c with p | values [_pl_round(q[1], p), _pl_round(q[0], p)]])
 )
 fn _pl_enc(pea): (
@@ -271,7 +271,7 @@ fn _pl_dec3(pd3c, pd3e, pd3p): (
             | values this % 2 == 1 ? 0 - (this + 1) / 2 : this / 2], pd3p)
 )
 fn _pl_dec4(pd4v, pd4p): (
-  len(pd4v) % 2 == 1 ? error({message:"geos.linefromencodedpolyline: an odd number of values", on:len(pd4v)})
+  len(pd4v) % 2 == 1 ? error({message:"spatial.linefromencodedpolyline: an odd number of values", on:len(pd4v)})
     : _pl_dec5(_pl_sums([unnest [{v:pd4v}] | unnest k:=_st_range(len(v) / 2) with v | values v[2 * k]]),
                _pl_sums([unnest [{v:pd4v}] | unnest k:=_st_range(len(v) / 2) with v | values v[2 * k + 1]]), pd4p)
 )
@@ -334,7 +334,7 @@ fn _mvt_tile(mtg, mtt): (
     : is(mtg, <MultiLineString>) ? _mvt_or_null("MultiLineString", [unnest [{c:mtg.coordinates, t:mtt}] | unnest l:=c with t | values _mvt_seq(l, t) | where len(this) >= 2])
     : is(mtg, <Polygon>) ? _mvt_or_null("MultiPolygon", [unnest [_mvt_poly(mtg.coordinates, mtt)] | where this is not null])
     : is(mtg, <MultiPolygon>) ? _mvt_or_null("MultiPolygon", [unnest [{c:mtg.coordinates, t:mtt}] | unnest q:=c with t | values _mvt_poly(q, t) | where this is not null])
-    : error({message:"geos.asmvtgeom: unsupported geometry type", on:mtg})
+    : error({message:"spatial.asmvtgeom: unsupported geometry type", on:mtg})
 )
 fn _mvt_or_null(mnt, mnc): (
   len(mnc) == 0 ? null : mnt == "MultiPolygon" and len(mnc) == 1 ? {type:"Polygon", coordinates:mnc[0]}
@@ -472,7 +472,7 @@ fn _fb_xy(fxc): ( _fb_vf64([unnest fxc | values [this[0], this[1]] | unnest this
 fn _fb_gt(fgt): (
   fgt == "Point" ? 1 : fgt == "LineString" ? 2 : fgt == "Polygon" ? 3 : fgt == "MultiPoint" ? 4
     : fgt == "MultiLineString" ? 5 : fgt == "MultiPolygon" ? 6 : fgt == "GeometryCollection" ? 7
-    : error({message:"geos.asflatgeobuf: unsupported geometry type", on:fgt})
+    : error({message:"spatial.asflatgeobuf: unsupported geometry type", on:fgt})
 )
 fn _fb_gtab(fge, fgx, fgk, fgp): (
   _fb_table([fge is null ? null : {k:"c", b:_fb_vu32(fge)}, fgx is null ? null : {k:"c", b:fgx}, null, null, null, null,
@@ -485,7 +485,7 @@ fn _fb_gsimple(fgs): (
     : is(fgs, <Polygon>) or is(fgs, <MultiLineString>)
       ? _fb_gtab(_pl_sums([unnest fgs.coordinates | values len(this)]), _fb_xy([unnest fgs.coordinates | unnest this]), _fb_gt(_kname(fgs)), null)
     : is(fgs, <MultiPolygon>) ? _fb_gtab(null, null, 6, [unnest fgs.coordinates | values _fb_gsimple(cast({coordinates:this}, <Polygon>))])
-    : error({message:"geos.asflatgeobuf: a GeometryCollection inside a GeometryCollection", on:"GeometryCollection"})
+    : error({message:"spatial.asflatgeobuf: a GeometryCollection inside a GeometryCollection", on:"GeometryCollection"})
 )
 fn _fb_geom(fgg): (
   is_error(fgg) ? fgg
@@ -580,7 +580,7 @@ fn _fr_gs2(fg2h, fg2g, fg2t, fg2z): (
     : fg2t == 5 ? _gt_build("MultiLineString", _fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0))))
     : fg2t == 6 ? _gt_build("MultiPolygon", [unnest [{h:fg2h, z:fg2z, ps:_fr_vref(fg2h, _fr_get(fg2h, fg2g, 7))}] | unnest q:=ps with h, z
                                              | values _fr_cut(_fr_pos(h, q, z), _fr_vu32(h, _fr_get(h, q, 0)))])
-    : error({message:"geos.fromflatgeobuf: unsupported geometry type", on:fg2t})
+    : error({message:"spatial.fromflatgeobuf: unsupported geometry type", on:fg2t})
 )
 fn _fr_geom(fgh, fgg, fgt, fgz): (
   fgg < 0 ? null
@@ -667,20 +667,20 @@ fn _fr_cols(fch, fct): (
 op fromflatgeobuf FIELD: (
   values {h:hex(this[FIELD])}
   | where h[0:12] == "666762036667" or h[0:12] == "666762026667" or h[0:12] == "666762016667"
-    or error({message:"geos.fromflatgeobuf: not a FlatGeobuf file", on:h[0:16]})
+    or error({message:"spatial.fromflatgeobuf: not a FlatGeobuf file", on:h[0:16]})
   | values {h, ht:12 + _fr_u32(h, 12)}
   | values {h, ht, n:_fr_field(h, ht, 8) < 0 ? 0 : _fr_u32(h, _fr_field(h, ht, 8)),
             ns:_fr_field(h, ht, 9) < 0 ? 16 : _fr_u16(h, _fr_field(h, ht, 9))}
   | values {h, o:12 + _fr_u32(h, 8) + _fr_index(n, ns), end:len(h) / 2, fs:[], done:false,
             gt:_fr_scalar(h, ht, 2, 0), z:_fr_scalar(h, ht, 3, 0) != 0, cols:_fr_cols(h, ht)}
   | _fr_fwalk | _fr_fwalk | _fr_fwalk | _fr_fwalk
-  | where done or error({message:"geos.fromflatgeobuf: more than 1024 features", on:len(fs)})
+  | where done or error({message:"spatial.fromflatgeobuf: more than 1024 features", on:len(fs)})
   | unnest f:=fs with h, gt, z, cols
   | values {h, gt, z, cols, t:f + _fr_u32(h, f)}
   | values {h, gt, z, cols, g:_fr_get(h, t, 0), pv:_fr_get(h, t, 1)}
   | values {h, g:_fr_geom(h, g, gt, z), o:pv < 0 ? 0 : pv + 4, end:pv < 0 ? 0 : pv + 4 + _fr_u32(h, pv),
             ts:[unnest cols | values t], ks:[unnest cols | values k], ps:[], done:false}
   | _fr_pblock | _fr_pblock | _fr_pblock | _fr_pblock
-  | where done or error({message:"geos.fromflatgeobuf: more than 64 properties in a feature", on:ps})
+  | where done or error({message:"spatial.fromflatgeobuf: more than 64 properties in a feature", on:ps})
   | values {...unflatten([unnest [{ps, ks}] | unnest p:=ps with ks | values {path:[ks[p.i]], value:p.v}]), geometry:g}
 )

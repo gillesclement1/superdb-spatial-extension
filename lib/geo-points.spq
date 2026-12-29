@@ -85,7 +85,7 @@ op mean_center SRID: (
     ( where is_error(this) )
     ( where not is_error(this)
       | sort this | aggregate n:=count(), _a1:=collect(w), _a2:=collect(w * x), _a3:=collect(w * y) by g | values {g, n, ws:_gs_fsum(_a1), sx:_gs_fsum(_a2), sy:_gs_fsum(_a3)}
-      | values ws <= 0.0 ? error({message:"geos.mean_center: the weights sum to 0", on:g})
+      | values ws <= 0.0 ? error({message:"spatial.mean_center: the weights sum to 0", on:g})
           : {g, n, w_sum:ws, x:sx / ws, y:sy / ws, ll:_gp_inv(SRID, sx / ws, sy / ws)}
       | values is_error(this) ? this : {g, n, w_sum, x, y, lon:ll[0], lat:ll[1]} )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
@@ -108,8 +108,8 @@ op std_distance SRID: (
     ( where not is_error(this)
       | _gp_centre
       | sort this | aggregate _a1:=collect(w * ((x - cx) * (x - cx) + (y - cy) * (y - cy))), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, s:_gs_fsum(_a1), n, ws, cx, cy}
-      | values n < 3 ? error({message:"geos.std_distance: fewer than 3 points", on:g})
-          : ws <= 2.0 ? error({message:"geos.std_distance: the weights sum to 2 or less", on:g})
+      | values n < 3 ? error({message:"spatial.std_distance: fewer than 3 points", on:g})
+          : ws <= 2.0 ? error({message:"spatial.std_distance: the weights sum to 2 or less", on:g})
           : {g, n, x:cx, y:cy, ll:_gp_inv(SRID, cx, cy), sdd:sqrt(s / (ws - 2.0))}
       | values is_error(this) ? this : {g, n, x, y, lon:ll[0], lat:ll[1], sdd, area:pi() * sdd * sdd} )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
@@ -129,8 +129,8 @@ op std_ellipse SRID: (
     ( where not is_error(this)
       | _gp_centre
       | sort this | aggregate _a1:=collect(w * (x - cx) * (x - cx)), _a2:=collect(w * (y - cy) * (y - cy)), _a3:=collect(w * (x - cx) * (y - cy)), n:=any(n), ws:=any(ws), cx:=any(cx), cy:=any(cy) by g | values {g, sxx:_gs_fsum(_a1), syy:_gs_fsum(_a2), sxy:_gs_fsum(_a3), n, ws, cx, cy}
-      | values n < 3 ? error({message:"geos.std_ellipse: fewer than 3 points", on:g})
-          : ws <= 2.0 ? error({message:"geos.std_ellipse: the weights sum to 2 or less", on:g})
+      | values n < 3 ? error({message:"spatial.std_ellipse: fewer than 3 points", on:g})
+          : ws <= 2.0 ? error({message:"spatial.std_ellipse: the weights sum to 2 or less", on:g})
           : _gp_sde(SRID, {g, n, ws, cx, cy, sxx, syy, sxy}) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort g
@@ -180,9 +180,9 @@ op kde_bandwidth SRID, METHOD: (
     ( where is_error(this) )
     ( where not is_error(this)
       | sort this | aggregate n:=count(), _a1:=collect(x), _a2:=collect(y), xs:=collect(x), ys:=collect(y) by g | values {g, n, sx:_gs_fsum(_a1), sy:_gs_fsum(_a2), xs, ys}
-      | values n < 2 ? error({message:"geos.kde_bandwidth: fewer than 2 points", on:g})
+      | values n < 2 ? error({message:"spatial.kde_bandwidth: fewer than 2 points", on:g})
           : METHOD != "scott" and METHOD != "silverman"
-            ? error({message:"geos.kde_bandwidth: the method is \"scott\" or \"silverman\"", on:METHOD})
+            ? error({message:"spatial.kde_bandwidth: the method is \"scott\" or \"silverman\"", on:METHOD})
           : _gp_bw(METHOD == "scott", {g, n, xs:[unnest xs | sort this], ys:[unnest ys | sort this], mx:sx / n, my:sy / n}) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort g
@@ -210,10 +210,10 @@ fn _gp_bw3(bw3r, bws): ( {g:bw3r.g, n:bw3r.n, sigma:bws, h:2.0 * sqrt(2.0) * bws
 -- the quartic kernel of support kh at the distance kd, per m²
 fn _gp_quartic(kd, kh): ( kd < kh ? 3.0 / (pi() * kh * kh) * (1.0 - kd * kd / (kh * kh)) * (1.0 - kd * kd / (kh * kh)) : 0.0 )
 op kde_sum H: (
-  values not _gp_num(H) or H <= 0.0 ? error({message:"geos.kde_sum: H must be a number > 0", on:H})
-    : d is null or w is null ? error({message:"geos.kde_sum: null distance or weight", on:this})
-    : not _gp_num(d) or d < 0.0 ? error({message:"geos.kde_sum: the distance d must be a number >= 0", on:this})
-    : not _gp_num(w) ? error({message:"geos.kde_sum: the weight w must be a number", on:this})
+  values not _gp_num(H) or H <= 0.0 ? error({message:"spatial.kde_sum: H must be a number > 0", on:H})
+    : d is null or w is null ? error({message:"spatial.kde_sum: null distance or weight", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"spatial.kde_sum: the distance d must be a number >= 0", on:this})
+    : not _gp_num(w) ? error({message:"spatial.kde_sum: the weight w must be a number", on:this})
     : {cid, k:w * _gp_quartic(d * 1.0, H * 1.0), inside:d < H}
   | fork
     ( where is_error(this) )
@@ -225,9 +225,9 @@ op kde_sum H: (
 )
 
 op kde L, H: (
-  values not _gp_num(H) or H <= 0.0 ? error({message:"geos.kde: H must be a number > 0", on:H})
+  values not _gp_num(H) or H <= 0.0 ? error({message:"spatial.kde: H must be a number > 0", on:H})
     : lon is null or lat is null or not _gp_ll(lon, lat)
-      ? error({message:"geos.kde: the coordinates of a centre must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
+      ? error({message:"spatial.kde: the coordinates of a centre must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : {cid, lon, lat}
   | fork
     ( where is_error(this) )
@@ -255,16 +255,16 @@ op kde L, H: (
 -- correction (spatstat: rectangular windows only; here any region of perimeter P): d_exp + (0.0514 + 0.0412 /
 -- sqrt(n)) P / n in place of d_exp.
 op clark_evans A, P: (
-  values d is null ? error({message:"geos.clark_evans: null distance", on:this})
-    : not _gp_num(d) or d < 0.0 ? error({message:"geos.clark_evans: the distance d must be a number >= 0", on:this})
+  values d is null ? error({message:"spatial.clark_evans: null distance", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"spatial.clark_evans: the distance d must be a number >= 0", on:this})
     : {d:d * 1.0}
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | sort this | aggregate n:=count(), _a1:=collect(d) | values {n, s:_gs_fsum(_a1)}
-      | values A is null or not _gp_num(A) or A <= 0.0 ? error({message:"geos.clark_evans: the area A must be a number > 0", on:A})
-          : P is not null and (not _gp_num(P) or P < 0.0) ? error({message:"geos.clark_evans: the perimeter P must be null or a number >= 0", on:P})
-          : n < 2 ? error({message:"geos.clark_evans: fewer than 2 points", on:n})
+      | values A is null or not _gp_num(A) or A <= 0.0 ? error({message:"spatial.clark_evans: the area A must be a number > 0", on:A})
+          : P is not null and (not _gp_num(P) or P < 0.0) ? error({message:"spatial.clark_evans: the perimeter P must be null or a number >= 0", on:P})
+          : n < 2 ? error({message:"spatial.clark_evans: fewer than 2 points", on:n})
           : _gp_ce(n * 1.0, s / n, A * 1.0, P) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort this
@@ -298,12 +298,12 @@ fn geometric_median(gwg, gww, gwtol, gwmax, gwfail): ( _gm_t(gwg, _gt_in(gwg), g
 fn _gm_t(gmt0, gwt, gww, gwtol, gwmax, gwfail): (
   is_error(_st_tbad(gmt0, gwt, false)) ? _st_tbad(gmt0, gwt, false)
     : is(gwt, <Point>) ? _gt_out(gmt0, gwt)
-    : not is(gwt, <MultiPoint>) ? error({message:"geos.geometricmedian: a MultiPoint is expected", on:gmt0})
-    : gwmax is null or not _gp_int(gwmax) or gwmax < 0 or gwmax > 1000 ? error({message:"geos.geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
+    : not is(gwt, <MultiPoint>) ? error({message:"spatial.geometricmedian: a MultiPoint is expected", on:gmt0})
+    : gwmax is null or not _gp_int(gwmax) or gwmax < 0 or gwmax > 1000 ? error({message:"spatial.geometricmedian: max_iter must be between 0 and 1000", on:gwmax})
     : gwtol is not null and (not _gp_num(gwtol) or gwtol < 0.0)
-      ? error({message:"geos.geometricmedian: the tolerance must be a number >= 0", on:gwtol})
+      ? error({message:"spatial.geometricmedian: the tolerance must be a number >= 0", on:gwtol})
     : gww is not null and len(gww) != len(gwt.coordinates)
-      ? error({message:"geos.geometric_median: one weight per point is expected", on:gww})
+      ? error({message:"spatial.geometric_median: one weight per point is expected", on:gww})
     : len(gwt.coordinates) == 0 ? _gt_out(gmt0, cast({coordinates:[]}, <Point>))
     : _gt_out(gmt0, _gm_start(_gm_points(gwt.coordinates, gww), gwtol, gwmax, gwfail is not null and gwfail, gmt0))
 )
@@ -314,8 +314,8 @@ fn _gm_points(gmpc, gmpw): (
    | where m < 0.0 or m > 2.220446049250313e-16]
 )
 fn _gm_start(start_gsp, gstol, gsmax, gsfail, start_gsg): (
-  len([unnest start_gsp | where m < 0.0]) > 0 ? error({message:"geos.geometricmedian: negative weight", on:start_gsg})
-    : len(start_gsp) == 0 ? error({message:"geos.geometricmedian: no point with a positive weight", on:start_gsg})
+  len([unnest start_gsp | where m < 0.0]) > 0 ? error({message:"spatial.geometricmedian: negative weight", on:start_gsg})
+    : len(start_gsp) == 0 ? error({message:"spatial.geometricmedian: no point with a positive weight", on:start_gsg})
     : _gm_start2(start_gsp, gstol is null ? _gm_deftol(start_gsp) : gstol * 1.0, gsmax, gsfail, start_gsg,
                  [unnest start_gsp | aggregate sx:=sum(x * m), sy:=sum(y * m), sm:=sum(m) | values {x:sx / sm, y:sy / sm}][0])
 )
@@ -327,7 +327,7 @@ fn _gm_start2(gs2p, gs2tol, gs2max, gs2fail, gs2g, gs2c): (
 )
 fn _gm_end(gei, gemax, gefail, geg, getol): (
   gefail and gei.iter >= gemax
-    ? error({message:"geos.geometricmedian: no convergence", on:{tolerance:getol, max_iter:gemax}})
+    ? error({message:"spatial.geometricmedian: no convergence", on:{tolerance:getol, max_iter:gemax}})
     : _gt_point(gei.c.x, gei.c.y)
 )
 -- the weighted sum of the distances from c: sum of d × m
@@ -377,7 +377,7 @@ op square_grid SIZE: (
   | values {r, i0:floor(b.xmin / SIZE)::int64, i1:floor(b.xmax / SIZE)::int64, j0:floor(b.ymin / SIZE)::int64,
             j1:floor(b.ymax / SIZE)::int64}
   | values (i1 - i0 + 1) * (j1 - j0 + 1) > 1048576
-      ? error({message:"geos.square_grid: more than 1,048,576 squares", on:r})
+      ? error({message:"spatial.square_grid: more than 1,048,576 squares", on:r})
       : {r, i0, j0, nj:j1 - j0 + 1, k:_st_range((i1 - i0 + 1) * (j1 - j0 + 1))}
   | fork
     ( where is_error(this) )
@@ -425,9 +425,9 @@ fn _gp_bbox2(bbp): (
 fn generatepoints(stgeneratepoints_gng, gnn, gnseed): ( _gn_t(stgeneratepoints_gng, _gt_in(stgeneratepoints_gng), gnn, gnseed) )
 fn _gn_t(gnt0, gntt, gnn, gnseed): (
   is_error(_st_tbad(gnt0, gntt, false)) ? _st_tbad(gnt0, gntt, false)
-    : not _gt_is_area(gntt) ? error({message:"geos.generatepoints: a Polygon or a MultiPolygon is expected", on:gnt0})
-    : gnn is null or not _gp_int(gnn) or gnn < 0 ? error({message:"geos.generatepoints: npoints must be an integer >= 0", on:gnn})
-    : gnseed is null or not _gp_int(gnseed) or gnseed < 1 ? error({message:"geos.generatepoints: the seed must be an integer >= 1", on:gnseed})
+    : not _gt_is_area(gntt) ? error({message:"spatial.generatepoints: a Polygon or a MultiPolygon is expected", on:gnt0})
+    : gnn is null or not _gp_int(gnn) or gnn < 0 ? error({message:"spatial.generatepoints: npoints must be an integer >= 0", on:gnn})
+    : gnseed is null or not _gp_int(gnseed) or gnseed < 1 ? error({message:"spatial.generatepoints: the seed must be an integer >= 1", on:gnseed})
     : gnn == 0 or _gt_npts(gntt) == 0 ? _gt_out(gnt0, cast({coordinates:[]}, <MultiPoint>))
     : _gt_out(gnt0, _gn_go(gnt0, gnn::int64, _gn_stream(gnseed::int64), _gn_parts(gntt)))
 )
@@ -452,19 +452,19 @@ fn _gn_ring(grr): (
        | values r[k][0] * r[k + 1][1] - r[k + 1][0] * r[k][1] | aggregate s:=sum(this) | values s / 2.0][0], 0.0))
 )
 fn _gn_go(gog, gon, gos, gop): (
-  len(gop) == 0 ? error({message:"geos.generatepoints: the polygon has no area", on:gog})
+  len(gop) == 0 ? error({message:"spatial.generatepoints: the polygon has no area", on:gog})
     : _gn_go2(gog, gon, gos, gop,
               1.25 * gon * [unnest gop | aggregate s:=sum((b.xmax - b.xmin) * (b.ymax - b.ymin)) / sum(a) | values s][0])
 )
 fn _gn_go2(go2g, go2n, go2s, go2p, gocand): (
   gocand > 524288.0
-    ? error({message:"geos.generatepoints: the polygon fills too little of its bounding box: more than 524,288 candidates would be drawn; ask fewer points, or split the polygon",
+    ? error({message:"spatial.generatepoints: the polygon fills too little of its bounding box: more than 524,288 candidates would be drawn; ask fewer points, or split the polygon",
              on:{npoints:go2n, candidates:ceil(gocand)::int64}})
     : _gn_batch(go2g, go2n, go2s, go2p, least(1048576, ceil(gocand)::int64 + 16), 0, [], 0)
 )
 fn _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart, gbacc, gbround): (
   len(gbacc) >= gbn ? cast({coordinates:gbacc[0:gbn]}, <MultiPoint>)
-    : gbround >= 20 ? error({message:"geos.generatepoints: too few points inside after 20 batches", on:gbg})
+    : gbround >= 20 ? error({message:"spatial.generatepoints: too few points inside after 20 batches", on:gbg})
     : _gn_batch(gbg, gbn, gbs, gbp, gbsize, gbstart + gbsize,
                 [...gbacc, ...[unnest [{q:gbp, s:gbs, k0:gbstart, ks:_st_range(gbsize)}]
                                | unnest k:=ks with q, s, k0

@@ -28,7 +28,7 @@ fn _st_gc_sum2(gse, gsv2): ( is_error(gse) ? gse : coalesce([unnest gsv2 | aggre
 fn _st_empty_err(gee): ( error({message:"st: empty geometry", on:gee}) )
 -- Checks of the argument, for a function that takes both forms: t0 is the argument, t its typed form
 -- (_gt_in(t0)).  null gives "st: null geometry"; a value that is not a valid geometry, the error of typed
--- ({message, on}: "geos.typed: not a valid Polygon", "geos.typed: unknown geometry type", ...); a GeometryCollection
+-- ({message, on}: "spatial.typed: not a valid Polygon", "spatial.typed: unknown geometry type", ...); a GeometryCollection
 -- where the function takes none, or with a nested collection, "st: unsupported geometry type".
 fn _st_tbad(tb0, tbt, tbgc): (
   tb0 is null ? error({message:"st: null geometry", on:tb0})
@@ -133,7 +133,7 @@ fn _st_loc(gt, pt): (
     : _st_pair_err()
 )
 fn _st_pair_err(): (
-  error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})
+  error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})
 )
 
 -- unit vectors on the sphere (longitude, latitude in degrees), with the angle between two of them (radians, well
@@ -277,9 +277,9 @@ fn _st_tenv(exn, eyn, exx, eyx): (
 fn makeline(la, lb): ( _st_makeline_t(la, lb, _gt_in(la), _gt_in(lb)) )
 fn _st_makeline_t(ml0, ml0b, mla, mlb): (
   mla is null or mlb is null ? null : is_error(mla) ? _gt_err_on(ml0, mla) : is_error(mlb) ? _gt_err_on(ml0b, mlb)
-    : not is(mla, <Point>) or not is(mlb, <Point>) ? error({message:"geos.makeline: two points expected", on:{a:ml0, b:ml0b}})
+    : not is(mla, <Point>) or not is(mlb, <Point>) ? error({message:"spatial.makeline: two points expected", on:{a:ml0, b:ml0b}})
     : len(mla.coordinates) == 0 or len(mlb.coordinates) == 0
-      ? error({message:"geos.makeline: an empty point has no position", on:{a:ml0, b:ml0b}})
+      ? error({message:"spatial.makeline: an empty point has no position", on:{a:ml0, b:ml0b}})
     : _gt_out(ml0, cast({coordinates:[mla.coordinates, mlb.coordinates]}, <LineString>))
 )
 -- (as polygon and PostGIS: a line that is not closed, or of fewer than 4 positions, is an error, never a polygon
@@ -287,9 +287,9 @@ fn _st_makeline_t(ml0, ml0b, mla, mlb): (
 fn makepolygon(ring): ( _st_makepolygon_t(ring, _gt_in(ring)) )
 fn _st_makepolygon_t(mp0, mpr): (
   mpr is null ? null : is_error(mpr) ? mpr
-    : not is(mpr, <LineString>) ? error({message:"geos.makepolygon: a LineString expected", on:mp0})
+    : not is(mpr, <LineString>) ? error({message:"spatial.makepolygon: a LineString expected", on:mp0})
     : len(mpr.coordinates) < 4 or not _st_isclosed1(mpr)
-      ? error({message:"geos.makepolygon: the line must be closed and have 4 positions or more", on:mp0})
+      ? error({message:"spatial.makepolygon: the line must be closed and have 4 positions or more", on:mp0})
     : _gt_out(mp0, cast({coordinates:[mpr.coordinates]}, <Polygon>))
 )
 -- the readers of WKT and WKB, as PostGIS: a ring that is not closed, or of fewer than 4 positions, is an error that
@@ -353,7 +353,7 @@ fn geometryn(gn, n): ( _st_geometryn_t(gn, _gt_in(gn), n) )
 fn _st_geometryn_t(gnt0, gnt, gntn): (
   is_error(_st_tbad(gnt0, gnt, true)) ? _st_tbad(gnt0, gnt, true)
     : gntn is null ? null
-    : not _st_int(gntn) ? error({message:"geos.geometryn: n must be an integer", on:gntn})
+    : not _st_int(gntn) ? error({message:"spatial.geometryn: n must be an integer", on:gntn})
     : is(gnt, <Point>) or is(gnt, <LineString>) or is(gnt, <Polygon>) ? (gntn == 1 ? _gt_out(gnt0, gnt) : null)
     : gntn >= 1 and gntn <= _st_nparts(gnt) ? _gt_out(gnt0, _st_part(gnt, gntn - 1))
     : null
@@ -714,7 +714,7 @@ fn _st_azimuth_t(azt0, azu0, azt, azu): (
   is(azt, <Point>) and is(azu, <Point>) and len(azt.coordinates) > 0 and len(azu.coordinates) > 0
     ? (_geo_projd2(azt, azu) ? _st_azp(azt.coordinates[0]::float64, azt.coordinates[1]::float64, azu.coordinates[0]::float64, azu.coordinates[1]::float64)
        : _st_az(azt.coordinates[0], azt.coordinates[1], azu.coordinates[0], azu.coordinates[1]))
-    : error({message:"geos.azimuth: two points expected", on:{a:azt0, b:azu0}})
+    : error({message:"spatial.azimuth: two points expected", on:{a:azt0, b:azu0}})
 )
 -- in the plane: atan2(dx, dy), clockwise from north (the y axis), in [0, 2 pi)
 fn _st_azp(pjazx1, pjazy1, pjazx2, pjazy2): (
@@ -736,7 +736,7 @@ fn _st_project_t(gprt0, gprt, pdt, pat): (
   is(gprt, <Point>) and len(gprt.coordinates) > 0
     ? _gt_out(gprt0, _geo_projd(gprt) ? _st_pjp(gprt.coordinates[0]::float64, gprt.coordinates[1]::float64, pdt::float64, pat::float64)
                      : _st_pj(gprt.coordinates[0], gprt.coordinates[1], pdt::float64, pat::float64))
-    : error({message:"geos.project: a point expected", on:gprt0})
+    : error({message:"spatial.project: a point expected", on:gprt0})
 )
 fn _st_pjp(pjpjx, pjpjy, pjpjd, pjpja): ( _gt_point(pjpjx + pjpjd * sin(pjpja), pjpjy + pjpjd * cos(pjpja)) )
 fn _st_pj(pjx, pjy, pjs, pja): ( _st_pj2(pjx, pjs, pja, atan((1.0 - WGS84_F) * tan(pjy * pi() / 180.0))) )
@@ -858,7 +858,7 @@ fn _st_wkt(wname, wtype, wc): (
     : wtype == "MultiPoint" ? concat(wname, "(", join([unnest wc | values concat("(", _st_w0(this), ")")], ","), ")")
     : wtype == "Polygon" or wtype == "MultiLineString" ? concat(wname, _st_w2(wc))
     : wtype == "MultiPolygon" ? concat(wname, _st_w3(wc))
-    : error({message:"geos.astext: unsupported geometry type", on:wtype})
+    : error({message:"spatial.astext: unsupported geometry type", on:wtype})
 )
 -- GeoJSON text, as PostGIS ST_AsGeoJSON(geom) (9 decimals at most, no spaces); asgeojson_digits for another number
 fn asgeojson(gjs): ( asgeojson_digits(gjs, 9) )
@@ -886,7 +886,7 @@ fn _st_gj(jtype, jc, jmul): (
       : jtype == "LineString" or jtype == "MultiPoint" ? _st_j1(jc, jmul)
       : jtype == "Polygon" or jtype == "MultiLineString" ? _st_j2(jc, jmul)
       : jtype == "MultiPolygon" ? _st_j3(jc, jmul)
-      : error({message:"geos.asgeojson: unsupported geometry type", on:jtype}),
+      : error({message:"spatial.asgeojson: unsupported geometry type", on:jtype}),
     "}")
 )
 

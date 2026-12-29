@@ -176,7 +176,7 @@ op voronoi L, B, R: (
           ? {pid, geometry:_gt_build("Polygon", [[...[unnest [{v, px, py}] | unnest q:=v with px, py
                                                       | values _st_lcci(px + q.x, py + q.y)],
                                                   _st_lcci(px + v[0].x, py + v[0].y)]])}
-          : error({message:"geos.voronoi: cell not proven exact after 5 passes", on:pid}) )
+          : error({message:"spatial.voronoi: cell not proven exact after 5 passes", on:pid}) )
 )
 
 op delaunay L, B: (

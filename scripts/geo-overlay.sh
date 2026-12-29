@@ -64,10 +64,10 @@ if [ -n "${GEO_SEGMENTS:-}" ]; then
   # A: the segments themselves {l, f, x1, y1, x2, y2} (1e-7 degree grid, directed: the buffer's cycles)
   "$S" -o "$T/seg.bsup" -c "values {l, f, x1, y1, x2, y2} | count {...this, sid}" "$A"
 elif [ "$B" = - ]; then
-  "$S" $I -o "$T/seg.bsup" -c "values {layer:'a', fid, geometry} | geos.overlay_segments" "$A"
+  "$S" $I -o "$T/seg.bsup" -c "values {layer:'a', fid, geometry} | spatial.overlay_segments" "$A"
 else
   "$S" -o "$T/ab.bsup" -c "fork (from '$A' | values {layer:'a', fid, geometry}) (from '$B' | values {layer:'b', fid, geometry})"
-  "$S" $I -o "$T/seg.bsup" -c "geos.overlay_segments" "$T/ab.bsup"
+  "$S" $I -o "$T/seg.bsup" -c "spatial.overlay_segments" "$T/ab.bsup"
 fi
 # a side without a segment (only invalid or empty geometries, or none): the overlay with the other side alone, so that
 # no step runs on an empty side; intersection, and A minus B without A, give nothing
@@ -91,26 +91,26 @@ if [ -z "$n" ] || [ "$n" = 0 ]; then
   exit 0
 fi
 "$S" db -attach "$L" load -q -use geo_oseg "$T/seg.bsup"
-q "geos.overlay_cells | load geo_ocell"
+q "spatial.overlay_cells | load geo_ocell"
 # 2-3. hot pixels, then the snapped pieces
-q "geos.overlay_hot | load geo_ohot"
-q "geos.overlay_pieces | load geo_opiece"
+q "spatial.overlay_hot | load geo_ohot"
+q "spatial.overlay_pieces | load geo_opiece"
 # 4. distinct segments, net counts, and on which side of each one every nearby polygon lies
-q "geos.overlay_distinct | load geo_odseg"
-q "geos.overlay_net | load geo_onet"
-q "geos.overlay_edges | geos._geo_bands | load geo_bands"
-q "geos.overlay_edges | geos._geo_edge_boxes | load geo_boxes"
-q "geos.overlay_sides 'a' | load geo_oside"
-[ "$B" = - ] || q "geos.overlay_sides 'b' | load geo_oside"
-q "geos.overlay_classify | load geo_oclass"
+q "spatial.overlay_distinct | load geo_odseg"
+q "spatial.overlay_net | load geo_onet"
+q "spatial.overlay_edges | spatial._geo_bands | load geo_bands"
+q "spatial.overlay_edges | spatial._geo_edge_boxes | load geo_boxes"
+q "spatial.overlay_sides 'a' | load geo_oside"
+[ "$B" = - ] || q "spatial.overlay_sides 'b' | load geo_oside"
+q "spatial.overlay_classify | load geo_oclass"
 # 5. the result's boundary, then the rings
 F=$(echo "$OP" | tr - _)
-"$S" db -attach "$L" $I -o "$T/res.bsup" -c "geos.overlay_$F" < /dev/null
+"$S" db -attach "$L" $I -o "$T/res.bsup" -c "spatial.overlay_$F" < /dev/null
 m=$("$S" -f line -c "count()" "$T/res.bsup")
 if [ -z "$m" ] || [ "$m" = 0 ]; then
   run -o "$O" -c "pass" "$T/obad.bsup"
 else
-  [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  geos.overlay_$F" >&2; t0=$t; }
+  [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  spatial.overlay_$F" >&2; t0=$t; }
   geo_sub geo-build.sh -dissolve "$T/res.bsup" "$T/poly.bsup"
   [ -z "${GEO_TIMES:-}" ] || { t=$(date +%s); echo "geo-overlay: $((t - t0)) s  rings (geo-build.sh)" >&2; t0=$t; }
   case $OP in

@@ -200,10 +200,10 @@ fn _gs_vkey(vp): ( {x:round(vp[0] * 10000000.0)::int64, y:round(vp[1] * 10000000
 op weights_contig W, Q: (
   -- (geometry in either form, typed once)
   values {id, gnull:geometry is null, gt:_gt_in(geometry)}
-  | values gnull ? error({message:"geos.weights_contig: null geometry", on:id})
+  | values gnull ? error({message:"spatial.weights_contig: null geometry", on:id})
     : is_error(gt) or not _gt_is_area(gt)
-      ? error({message:"geos.weights_contig: a Polygon or a MultiPolygon is expected", on:id})
-    : len(coords(gt)) == 0 ? error({message:"geos.weights_contig: empty geometry", on:id})
+      ? error({message:"spatial.weights_contig: a Polygon or a MultiPolygon is expected", on:id})
+    : len(coords(gt)) == 0 ? error({message:"spatial.weights_contig: empty geometry", on:id})
     : {gid:id, parts:_gt_polys(gt)}
   | fork
     ( where is_error(this) )
@@ -232,7 +232,7 @@ op weights_knn W, L, K: (
 
 op weights_dist W, L, D1, D2, A: (
   values _gs_nan(D1 * 1.0) or _gs_nan(D2 * 1.0) or _gs_nan(A * 1.0) or D2 <= 0.0 or D1 < 0.0 or D1 > D2 or A < 0.0
-      ? error({message:"geos.weights_dist: 0 <= D1 <= D2, D2 > 0 and A >= 0 are expected", on:{d1:D1, d2:D2, a:A}})
+      ? error({message:"spatial.weights_dist: 0 <= D1 <= D2, D2 > 0 and A >= 0 are expected", on:{d1:D1, d2:D2, a:A}})
       : {pid, lon, lat, lr:_knn_level_raw(D2 * 1.0, lat)}
   | fork
     ( where is_error(this) )
@@ -245,7 +245,7 @@ op weights_dist W, L, D1, D2, A: (
       | where tid != pid and d >= D1 * 1.0 and d <= D2 * 1.0
       | values {wid:W, i:pid, j:tid,
                 w:A == 0 ? 1.0
-                  : d == 0.0 ? error({message:"geos.weights_dist: two points at the same place, inverse distance", on:{i:pid, j:tid}})
+                  : d == 0.0 ? error({message:"spatial.weights_dist: two points at the same place, inverse distance", on:{i:pid, j:tid}})
                   : pow(d, 0.0 - A)} )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
   | sort i, j
@@ -386,9 +386,9 @@ op moran W: (
 )
 -- the statistic from {s0, s1, s2, c, nall, zz, z4, v2, nnb}
 fn _gs_moran(moran_mo): (
-  moran_mo.zz <= 1e-20 * moran_mo.v2 ? error({message:"geos.moran: all the values are equal (variance 0)", on:moran_mo.nall})
-    : moran_mo.nnb < 4 ? error({message:"geos.moran: fewer than 4 ids with a neighbour", on:moran_mo.nnb})
-    : _gs_wsub(moran_mo.s0, moran_mo.s1) ? error({message:"geos.moran: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:moran_mo.s1})
+  moran_mo.zz <= 1e-20 * moran_mo.v2 ? error({message:"spatial.moran: all the values are equal (variance 0)", on:moran_mo.nall})
+    : moran_mo.nnb < 4 ? error({message:"spatial.moran: fewer than 4 ids with a neighbour", on:moran_mo.nnb})
+    : _gs_wsub(moran_mo.s0, moran_mo.s1) ? error({message:"spatial.moran: weights so small that their squares are subnormal (S1 is below 2.2e-308): the variance has no digits left", on:moran_mo.s1})
     : _gs_moran2(moran_mo, moran_mo.nnb * 1.0, moran_mo.nall * moran_mo.z4 / (moran_mo.zz * moran_mo.zz), -1.0 / (moran_mo.nnb - 1.0))
 )
 fn _gs_moran2(moran2_mo, moran2_n, K, moran2_EI): (
@@ -439,8 +439,8 @@ op _gs_lisa_raw W: (
 -- variance has lost its digits (subnormal weights give a variance 0, weights of 1e-160 a z from a few digits)
 fn _gs_wsub(wsw, wsw2): ( wsw != 0.0 and abs(wsw2) < 2.2250738585072014e-308 )
 fn _gs_lisa(lisa_lr, lisa_lm): (
-  lisa_lr.zz <= 1e-20 * lisa_lr.v2 ? error({message:"geos.lisa: all the values are equal (variance 0)", on:lisa_lr.id})
-    : _gs_wsub(lisa_lr.wi, lisa_lr.wi2) ? error({message:"geos.lisa: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:lisa_lr.id})
+  lisa_lr.zz <= 1e-20 * lisa_lr.v2 ? error({message:"spatial.lisa: all the values are equal (variance 0)", on:lisa_lr.id})
+    : _gs_wsub(lisa_lr.wi, lisa_lr.wi2) ? error({message:"spatial.lisa: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:lisa_lr.id})
     : _gs_lisa2(lisa_lr, lisa_lm, lisa_lr.zz / lisa_lr.n)
 )
 fn _gs_lisa2(lisa2_lr, lisa2_lm, m2): (
@@ -519,9 +519,9 @@ fn _gs_g4(g4_gr, g4_lag, eg, gdev, vg, g4_xs): (
 --           eb_local = m_i + (p - m_i) a_i / (a_i + m_i / pop).
 -- pop must be > 0 and events >= 0, or the row is an error and left out.  0 / 0 (a and m both 0) gives NaN, as R.
 op eb_rate W: (
-  values events is null or pop is null ? error({message:"geos.eb_rate: null events or pop", on:id})
-    : pop <= 0 ? error({message:"geos.eb_rate: pop must be > 0", on:{id, pop}})
-    : events < 0 ? error({message:"geos.eb_rate: events must be >= 0", on:{id, events}})
+  values events is null or pop is null ? error({message:"spatial.eb_rate: null events or pop", on:id})
+    : pop <= 0 ? error({message:"spatial.eb_rate: pop must be > 0", on:{id, pop}})
+    : events < 0 ? error({message:"spatial.eb_rate: events must be >= 0", on:{id, events}})
     : {id, events, pop, e:events * 1.0, x:pop * 1.0}
   | fork
     ( where is_error(this) )

@@ -33,7 +33,7 @@ fn _ga_raw(gav, gatype, gadig): (
     : gatype == "LineString" or gatype == "MultiPoint" ? _ga_l1(gav, gadig)
     : gatype == "Polygon" or gatype == "MultiLineString" ? _ga_l2(gav, gadig)
     : gatype == "MultiPolygon" ? _ga_l3(gav, gadig)
-    : error({message:"geos.from_geoarrow: unknown type", on:gatype})
+    : error({message:"spatial.from_geoarrow: unknown type", on:gatype})
 )
 -- every row: its attributes, and geometry as GeoJSON (GDAL's geometry_bbox column dropped)
 op geoarrow_rows gtype, gdigits, grewind: (

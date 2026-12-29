@@ -89,7 +89,7 @@ op _knn_all L: (
 -- X: leave tid == pid out (the same layer on both sides); pass 1 then looks for N + 1 points, the point among them
 -- (head greatest(N, 1): head 0 is refused when the query is compiled, before the error on N could be given)
 op _geo_knn L, N, X: (
-  values N < 1 or N > 100 ? error({message:"geos.knn: N must be between 1 and 100", on:N}) : this
+  values N < 1 or N > 100 ? error({message:"spatial.knn: N must be between 1 and 100", on:N}) : this
   | _knn_check "knn"
   | fork
   ( where is_error(this) )
@@ -205,7 +205,7 @@ op _db_saut: (
 op _db_tour: ( _db_passe | _db_crochet | _db_saut | _db_saut )
 
 op dbscan L, eps, minpts: (
-  values eps <= 0.0 or minpts < 1 ? error({message:"geos.dbscan: eps must be > 0 and minpts >= 1", on:{eps, minpts}}) : this
+  values eps <= 0.0 or minpts < 1 ? error({message:"spatial.dbscan: eps must be > 0 and minpts >= 1", on:{eps, minpts}}) : this
   | _knn_check "dbscan"
   | fork
   ( where is_error(this) )
@@ -218,7 +218,7 @@ op dbscan L, eps, minpts: (
   -- the check: one more pass changes no core's number
   | _db_passe
   | values core and label != before
-      ? error({message:"geos.dbscan: not converged after 10 rounds", on:pid})
+      ? error({message:"spatial.dbscan: not converged after 10 rounds", on:pid})
       : {pid, cluster:label, core} )
   | sort pid
 )

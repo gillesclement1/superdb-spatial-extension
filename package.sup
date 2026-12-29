@@ -1,5 +1,5 @@
 {
-  name: "geos",
+  name: "spatial",
   version: "3.0.0",
   description: "Spatial functions and operators in SuperSQL: GeoJSON and named geometry types, PostGIS-compatible measures, overlays, geostatistics",
   scripts: [

@@ -213,11 +213,11 @@ op krige_cv EPSG, MODEL, NMAX, MAXDIST: (
   _gk_run EPSG, MODEL, NMAX, MAXDIST, true, "krige_cv"
   | values is_error(this) ? this
       : n == 0 ? {tid:cid, n, observed:obs, pred:null, var:null, residual:null, zscore:null}
-      : not (vs > 0.0) ? error({message:"geos.krige_cv: the kriging variance is 0 (another point at the same place, without nugget): no zscore",
+      : not (vs > 0.0) ? error({message:"spatial.krige_cv: the kriging variance is 0 (another point at the same place, without nugget): no zscore",
                                 on:{tid:cid, n, observed:obs, pred}})
       -- the zscore from the variance in units of the sill (var itself may be subnormal)
       : not _gp_num((obs - pred) / sqrt(vs) / sqrt(sc))
-        ? error({message:"geos.krige_cv: the zscore is beyond the largest number (a sill near 1e-308)", on:{tid:cid, n, observed:obs, pred}})
+        ? error({message:"spatial.krige_cv: the zscore is beyond the largest number (a sill near 1e-308)", on:{tid:cid, n, observed:obs, pred}})
       : {tid:cid, n, observed:obs, pred, var, residual:obs - pred, zscore:(obs - pred) / sqrt(vs) / sqrt(sc)}
   | sort tid
 )
@@ -292,8 +292,8 @@ op idw_cv EPSG, P, NMAX, MAXDIST: (
   | sort tid
 )
 fn _gk_ichk(gip, gin, gid): (
-  not _gp_num(gip) or gip < 0 ? error({message:"geos.idw_cv: P must be a finite number >= 0", on:gip})
-    : gin is not null and (not _gp_int(gin) or gin < 1) ? error({message:"geos.idw_cv: NMAX must be an integer >= 1, or null", on:gin})
-    : gid is not null and (not _gp_num(gid) or not (gid > 0)) ? error({message:"geos.idw_cv: MAXDIST must be a finite number > 0 (metres), or null", on:gid})
+  not _gp_num(gip) or gip < 0 ? error({message:"spatial.idw_cv: P must be a finite number >= 0", on:gip})
+    : gin is not null and (not _gp_int(gin) or gin < 1) ? error({message:"spatial.idw_cv: NMAX must be an integer >= 1, or null", on:gin})
+    : gid is not null and (not _gp_num(gid) or not (gid > 0)) ? error({message:"spatial.idw_cv: MAXDIST must be a finite number > 0 (metres), or null", on:gid})
     : true
 )

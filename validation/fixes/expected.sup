@@ -20,7 +20,7 @@
 {fix:"L7 clipbybox2d of null",r:error({message:"st: null geometry",on:null})}
 {fix:"L7 numpoints of null",r:error({message:"st: null geometry",on:null})}
 {fix:"L7 polygon of null",r:error({message:"st: null geometry",on:null})}
-{fix:"L8 split of a polygon",r:error({message:"geos.split_geom: a line or a multiline is expected (a polygon is not split)",on:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}})}
+{fix:"L8 split of a polygon",r:error({message:"spatial.split_geom: a line or a multiline is expected (a polygon is not split)",on:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}})}
 {fix:"L13 predicate of an empty point",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
 {fix:"L14 predicate of null",r:error({message:"st: null geometry",on:null})}
 {fix:"L15 WKB read of null",r:null}
@@ -29,10 +29,10 @@
 {fix:"L18 empty polygon as a MultiPolygon",r:{type:"MultiPolygon",coordinates:[]}}
 {fix:"T4 position of fewer than 2 numbers",r:{empty:true,one:true,point:true,gc:true,emptypoint:{type:"Point",coordinates:[]},z:{type:"LineString",coordinates:[[1.,2.,3.],[4.,5.,6.]]},f:true}}
 {fix:"T12 the on of an error is the argument as given",r:{node:"Point",sl:"Point",sl2:"GeometryCollection",split:"Point"}}
-{fix:"T16 geos.makeline with an empty point is an error",r:{e:true,e2:true}}
-{fix:"T17 the on of geos.makeline and geos.linelocatepoint is the argument as given",r:{ml:{a:{type:"Point",coordinates:[1,2]},b:{type:"MultiPoint",coordinates:[[1,2]]}},llp:{type:"Point",coordinates:[]}}}
-{fix:"T26 geos.geometryn with n not an integer is an error on n",r:{t:{message:"geos.geometryn: n must be an integer",on:1.},g:{message:"geos.geometryn: n must be an integer",on:1.}}}
-{fix:"T27 geos.collect_geom of an invalid geometry and null is the error",r:{a:true,b:true,c:{type:"Point",coordinates:[1,2]}}}
+{fix:"T16 spatial.makeline with an empty point is an error",r:{e:true,e2:true}}
+{fix:"T17 the on of spatial.makeline and spatial.linelocatepoint is the argument as given",r:{ml:{a:{type:"Point",coordinates:[1,2]},b:{type:"MultiPoint",coordinates:[[1,2]]}},llp:{type:"Point",coordinates:[]}}}
+{fix:"T26 spatial.geometryn with n not an integer is an error on n",r:{t:{message:"spatial.geometryn: n must be an integer",on:1.},g:{message:"spatial.geometryn: n must be an integer",on:1.}}}
+{fix:"T27 spatial.collect_geom of an invalid geometry and null is the error",r:{a:true,b:true,c:{type:"Point",coordinates:[1,2]}}}
 {fix:"L2 locate after two preparations",r:{pid:1,fid:1,loc:1}}
 {fix:"L2 locate after two preparations",r:{pid:2,fid:1,loc:2}}
 {fix:"L9 concavehull",r:{fid:1,error:true}}
@@ -52,45 +52,45 @@
 {fix:"L13 WKB of NaN and infinities",r:{nan:0x0101000000000000000000f03f000000000000f87f,inf:0x0101000000000000000000f07f000000000000f0ff,back:{type:"Point",coordinates:[1.,NaN]}}}
 {fix:"L14 WKB of -0.0 and subnormals",r:{n:400,bad:0,neg0:0x010100000000000000000000800100000000000000}}
 {fix:"L15 parts sharing an edge",r:{a:1,b:1,km2:4266.}}
-{fix:"L16 a ∩ b above the smaller area",r:"geos.intersection_area: the area of a ∩ b exceeds"}
+{fix:"L16 a ∩ b above the smaller area",r:"spatial.intersection_area: the area of a ∩ b exceeds"}
 {fix:"L16 a ∩ b above the smaller area",r:"kept"}
 {fix:"L17 c1",r:"the area of its valid form"}
 {fix:"L17 c2",r:"the area of its valid form"}
 {fix:"L17 c2b",r:"the area of its valid form"}
-{fix:"L17 c3",r:"geos.intersection_area: the area of a ∩ b exceeds"}
-{fix:"L17 c3b",r:"geos.intersection_area: depth 2 or -1 in polygon "}
+{fix:"L17 c3",r:"spatial.intersection_area: the area of a ∩ b exceeds"}
+{fix:"L17 c3b",r:"spatial.intersection_area: depth 2 or -1 in polygon "}
 {fix:"L17 c4",r:"the area of its valid form"}
 {fix:"L17 c5",r:"the area of its valid form"}
 {fix:"L17 c6",r:"the area of its valid form"}
 {fix:"L17 c7",r:"the area of its valid form"}
-{fix:"L17 c8",r:"geos.intersection_area: depth 2 or -1 in polygon "}
-{fix:"L17 c9",r:"geos.intersection_area: depth 2 or -1 in polygon "}
+{fix:"L17 c8",r:"spatial.intersection_area: depth 2 or -1 in polygon "}
+{fix:"L17 c9",r:"spatial.intersection_area: depth 2 or -1 in polygon "}
 {fix:"L17 c10",r:"the area of its valid form"}
 {fix:"L17 c11",r:"the area of its valid form"}
 {fix:"L17 c12",r:"8874 km2, not 8533"}
-{fix:"L17 c13",r:"geos.intersection_area: polygon b reaches both -1"}
+{fix:"L17 c13",r:"spatial.intersection_area: polygon b reaches both -1"}
 {fix:"L18 long edges, valid",r:"pb 1.0012"}
 {fix:"T1 typed window, GeoJSON",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
-{fix:"T1 typed window, geos.makeenvelope",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
-{fix:"T1 typed window, geos.typed",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
-{fix:"T3 geos.areas",r:[5,{pid:1,e:"geos.areas: a Polygon or a MultiPolygon is expected"},{pid:2,e:"geos.typed: not a valid Polygon"}]}
-{fix:"T3 geos.point_on_surface",r:[5,{pid:1,e:"geos.point_on_surface: a Polygon or a MultiPolygon is expected"},{pid:2,e:"geos.typed: not a valid Polygon"}]}
-{fix:"T3 geos.maximum_inscribed_circle",r:[5,{fid:1,e:"geos.maximum_inscribed_circle: a Polygon or a MultiPolygon is expected"},{fid:2,e:"geos.typed: not a valid Polygon"}]}
-{fix:"T3 geos.dp_vertices",r:[5,"geos.dp_vertices: a Polygon or a MultiPolygon is expected","geos.typed: not a valid Polygon"]}
-{fix:"T3 geos.makevalid_segments",r:[5,"geos.makevalid_segments: a Polygon or a MultiPolygon is expected","geos.typed: not a valid Polygon"]}
-{fix:"T5 makevalid",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"geos.typed: not a valid Polygon"},{fid:3,r:"geo-makevalid: a Polygon or a MultiPolygon expected"},{fid:4,r:"st: null geometry"}]}
-{fix:"T6 frechet",r:[{id:1,d:0.5},{id:2,d:"geos.typed: not a valid LineString"},{id:3,d:"geos.typed: not a GeoJSON geometry"}]}
+{fix:"T1 typed window, spatial.makeenvelope",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
+{fix:"T1 typed window, spatial.typed",r:[3.380378759186898e+07,0.6331358167654493,"ok"]}
+{fix:"T3 spatial.areas",r:[5,{pid:1,e:"spatial.areas: a Polygon or a MultiPolygon is expected"},{pid:2,e:"spatial.typed: not a valid Polygon"}]}
+{fix:"T3 spatial.point_on_surface",r:[5,{pid:1,e:"spatial.point_on_surface: a Polygon or a MultiPolygon is expected"},{pid:2,e:"spatial.typed: not a valid Polygon"}]}
+{fix:"T3 spatial.maximum_inscribed_circle",r:[5,{fid:1,e:"spatial.maximum_inscribed_circle: a Polygon or a MultiPolygon is expected"},{fid:2,e:"spatial.typed: not a valid Polygon"}]}
+{fix:"T3 spatial.dp_vertices",r:[5,"spatial.dp_vertices: a Polygon or a MultiPolygon is expected","spatial.typed: not a valid Polygon"]}
+{fix:"T3 spatial.makevalid_segments",r:[5,"spatial.makevalid_segments: a Polygon or a MultiPolygon is expected","spatial.typed: not a valid Polygon"]}
+{fix:"T5 makevalid",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"spatial.typed: not a valid Polygon"},{fid:3,r:"geo-makevalid: a Polygon or a MultiPolygon expected"},{fid:4,r:"st: null geometry"}]}
+{fix:"T6 frechet",r:[{id:1,d:0.5},{id:2,d:"spatial.typed: not a valid LineString"},{id:3,d:"spatial.typed: not a GeoJSON geometry"}]}
 {fix:"T7 failed query in a loop",r:"exit 1"}
-{fix:"T8 buffer",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"geos.typed: not a valid Polygon"},{fid:3,r:"st: null geometry"},{fid:4,r:"MultiPolygon"},{fid:5,r:"geos.typed: not a GeoJSON geometry"}]}
-{fix:"T8 subdivide",r:[{fid:1,r:"Polygon"},{fid:2,r:"geos.typed: not a valid Polygon"},{fid:3,r:"st: null geometry"},{fid:4,r:"LineString"},{fid:5,r:"geos.typed: not a GeoJSON geometry"}]}
-{fix:"T9 simplify recipe with an invalid row",r:"{fid:1,geometry:{type:\"MultiPolygon\",coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}} {fid:2,geometry:{type:\"MultiPolygon\",coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}} error({message:\"geos.typed: not a valid Polygon\",on:{type:\"Polygon\",coordinates:[[[5,5],[6],[6,6],[5,5]]]}}) crossings: 0 swallowed: 0"}
+{fix:"T8 buffer",r:[{fid:1,r:"MultiPolygon"},{fid:2,r:"spatial.typed: not a valid Polygon"},{fid:3,r:"st: null geometry"},{fid:4,r:"MultiPolygon"},{fid:5,r:"spatial.typed: not a GeoJSON geometry"}]}
+{fix:"T8 subdivide",r:[{fid:1,r:"Polygon"},{fid:2,r:"spatial.typed: not a valid Polygon"},{fid:3,r:"st: null geometry"},{fid:4,r:"LineString"},{fid:5,r:"spatial.typed: not a GeoJSON geometry"}]}
+{fix:"T9 simplify recipe with an invalid row",r:"{fid:1,geometry:{type:\"MultiPolygon\",coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}} {fid:2,geometry:{type:\"MultiPolygon\",coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}} error({message:\"spatial.typed: not a valid Polygon\",on:{type:\"Polygon\",coordinates:[[[5,5],[6],[6,6],[5,5]]]}}) crossings: 0 swallowed: 0"}
 {fix:"T10 inscribed circle in the form of its argument",r:[{fid:1,c:"Point",n:"Point"},{fid:2,c:"typed",n:"typed"}]}
 {fix:"T11 form of a typed layer",r:[{fid:1,r:"typed"},{fid:5,r:"error"}]}
-{fix:"T13 geos.areas in the order of pid",r:[0,1,2]}
-{fix:"T14 overlay intersection",r:[{a:101,geometry:"geos.typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"geos.typed: not a valid Polygon"},{a:105,geometry:"geos.typed: not a valid Polygon"},{b:11,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"}]}
-{fix:"T14 overlay difference",r:[{a:101,geometry:"geos.typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"geos.typed: not a valid Polygon"},{a:105,geometry:"geos.typed: not a valid Polygon"}]}
-{fix:"T14 overlay union",r:[{a:101,geometry:"geos.typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"geos.typed: not a valid Polygon"},{a:105,geometry:"geos.typed: not a valid Polygon"}]}
-{fix:"T15 concave hull of stored errors",r:[{fid:101,m:"geos.typed: not a GeoJSON geometry"},{fid:102,m:"st: null geometry"},{fid:104,m:"geos.typed: not a valid Polygon"},{fid:105,m:"geos.typed: not a valid Polygon"}]}
+{fix:"T13 spatial.areas in the order of pid",r:[0,1,2]}
+{fix:"T14 overlay intersection",r:[{a:101,geometry:"spatial.typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"spatial.typed: not a valid Polygon"},{a:105,geometry:"spatial.typed: not a valid Polygon"},{b:11,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"}]}
+{fix:"T14 overlay difference",r:[{a:101,geometry:"spatial.typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"spatial.typed: not a valid Polygon"},{a:105,geometry:"spatial.typed: not a valid Polygon"}]}
+{fix:"T14 overlay union",r:[{a:101,geometry:"spatial.typed: not a GeoJSON geometry"},{a:102,geometry:"st: null geometry"},{a:103,geometry:"geo-overlay: a Polygon or a MultiPolygon expected"},{a:104,geometry:"spatial.typed: not a valid Polygon"},{a:105,geometry:"spatial.typed: not a valid Polygon"}]}
+{fix:"T15 concave hull of stored errors",r:[{fid:101,m:"spatial.typed: not a GeoJSON geometry"},{fid:102,m:"st: null geometry"},{fid:104,m:"spatial.typed: not a valid Polygon"},{fid:105,m:"spatial.typed: not a valid Polygon"}]}
 {fix:"T18 makevalid",r:["1:ok","2:error","3:error","4:error","5:error","6:error","7:error"]}
 {fix:"T18 buffer",r:["1:ok","2:error","3:error","4:ok","5:ok","6:error","7:ok"]}
 {fix:"T18 subdivide",r:["1:ok","2:error","3:error","4:ok","5:ok","6:ok","7:ok"]}
@@ -102,7 +102,7 @@
 {fix:"T20 overlay union s20a s20b",r:[{geometry:"MultiPolygon"},{a:2,geometry:"E"},{b:10,geometry:"E"},{b:11,geometry:"E"}]}
 {fix:"T20 overlay symdifference s20n s20a",r:[{geometry:"MultiPolygon"},{a:5,geometry:"E"},{b:2,geometry:"E"}]}
 {fix:"T20 overlay difference s20n s20a",r:[{a:5,geometry:"E"},{b:2,geometry:"E"}]}
-{fix:"T21 build -polygons",r:[{g:1,r:"MultiPolygon"},{g:2,r:"st: null geometry"},{g:3,r:"st: null geometry"},{g:4,r:"geo-build: a Polygon or a MultiPolygon expected"},{g:5,r:"geos.typed: not a GeoJSON geometry"},{g:6,r:"geo-build: an empty geometry"}]}
+{fix:"T21 build -polygons",r:[{g:1,r:"MultiPolygon"},{g:2,r:"st: null geometry"},{g:3,r:"st: null geometry"},{g:4,r:"geo-build: a Polygon or a MultiPolygon expected"},{g:5,r:"spatial.typed: not a GeoJSON geometry"},{g:6,r:"geo-build: an empty geometry"}]}
 {fix:"T22 overlay errors in the same order in both forms",r:true,g:"[\"{a:101}\",\"{a:102}\",\"{a:103}\",\"{a:104}\",\"{a:105}\",\"{b:11}\"]"}
 {fix:"T23 concave hull of empty geometries",r:[{fid:1,r:"geo-concavehull: an empty geometry"},{fid:2,r:"geo-concavehull: an empty geometry"}]}
 {fix:"T24 union: the same bytes on 8 runs",r:true}
@@ -114,31 +114,31 @@
 {fix:"T26 intersection",r:[[[[-70.,45.0000001],[-69.9999999,45.0000001],[-69.9999999,45.0000002],[-70.,45.0000001]]]]}
 {fix:"T27 measures on EPSG:32198",r:[990000.,4400.,5000.,1000.,1000.,1000.,50.,0.],w:[true,false],c:[-499000.,200500.]}
 {fix:"T28 lines and directions on EPSG:32198",i:[-499500.,200000.],s:[[-499500.,200000.],[-499000.,200000.],[-499000.,200500.]],l:0.75,z:[0.7853981633974483,3.141592653589793],p:[-499000.,200000.],g:7}
-{fix:"T28 geos.areas on EPSG:32198",r:990000.}
-{fix:"T28 geos.point_distance on EPSG:32198",r:[1000.,50.,0.]}
-{fix:"T29 geos.makepolygon of a ring not closed",open:"geos.makepolygon: the line must be closed and have 4 positions or more",short:"geos.makepolygon: the line must be closed and have 4 positions or more",area:true,closed_km2:42.43,polygon:"geos.polygon: the line must be closed and have 4 positions or more"}
-{fix:"T30 geos.prepare_knn on EPSG:32198",r:"geos.prepare_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",tid:1}
-{fix:"T30 geos.prepare_knn on EPSG:32198",r:"geos.prepare_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",tid:2}
+{fix:"T28 spatial.areas on EPSG:32198",r:990000.}
+{fix:"T28 spatial.point_distance on EPSG:32198",r:[1000.,50.,0.]}
+{fix:"T29 spatial.makepolygon of a ring not closed",open:"spatial.makepolygon: the line must be closed and have 4 positions or more",short:"spatial.makepolygon: the line must be closed and have 4 positions or more",area:true,closed_km2:42.43,polygon:"spatial.polygon: the line must be closed and have 4 positions or more"}
+{fix:"T30 spatial.prepare_knn on EPSG:32198",r:"spatial.prepare_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",tid:1}
+{fix:"T30 spatial.prepare_knn on EPSG:32198",r:"spatial.prepare_knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",tid:2}
 {fix:"T30 prepared layers",r:{layer:"ll",n:48}}
-{fix:"T30 geos.knn on EPSG:32198",r:"geos.knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",pid:1}
-{fix:"T30 geos.knn on EPSG:32198",r:"geos.knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",pid:2}
-{fix:"T30 geos.knn_others on EPSG:32198",errors:2}
-{fix:"T30 geos.dbscan on EPSG:32198",errors:2}
-{fix:"T30 geos.voronoi on EPSG:32198",r:"geos.voronoi: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]"}
-{fix:"T30 geos.delaunay with a box in metres",r:"geos.delaunay: B must be [lon_min, lat_min, lon_max, lat_max], lon within [-180, 180] and lat within [-90, 90]"}
-{fix:"T30 geos.knn in longitude and latitude",r:{pid:1,tid:2,km:3.25}}
-{fix:"T30 geos.knn in longitude and latitude",r:{pid:2,tid:1,km:3.25}}
-{fix:"T30 geos.knn in longitude and latitude",r:{pid:3,tid:1,km:4.7}}
+{fix:"T30 spatial.knn on EPSG:32198",r:"spatial.knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",pid:1}
+{fix:"T30 spatial.knn on EPSG:32198",r:"spatial.knn: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]",pid:2}
+{fix:"T30 spatial.knn_others on EPSG:32198",errors:2}
+{fix:"T30 spatial.dbscan on EPSG:32198",errors:2}
+{fix:"T30 spatial.voronoi on EPSG:32198",r:"spatial.voronoi: the coordinates must be numbers, lon within [-180, 180] and lat within [-90, 90]"}
+{fix:"T30 spatial.delaunay with a box in metres",r:"spatial.delaunay: B must be [lon_min, lat_min, lon_max, lat_max], lon within [-180, 180] and lat within [-90, 90]"}
+{fix:"T30 spatial.knn in longitude and latitude",r:{pid:1,tid:2,km:3.25}}
+{fix:"T30 spatial.knn in longitude and latitude",r:{pid:2,tid:1,km:3.25}}
+{fix:"T30 spatial.knn in longitude and latitude",r:{pid:3,tid:1,km:4.7}}
 {fix:"T31 constants in a scope of their own",r:[true,84786180.,[[[0.,0.],[0.,1.],[1.,1.],[1.,0.],[0.,0.]]],13482.]}
 {fix:"T31 constants in a scope of their own",r:[true,84786180.,[[[0.,0.],[0.,1.],[1.,1.],[1.,0.],[0.,0.]]],13482.]}
-{fix:"T32 geos.knn with N = 0",r:"geos.knn: N must be between 1 and 100"}
-{fix:"T33 geos.prepare_area on EPSG:32198",r:{message:"geos.prepare_area: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"rp",fid:1}}}
-{fix:"T33 geos.prepare_lines on EPSG:32198",r:{message:"geos.prepare_lines: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"lp",fid:1}}}
+{fix:"T32 spatial.knn with N = 0",r:"spatial.knn: N must be between 1 and 100"}
+{fix:"T33 spatial.prepare_area on EPSG:32198",r:{message:"spatial.prepare_area: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"rp",fid:1}}}
+{fix:"T33 spatial.prepare_lines on EPSG:32198",r:{message:"spatial.prepare_lines: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"lp",fid:1}}}
 {fix:"T33 prepared",r:{layer:"rp",n:4}}
-{fix:"T34 geos.prepare_locate on EPSG:32198",r:{message:"geos.prepare_locate: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
-{fix:"T34 geos.prepare on EPSG:32198",r:{message:"geos.prepare: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
-{fix:"T34 geos.prepare_valid on EPSG:32198",r:{message:"geos.prepare_valid: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
-{fix:"T34 geos.locate",r:{pid:1,fid:1,loc:1}}
+{fix:"T34 spatial.prepare_locate on EPSG:32198",r:{message:"spatial.prepare_locate: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
+{fix:"T34 spatial.prepare on EPSG:32198",r:{message:"spatial.prepare: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
+{fix:"T34 spatial.prepare_valid on EPSG:32198",r:{message:"spatial.prepare_valid: the coordinates must be lon within [-180, 180] and lat within [-90, 90]",on:{layer:"p34",fid:1}}}
+{fix:"T34 spatial.locate",r:{pid:1,fid:1,loc:1}}
 {fix:"T34 prepared",r:{layer:"l34",n:2}}
 {fix:"T35 two layers prepared together",r:{a:1,b:1,km2:127.3}}
-{fix:"T36 WKT and WKB of a ring not closed",wkt:"geos.geomfromtext: every ring must be closed and have 4 positions or more",short:"geos.geomfromtext: every ring must be closed and have 4 positions or more",ewkt:"geos.geomfromewkt: every ring must be closed and have 4 positions or more",gc:"geos.geomfromtext: every ring must be closed and have 4 positions or more",wkb:"geos.geomfromwkb: every ring must be closed and have 4 positions or more",ewkb:"geos.geomfromewkb: every ring must be closed and have 4 positions or more",closed_km2:42.43,empty:[],geojson:false}
+{fix:"T36 WKT and WKB of a ring not closed",wkt:"spatial.geomfromtext: every ring must be closed and have 4 positions or more",short:"spatial.geomfromtext: every ring must be closed and have 4 positions or more",ewkt:"spatial.geomfromewkt: every ring must be closed and have 4 positions or more",gc:"spatial.geomfromtext: every ring must be closed and have 4 positions or more",wkb:"spatial.geomfromwkb: every ring must be closed and have 4 positions or more",ewkb:"spatial.geomfromewkb: every ring must be closed and have 4 positions or more",closed_km2:42.43,empty:[],geojson:false}

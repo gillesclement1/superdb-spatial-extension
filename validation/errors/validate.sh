@@ -2,7 +2,7 @@
 # shellcheck disable=SC2086  # $L is split on purpose (super -I options)
 # usage: sh validation/errors/validate.sh   (exit 1 on a difference; a few seconds)
 # Needs: super on the PATH or $SUPER.
-# The st_* functions and geos.bbox on values they do not take: a GeometryCollection, an empty geometry, an unknown
+# The st_* functions and spatial.bbox on values they do not take: a GeometryCollection, an empty geometry, an unknown
 # type, null, a value that is not a geometry, coordinates that are not numbers (or not at the depth of the type), a
 # bbox that is not numbers.  Each gives the right value (collections, where the function supports
 # them) or an explicit error, never a silent 0 or null; the result must equal validation/errors/expected.sup.
@@ -12,19 +12,19 @@ S=${SUPER:-super}
 L="-I validation/import.spq"
 $S $L -s -c '
   values
-    {f:"geos.area", k, r:geos.area(g)}, {f:"geos.length", k, r:geos.length(g)}, {f:"geos.perimeter", k, r:geos.perimeter(g)},
-    {f:"geos.numgeometries", k, r:geos.numgeometries(g)}, {f:"geos.geometryn", k, r:geos.geometryn(g, 2)},
-    {f:"geos.npoints", k, r:geos.npoints(g)}, {f:"geos.isempty", k, r:geos.isempty(g)}, {f:"geos.xmin", k, r:geos.xmin(g)},
-    {f:"geos.envelope", k, r:geos.envelope(g)}, {f:"geos.expand", k, r:geos.expand(g, 1)},
-    {f:"geos.distance", k, r:geos.distance(g, geos.point(-71.2, 46.8))}, {f:"geos.asgeojson", k, r:geos.asgeojson(g)},
-    {f:"geos.astext", k, r:geos.astext(g)}, {f:"geos.force2d", k, r:geos.force2d(g)},
-    {f:"geos.flipcoordinates", k, r:geos.flipcoordinates(g)}, {f:"geos.geohash", k, r:geos.geohash(g)},
-    {f:"geos.reverse_geom", k, r:geos.reverse_geom(g)}, {f:"geos.isclosed", k, r:geos.isclosed(g)},
-    {f:"geos.centroid", k, r:geos.centroid(g)}, {f:"geos.x", k, r:geos.x(g)}, {f:"geos.bbox", k, r:geos.bbox(g)},
-    {f:"geos.to_multipolygon", k, r:geos.to_multipolygon(g)}, {f:"geos.contains", k, r:geos.contains(g, geos.point(0.5, 0.5))},
-    {f:"geos.intersects", k, r:geos.intersects(geos.point(0.5, 0.5), g)}, {f:"geos.covers", k, r:geos.covers(g, geos.point(0.5, 0.5))},
-    {f:"geos.within", k, r:geos.within(geos.point(0.5, 0.5), g)}, {f:"geos.asbinary", k, r:geos.asbinary(g)},
-    {f:"geos.asewkb", k, r:geos.asewkb(g)}, {f:"geos.ashexewkb", k, r:geos.ashexewkb(g)}
+    {f:"spatial.area", k, r:spatial.area(g)}, {f:"spatial.length", k, r:spatial.length(g)}, {f:"spatial.perimeter", k, r:spatial.perimeter(g)},
+    {f:"spatial.numgeometries", k, r:spatial.numgeometries(g)}, {f:"spatial.geometryn", k, r:spatial.geometryn(g, 2)},
+    {f:"spatial.npoints", k, r:spatial.npoints(g)}, {f:"spatial.isempty", k, r:spatial.isempty(g)}, {f:"spatial.xmin", k, r:spatial.xmin(g)},
+    {f:"spatial.envelope", k, r:spatial.envelope(g)}, {f:"spatial.expand", k, r:spatial.expand(g, 1)},
+    {f:"spatial.distance", k, r:spatial.distance(g, spatial.point(-71.2, 46.8))}, {f:"spatial.asgeojson", k, r:spatial.asgeojson(g)},
+    {f:"spatial.astext", k, r:spatial.astext(g)}, {f:"spatial.force2d", k, r:spatial.force2d(g)},
+    {f:"spatial.flipcoordinates", k, r:spatial.flipcoordinates(g)}, {f:"spatial.geohash", k, r:spatial.geohash(g)},
+    {f:"spatial.reverse_geom", k, r:spatial.reverse_geom(g)}, {f:"spatial.isclosed", k, r:spatial.isclosed(g)},
+    {f:"spatial.centroid", k, r:spatial.centroid(g)}, {f:"spatial.x", k, r:spatial.x(g)}, {f:"spatial.bbox", k, r:spatial.bbox(g)},
+    {f:"spatial.to_multipolygon", k, r:spatial.to_multipolygon(g)}, {f:"spatial.contains", k, r:spatial.contains(g, spatial.point(0.5, 0.5))},
+    {f:"spatial.intersects", k, r:spatial.intersects(spatial.point(0.5, 0.5), g)}, {f:"spatial.covers", k, r:spatial.covers(g, spatial.point(0.5, 0.5))},
+    {f:"spatial.within", k, r:spatial.within(spatial.point(0.5, 0.5), g)}, {f:"spatial.asbinary", k, r:spatial.asbinary(g)},
+    {f:"spatial.asewkb", k, r:spatial.asewkb(g)}, {f:"spatial.ashexewkb", k, r:spatial.ashexewkb(g)}
   | sort f, k' validation/errors/cases.sup > "${TMPDIR:-/tmp}/errors.$$.sup"
 if cmp -s "${TMPDIR:-/tmp}/errors.$$.sup" validation/errors/expected.sup; then
   rm -f "${TMPDIR:-/tmp}/errors.$$.sup"; echo "errors: same results"

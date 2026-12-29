@@ -26,8 +26,8 @@
 op emerging_hotspots W, K, NSIM, SEED, THRESHOLD: ( _ge_run W, K, NSIM, SEED, THRESHOLD, "arcgis" )
 op emerging_hotspots_rules W, K, NSIM, SEED, THRESHOLD, RULES: ( _ge_run W, K, NSIM, SEED, THRESHOLD, RULES )
 op _ge_run W, K, NSIM, SEED, THRESHOLD, RULES: (
-  values id is null or t is null ? error({message:"geos.emerging_hotspots: null id or t", on:this})
-    : not _gp_num(v) or not _gs_val(v) ? error({message:"geos.emerging_hotspots: v must be a finite number within ±1e150", on:this})
+  values id is null or t is null ? error({message:"spatial.emerging_hotspots: null id or t", on:this})
+    : not _gp_num(v) or not _gs_val(v) ? error({message:"spatial.emerging_hotspots: v must be a finite number within ±1e150", on:this})
     : {id, t, x:v * 1.0}
   | fork
     ( where is_error(this) )
@@ -58,15 +58,15 @@ op _ge_run W, K, NSIM, SEED, THRESHOLD, RULES: (
   | sort id
 )
 fn _ge_chk(gcn, gcnt, gcm, gcd, gck, gcnsim, gcseed, gcthr, gcrules): (
-  gcrules != "arcgis" and gcrules != "sfdep" ? error({message:"geos.emerging_hotspots: RULES is arcgis or sfdep", on:gcrules})
-    : gcd != gcm ? error({message:"geos.emerging_hotspots: an id twice at the same t", on:gcm - gcd})
-    : gcm != gcn * gcnt ? error({message:"geos.emerging_hotspots: the cube is not complete (every id at every t)", on:{ids:gcn, times:gcnt, rows:gcm}})
-    : gcnt < 3 ? error({message:"geos.emerging_hotspots: fewer than 3 times (Mann-Kendall)", on:gcnt})
-    : gcn < 3 ? error({message:"geos.emerging_hotspots: fewer than 3 places", on:gcn})
-    : not _gp_int(gck) or gck < 0 or gck >= gcnt ? error({message:"geos.emerging_hotspots: K must be an integer from 0 to the number of times - 1", on:gck})
-    : not _gp_int(gcnsim) or gcnsim < 1 or gcnsim > 9999 ? error({message:"geos.emerging_hotspots: NSIM must be an integer between 1 and 9999", on:gcnsim})
-    : not _gp_int(gcseed) or gcseed < 1 ? error({message:"geos.emerging_hotspots: the seed must be an integer >= 1", on:gcseed})
-    : not _gp_num(gcthr) or not (gcthr > 0.0) or not (gcthr < 1.0) ? error({message:"geos.emerging_hotspots: THRESHOLD must be a number between 0 and 1", on:gcthr})
+  gcrules != "arcgis" and gcrules != "sfdep" ? error({message:"spatial.emerging_hotspots: RULES is arcgis or sfdep", on:gcrules})
+    : gcd != gcm ? error({message:"spatial.emerging_hotspots: an id twice at the same t", on:gcm - gcd})
+    : gcm != gcn * gcnt ? error({message:"spatial.emerging_hotspots: the cube is not complete (every id at every t)", on:{ids:gcn, times:gcnt, rows:gcm}})
+    : gcnt < 3 ? error({message:"spatial.emerging_hotspots: fewer than 3 times (Mann-Kendall)", on:gcnt})
+    : gcn < 3 ? error({message:"spatial.emerging_hotspots: fewer than 3 places", on:gcn})
+    : not _gp_int(gck) or gck < 0 or gck >= gcnt ? error({message:"spatial.emerging_hotspots: K must be an integer from 0 to the number of times - 1", on:gck})
+    : not _gp_int(gcnsim) or gcnsim < 1 or gcnsim > 9999 ? error({message:"spatial.emerging_hotspots: NSIM must be an integer between 1 and 9999", on:gcnsim})
+    : not _gp_int(gcseed) or gcseed < 1 ? error({message:"spatial.emerging_hotspots: the seed must be an integer >= 1", on:gcseed})
+    : not _gp_num(gcthr) or not (gcthr > 0.0) or not (gcthr < 1.0) ? error({message:"spatial.emerging_hotspots: THRESHOLD must be a number between 0 and 1", on:gcthr})
     : {n:gcn, nt:gcnt}
 )
 -- rows {id, t, x, r, k, o, n, nt} -> {id, t, r, gi_star, p_sim}, or an error (a time whose values are all equal)
@@ -89,7 +89,7 @@ op _ge_gi W, K, NSIM, SEED: (
   | join as {X, Z} on X.z = Z.z
   | fork
     ( where Z.n0 > 0 and X.k == 0 and X.t == Z.t0
-      | values error({message:"geos.emerging_hotspots: all the values are equal at a time (variance 0)", on:Z.t0}) )
+      | values error({message:"spatial.emerging_hotspots: all the values are equal at a time (variance 0)", on:Z.t0}) )
     ( where Z.n0 == 0 | values X
       -- each place's neighbours, by their rank k, the place first
       | fork

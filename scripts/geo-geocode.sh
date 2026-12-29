@@ -33,12 +33,12 @@ longitude, latitude FROM RQA WHERE etat = 'Certifiée'"
   "$S" -i csv -o "$T/rqa.bsup" -c "pass" "$C"
   # shellcheck disable=SC2086
   {
-    "$S" $I -o "$T/addresses.bsup" -c "geos.gc_addresses" "$T/rqa.bsup"
-    "$S" $I -o "$T/streets.bsup" -c "geos.gc_streets" "$T/rqa.bsup"
-    "$S" $I -o "$T/munis.bsup" -c "geos.gc_munis" "$T/rqa.bsup"
-    "$S" $I -o "$T/fsa.bsup" -c "geos.gc_fsa" "$T/rqa.bsup"
-    "$S" $I -o "$T/words.bsup" -c "geos.gc_words" "$T/streets.bsup"
-    "$S" $I -o "$T/post.bsup" -c "geos.gc_post" "$T/addresses.bsup"
+    "$S" $I -o "$T/addresses.bsup" -c "spatial.gc_addresses" "$T/rqa.bsup"
+    "$S" $I -o "$T/streets.bsup" -c "spatial.gc_streets" "$T/rqa.bsup"
+    "$S" $I -o "$T/munis.bsup" -c "spatial.gc_munis" "$T/rqa.bsup"
+    "$S" $I -o "$T/fsa.bsup" -c "spatial.gc_fsa" "$T/rqa.bsup"
+    "$S" $I -o "$T/words.bsup" -c "spatial.gc_words" "$T/streets.bsup"
+    "$S" $I -o "$T/post.bsup" -c "spatial.gc_post" "$T/addresses.bsup"
   }
   "$S" db init -q "$D"
   for t in "muni gc_addr addresses" "muni gc_street streets" "muni gc_word words" "key gc_muni munis" "fsa gc_fsa fsa" \
@@ -56,9 +56,9 @@ specifique_odonyme_gauche, specifique_odonyme_droite, point_cardinal_odonyme_gau
 parite_gauche, parite_droite, adresse_minimale_gauche, adresse_minimale_droite, adresse_maximale_gauche, \
 adresse_maximale_droite, code_municipalite_gauche, code_municipalite_droite, geom FROM RQRR"
     # shellcheck disable=SC2086
-    "$S" -i json $I -o "$T/seg.bsup" -c "geos.gc_segments" "$T/rqrr.geojsonl"
+    "$S" -i json $I -o "$T/seg.bsup" -c "spatial.gc_segments" "$T/rqrr.geojsonl"
     # shellcheck disable=SC2086
-    "$S" -i json $I -o "$T/rqrr-streets.bsup" -c "geos.gc_streets_rqrr" "$T/rqrr.geojsonl"
+    "$S" -i json $I -o "$T/rqrr-streets.bsup" -c "spatial.gc_streets_rqrr" "$T/rqrr.geojsonl"
     "$S" db -attach "$D" load -q -use gc_seg "$T/seg.bsup"
     # the streets of the RQRR without any address, then the words again
     "$S" db -attach "$D" create -q -orderby muni gc_rq
@@ -69,7 +69,7 @@ adresse_maximale_droite, code_municipalite_gauche, code_municipalite_droite, geo
     "$S" db -attach "$D" load -q -use gc_street "$T/new.bsup"
     "$S" db -attach "$D" -o "$T/all.bsup" -c "from gc_street"
     # shellcheck disable=SC2086
-    "$S" $I -o "$T/words.bsup" -c "geos.gc_words" "$T/all.bsup"
+    "$S" $I -o "$T/words.bsup" -c "spatial.gc_words" "$T/all.bsup"
     "$S" db -attach "$D" drop -f gc_word > /dev/null
     "$S" db -attach "$D" create -q -orderby muni gc_word
     "$S" db -attach "$D" load -q -use gc_word "$T/words.bsup"
@@ -87,4 +87,4 @@ trap '"$S" db -attach "$D" drop -f "$Q" >/dev/null 2>&1 || true' EXIT
 "$S" db -attach "$D" load -q -use "$Q" "${O}.in.bsup"
 rm -f "${O}.in.bsup"
 # shellcheck disable=SC2086
-"$S" db -attach "$D" $I -o "$O" -c "from $Q | geos.geocode"
+"$S" db -attach "$D" $I -o "$O" -c "from $Q | spatial.geocode"

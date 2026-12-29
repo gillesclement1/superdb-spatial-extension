@@ -29,16 +29,16 @@ dd=$("$S" -f line -c "values ($D)::float64")
 if [ "${GEO_BUFFER:-}" = capsules ]; then
   # the reference: the union of the capsules (and of the polygons), or each polygon minus its edges' capsules
   if "$S" -f line -c "values ($D)::float64 > 0.0" | grep -q true; then
-    "$S" $I -o "$T/a.bsup" -c "values {fid, geometry} | geos.buffer_pieces $dd, $Q" "$A"
+    "$S" $I -o "$T/a.bsup" -c "values {fid, geometry} | spatial.buffer_pieces $dd, $Q" "$A"
     geo_sub geo-overlay.sh difference "$T/a.bsup" - "$T/res.bsup"
   else
-    "$S" $I -o "$T/a.bsup" -c "where geos.kindof(geometry) in ['Polygon', 'MultiPolygon'] | values {fid, geometry}" "$A"
-    "$S" $I -o "$T/b.bsup" -c "geos.buffer_capsules $dd, $Q" "$T/a.bsup"
+    "$S" $I -o "$T/a.bsup" -c "where spatial.kindof(geometry) in ['Polygon', 'MultiPolygon'] | values {fid, geometry}" "$A"
+    "$S" $I -o "$T/b.bsup" -c "spatial.buffer_capsules $dd, $Q" "$T/a.bsup"
     geo_sub geo-overlay.sh difference-by-fid "$T/a.bsup" "$T/b.bsup" "$T/res.bsup"
   fi
 else
   # the cycles of the convolution, then the points of positive winding of each feature
-  "$S" $I -o "$T/a.bsup" -c "values {fid, geometry} | geos.buffer_segments $dd, $Q" "$A"
+  "$S" $I -o "$T/a.bsup" -c "values {fid, geometry} | spatial.buffer_segments $dd, $Q" "$A"
   n=$("$S" -f line -c "count()" "$T/a.bsup")
   : > "$T/res.bsup"
   if [ -n "$n" ] && [ "$n" != 0 ]; then

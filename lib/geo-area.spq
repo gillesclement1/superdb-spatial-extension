@@ -344,7 +344,7 @@ op length_in LA, LB: (
   | where s > 0.0 or db > 0
   | sort a, b
   | values db > 0
-      ? error({message:"geos.length_in: depth 2 or -1 in polygon b (crossings that do not alternate between entering and leaving)",
+      ? error({message:"spatial.length_in: depth 2 or -1 in polygon b (crossings that do not alternate between entering and leaving)",
                on:{a, b, layer:LB, fid:b}})
       : {a, b, m:s}
 )

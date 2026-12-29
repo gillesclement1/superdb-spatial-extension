@@ -30,7 +30,7 @@ fn _tp_bary2(gb2b, gb2c): ( [1.0 - gb2b - gb2c, gb2b, gb2c] )
 fn _tp_first(gfa): ( len(gfa) == 0 ? null : gfa[0] )
 fn _tp_lchk(glw, gll): (
   is_error(glw) ? glw
-    : not _gp_num(gll) or gll < 0 or gll > 1e300 ? error({message:"geos.tps_points: LAMBDA must be a finite number from 0 to 1e300", on:gll})
+    : not _gp_num(gll) or gll < 0 or gll > 1e300 ? error({message:"spatial.tps_points: LAMBDA must be a finite number from 0 to 1e300", on:gll})
     : gll * 1.0
 )
 
@@ -38,7 +38,7 @@ fn _tp_lchk(glw, gll): (
 
 -- the points [{x, y, v}] (in a fixed order) -> {p: [{x, y, c}], an: the anchors, r: [3 values]} or an error
 fn _tp_fit(fp, fl): (
-  len(fp) < 3 ? error({message:"geos.tps_points: at least 3 points", on:len(fp)})
+  len(fp) < 3 ? error({message:"spatial.tps_points: at least 3 points", on:len(fp)})
     : _tp_fa(fp, fl, [unnest [{p:fp}] | unnest p | count {e:this, i} | sort e.x, e.y, i | head 1 | values i - 1][0])
 )
 fn _tp_fa(fap, fal, faa): (
@@ -54,7 +54,7 @@ fn _tp_fb(fbp, fbl, fba, fbb): (
 -- ar / d is the distance of C from the line AB, d = |AB|²: below 1e-9 |AB|, the points are on a line
 fn _tp_fc(fcp, fcl, fca, fcb, fcd, fcc): (
   not (fcc.ar > 1e-9 * fcd)
-    ? error({message:"geos.tps_points: the points are on a line (or at one place): the plane of the spline is undetermined", on:{n:len(fcp)}})
+    ? error({message:"spatial.tps_points: the points are on a line (or at one place): the plane of the spline is undetermined", on:{n:len(fcp)}})
     : _tp_fd([unnest [{p:fcp, a:fca, b:fcb, c:fcc.i}] | unnest e:=p with a, b, c | count {r:this, i}
               | values {o:i - 1 == r.a ? 0 : i - 1 == r.b ? 1 : i - 1 == r.c ? 2 : i + 2, e:r.e} | sort o | values e], fcl)
 )
@@ -76,13 +76,13 @@ fn _tp_fg(fgp, fgl, fgan, fgn, fgm): (
 )
 fn _tp_fg2(fg2p, fg2l, fg2an, fg2n, fg2m, fg2s): (
   not _gp_num(fg2s) or not (fg2s > 0.0)
-    ? error({message:"geos.tps_points: the system is beyond the range of numbers (LAMBDA too large for these points)", on:{n:fg2n + 3, lambda:fg2l}})
+    ? error({message:"spatial.tps_points: the system is beyond the range of numbers (LAMBDA too large for these points)", on:{n:fg2n + 3, lambda:fg2l}})
     : _tp_fh(fg2p, fg2l, fg2an, fg2n, _tp_el([unnest [{m:fg2m, s:fg2s}] | unnest e:=m with s | values e / s], fg2n, 1e-12, []))
 )
 fn _tp_fh(fhp, fhl, fhan, fhn, fhe): (
   is_error(fhe)
-    ? error({message:fhl == 0.0 ? "geos.tps_points: the system is singular (two points at the same place, with LAMBDA 0)"
-                               : "geos.tps_points: the system is singular (points too close for the precision of the numbers)", on:{n:fhn + 3, lambda:fhl}})
+    ? error({message:fhl == 0.0 ? "spatial.tps_points: the system is singular (two points at the same place, with LAMBDA 0)"
+                               : "spatial.tps_points: the system is singular (points too close for the precision of the numbers)", on:{n:fhn + 3, lambda:fhl}})
     : _tp_fi(fhp, fhl, fhan, _tp_bs(fhe, fhn - 1, []))
 )
 -- w the c of the points after the anchors; the c of the anchors; then the plane at the anchors
@@ -160,8 +160,8 @@ op tps_points EPSG, LAMBDA: (
       | join as {R, G} on R.c = G.c
       | where not ((is_error(G.chk) or G.n > 500 or G.n * G.nt > 20000000) and R.p.k > 1)
       | values is_error(G.chk) ? G.chk
-          : G.n > 500 ? error({message:"geos.tps_points: more than 500 points (the system grows as n³)", on:G.n})
-          : G.n * G.nt > 20000000 ? error({message:"geos.tps_points: more than 20,000,000 pairs of a target and a point", on:G.n * G.nt})
+          : G.n > 500 ? error({message:"spatial.tps_points: more than 500 points (the system grows as n³)", on:G.n})
+          : G.n * G.nt > 20000000 ? error({message:"spatial.tps_points: more than 20,000,000 pairs of a target and a point", on:G.n * G.nt})
           : {s:R.p.r.s, id:R.p.r.id, v:R.p.r.v, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), l:G.chk}
       | fork
         ( where is_error(this) )

@@ -17,14 +17,14 @@
 #                          them is in the GeoJSON form (a record with a "type" field), else typed (also with none,
 #                          and whatever the values that are not geometries: a string, a number)
 #   geo_emit QUERY OUTPUT FILE...
-#                          QUERY on the files, every geometry then in the form GF (geos.untyped or geos.typed), to
+#                          QUERY on the files, every geometry then in the form GF (spatial.untyped or spatial.typed), to
 #                          OUTPUT: a driver gives the form of its input, GeoJSON or typed, never a mix (needs
 #                          geo-types.spq in I)
 #   geo_check INPUT GOOD BAD [KEY [KINDS]]
 #                          one rule for every driver, never a row lost without a signal: GOOD the rows of INPUT (all
 #                          their fields) whose geometry the driver handles; BAD, for each other row, {KEY: its fid,
 #                          geometry: the error}: a null or absent geometry ("st: null geometry"), a value that is not
-#                          a valid geometry (the error of geos.typed, or an error stored in a typed layer), a kind the
+#                          a valid geometry (the error of spatial.typed, or an error stored in a typed layer), a kind the
 #                          driver does not handle.  KEY: the name of fid in BAD (default fid), or OUT=IN for a key
 #                          IN of INPUT that is not fid.  KINDS: all (default), area (Polygon or MultiPolygon), nogc
 #                          (any kind but GeometryCollection); with ",nonempty", an empty geometry is an error too
@@ -82,7 +82,7 @@ geo_form() {
 }
 geo_emit() {
   _ge_q=$1 _ge_o=$2; shift 2
-  case ${GF:-typed} in geojson) _ge_f=geos.untyped ;; *) _ge_f=geos.typed ;; esac
+  case ${GF:-typed} in geojson) _ge_f=spatial.untyped ;; *) _ge_f=spatial.typed ;; esac
   run -o "$_ge_o" -c "$_ge_q
     | values {...this, geometry:geometry is null or is_error(geometry) ? geometry : $_ge_f(geometry)}" "$@"
 }
@@ -90,19 +90,19 @@ geo_check() {
   _gc_n=$(basename "$0" .sh) _gc_ko=${4:-fid}
   case $_gc_ko in *=*) _gc_ki=${_gc_ko#*=} _gc_ko=${_gc_ko%%=*} ;; *) _gc_ki=fid ;; esac
   case ${5:-all} in
-    area*) _gc_ok="geos._gt_is_area(gt)"; _gc_m="'$_gc_n: a Polygon or a MultiPolygon expected'" ;;
-    nogc*) _gc_ok="not is(gt, <geos.GeometryCollection>)"; _gc_m="'$_gc_n: a GeometryCollection is not handled'" ;;
+    area*) _gc_ok="spatial._gt_is_area(gt)"; _gc_m="'$_gc_n: a Polygon or a MultiPolygon expected'" ;;
+    nogc*) _gc_ok="not is(gt, <spatial.GeometryCollection>)"; _gc_m="'$_gc_n: a GeometryCollection is not handled'" ;;
     *) _gc_ok="true"; _gc_m="''" ;;
   esac
   case ${5:-} in
-    *nonempty) _gc_ok="$_gc_ok and len(geos._gt_pts(gt)) > 0"
-               _gc_m="len(geos._gt_pts(gt)) == 0 ? '$_gc_n: an empty geometry' : $_gc_m" ;;
+    *nonempty) _gc_ok="$_gc_ok and len(spatial._gt_pts(gt)) > 0"
+               _gc_m="len(spatial._gt_pts(gt)) == 0 ? '$_gc_n: an empty geometry' : $_gc_m" ;;
   esac
   # (an absent geometry: no field, or "missing" in a fused layer, which reads as the error "no such field", of type
   # error(string): the errors a typed layer stores are records {message, on})
   _gc_abs="has(this, 'geometry') ? f'{typeof(geometry)}' == '<error(string)>' : true"
   _gc_p="values {r:this, g0:has(this, 'geometry') ? (f'{typeof(geometry)}' == '<error(string)>' ? null : geometry) : null}
-    | values {r, g0, gt:is_error(g0) or g0 is null ? g0 : geos._gt_in(g0)}
+    | values {r, g0, gt:is_error(g0) or g0 is null ? g0 : spatial._gt_in(g0)}
     | values {r, g0, gt, ok:is_error(g0) or g0 is null or is_error(gt) ? false : ($_gc_ok)}"
   # (an absent geometry: the reader of JSON, or fuse, gives the whole input a type whose geometry may be missing,
   # which BSUP keeps and the type checker of the next queries refuses.  A row without the field (JSON): the rows go
@@ -112,7 +112,7 @@ geo_check() {
     run -f sup -o "$2.sup" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"
     run -o "$2" -c "pass" "$2.sup"
   elif [ "$(run -f line -c "where $_gc_abs | head 1 | count()" "$1")" = 1 ]; then
-    run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:is(g0, <geos.Geometry>) ? gt : geos.untyped(gt)}" "$1"
+    run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:is(g0, <spatial.Geometry>) ? gt : spatial.untyped(gt)}" "$1"
   else
     run -o "$2" -c "$_gc_p | where ok | values {...r, geometry:g0}" "$1"
   fi

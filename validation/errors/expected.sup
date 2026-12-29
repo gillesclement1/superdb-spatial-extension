@@ -1,522 +1,522 @@
-{f:"geos.bbox",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.bbox",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.bbox",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.bbox",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.bbox",k:"empty",r:error({message:"geos.bbox: empty geometry",on:{type:"Polygon",coordinates:[]}})}
-{f:"geos.bbox",k:"emptypoint",r:error({message:"geos.bbox: a Polygon or a MultiPolygon is expected",on:{type:"Point",coordinates:[]}})}
-{f:"geos.bbox",k:"gc",r:error({message:"geos.bbox: a Polygon or a MultiPolygon is expected",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
-{f:"geos.bbox",k:"gcempty",r:error({message:"geos.bbox: a Polygon or a MultiPolygon is expected",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.bbox",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.bbox",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.bbox",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.bbox",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.bbox",k:"null",r:null}
-{f:"geos.bbox",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.bbox",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.bbox",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.bbox",k:"poly",r:{xmin:-71.3,ymin:46.8,xmax:-71.2,ymax:46.9}}
-{f:"geos.bbox",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.to_multipolygon",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.to_multipolygon",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.to_multipolygon",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.to_multipolygon",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.to_multipolygon",k:"empty",r:{type:"MultiPolygon",coordinates:[]}}
-{f:"geos.to_multipolygon",k:"emptypoint",r:error({message:"geos.to_multipolygon: not a Polygon or MultiPolygon",on:{type:"Point",coordinates:[]}})}
-{f:"geos.to_multipolygon",k:"gc",r:error({message:"geos.to_multipolygon: not a Polygon or MultiPolygon",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
-{f:"geos.to_multipolygon",k:"gcempty",r:error({message:"geos.to_multipolygon: not a Polygon or MultiPolygon",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.to_multipolygon",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.to_multipolygon",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.to_multipolygon",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.to_multipolygon",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.to_multipolygon",k:"null",r:null}
-{f:"geos.to_multipolygon",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.to_multipolygon",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.to_multipolygon",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.to_multipolygon",k:"poly",r:{type:"MultiPolygon",coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}
-{f:"geos.to_multipolygon",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.area",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.area",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.area",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.area",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.area",k:"empty",r:0.}
-{f:"geos.area",k:"emptypoint",r:0.}
-{f:"geos.area",k:"gc",r:8.478617970122528e+07}
-{f:"geos.area",k:"gcempty",r:0.}
-{f:"geos.area",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.area",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.area",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.area",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.area",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.area",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.area",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.area",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.area",k:"poly",r:8.478617970122528e+07}
-{f:"geos.area",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.asbinary",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.asbinary",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.asbinary",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.asbinary",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.asbinary",k:"empty",r:0x010300000000000000}
-{f:"geos.asbinary",k:"emptypoint",r:0x0101000000000000000000f87f000000000000f87f}
-{f:"geos.asbinary",k:"gc",r:0x0107000000030000000101000000cdcccccccccc51c06666666666664740010200000002000000cdcccccccccc51c066666666666647403333333333d351c03333333333734740010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
-{f:"geos.asbinary",k:"gcempty",r:0x010700000000000000}
-{f:"geos.asbinary",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.asbinary",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.asbinary",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.asbinary",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.asbinary",k:"null",r:null}
-{f:"geos.asbinary",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.asbinary",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.asbinary",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.asbinary",k:"poly",r:0x010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
-{f:"geos.asbinary",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.asewkb",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.asewkb",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.asewkb",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.asewkb",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.asewkb",k:"empty",r:0x0103000020e610000000000000}
-{f:"geos.asewkb",k:"emptypoint",r:0x0101000020e6100000000000000000f87f000000000000f87f}
-{f:"geos.asewkb",k:"gc",r:0x0107000020e6100000030000000101000000cdcccccccccc51c06666666666664740010200000002000000cdcccccccccc51c066666666666647403333333333d351c03333333333734740010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
-{f:"geos.asewkb",k:"gcempty",r:0x0107000020e610000000000000}
-{f:"geos.asewkb",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.asewkb",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.asewkb",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.asewkb",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.asewkb",k:"null",r:null}
-{f:"geos.asewkb",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.asewkb",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.asewkb",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.asewkb",k:"poly",r:0x0103000020e610000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
-{f:"geos.asewkb",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.asgeojson",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.asgeojson",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.asgeojson",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.asgeojson",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.asgeojson",k:"empty",r:"{\"type\":\"Polygon\",\"coordinates\":[]}"}
-{f:"geos.asgeojson",k:"emptypoint",r:"{\"type\":\"Point\",\"coordinates\":[]}"}
-{f:"geos.asgeojson",k:"gc",r:"{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[-71.2,46.8]},{\"type\":\"LineString\",\"coordinates\":[[-71.2,46.8],[-71.3,46.9]]},{\"type\":\"Polygon\",\"coordinates\":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}"}
-{f:"geos.asgeojson",k:"gcempty",r:"{\"type\":\"GeometryCollection\",\"geometries\":[]}"}
-{f:"geos.asgeojson",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.asgeojson",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.asgeojson",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.asgeojson",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.asgeojson",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.asgeojson",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.asgeojson",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.asgeojson",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.asgeojson",k:"poly",r:"{\"type\":\"Polygon\",\"coordinates\":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}"}
-{f:"geos.asgeojson",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.ashexewkb",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.ashexewkb",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.ashexewkb",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.ashexewkb",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.ashexewkb",k:"empty",r:"0103000020E610000000000000"}
-{f:"geos.ashexewkb",k:"emptypoint",r:"0101000020E6100000000000000000F87F000000000000F87F"}
-{f:"geos.ashexewkb",k:"gc",r:"0107000020E6100000030000000101000000CDCCCCCCCCCC51C06666666666664740010200000002000000CDCCCCCCCCCC51C066666666666647403333333333D351C03333333333734740010300000001000000050000003333333333D351C06666666666664740CDCCCCCCCCCC51C06666666666664740CDCCCCCCCCCC51C033333333337347403333333333D351C033333333337347403333333333D351C06666666666664740"}
-{f:"geos.ashexewkb",k:"gcempty",r:"0107000020E610000000000000"}
-{f:"geos.ashexewkb",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.ashexewkb",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.ashexewkb",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.ashexewkb",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.ashexewkb",k:"null",r:null}
-{f:"geos.ashexewkb",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.ashexewkb",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.ashexewkb",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.ashexewkb",k:"poly",r:"0103000020E610000001000000050000003333333333D351C06666666666664740CDCCCCCCCCCC51C06666666666664740CDCCCCCCCCCC51C033333333337347403333333333D351C033333333337347403333333333D351C06666666666664740"}
-{f:"geos.ashexewkb",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.astext",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.astext",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.astext",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.astext",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.astext",k:"empty",r:"POLYGON EMPTY"}
-{f:"geos.astext",k:"emptypoint",r:"POINT EMPTY"}
-{f:"geos.astext",k:"gc",r:"GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9),POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8)))"}
-{f:"geos.astext",k:"gcempty",r:"GEOMETRYCOLLECTION EMPTY"}
-{f:"geos.astext",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.astext",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.astext",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.astext",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.astext",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.astext",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.astext",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.astext",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.astext",k:"poly",r:"POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8))"}
-{f:"geos.astext",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.centroid",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.centroid",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.centroid",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.centroid",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.centroid",k:"empty",r:null}
-{f:"geos.centroid",k:"emptypoint",r:null}
-{f:"geos.centroid",k:"gc",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
-{f:"geos.centroid",k:"gcempty",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.centroid",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.centroid",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.centroid",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.centroid",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.centroid",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.centroid",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.centroid",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.centroid",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.centroid",k:"poly",r:{type:"Point",coordinates:[-71.25,46.849999999999994]}}
-{f:"geos.centroid",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.contains",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.contains",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.contains",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.contains",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.contains",k:"empty",r:false}
-{f:"geos.contains",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.contains",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.contains",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.contains",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.contains",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.contains",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.contains",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.contains",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.contains",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.contains",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.contains",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.contains",k:"poly",r:false}
-{f:"geos.contains",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.covers",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.covers",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.covers",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.covers",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.covers",k:"empty",r:false}
-{f:"geos.covers",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.covers",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.covers",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.covers",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.covers",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.covers",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.covers",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.covers",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.covers",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.covers",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.covers",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.covers",k:"poly",r:false}
-{f:"geos.covers",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.distance",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.distance",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.distance",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.distance",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.distance",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
-{f:"geos.distance",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.distance",k:"gc",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
-{f:"geos.distance",k:"gcempty",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.distance",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.distance",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.distance",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.distance",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.distance",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.distance",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.distance",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.distance",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.distance",k:"poly",r:0.}
-{f:"geos.distance",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.envelope",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.envelope",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.envelope",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.envelope",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.envelope",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
-{f:"geos.envelope",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.envelope",k:"gc",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
-{f:"geos.envelope",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.envelope",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.envelope",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.envelope",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.envelope",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.envelope",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.envelope",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.envelope",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.envelope",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.envelope",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
-{f:"geos.envelope",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.expand",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.expand",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.expand",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.expand",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.expand",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
-{f:"geos.expand",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.expand",k:"gc",r:{type:"Polygon",coordinates:[[[-72.3,45.8],[-72.3,47.9],[-70.2,47.9],[-70.2,45.8],[-72.3,45.8]]]}}
-{f:"geos.expand",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.expand",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.expand",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.expand",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.expand",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.expand",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.expand",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.expand",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.expand",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.expand",k:"poly",r:{type:"Polygon",coordinates:[[[-72.3,45.8],[-72.3,47.9],[-70.2,47.9],[-70.2,45.8],[-72.3,45.8]]]}}
-{f:"geos.expand",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.flipcoordinates",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.flipcoordinates",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.flipcoordinates",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.flipcoordinates",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.flipcoordinates",k:"empty",r:{type:"Polygon",coordinates:[]}}
-{f:"geos.flipcoordinates",k:"emptypoint",r:{type:"Point",coordinates:[]}}
-{f:"geos.flipcoordinates",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[46.8,-71.2]},{type:"LineString",coordinates:[[46.8,-71.2],[46.9,-71.3]]},{type:"Polygon",coordinates:[[[46.8,-71.3],[46.8,-71.2],[46.9,-71.2],[46.9,-71.3],[46.8,-71.3]]]}]}}
-{f:"geos.flipcoordinates",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
-{f:"geos.flipcoordinates",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.flipcoordinates",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.flipcoordinates",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.flipcoordinates",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.flipcoordinates",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.flipcoordinates",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.flipcoordinates",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.flipcoordinates",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.flipcoordinates",k:"poly",r:{type:"Polygon",coordinates:[[[46.8,-71.3],[46.8,-71.2],[46.9,-71.2],[46.9,-71.3],[46.8,-71.3]]]}}
-{f:"geos.flipcoordinates",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.force2d",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.force2d",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.force2d",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.force2d",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.force2d",k:"empty",r:{type:"Polygon",coordinates:[]}}
-{f:"geos.force2d",k:"emptypoint",r:{type:"Point",coordinates:[]}}
-{f:"geos.force2d",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}}
-{f:"geos.force2d",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
-{f:"geos.force2d",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.force2d",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.force2d",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.force2d",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.force2d",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.force2d",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.force2d",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.force2d",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.force2d",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
-{f:"geos.force2d",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.geohash",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.geohash",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.geohash",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.geohash",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.geohash",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
-{f:"geos.geohash",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.geohash",k:"gc",r:"f2m6"}
-{f:"geos.geohash",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.geohash",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.geohash",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.geohash",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.geohash",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.geohash",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.geohash",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.geohash",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.geohash",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.geohash",k:"poly",r:"f2m6"}
-{f:"geos.geohash",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.geometryn",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.geometryn",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.geometryn",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.geometryn",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.geometryn",k:"empty",r:null}
-{f:"geos.geometryn",k:"emptypoint",r:null}
-{f:"geos.geometryn",k:"gc",r:{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]}}
-{f:"geos.geometryn",k:"gcempty",r:null}
-{f:"geos.geometryn",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.geometryn",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.geometryn",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.geometryn",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.geometryn",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.geometryn",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.geometryn",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.geometryn",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.geometryn",k:"poly",r:null}
-{f:"geos.geometryn",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.intersects",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.intersects",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.intersects",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.intersects",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.intersects",k:"empty",r:false}
-{f:"geos.intersects",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.intersects",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.intersects",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.intersects",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.intersects",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.intersects",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.intersects",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.intersects",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.intersects",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.intersects",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.intersects",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.intersects",k:"poly",r:false}
-{f:"geos.intersects",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.isclosed",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.isclosed",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.isclosed",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.isclosed",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.isclosed",k:"empty",r:true}
-{f:"geos.isclosed",k:"emptypoint",r:true}
-{f:"geos.isclosed",k:"gc",r:false}
-{f:"geos.isclosed",k:"gcempty",r:true}
-{f:"geos.isclosed",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.isclosed",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.isclosed",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.isclosed",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.isclosed",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.isclosed",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.isclosed",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.isclosed",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.isclosed",k:"poly",r:true}
-{f:"geos.isclosed",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.isempty",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.isempty",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.isempty",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.isempty",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.isempty",k:"empty",r:true}
-{f:"geos.isempty",k:"emptypoint",r:true}
-{f:"geos.isempty",k:"gc",r:false}
-{f:"geos.isempty",k:"gcempty",r:true}
-{f:"geos.isempty",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.isempty",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.isempty",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.isempty",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.isempty",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.isempty",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.isempty",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.isempty",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.isempty",k:"poly",r:false}
-{f:"geos.isempty",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.length",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.length",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.length",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.length",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.length",k:"empty",r:0.}
-{f:"geos.length",k:"emptypoint",r:0.}
-{f:"geos.length",k:"gc",r:13481.541514197552}
-{f:"geos.length",k:"gcempty",r:0.}
-{f:"geos.length",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.length",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.length",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.length",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.length",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.length",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.length",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.length",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.length",k:"poly",r:0.}
-{f:"geos.length",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.npoints",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.npoints",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.npoints",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.npoints",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.npoints",k:"empty",r:0}
-{f:"geos.npoints",k:"emptypoint",r:0}
-{f:"geos.npoints",k:"gc",r:8}
-{f:"geos.npoints",k:"gcempty",r:0}
-{f:"geos.npoints",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.npoints",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.npoints",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.npoints",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.npoints",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.npoints",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.npoints",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.npoints",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.npoints",k:"poly",r:5}
-{f:"geos.npoints",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.numgeometries",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.numgeometries",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.numgeometries",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.numgeometries",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.numgeometries",k:"empty",r:1}
-{f:"geos.numgeometries",k:"emptypoint",r:1}
-{f:"geos.numgeometries",k:"gc",r:3}
-{f:"geos.numgeometries",k:"gcempty",r:0}
-{f:"geos.numgeometries",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.numgeometries",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.numgeometries",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.numgeometries",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.numgeometries",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.numgeometries",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.numgeometries",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.numgeometries",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.numgeometries",k:"poly",r:1}
-{f:"geos.numgeometries",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.perimeter",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.perimeter",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.perimeter",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.perimeter",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.perimeter",k:"empty",r:0.}
-{f:"geos.perimeter",k:"emptypoint",r:0.}
-{f:"geos.perimeter",k:"gc",r:37487.29453661264}
-{f:"geos.perimeter",k:"gcempty",r:0.}
-{f:"geos.perimeter",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.perimeter",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.perimeter",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.perimeter",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.perimeter",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.perimeter",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.perimeter",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.perimeter",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.perimeter",k:"poly",r:37487.29453661264}
-{f:"geos.perimeter",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.reverse_geom",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.reverse_geom",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.reverse_geom",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.reverse_geom",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.reverse_geom",k:"empty",r:{type:"Polygon",coordinates:[]}}
-{f:"geos.reverse_geom",k:"emptypoint",r:{type:"Point",coordinates:[]}}
-{f:"geos.reverse_geom",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.3,46.9],[-71.2,46.8]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}]}}
-{f:"geos.reverse_geom",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
-{f:"geos.reverse_geom",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.reverse_geom",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.reverse_geom",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.reverse_geom",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.reverse_geom",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.reverse_geom",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.reverse_geom",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.reverse_geom",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.reverse_geom",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
-{f:"geos.reverse_geom",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.within",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.within",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.within",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.within",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.within",k:"empty",r:false}
-{f:"geos.within",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.within",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.within",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use geos.de9im_staged"})}
-{f:"geos.within",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.within",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.within",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.within",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.within",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.within",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.within",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.within",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.within",k:"poly",r:false}
-{f:"geos.within",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.x",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.x",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.x",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.x",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.x",k:"empty",r:error({message:"st: a Point is expected",on:{type:"Polygon",coordinates:[]}})}
-{f:"geos.x",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.x",k:"gc",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
-{f:"geos.x",k:"gcempty",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.x",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.x",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.x",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.x",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.x",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.x",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.x",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.x",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.x",k:"poly",r:error({message:"st: a Point is expected",on:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}})}
-{f:"geos.x",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
-{f:"geos.xmin",k:"bare-number-ring",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
-{f:"geos.xmin",k:"bbox-strings",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
-{f:"geos.xmin",k:"bool-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
-{f:"geos.xmin",k:"circle",r:error({message:"geos.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
-{f:"geos.xmin",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
-{f:"geos.xmin",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
-{f:"geos.xmin",k:"gc",r:-71.3}
-{f:"geos.xmin",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
-{f:"geos.xmin",k:"int",r:error({message:"geos.typed: not a GeoJSON geometry",on:1})}
-{f:"geos.xmin",k:"no-coordinates",r:error({message:"geos.typed: not a valid Point",on:{type:"Point"}})}
-{f:"geos.xmin",k:"not-record",r:error({message:"geos.typed: not a GeoJSON geometry",on:"abc"})}
-{f:"geos.xmin",k:"notype",r:error({message:"geos.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
-{f:"geos.xmin",k:"null",r:error({message:"st: null geometry",on:null})}
-{f:"geos.xmin",k:"null-coord",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
-{f:"geos.xmin",k:"numeric-string",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
-{f:"geos.xmin",k:"point-nested",r:error({message:"geos.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
-{f:"geos.xmin",k:"poly",r:-71.3}
-{f:"geos.xmin",k:"string-coord",r:error({message:"geos.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.bbox",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.bbox",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.bbox",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.bbox",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.bbox",k:"empty",r:error({message:"spatial.bbox: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"spatial.bbox",k:"emptypoint",r:error({message:"spatial.bbox: a Polygon or a MultiPolygon is expected",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.bbox",k:"gc",r:error({message:"spatial.bbox: a Polygon or a MultiPolygon is expected",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
+{f:"spatial.bbox",k:"gcempty",r:error({message:"spatial.bbox: a Polygon or a MultiPolygon is expected",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.bbox",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.bbox",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.bbox",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.bbox",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.bbox",k:"null",r:null}
+{f:"spatial.bbox",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.bbox",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.bbox",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.bbox",k:"poly",r:{xmin:-71.3,ymin:46.8,xmax:-71.2,ymax:46.9}}
+{f:"spatial.bbox",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.to_multipolygon",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.to_multipolygon",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.to_multipolygon",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.to_multipolygon",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.to_multipolygon",k:"empty",r:{type:"MultiPolygon",coordinates:[]}}
+{f:"spatial.to_multipolygon",k:"emptypoint",r:error({message:"spatial.to_multipolygon: not a Polygon or MultiPolygon",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.to_multipolygon",k:"gc",r:error({message:"spatial.to_multipolygon: not a Polygon or MultiPolygon",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
+{f:"spatial.to_multipolygon",k:"gcempty",r:error({message:"spatial.to_multipolygon: not a Polygon or MultiPolygon",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.to_multipolygon",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.to_multipolygon",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.to_multipolygon",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.to_multipolygon",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.to_multipolygon",k:"null",r:null}
+{f:"spatial.to_multipolygon",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.to_multipolygon",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.to_multipolygon",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.to_multipolygon",k:"poly",r:{type:"MultiPolygon",coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}}
+{f:"spatial.to_multipolygon",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.area",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.area",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.area",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.area",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.area",k:"empty",r:0.}
+{f:"spatial.area",k:"emptypoint",r:0.}
+{f:"spatial.area",k:"gc",r:8.478617970122528e+07}
+{f:"spatial.area",k:"gcempty",r:0.}
+{f:"spatial.area",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.area",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.area",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.area",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.area",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.area",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.area",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.area",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.area",k:"poly",r:8.478617970122528e+07}
+{f:"spatial.area",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.asbinary",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.asbinary",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.asbinary",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.asbinary",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.asbinary",k:"empty",r:0x010300000000000000}
+{f:"spatial.asbinary",k:"emptypoint",r:0x0101000000000000000000f87f000000000000f87f}
+{f:"spatial.asbinary",k:"gc",r:0x0107000000030000000101000000cdcccccccccc51c06666666666664740010200000002000000cdcccccccccc51c066666666666647403333333333d351c03333333333734740010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
+{f:"spatial.asbinary",k:"gcempty",r:0x010700000000000000}
+{f:"spatial.asbinary",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.asbinary",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.asbinary",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.asbinary",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.asbinary",k:"null",r:null}
+{f:"spatial.asbinary",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.asbinary",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.asbinary",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.asbinary",k:"poly",r:0x010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
+{f:"spatial.asbinary",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.asewkb",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.asewkb",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.asewkb",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.asewkb",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.asewkb",k:"empty",r:0x0103000020e610000000000000}
+{f:"spatial.asewkb",k:"emptypoint",r:0x0101000020e6100000000000000000f87f000000000000f87f}
+{f:"spatial.asewkb",k:"gc",r:0x0107000020e6100000030000000101000000cdcccccccccc51c06666666666664740010200000002000000cdcccccccccc51c066666666666647403333333333d351c03333333333734740010300000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
+{f:"spatial.asewkb",k:"gcempty",r:0x0107000020e610000000000000}
+{f:"spatial.asewkb",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.asewkb",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.asewkb",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.asewkb",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.asewkb",k:"null",r:null}
+{f:"spatial.asewkb",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.asewkb",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.asewkb",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.asewkb",k:"poly",r:0x0103000020e610000001000000050000003333333333d351c06666666666664740cdcccccccccc51c06666666666664740cdcccccccccc51c033333333337347403333333333d351c033333333337347403333333333d351c06666666666664740}
+{f:"spatial.asewkb",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.asgeojson",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.asgeojson",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.asgeojson",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.asgeojson",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.asgeojson",k:"empty",r:"{\"type\":\"Polygon\",\"coordinates\":[]}"}
+{f:"spatial.asgeojson",k:"emptypoint",r:"{\"type\":\"Point\",\"coordinates\":[]}"}
+{f:"spatial.asgeojson",k:"gc",r:"{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[-71.2,46.8]},{\"type\":\"LineString\",\"coordinates\":[[-71.2,46.8],[-71.3,46.9]]},{\"type\":\"Polygon\",\"coordinates\":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}"}
+{f:"spatial.asgeojson",k:"gcempty",r:"{\"type\":\"GeometryCollection\",\"geometries\":[]}"}
+{f:"spatial.asgeojson",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.asgeojson",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.asgeojson",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.asgeojson",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.asgeojson",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.asgeojson",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.asgeojson",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.asgeojson",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.asgeojson",k:"poly",r:"{\"type\":\"Polygon\",\"coordinates\":[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}"}
+{f:"spatial.asgeojson",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.ashexewkb",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.ashexewkb",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.ashexewkb",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.ashexewkb",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.ashexewkb",k:"empty",r:"0103000020E610000000000000"}
+{f:"spatial.ashexewkb",k:"emptypoint",r:"0101000020E6100000000000000000F87F000000000000F87F"}
+{f:"spatial.ashexewkb",k:"gc",r:"0107000020E6100000030000000101000000CDCCCCCCCCCC51C06666666666664740010200000002000000CDCCCCCCCCCC51C066666666666647403333333333D351C03333333333734740010300000001000000050000003333333333D351C06666666666664740CDCCCCCCCCCC51C06666666666664740CDCCCCCCCCCC51C033333333337347403333333333D351C033333333337347403333333333D351C06666666666664740"}
+{f:"spatial.ashexewkb",k:"gcempty",r:"0107000020E610000000000000"}
+{f:"spatial.ashexewkb",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.ashexewkb",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.ashexewkb",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.ashexewkb",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.ashexewkb",k:"null",r:null}
+{f:"spatial.ashexewkb",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.ashexewkb",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.ashexewkb",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.ashexewkb",k:"poly",r:"0103000020E610000001000000050000003333333333D351C06666666666664740CDCCCCCCCCCC51C06666666666664740CDCCCCCCCCCC51C033333333337347403333333333D351C033333333337347403333333333D351C06666666666664740"}
+{f:"spatial.ashexewkb",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.astext",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.astext",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.astext",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.astext",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.astext",k:"empty",r:"POLYGON EMPTY"}
+{f:"spatial.astext",k:"emptypoint",r:"POINT EMPTY"}
+{f:"spatial.astext",k:"gc",r:"GEOMETRYCOLLECTION(POINT(-71.2 46.8),LINESTRING(-71.2 46.8,-71.3 46.9),POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8)))"}
+{f:"spatial.astext",k:"gcempty",r:"GEOMETRYCOLLECTION EMPTY"}
+{f:"spatial.astext",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.astext",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.astext",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.astext",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.astext",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.astext",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.astext",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.astext",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.astext",k:"poly",r:"POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8))"}
+{f:"spatial.astext",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.centroid",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.centroid",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.centroid",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.centroid",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.centroid",k:"empty",r:null}
+{f:"spatial.centroid",k:"emptypoint",r:null}
+{f:"spatial.centroid",k:"gc",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
+{f:"spatial.centroid",k:"gcempty",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.centroid",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.centroid",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.centroid",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.centroid",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.centroid",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.centroid",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.centroid",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.centroid",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.centroid",k:"poly",r:{type:"Point",coordinates:[-71.25,46.849999999999994]}}
+{f:"spatial.centroid",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.contains",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.contains",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.contains",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.contains",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.contains",k:"empty",r:false}
+{f:"spatial.contains",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.contains",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.contains",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.contains",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.contains",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.contains",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.contains",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.contains",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.contains",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.contains",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.contains",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.contains",k:"poly",r:false}
+{f:"spatial.contains",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.covers",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.covers",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.covers",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.covers",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.covers",k:"empty",r:false}
+{f:"spatial.covers",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.covers",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.covers",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.covers",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.covers",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.covers",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.covers",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.covers",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.covers",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.covers",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.covers",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.covers",k:"poly",r:false}
+{f:"spatial.covers",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.distance",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.distance",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.distance",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.distance",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.distance",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"spatial.distance",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.distance",k:"gc",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
+{f:"spatial.distance",k:"gcempty",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.distance",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.distance",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.distance",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.distance",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.distance",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.distance",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.distance",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.distance",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.distance",k:"poly",r:0.}
+{f:"spatial.distance",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.envelope",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.envelope",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.envelope",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.envelope",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.envelope",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"spatial.envelope",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.envelope",k:"gc",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
+{f:"spatial.envelope",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.envelope",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.envelope",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.envelope",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.envelope",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.envelope",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.envelope",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.envelope",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.envelope",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.envelope",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
+{f:"spatial.envelope",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.expand",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.expand",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.expand",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.expand",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.expand",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"spatial.expand",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.expand",k:"gc",r:{type:"Polygon",coordinates:[[[-72.3,45.8],[-72.3,47.9],[-70.2,47.9],[-70.2,45.8],[-72.3,45.8]]]}}
+{f:"spatial.expand",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.expand",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.expand",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.expand",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.expand",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.expand",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.expand",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.expand",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.expand",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.expand",k:"poly",r:{type:"Polygon",coordinates:[[[-72.3,45.8],[-72.3,47.9],[-70.2,47.9],[-70.2,45.8],[-72.3,45.8]]]}}
+{f:"spatial.expand",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.flipcoordinates",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.flipcoordinates",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.flipcoordinates",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.flipcoordinates",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.flipcoordinates",k:"empty",r:{type:"Polygon",coordinates:[]}}
+{f:"spatial.flipcoordinates",k:"emptypoint",r:{type:"Point",coordinates:[]}}
+{f:"spatial.flipcoordinates",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[46.8,-71.2]},{type:"LineString",coordinates:[[46.8,-71.2],[46.9,-71.3]]},{type:"Polygon",coordinates:[[[46.8,-71.3],[46.8,-71.2],[46.9,-71.2],[46.9,-71.3],[46.8,-71.3]]]}]}}
+{f:"spatial.flipcoordinates",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
+{f:"spatial.flipcoordinates",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.flipcoordinates",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.flipcoordinates",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.flipcoordinates",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.flipcoordinates",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.flipcoordinates",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.flipcoordinates",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.flipcoordinates",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.flipcoordinates",k:"poly",r:{type:"Polygon",coordinates:[[[46.8,-71.3],[46.8,-71.2],[46.9,-71.2],[46.9,-71.3],[46.8,-71.3]]]}}
+{f:"spatial.flipcoordinates",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.force2d",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.force2d",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.force2d",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.force2d",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.force2d",k:"empty",r:{type:"Polygon",coordinates:[]}}
+{f:"spatial.force2d",k:"emptypoint",r:{type:"Point",coordinates:[]}}
+{f:"spatial.force2d",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}}
+{f:"spatial.force2d",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
+{f:"spatial.force2d",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.force2d",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.force2d",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.force2d",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.force2d",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.force2d",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.force2d",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.force2d",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.force2d",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}}
+{f:"spatial.force2d",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.geohash",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.geohash",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.geohash",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.geohash",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.geohash",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"spatial.geohash",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.geohash",k:"gc",r:"f2m6"}
+{f:"spatial.geohash",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.geohash",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.geohash",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.geohash",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.geohash",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.geohash",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.geohash",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.geohash",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.geohash",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.geohash",k:"poly",r:"f2m6"}
+{f:"spatial.geohash",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.geometryn",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.geometryn",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.geometryn",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.geometryn",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.geometryn",k:"empty",r:null}
+{f:"spatial.geometryn",k:"emptypoint",r:null}
+{f:"spatial.geometryn",k:"gc",r:{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]}}
+{f:"spatial.geometryn",k:"gcempty",r:null}
+{f:"spatial.geometryn",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.geometryn",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.geometryn",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.geometryn",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.geometryn",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.geometryn",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.geometryn",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.geometryn",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.geometryn",k:"poly",r:null}
+{f:"spatial.geometryn",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.intersects",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.intersects",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.intersects",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.intersects",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.intersects",k:"empty",r:false}
+{f:"spatial.intersects",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.intersects",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.intersects",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.intersects",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.intersects",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.intersects",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.intersects",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.intersects",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.intersects",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.intersects",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.intersects",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.intersects",k:"poly",r:false}
+{f:"spatial.intersects",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.isclosed",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.isclosed",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.isclosed",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.isclosed",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.isclosed",k:"empty",r:true}
+{f:"spatial.isclosed",k:"emptypoint",r:true}
+{f:"spatial.isclosed",k:"gc",r:false}
+{f:"spatial.isclosed",k:"gcempty",r:true}
+{f:"spatial.isclosed",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.isclosed",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.isclosed",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.isclosed",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.isclosed",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.isclosed",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.isclosed",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.isclosed",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.isclosed",k:"poly",r:true}
+{f:"spatial.isclosed",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.isempty",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.isempty",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.isempty",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.isempty",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.isempty",k:"empty",r:true}
+{f:"spatial.isempty",k:"emptypoint",r:true}
+{f:"spatial.isempty",k:"gc",r:false}
+{f:"spatial.isempty",k:"gcempty",r:true}
+{f:"spatial.isempty",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.isempty",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.isempty",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.isempty",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.isempty",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.isempty",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.isempty",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.isempty",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.isempty",k:"poly",r:false}
+{f:"spatial.isempty",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.length",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.length",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.length",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.length",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.length",k:"empty",r:0.}
+{f:"spatial.length",k:"emptypoint",r:0.}
+{f:"spatial.length",k:"gc",r:13481.541514197552}
+{f:"spatial.length",k:"gcempty",r:0.}
+{f:"spatial.length",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.length",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.length",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.length",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.length",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.length",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.length",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.length",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.length",k:"poly",r:0.}
+{f:"spatial.length",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.npoints",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.npoints",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.npoints",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.npoints",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.npoints",k:"empty",r:0}
+{f:"spatial.npoints",k:"emptypoint",r:0}
+{f:"spatial.npoints",k:"gc",r:8}
+{f:"spatial.npoints",k:"gcempty",r:0}
+{f:"spatial.npoints",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.npoints",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.npoints",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.npoints",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.npoints",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.npoints",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.npoints",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.npoints",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.npoints",k:"poly",r:5}
+{f:"spatial.npoints",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.numgeometries",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.numgeometries",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.numgeometries",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.numgeometries",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.numgeometries",k:"empty",r:1}
+{f:"spatial.numgeometries",k:"emptypoint",r:1}
+{f:"spatial.numgeometries",k:"gc",r:3}
+{f:"spatial.numgeometries",k:"gcempty",r:0}
+{f:"spatial.numgeometries",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.numgeometries",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.numgeometries",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.numgeometries",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.numgeometries",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.numgeometries",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.numgeometries",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.numgeometries",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.numgeometries",k:"poly",r:1}
+{f:"spatial.numgeometries",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.perimeter",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.perimeter",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.perimeter",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.perimeter",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.perimeter",k:"empty",r:0.}
+{f:"spatial.perimeter",k:"emptypoint",r:0.}
+{f:"spatial.perimeter",k:"gc",r:37487.29453661264}
+{f:"spatial.perimeter",k:"gcempty",r:0.}
+{f:"spatial.perimeter",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.perimeter",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.perimeter",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.perimeter",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.perimeter",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.perimeter",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.perimeter",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.perimeter",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.perimeter",k:"poly",r:37487.29453661264}
+{f:"spatial.perimeter",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.reverse_geom",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.reverse_geom",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.reverse_geom",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.reverse_geom",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.reverse_geom",k:"empty",r:{type:"Polygon",coordinates:[]}}
+{f:"spatial.reverse_geom",k:"emptypoint",r:{type:"Point",coordinates:[]}}
+{f:"spatial.reverse_geom",k:"gc",r:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.3,46.9],[-71.2,46.8]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}]}}
+{f:"spatial.reverse_geom",k:"gcempty",r:{type:"GeometryCollection",geometries:[]}}
+{f:"spatial.reverse_geom",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.reverse_geom",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.reverse_geom",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.reverse_geom",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.reverse_geom",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.reverse_geom",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.reverse_geom",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.reverse_geom",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.reverse_geom",k:"poly",r:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]}}
+{f:"spatial.reverse_geom",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.within",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.within",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.within",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.within",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.within",k:"empty",r:false}
+{f:"spatial.within",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.within",k:"gc",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.within",k:"gcempty",r:error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})}
+{f:"spatial.within",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.within",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.within",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.within",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.within",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.within",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.within",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.within",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.within",k:"poly",r:false}
+{f:"spatial.within",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.x",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.x",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.x",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.x",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.x",k:"empty",r:error({message:"st: a Point is expected",on:{type:"Polygon",coordinates:[]}})}
+{f:"spatial.x",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.x",k:"gc",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[{type:"Point",coordinates:[-71.2,46.8]},{type:"LineString",coordinates:[[-71.2,46.8],[-71.3,46.9]]},{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}]}})}
+{f:"spatial.x",k:"gcempty",r:error({message:"st: unsupported geometry type",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.x",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.x",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.x",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.x",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.x",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.x",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.x",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.x",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.x",k:"poly",r:error({message:"st: a Point is expected",on:{type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}})}
+{f:"spatial.x",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}
+{f:"spatial.xmin",k:"bare-number-ring",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,0],5,[0,0]]]}})}
+{f:"spatial.xmin",k:"bbox-strings",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,2],bbox:["a",2,3,4]}})}
+{f:"spatial.xmin",k:"bool-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[true,2]}})}
+{f:"spatial.xmin",k:"circle",r:error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})}
+{f:"spatial.xmin",k:"empty",r:error({message:"st: empty geometry",on:{type:"Polygon",coordinates:[]}})}
+{f:"spatial.xmin",k:"emptypoint",r:error({message:"st: empty geometry",on:{type:"Point",coordinates:[]}})}
+{f:"spatial.xmin",k:"gc",r:-71.3}
+{f:"spatial.xmin",k:"gcempty",r:error({message:"st: empty geometry",on:{type:"GeometryCollection",geometries:[]}})}
+{f:"spatial.xmin",k:"int",r:error({message:"spatial.typed: not a GeoJSON geometry",on:1})}
+{f:"spatial.xmin",k:"no-coordinates",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point"}})}
+{f:"spatial.xmin",k:"not-record",r:error({message:"spatial.typed: not a GeoJSON geometry",on:"abc"})}
+{f:"spatial.xmin",k:"notype",r:error({message:"spatial.typed: not a GeoJSON geometry",on:{coordinates:[1,2]}})}
+{f:"spatial.xmin",k:"null",r:error({message:"st: null geometry",on:null})}
+{f:"spatial.xmin",k:"null-coord",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[1,null]}})}
+{f:"spatial.xmin",k:"numeric-string",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:["1.5",2]}})}
+{f:"spatial.xmin",k:"point-nested",r:error({message:"spatial.typed: not a valid Point",on:{type:"Point",coordinates:[[1,2]]}})}
+{f:"spatial.xmin",k:"poly",r:-71.3}
+{f:"spatial.xmin",k:"string-coord",r:error({message:"spatial.typed: not a valid Polygon",on:{type:"Polygon",coordinates:[[[0,0],[1,"x"],[1,1],[0,0]]]}})}

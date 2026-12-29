@@ -1,63 +1,63 @@
 -- The functions that existed before the named types (the base (ffb1b89): st.spq, st-extra.spq, geo-compare.spq, geo-hull.spq, geo-lines.spq, geo-formats.spq, geo-points.spq), on one geometry g, as one record: results to compare
 -- with validation/types/base.json (validation/types/compare.py).  Geometries in the GeoJSON form; the results that are
--- geometries go through _cu (geos.untyped), since the constructors return the typed form in 2.0 (see compare.py).
+-- geometries go through _cu (spatial.untyped), since the constructors return the typed form in 2.0 (see compare.py).
 fn _pm(pmx): ( is_error(pmx) ? {error:kind(under(pmx)) == "record" ? under(pmx).message : under(pmx)} : pmx )
 fn _cmb(cmbx): ( cmbx is null or is_error(cmbx) ? cmbx : {center:_cu(cmbx.center), radius:cmbx.radius} )
-fn _cu(cux): ( is(cux, <geos.Geometry>) ? geos.untyped(cux) : cux )
+fn _cu(cux): ( is(cux, <spatial.Geometry>) ? spatial.untyped(cux) : cux )
 -- a valid geometry made of lines only (a LineString, a MultiLineString, a collection of them, at any depth)
 fn _cm_lin(cml): (
-  is(cml, <geos.GeometryCollection>) ? len(cml.geometries) > 0 and len([unnest cml.geometries | where not _cm_lin(geos._gt_member(this))]) == 0
-    : geos._gt_is_line(cml)
+  is(cml, <spatial.GeometryCollection>) ? len(cml.geometries) > 0 and len([unnest cml.geometries | where not _cm_lin(spatial._gt_member(this))]) == 0
+    : spatial._gt_is_line(cml)
 )
 fn _cm_lin0(cml0): ( cml0 is null or is_error(cml0) ? false : _cm_lin(cml0) )
 op compat: (
-  values {i, bad:is_error(geos._gt_in(g)), isnull:g is null, linear:_cm_lin0(geos._gt_in(g)), r:{
-    area:_pm(geos.area(g)), length:_pm(geos.length(g)), empty:_pm(geos.isempty(g)), centroid:_pm(_cu(geos.centroid(g))),
-    distance:_pm(geos.distance(g, geos.point(-71.2, 46.8))), contains:_pm(geos.contains(g, geos.point(0.005, 0.005))),
-    intersects:_pm(geos.intersects(geos.point(0.005, 0.005), g)), within:_pm(geos.within(geos.point(0.005, 0.005), g)),
-    geojson:_pm(geos.asgeojson(g)), wkb:_pm(geos.asbinary(g)), ewkb:_pm(geos.asewkb(g)), hexewkb:_pm(geos.ashexewkb(g)),
-    wkb_back:_pm(_cu(geos.geomfromwkb(geos.asbinary(g)))), bbox:_pm(geos.bbox(g)), multi:_pm(_cu(geos.to_multipolygon(g))),
-    perimeter:_pm(geos.perimeter(g)), gtype:_pm(geos.geometrytype(g)), dim:_pm(geos.dimension(g)), npoints:_pm(geos.npoints(g)),
-    numgeom:_pm(geos.numgeometries(g)), geomn:_pm(_cu(geos.geometryn(g, 2))), exterior:_pm(_cu(geos.exteriorring(g))),
-    ninterior:_pm(geos.numinteriorrings(g)), interior:_pm(_cu(geos.interiorringn(g, 1))),
-    pointn:_pm(_cu(geos.pointn(g, -2))), start:_pm(_cu(geos.startpoint(g))), closed:_pm(geos.isclosed(g)),
-    force2d:_pm(_cu(geos.force2d(g))), flip:_pm(_cu(geos.flipcoordinates(g))), reverse:_pm(_cu(geos.reverse_geom(g))),
-    xmin:_pm(geos.xmin(g)), ymax:_pm(geos.ymax(g)), envelope:_pm(_cu(geos.envelope(g))), expand:_pm(_cu(geos.expand(g, 0.5))),
-    azimuth:_pm(geos.azimuth(g, geos.point(-71.0, 47.0))), project:_pm(_cu(geos.project(g, 1000.0, 1.0))),
-    astext:_pm(geos.astext(g)), x:_pm(geos.x(g)), y:_pm(geos.y(g)), mmulti:_pm(_cu(geos.multi(g))),
-    makeline:_pm(_cu(geos.makeline(g, geos.point(-71.0, 47.0)))), makepolygon:_pm(_cu(geos.makepolygon(geos.exteriorring(g)))),
-    transform:_pm(_cu(geos.transform(g, 4326, 32198))), polygon:_pm(_cu(geos.polygon(geos.exteriorring(g), 4326))),
-    collect:_pm(_cu(geos.collect_geom(g, geos.point(1.0, 2.0)))), collect2:_pm(_cu(geos.collect_geom(g, g))),
-    collect_array:_pm(_cu(geos.collect_geom_array([g, null, g]))), extent:_pm(geos.extent([g, geos.point(-71.0, 47.0)])),
-    numpoints:_pm(geos.numpoints(g)), dsphere:_pm(geos.distancesphere(g, geos.point(-71.2, 46.8))),
-    dsphere2:_pm(geos.distancesphere(geos.point(-71.2, 46.8), g)),
-    closest:_pm(_cu(geos.closestpoint(g, geos.point(-71.2, 46.8)))), closest2:_pm(_cu(geos.closestpoint(geos.point(-71.2, 46.8), g))),
-    shortest:_pm(_cu(geos.shortestline(g, geos.point(-71.2, 46.8)))),
-    lip:_pm(_cu(geos.lineinterpolatepoint(g, 0.5))), lss:_pm(_cu(geos.linesubstring(g, 0.2, 0.7))),
-    lss0:_pm(_cu(geos.linesubstring(g, 0.3, 0.3))),
-    affine:_pm(_cu(geos.affine(g, 1.0, 0.5, 0.0, 1.0, 0.1, 0.2))), translate:_pm(_cu(geos.translate(g, 0.5, -0.5))),
-    scale:_pm(_cu(geos.scale(g, 2.0, 0.5))), rotate:_pm(_cu(geos.rotate(g, 0.3))),
-    rotate_origin:_pm(_cu(geos.rotate_origin(g, 0.3, -71.0, 46.0))), snap:_pm(_cu(geos.snaptogrid(g, 0.001))),
-    snapxy:_pm(_cu(geos.snaptogrid_xy(g, 0.01, 0.002))), snaporig:_pm(_cu(geos.snaptogrid_origin(g, 0.0005, 0.0, 0.01, 0.01))),
-    clip:_pm(_cu(geos.clipbybox2d(g, {xmin:-71.45, ymin:46.45, xmax:-71.0, ymax:46.95}))),
-    clip2:_pm(_cu(geos.clipbybox2d(g, {xmin:0.002, ymin:0.002, xmax:0.008, ymax:0.03}))),
-    ewkt:_pm(geos.asewkt(g)), svg:_pm(geos.assvg(g)), svgrel:_pm(geos.assvg_opts(g, 1, 4)), kml:_pm(geos.askml(g)),
-    kml3:_pm(geos.askml_digits(g, 3)), gml:_pm(geos.asgml(g)), gml3:_pm(geos.asgml_digits(g, 3)),
-    geohash:_pm(geos.geohash(g)), geohash6:_pm(geos.geohash_n(g, 6)),
-    wkt_back:_pm(_cu(geos.geomfromtext(geos.astext(g)))), ewkt_back:_pm(_cu(geos.geomfromewkt(geos.asewkt(g)))),
-    gh_back:_pm(_cu(geos.pointfromgeohash(geos.geohash(g)))), gh_back5:_pm(_cu(geos.pointfromgeohash_n(geos.geohash(g), 5))),
-    hausdorff:_pm(geos.hausdorffdistance(g, geos.point(-71.2, 46.8))), hausdorff2:_pm(geos.hausdorffdistance(g, g)),
-    maxdist:_pm(geos.maxdistance(g, geos.point(-71.2, 46.8))), longest:_pm(_cu(geos.longestline(g, geos.point(-71.2, 46.8)))),
-    convexhull:_pm(_cu(geos.convexhull(g))), mbr:_pm(_cmb(geos.minimumboundingradius(g))),
-    mbc:_pm(_cu(geos.minimumboundingcircle(g, 4))), oenv:_pm(_cu(geos.orientedenvelope(g))),
-    llp:_pm(geos.linelocatepoint(g, geos.point(-71.2, 46.8))), segmentize:_pm(_cu(geos.segmentize(g, 20000.0))),
-    node:_pm(_cu(geos.node(g))), linemerge:_pm(_cu(geos.linemerge(g))),
-    split_pt:_pm(_cu(geos.split_geom(g, geos.point(-71.3, 46.6)))),
-    split_ln:_pm(_cu(geos.split_geom(g, {type:"LineString", coordinates:[[-71.3, 46.0], [-71.3, 47.5], [0.005, -1.0], [0.005, 1.0]]}))),
-    split_pg:_pm(_cu(geos.split_geom(g, {type:"Polygon", coordinates:[[[-71.35, 46.5], [-71.1, 46.5], [-71.1, 46.9], [-71.35, 46.5]]]}))),
-    encpoly:_pm(geos.asencodedpolyline(g)), encpoly_back:_pm(_cu(geos.linefromencodedpolyline(geos.asencodedpolyline(g)))),
-    mvt_qc:_pm(_cu(geos.asmvtgeom(g, geos.tileenvelope(10, 309, 361), 4096, 64))),
-    mvt_0:_pm(_cu(geos.asmvtgeom(g, geos.tileenvelope(10, 512, 511), 4096, 64))),
-    geomedian:_pm(_cu(geos.geometricmedian(g, null, 100, false))), genpoints:_pm(_cu(geos.generatepoints(g, 4, 7)))}}
+  values {i, bad:is_error(spatial._gt_in(g)), isnull:g is null, linear:_cm_lin0(spatial._gt_in(g)), r:{
+    area:_pm(spatial.area(g)), length:_pm(spatial.length(g)), empty:_pm(spatial.isempty(g)), centroid:_pm(_cu(spatial.centroid(g))),
+    distance:_pm(spatial.distance(g, spatial.point(-71.2, 46.8))), contains:_pm(spatial.contains(g, spatial.point(0.005, 0.005))),
+    intersects:_pm(spatial.intersects(spatial.point(0.005, 0.005), g)), within:_pm(spatial.within(spatial.point(0.005, 0.005), g)),
+    geojson:_pm(spatial.asgeojson(g)), wkb:_pm(spatial.asbinary(g)), ewkb:_pm(spatial.asewkb(g)), hexewkb:_pm(spatial.ashexewkb(g)),
+    wkb_back:_pm(_cu(spatial.geomfromwkb(spatial.asbinary(g)))), bbox:_pm(spatial.bbox(g)), multi:_pm(_cu(spatial.to_multipolygon(g))),
+    perimeter:_pm(spatial.perimeter(g)), gtype:_pm(spatial.geometrytype(g)), dim:_pm(spatial.dimension(g)), npoints:_pm(spatial.npoints(g)),
+    numgeom:_pm(spatial.numgeometries(g)), geomn:_pm(_cu(spatial.geometryn(g, 2))), exterior:_pm(_cu(spatial.exteriorring(g))),
+    ninterior:_pm(spatial.numinteriorrings(g)), interior:_pm(_cu(spatial.interiorringn(g, 1))),
+    pointn:_pm(_cu(spatial.pointn(g, -2))), start:_pm(_cu(spatial.startpoint(g))), closed:_pm(spatial.isclosed(g)),
+    force2d:_pm(_cu(spatial.force2d(g))), flip:_pm(_cu(spatial.flipcoordinates(g))), reverse:_pm(_cu(spatial.reverse_geom(g))),
+    xmin:_pm(spatial.xmin(g)), ymax:_pm(spatial.ymax(g)), envelope:_pm(_cu(spatial.envelope(g))), expand:_pm(_cu(spatial.expand(g, 0.5))),
+    azimuth:_pm(spatial.azimuth(g, spatial.point(-71.0, 47.0))), project:_pm(_cu(spatial.project(g, 1000.0, 1.0))),
+    astext:_pm(spatial.astext(g)), x:_pm(spatial.x(g)), y:_pm(spatial.y(g)), mmulti:_pm(_cu(spatial.multi(g))),
+    makeline:_pm(_cu(spatial.makeline(g, spatial.point(-71.0, 47.0)))), makepolygon:_pm(_cu(spatial.makepolygon(spatial.exteriorring(g)))),
+    transform:_pm(_cu(spatial.transform(g, 4326, 32198))), polygon:_pm(_cu(spatial.polygon(spatial.exteriorring(g), 4326))),
+    collect:_pm(_cu(spatial.collect_geom(g, spatial.point(1.0, 2.0)))), collect2:_pm(_cu(spatial.collect_geom(g, g))),
+    collect_array:_pm(_cu(spatial.collect_geom_array([g, null, g]))), extent:_pm(spatial.extent([g, spatial.point(-71.0, 47.0)])),
+    numpoints:_pm(spatial.numpoints(g)), dsphere:_pm(spatial.distancesphere(g, spatial.point(-71.2, 46.8))),
+    dsphere2:_pm(spatial.distancesphere(spatial.point(-71.2, 46.8), g)),
+    closest:_pm(_cu(spatial.closestpoint(g, spatial.point(-71.2, 46.8)))), closest2:_pm(_cu(spatial.closestpoint(spatial.point(-71.2, 46.8), g))),
+    shortest:_pm(_cu(spatial.shortestline(g, spatial.point(-71.2, 46.8)))),
+    lip:_pm(_cu(spatial.lineinterpolatepoint(g, 0.5))), lss:_pm(_cu(spatial.linesubstring(g, 0.2, 0.7))),
+    lss0:_pm(_cu(spatial.linesubstring(g, 0.3, 0.3))),
+    affine:_pm(_cu(spatial.affine(g, 1.0, 0.5, 0.0, 1.0, 0.1, 0.2))), translate:_pm(_cu(spatial.translate(g, 0.5, -0.5))),
+    scale:_pm(_cu(spatial.scale(g, 2.0, 0.5))), rotate:_pm(_cu(spatial.rotate(g, 0.3))),
+    rotate_origin:_pm(_cu(spatial.rotate_origin(g, 0.3, -71.0, 46.0))), snap:_pm(_cu(spatial.snaptogrid(g, 0.001))),
+    snapxy:_pm(_cu(spatial.snaptogrid_xy(g, 0.01, 0.002))), snaporig:_pm(_cu(spatial.snaptogrid_origin(g, 0.0005, 0.0, 0.01, 0.01))),
+    clip:_pm(_cu(spatial.clipbybox2d(g, {xmin:-71.45, ymin:46.45, xmax:-71.0, ymax:46.95}))),
+    clip2:_pm(_cu(spatial.clipbybox2d(g, {xmin:0.002, ymin:0.002, xmax:0.008, ymax:0.03}))),
+    ewkt:_pm(spatial.asewkt(g)), svg:_pm(spatial.assvg(g)), svgrel:_pm(spatial.assvg_opts(g, 1, 4)), kml:_pm(spatial.askml(g)),
+    kml3:_pm(spatial.askml_digits(g, 3)), gml:_pm(spatial.asgml(g)), gml3:_pm(spatial.asgml_digits(g, 3)),
+    geohash:_pm(spatial.geohash(g)), geohash6:_pm(spatial.geohash_n(g, 6)),
+    wkt_back:_pm(_cu(spatial.geomfromtext(spatial.astext(g)))), ewkt_back:_pm(_cu(spatial.geomfromewkt(spatial.asewkt(g)))),
+    gh_back:_pm(_cu(spatial.pointfromgeohash(spatial.geohash(g)))), gh_back5:_pm(_cu(spatial.pointfromgeohash_n(spatial.geohash(g), 5))),
+    hausdorff:_pm(spatial.hausdorffdistance(g, spatial.point(-71.2, 46.8))), hausdorff2:_pm(spatial.hausdorffdistance(g, g)),
+    maxdist:_pm(spatial.maxdistance(g, spatial.point(-71.2, 46.8))), longest:_pm(_cu(spatial.longestline(g, spatial.point(-71.2, 46.8)))),
+    convexhull:_pm(_cu(spatial.convexhull(g))), mbr:_pm(_cmb(spatial.minimumboundingradius(g))),
+    mbc:_pm(_cu(spatial.minimumboundingcircle(g, 4))), oenv:_pm(_cu(spatial.orientedenvelope(g))),
+    llp:_pm(spatial.linelocatepoint(g, spatial.point(-71.2, 46.8))), segmentize:_pm(_cu(spatial.segmentize(g, 20000.0))),
+    node:_pm(_cu(spatial.node(g))), linemerge:_pm(_cu(spatial.linemerge(g))),
+    split_pt:_pm(_cu(spatial.split_geom(g, spatial.point(-71.3, 46.6)))),
+    split_ln:_pm(_cu(spatial.split_geom(g, {type:"LineString", coordinates:[[-71.3, 46.0], [-71.3, 47.5], [0.005, -1.0], [0.005, 1.0]]}))),
+    split_pg:_pm(_cu(spatial.split_geom(g, {type:"Polygon", coordinates:[[[-71.35, 46.5], [-71.1, 46.5], [-71.1, 46.9], [-71.35, 46.5]]]}))),
+    encpoly:_pm(spatial.asencodedpolyline(g)), encpoly_back:_pm(_cu(spatial.linefromencodedpolyline(spatial.asencodedpolyline(g)))),
+    mvt_qc:_pm(_cu(spatial.asmvtgeom(g, spatial.tileenvelope(10, 309, 361), 4096, 64))),
+    mvt_0:_pm(_cu(spatial.asmvtgeom(g, spatial.tileenvelope(10, 512, 511), 4096, 64))),
+    geomedian:_pm(_cu(spatial.geometricmedian(g, null, 100, false))), genpoints:_pm(_cu(spatial.generatepoints(g, 4, 7)))}}
   | sort i
 )

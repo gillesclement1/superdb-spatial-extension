@@ -44,7 +44,7 @@ fn _st_crs(code): (
     : code >= 32183 and code <= 32190 ? _st_mtm(code - 32180)
     : code >= 2945 and code <= 2952 ? _st_mtm(code - 2942)
     : _st_utm_zone(code) > 0 ? _st_utm(_st_utm_zone(code), code >= 32701 and code <= 32760)
-    : error({message:"geos.transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)", on:code})
+    : error({message:"spatial.transform: unsupported EPSG code (4326, 4269, 4617, 3857, 32198, 6622, MTM 32183-32190 and 2945-2952, UTM 32601-32660, 32701-32760, 26901-26923, 2955-2962, 3154-3160, 3761)", on:code})
 )
 fn _st_mtm(mz): ( {k:"tm", l0:-49.5 - 3.0 * mz::float64, k0:0.9999, fe:304800.0, fn:0.0} )
 fn _st_utm(uz, us): ( {k:"tm", l0:6.0 * uz::float64 - 183.0, k0:0.9996, fe:500000.0, fn:us ? 10000000.0 : 0.0} )
@@ -221,9 +221,9 @@ fn _st_sum(sma): ( coalesce(reduce(sma, &sum), 0.0) )
 fn polygon(gpo, posrid): ( _st_polygon_t(gpo, _gt_in(gpo)) )
 fn _st_polygon_t(gpot0, gpot): (
   is_error(_st_tbad(gpot0, gpot, false)) ? _st_tbad(gpot0, gpot, false)
-    : not is(gpot, <LineString>) ? error({message:"geos.polygon: a LineString expected", on:gpot0})
+    : not is(gpot, <LineString>) ? error({message:"spatial.polygon: a LineString expected", on:gpot0})
     : len(gpot.coordinates) < 4 or not isclosed(gpot)
-      ? error({message:"geos.polygon: the line must be closed and have 4 positions or more", on:gpot0})
+      ? error({message:"spatial.polygon: the line must be closed and have 4 positions or more", on:gpot0})
     : _gt_out(gpot0, cast({coordinates:[gpot.coordinates]}, <Polygon>))
 )
 -- PostGIS: ST_Collect(g1, g2).  Two single geometries of the same type make the Multi type; anything else a
@@ -466,7 +466,7 @@ fn _st_at2(at2c, at2l, at2h, at2pj): (
 fn lineinterpolatepoint(gli, lif): ( _st_lip_t(gli, _gt_in(gli), lif) )
 fn _st_lip_t(glit0, glit, litf): (
   is_error(_st_lr_bad(glit0, glit, "lineinterpolatepoint")) ? _st_lr_bad(glit0, glit, "lineinterpolatepoint")
-    : litf < 0.0 or litf > 1.0 ? error({message:"geos.lineinterpolatepoint: fraction out of [0, 1]", on:litf})
+    : litf < 0.0 or litf > 1.0 ? error({message:"spatial.lineinterpolatepoint: fraction out of [0, 1]", on:litf})
       : _gt_out(glit0, _st_cp_pos(_st_atk(glit.coordinates, _st_lensk(glit.coordinates, _geo_projd(glit)), litf::float64,
                                           _geo_projd(glit)).p))
 )
@@ -476,7 +476,7 @@ fn _st_lip_t(glit0, glit, litf): (
 fn linesubstring(gls, lsf, lst): ( _st_lss_t(gls, _gt_in(gls), lsf, lst) )
 fn _st_lss_t(glst0, glst, lstf, lstt): (
   is_error(_st_lr_bad(glst0, glst, "linesubstring")) ? _st_lr_bad(glst0, glst, "linesubstring")
-    : lstf < 0.0 or lstt > 1.0 or lstf > lstt ? error({message:"geos.linesubstring: fractions must satisfy 0 <= from <= to <= 1", on:[lstf, lstt]})
+    : lstf < 0.0 or lstt > 1.0 or lstf > lstt ? error({message:"spatial.linesubstring: fractions must satisfy 0 <= from <= to <= 1", on:[lstf, lstt]})
       : _gt_out(glst0, _st_lsub(glst.coordinates, _st_lensk(glst.coordinates, _geo_projd(glst)), lstf::float64, lstt::float64,
                                 _geo_projd(glst)))
 )
@@ -655,7 +655,7 @@ fn _st_clipg(gcg, bcg): (
     : is(gcg, <MultiPolygon>)
       ? _gt_with(gcg, [unnest [{a:gcg.coordinates, b:bcg}] | unnest p:=a with b
                        | values _st_clip_poly(p, b) | where len(this) > 0])
-    : error({message:"geos.clipbybox2d: unsupported geometry type", on:gcg})
+    : error({message:"spatial.clipbybox2d: unsupported geometry type", on:gcg})
 )
 fn _st_clip_lines(cls, clt): (
   len(cls) == 1 and clt == "LineString" ? cast({coordinates:cls[0]}, <LineString>)
@@ -692,7 +692,7 @@ fn _st_wkt_type(wtn): (
   wtn == "POINT" ? "Point" : wtn == "LINESTRING" ? "LineString" : wtn == "POLYGON" ? "Polygon"
     : wtn == "MULTIPOINT" ? "MultiPoint" : wtn == "MULTILINESTRING" ? "MultiLineString"
     : wtn == "MULTIPOLYGON" ? "MultiPolygon" : wtn == "GEOMETRYCOLLECTION" ? "GeometryCollection"
-    : error({message:"geos.geomfromtext: unknown geometry type", on:wtn})
+    : error({message:"spatial.geomfromtext: unknown geometry type", on:wtn})
 )
 -- WKT coordinates to SUP arrays: tuples of 4, 3 then 2 numbers become [x,y,...], parentheses brackets
 fn _st_wkt_arr(wta): (
@@ -706,7 +706,7 @@ fn _st_wkt_arr(wta): (
 -- one geometry of WKT (no SRID prefix, no nested collection), upper case
 fn _st_wkt1(w1): ( _st_wkt2(regexp("^\\s*([A-Z]+)\\s*(ZM|Z|M)?\\s*(.*?)\\s*$", w1)) )
 fn _st_wkt2(w2m): (
-  w2m is null ? error({message:"geos.geomfromtext: not WKT"})
+  w2m is null ? error({message:"spatial.geomfromtext: not WKT"})
     : _st_wkt3(_st_wkt_type(w2m[1]), w2m[3])
 )
 -- typed: a value that does not fit its type (WKT of the wrong depth) is an error
@@ -726,10 +726,10 @@ fn _st_wkt_as(wak, wac): (
     : wak == "Polygon" ? cast({coordinates:wac}, <Polygon>) : wak == "MultiPoint" ? cast({coordinates:wac}, <MultiPoint>)
     : wak == "MultiLineString" ? cast({coordinates:wac}, <MultiLineString>) : cast({coordinates:wac}, <MultiPolygon>)
 )
-fn _st_wkt_ok(wokb, wokg): ( is_error(wokg) or is(wokg, <Geometry>) ? wokg : error({message:"geos.geomfromtext: not WKT", on:wokb}) )
+fn _st_wkt_ok(wokb, wokg): ( is_error(wokg) or is(wokg, <Geometry>) ? wokg : error({message:"spatial.geomfromtext: not WKT", on:wokb}) )
 -- members of a collection: split before each type name that follows a comma
 fn _st_wkt_gc(wgc): (
-  position(wgc, "GEOMETRYCOLLECTION") > 0 ? error({message:"geos.geomfromtext: nested GeometryCollection not supported"})
+  position(wgc, "GEOMETRYCOLLECTION") > 0 ? error({message:"spatial.geomfromtext: nested GeometryCollection not supported"})
     : _st_wkt_gc2([unnest split(regexp_replace(wgc, ",\\s*([A-Z])", "|$1"), "|") | values _st_wkt1(this)])
 )
 fn _st_wkt_gc2(wgcm): ( len([unnest wgcm | where is_error(this)]) > 0 ? [unnest wgcm | where is_error(this)][0] : _gt_gc(wgcm) )
@@ -784,7 +784,7 @@ fn _st_ewkt2(ewn, ewt, ewc): (
     : ewt == "LineString" or ewt == "MultiPoint" ? concat(ewn, _st_e1(ewc))
     : ewt == "Polygon" or ewt == "MultiLineString" ? concat(ewn, _st_e2(ewc))
     : ewt == "MultiPolygon" ? concat(ewn, _st_e3(ewc))
-    : error({message:"geos.asewkt: unsupported geometry type", on:ewt})
+    : error({message:"spatial.asewkt: unsupported geometry type", on:ewt})
 )
 
 -- ---------------------------------------------------------------- SVG output
@@ -817,7 +817,7 @@ fn _st_svg(gsg2, svr2, svp2): (
     : is(gsg2, <Polygon>) ? _st_svg_poly(gsg2.coordinates, svr2, svp2)
     : is(gsg2, <MultiPolygon>)
       ? _st_join([unnest [{a:gsg2.coordinates, r:svr2, p:svp2}] | unnest q:=a with r, p | values _st_svg_poly(q, r, p)], " ")
-    : error({message:"geos.assvg: unsupported geometry type", on:gsg2})
+    : error({message:"spatial.assvg: unsupported geometry type", on:gsg2})
 )
 fn _st_svga(gsa2, sar2, sap2): (
   is(gsa2, <GeometryCollection>)
@@ -831,7 +831,7 @@ fn _st_svga(gsa2, sar2, sap2): (
     : is(gsa2, <Polygon>) ? _st_svga_poly(gsa2.coordinates, sar2, sap2)
     : is(gsa2, <MultiPolygon>)
       ? _st_join([unnest [{a:gsa2.coordinates, r:sar2, p:sap2}] | unnest q:=a with r, p | values _st_svga_poly(q, r, p)], " ")
-    : error({message:"geos.assvg: unsupported geometry type", on:gsa2})
+    : error({message:"spatial.assvg: unsupported geometry type", on:gsa2})
 )
 fn _st_svg_xy(sxy, sxp): ( concat(_st_num(sxy[0], sxp), " ", _st_num(0.0 - sxy[1], sxp)) )
 fn _st_svg_pt(spt, spr, spp): (
@@ -972,7 +972,7 @@ fn _st_gh_prec_y(gyb, gyx0, gyx1, gyy0, gyy1, gyn): (
 )
 -- the 20-character hash (50 bits a coordinate), then its first characters: a shorter geohash is a prefix
 fn _st_gh(ghx, ghy, ghc): (
-  ghc > 20 ? error({message:"geos.geohash: at most 20 characters", on:ghc})
+  ghc > 20 ? error({message:"spatial.geohash: at most 20 characters", on:ghc})
     : _st_gh2(_st_gh_cell(ghx, -180.0, 360.0, 50), _st_gh_cell(ghy, -90.0, 180.0, 50))[0:ghc]
 )
 -- character c from bits 5c to 5c + 4 of the interleaved code (even bits from longitude, odd from latitude), with
@@ -1007,11 +1007,11 @@ fn pointfromgeohash_n(phn, phc): ( phn is null ? null : _gt_emit(_st_pgh(lower(p
 -- the 5-bit values of the characters, the hash padded with "0" to 20 characters (zero bits change no cell)
 fn _st_ghv(gvs, gvc): ( position(_ST_GH32, concat(gvs, "00000000000000000000")[gvc:gvc + 1]) - 1 )
 fn _st_pgh(pgs): (
-  len(pgs) == 0 or len(pgs) > 20 ? error({message:"geos.pointfromgeohash: 1 to 20 characters expected", on:pgs})
+  len(pgs) == 0 or len(pgs) > 20 ? error({message:"spatial.pointfromgeohash: 1 to 20 characters expected", on:pgs})
     : _st_pgh1(len(pgs), _st_ghv(pgs, 0), _st_ghv(pgs, 1), _st_ghv(pgs, 2), _st_ghv(pgs, 3), _st_ghv(pgs, 4), _st_ghv(pgs, 5), _st_ghv(pgs, 6), _st_ghv(pgs, 7), _st_ghv(pgs, 8), _st_ghv(pgs, 9), _st_ghv(pgs, 10), _st_ghv(pgs, 11), _st_ghv(pgs, 12), _st_ghv(pgs, 13), _st_ghv(pgs, 14), _st_ghv(pgs, 15), _st_ghv(pgs, 16), _st_ghv(pgs, 17), _st_ghv(pgs, 18), _st_ghv(pgs, 19))
 )
 fn _st_pgh1(pgn, pv0, pv1, pv2, pv3, pv4, pv5, pv6, pv7, pv8, pv9, pv10, pv11, pv12, pv13, pv14, pv15, pv16, pv17, pv18, pv19): (
-  least(pv0, pv1, pv2, pv3, pv4, pv5, pv6, pv7, pv8, pv9, pv10, pv11, pv12, pv13, pv14, pv15, pv16, pv17, pv18, pv19) < 0 ? error({message:"geos.pointfromgeohash: not a geohash character"})
+  least(pv0, pv1, pv2, pv3, pv4, pv5, pv6, pv7, pv8, pv9, pv10, pv11, pv12, pv13, pv14, pv15, pv16, pv17, pv18, pv19) < 0 ? error({message:"spatial.pointfromgeohash: not a geohash character"})
     : _st_pgh2({n:pgn * 5,
                 x:(pv0 / 16) % 2 * 562949953421312.0 + (pv0 / 4) % 2 * 281474976710656.0 + (pv0 / 1) % 2 * 140737488355328.0 + (pv1 / 8) % 2 * 70368744177664.0 + (pv1 / 2) % 2 * 35184372088832.0 + (pv2 / 16) % 2 * 17592186044416.0 + (pv2 / 4) % 2 * 8796093022208.0 + (pv2 / 1) % 2 * 4398046511104.0 + (pv3 / 8) % 2 * 2199023255552.0 + (pv3 / 2) % 2 * 1099511627776.0 + (pv4 / 16) % 2 * 549755813888.0 + (pv4 / 4) % 2 * 274877906944.0 + (pv4 / 1) % 2 * 137438953472.0 + (pv5 / 8) % 2 * 68719476736.0 + (pv5 / 2) % 2 * 34359738368.0 + (pv6 / 16) % 2 * 17179869184.0 + (pv6 / 4) % 2 * 8589934592.0 + (pv6 / 1) % 2 * 4294967296.0 + (pv7 / 8) % 2 * 2147483648.0 + (pv7 / 2) % 2 * 1073741824.0 + (pv8 / 16) % 2 * 536870912.0 + (pv8 / 4) % 2 * 268435456.0 + (pv8 / 1) % 2 * 134217728.0 + (pv9 / 8) % 2 * 67108864.0 + (pv9 / 2) % 2 * 33554432.0 + (pv10 / 16) % 2 * 16777216.0 + (pv10 / 4) % 2 * 8388608.0 + (pv10 / 1) % 2 * 4194304.0 + (pv11 / 8) % 2 * 2097152.0 + (pv11 / 2) % 2 * 1048576.0 + (pv12 / 16) % 2 * 524288.0 + (pv12 / 4) % 2 * 262144.0 + (pv12 / 1) % 2 * 131072.0 + (pv13 / 8) % 2 * 65536.0 + (pv13 / 2) % 2 * 32768.0 + (pv14 / 16) % 2 * 16384.0 + (pv14 / 4) % 2 * 8192.0 + (pv14 / 1) % 2 * 4096.0 + (pv15 / 8) % 2 * 2048.0 + (pv15 / 2) % 2 * 1024.0 + (pv16 / 16) % 2 * 512.0 + (pv16 / 4) % 2 * 256.0 + (pv16 / 1) % 2 * 128.0 + (pv17 / 8) % 2 * 64.0 + (pv17 / 2) % 2 * 32.0 + (pv18 / 16) % 2 * 16.0 + (pv18 / 4) % 2 * 8.0 + (pv18 / 1) % 2 * 4.0 + (pv19 / 8) % 2 * 2.0 + (pv19 / 2) % 2 * 1.0,
                 y:(pv0 / 8) % 2 * 562949953421312.0 + (pv0 / 2) % 2 * 281474976710656.0 + (pv1 / 16) % 2 * 140737488355328.0 + (pv1 / 4) % 2 * 70368744177664.0 + (pv1 / 1) % 2 * 35184372088832.0 + (pv2 / 8) % 2 * 17592186044416.0 + (pv2 / 2) % 2 * 8796093022208.0 + (pv3 / 16) % 2 * 4398046511104.0 + (pv3 / 4) % 2 * 2199023255552.0 + (pv3 / 1) % 2 * 1099511627776.0 + (pv4 / 8) % 2 * 549755813888.0 + (pv4 / 2) % 2 * 274877906944.0 + (pv5 / 16) % 2 * 137438953472.0 + (pv5 / 4) % 2 * 68719476736.0 + (pv5 / 1) % 2 * 34359738368.0 + (pv6 / 8) % 2 * 17179869184.0 + (pv6 / 2) % 2 * 8589934592.0 + (pv7 / 16) % 2 * 4294967296.0 + (pv7 / 4) % 2 * 2147483648.0 + (pv7 / 1) % 2 * 1073741824.0 + (pv8 / 8) % 2 * 536870912.0 + (pv8 / 2) % 2 * 268435456.0 + (pv9 / 16) % 2 * 134217728.0 + (pv9 / 4) % 2 * 67108864.0 + (pv9 / 1) % 2 * 33554432.0 + (pv10 / 8) % 2 * 16777216.0 + (pv10 / 2) % 2 * 8388608.0 + (pv11 / 16) % 2 * 4194304.0 + (pv11 / 4) % 2 * 2097152.0 + (pv11 / 1) % 2 * 1048576.0 + (pv12 / 8) % 2 * 524288.0 + (pv12 / 2) % 2 * 262144.0 + (pv13 / 16) % 2 * 131072.0 + (pv13 / 4) % 2 * 65536.0 + (pv13 / 1) % 2 * 32768.0 + (pv14 / 8) % 2 * 16384.0 + (pv14 / 2) % 2 * 8192.0 + (pv15 / 16) % 2 * 4096.0 + (pv15 / 4) % 2 * 2048.0 + (pv15 / 1) % 2 * 1024.0 + (pv16 / 8) % 2 * 512.0 + (pv16 / 2) % 2 * 256.0 + (pv17 / 16) % 2 * 128.0 + (pv17 / 4) % 2 * 64.0 + (pv17 / 1) % 2 * 32.0 + (pv18 / 8) % 2 * 16.0 + (pv18 / 2) % 2 * 8.0 + (pv19 / 16) % 2 * 4.0 + (pv19 / 4) % 2 * 2.0 + (pv19 / 1) % 2 * 1.0})

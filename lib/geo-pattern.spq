@@ -171,9 +171,9 @@ op kest EPSG, W, RMAX, NR: (
 )
 -- the parameters, and the number of points
 fn _pp_kchk(kcn, kcrmax, kcnr): (
-  not _gp_num(kcrmax) or not (kcrmax > 0.0) ? error({message:"geos.kest: RMAX must be a number > 0 (metres)", on:kcrmax})
-    : not _gp_int(kcnr) or kcnr < 1 or kcnr > 1000 ? error({message:"geos.kest: NR must be an integer between 1 and 1000", on:kcnr})
-    : kcn < 2 ? error({message:"geos.kest: fewer than 2 points in the window", on:kcn})
+  not _gp_num(kcrmax) or not (kcrmax > 0.0) ? error({message:"spatial.kest: RMAX must be a number > 0 (metres)", on:kcrmax})
+    : not _gp_int(kcnr) or kcnr < 1 or kcnr > 1000 ? error({message:"spatial.kest: NR must be an integer between 1 and 1000", on:kcnr})
+    : kcn < 2 ? error({message:"spatial.kest: fewer than 2 points in the window", on:kcn})
     : true
 )
 -- r_k = k RMAX / NR (as R computes (0:nr) * rmax / nr); the first k with d <= r_k, the last k with r_k <= b
@@ -223,7 +223,7 @@ op _pp_k2 RMAX, NR: (
   | join as {P, G} on P.c = G.c
   | where not (G.np > 20000000 and P.p.k > 0)
   | values G.np > 20000000
-      ? error({message:"geos.kest: more than 20,000,000 pairs to examine within RMAX of each other: lower RMAX", on:G.np})
+      ? error({message:"spatial.kest: more than 20,000,000 pairs to examine within RMAX of each other: lower RMAX", on:G.np})
       : P.p
   | fork
     ( where is_error(this) )
@@ -304,7 +304,7 @@ op quadrat_test EPSG, W, NX, NY: (
 )
 fn _pp_qchk(qcn, qcnx, qcny): (
   not _gp_int(qcnx) or not _gp_int(qcny) or qcnx < 1 or qcny < 1 or qcnx * qcny > 10000
-    ? error({message:"geos.quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats", on:{nx:qcnx, ny:qcny}})
+    ? error({message:"spatial.quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats", on:{nx:qcnx, ny:qcny}})
     : true
 )
 -- the column (or row) of a coordinate: the breaks are x0 + k (x1 - x0) / n, the last one x1
@@ -324,7 +324,7 @@ fn _pp_q3(q3n, q3nx, q3ny, q3t): (
   _pp_q4(q3n, q3nx, q3ny, q3t, [unnest q3t | aggregate s:=sum(area) | values s][0])
 )
 fn _pp_q4(q4n, q4nx, q4ny, q4t, q4a): (
-  len(q4t) < 2 ? error({message:"geos.quadrat_test: fewer than 2 quadrats meet the window", on:len(q4t)})
+  len(q4t) < 2 ? error({message:"spatial.quadrat_test: fewer than 2 quadrats meet the window", on:len(q4t)})
     : _pp_q5(q4n, q4nx, q4ny,
              [unnest [{t:q4t, n:q4n, a:q4a}] | unnest e:=t with n, a
               | values {i:e.i, j:e.j, observed:e.o, expected:n * e.area / a, area:e.area}

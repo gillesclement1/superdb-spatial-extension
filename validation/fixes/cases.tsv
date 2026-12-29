@@ -1,35 +1,35 @@
-L1 containsproperly inside	geos.im_containsproperly("212FF1FF2")
-L1 containsproperly equal	geos.im_containsproperly("2FFF1FFF2")
-L3 minimumboundingcircle rings	typeof(geos.minimumboundingcircle(sq, 4).coordinates)
-L3 minimumboundingcircle area > 0	geos.area(geos.minimumboundingcircle(sq, 4)) > 0.0
-L4 flipcoordinates keeps z	geos.flipcoordinates({type:"Point",coordinates:[1.,2.,3.]})
-L5 convexhull of a collection	is_error(geos.convexhull(gc))
-L5 orientedenvelope of a collection	is_error(geos.orientedenvelope(gc))
-L5 closestpoint of an empty line	geos.closestpoint({type:"LineString",coordinates:[]}, geos.point(0, 0))
-L5 shortestline of two lines	is_error(geos.shortestline(ln, ln))
-L5 hausdorffdistance of a collection	is_error(geos.hausdorffdistance(gc, sq))
-L5 distancesphere of null	geos.distancesphere(null, geos.point(0, 0))
-L6 geometrytype of null	geos.geometrytype(null)
-L6 geometrytype of an unknown type	is_error(geos.geometrytype({type:"Circle",coordinates:[0,0]}))
-L6 numinteriorrings of an empty polygon	geos.numinteriorrings({type:"Polygon",coordinates:[]})
-L6 exteriorring of an empty polygon	geos.exteriorring({type:"Polygon",coordinates:[]})
-L6 distance from a multipoint	round(geos.distance({type:"MultiPoint",coordinates:[[-71.2,46.8],[-71.3,46.9]]}, geos.point(-71.2, 46.801)))
-L6 dimension of a collection	geos.dimension({type:"GeometryCollection",geometries:[ln, sq]})
-L7 multi of null	geos.multi(null)
-L7 translate of null	geos.translate(null, 1.0, 1.0)
-L7 clipbybox2d of null	geos.clipbybox2d(null, {xmin:0.,ymin:0.,xmax:1.,ymax:1.})
-L7 numpoints of null	geos.numpoints(null)
-L7 polygon of null	geos.polygon(null, 4326)
-L8 split of a polygon	geos.split_geom(sq, ln)
-L13 predicate of an empty point	geos.intersects({type:"Point",coordinates:[]}, sq)
-L14 predicate of null	geos.contains(sq, null)
-L15 WKB read of null	geos.geomfromwkb(null)
-L16 WKB of empty geometries	{p:geos.asbinary({type:"Polygon",coordinates:[]}),m:geos.asbinary({type:"MultiPolygon",coordinates:[]}),gc:geos.asbinary({type:"GeometryCollection",geometries:[]}),back:geos.untyped(geos.geomfromwkb(geos.asbinary({type:"LineString",coordinates:[]})))}
-L17 predicate of an empty polygon	{c:geos.contains({type:"Polygon",coordinates:[]}, geos.point(0.5, 0.5)),i:geos.intersects(geos.point(0.5, 0.5), {type:"MultiPolygon",coordinates:[]})}
-L18 empty polygon as a MultiPolygon	geos.to_multipolygon({type:"Polygon",coordinates:[]})
-T4 position of fewer than 2 numbers	{empty:is_error(geos.typed({type:"LineString",coordinates:[[1,2],[]]})),one:is_error(geos.typed({type:"Polygon",coordinates:[[[0,0],[1,0],[1],[0,0]]]})),point:is_error(geos.typed({type:"Point",coordinates:[1]})),gc:is_error(geos.typed({type:"GeometryCollection",geometries:[{type:"MultiPoint",coordinates:[[1,2],[3]]}]})),emptypoint:geos.untyped(geos.typed({type:"Point",coordinates:[]})),z:geos.untyped(geos.typed({type:"LineString",coordinates:[[1,2,3],[4,5,6]]})),f:is_error(geos.length({type:"LineString",coordinates:[[1,2],[3]]}))}
-T12 the on of an error is the argument as given	{node:under(geos.node({type:"Point",coordinates:[1,2]})).on.type,sl:under(geos.shortestline({type:"Point",coordinates:[]}, {type:"Point",coordinates:[1,2]})).on.type,sl2:under(geos.shortestline({type:"Point",coordinates:[1,2]}, gc)).on.type,split:under(geos.split_geom({type:"Point",coordinates:[1,2]}, ln)).on.type}
-T16 geos.makeline with an empty point is an error	{e:is_error(geos.makeline({type:"Point",coordinates:[]}, {type:"Point",coordinates:[1,2]})),e2:is_error(geos.makeline({type:"Point",coordinates:[1,2]}, {type:"Point",coordinates:[]}))}
-T17 the on of geos.makeline and geos.linelocatepoint is the argument as given	{ml:under(geos.makeline({type:"Point",coordinates:[1,2]}, {type:"MultiPoint",coordinates:[[1,2]]})).on,llp:under(geos.linelocatepoint(ln, {type:"Point",coordinates:[]})).on}
-T26 geos.geometryn with n not an integer is an error on n	{t:under(geos.geometryn(geos.typed({type:"MultiPolygon",coordinates:[[[[0,0],[1,0],[1,1],[0,0]]]]}), 1.0)),g:under(geos.geometryn({type:"MultiPolygon",coordinates:[[[[0,0],[1,0],[1,1],[0,0]]]]}, 1.0))}
-T27 geos.collect_geom of an invalid geometry and null is the error	{a:is_error(geos.collect_geom({type:"Point",coordinates:[1]}, null)),b:is_error(geos.collect_geom(null, "x")),c:geos.collect_geom(null, {type:"Point",coordinates:[1,2]})}
+L1 containsproperly inside	spatial.im_containsproperly("212FF1FF2")
+L1 containsproperly equal	spatial.im_containsproperly("2FFF1FFF2")
+L3 minimumboundingcircle rings	typeof(spatial.minimumboundingcircle(sq, 4).coordinates)
+L3 minimumboundingcircle area > 0	spatial.area(spatial.minimumboundingcircle(sq, 4)) > 0.0
+L4 flipcoordinates keeps z	spatial.flipcoordinates({type:"Point",coordinates:[1.,2.,3.]})
+L5 convexhull of a collection	is_error(spatial.convexhull(gc))
+L5 orientedenvelope of a collection	is_error(spatial.orientedenvelope(gc))
+L5 closestpoint of an empty line	spatial.closestpoint({type:"LineString",coordinates:[]}, spatial.point(0, 0))
+L5 shortestline of two lines	is_error(spatial.shortestline(ln, ln))
+L5 hausdorffdistance of a collection	is_error(spatial.hausdorffdistance(gc, sq))
+L5 distancesphere of null	spatial.distancesphere(null, spatial.point(0, 0))
+L6 geometrytype of null	spatial.geometrytype(null)
+L6 geometrytype of an unknown type	is_error(spatial.geometrytype({type:"Circle",coordinates:[0,0]}))
+L6 numinteriorrings of an empty polygon	spatial.numinteriorrings({type:"Polygon",coordinates:[]})
+L6 exteriorring of an empty polygon	spatial.exteriorring({type:"Polygon",coordinates:[]})
+L6 distance from a multipoint	round(spatial.distance({type:"MultiPoint",coordinates:[[-71.2,46.8],[-71.3,46.9]]}, spatial.point(-71.2, 46.801)))
+L6 dimension of a collection	spatial.dimension({type:"GeometryCollection",geometries:[ln, sq]})
+L7 multi of null	spatial.multi(null)
+L7 translate of null	spatial.translate(null, 1.0, 1.0)
+L7 clipbybox2d of null	spatial.clipbybox2d(null, {xmin:0.,ymin:0.,xmax:1.,ymax:1.})
+L7 numpoints of null	spatial.numpoints(null)
+L7 polygon of null	spatial.polygon(null, 4326)
+L8 split of a polygon	spatial.split_geom(sq, ln)
+L13 predicate of an empty point	spatial.intersects({type:"Point",coordinates:[]}, sq)
+L14 predicate of null	spatial.contains(sq, null)
+L15 WKB read of null	spatial.geomfromwkb(null)
+L16 WKB of empty geometries	{p:spatial.asbinary({type:"Polygon",coordinates:[]}),m:spatial.asbinary({type:"MultiPolygon",coordinates:[]}),gc:spatial.asbinary({type:"GeometryCollection",geometries:[]}),back:spatial.untyped(spatial.geomfromwkb(spatial.asbinary({type:"LineString",coordinates:[]})))}
+L17 predicate of an empty polygon	{c:spatial.contains({type:"Polygon",coordinates:[]}, spatial.point(0.5, 0.5)),i:spatial.intersects(spatial.point(0.5, 0.5), {type:"MultiPolygon",coordinates:[]})}
+L18 empty polygon as a MultiPolygon	spatial.to_multipolygon({type:"Polygon",coordinates:[]})
+T4 position of fewer than 2 numbers	{empty:is_error(spatial.typed({type:"LineString",coordinates:[[1,2],[]]})),one:is_error(spatial.typed({type:"Polygon",coordinates:[[[0,0],[1,0],[1],[0,0]]]})),point:is_error(spatial.typed({type:"Point",coordinates:[1]})),gc:is_error(spatial.typed({type:"GeometryCollection",geometries:[{type:"MultiPoint",coordinates:[[1,2],[3]]}]})),emptypoint:spatial.untyped(spatial.typed({type:"Point",coordinates:[]})),z:spatial.untyped(spatial.typed({type:"LineString",coordinates:[[1,2,3],[4,5,6]]})),f:is_error(spatial.length({type:"LineString",coordinates:[[1,2],[3]]}))}
+T12 the on of an error is the argument as given	{node:under(spatial.node({type:"Point",coordinates:[1,2]})).on.type,sl:under(spatial.shortestline({type:"Point",coordinates:[]}, {type:"Point",coordinates:[1,2]})).on.type,sl2:under(spatial.shortestline({type:"Point",coordinates:[1,2]}, gc)).on.type,split:under(spatial.split_geom({type:"Point",coordinates:[1,2]}, ln)).on.type}
+T16 spatial.makeline with an empty point is an error	{e:is_error(spatial.makeline({type:"Point",coordinates:[]}, {type:"Point",coordinates:[1,2]})),e2:is_error(spatial.makeline({type:"Point",coordinates:[1,2]}, {type:"Point",coordinates:[]}))}
+T17 the on of spatial.makeline and spatial.linelocatepoint is the argument as given	{ml:under(spatial.makeline({type:"Point",coordinates:[1,2]}, {type:"MultiPoint",coordinates:[[1,2]]})).on,llp:under(spatial.linelocatepoint(ln, {type:"Point",coordinates:[]})).on}
+T26 spatial.geometryn with n not an integer is an error on n	{t:under(spatial.geometryn(spatial.typed({type:"MultiPolygon",coordinates:[[[[0,0],[1,0],[1,1],[0,0]]]]}), 1.0)),g:under(spatial.geometryn({type:"MultiPolygon",coordinates:[[[[0,0],[1,0],[1,1],[0,0]]]]}, 1.0))}
+T27 spatial.collect_geom of an invalid geometry and null is the error	{a:is_error(spatial.collect_geom({type:"Point",coordinates:[1]}, null)),b:is_error(spatial.collect_geom(null, "x")),c:spatial.collect_geom(null, {type:"Point",coordinates:[1,2]})}
