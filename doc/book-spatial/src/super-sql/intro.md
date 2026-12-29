@@ -29,16 +29,16 @@ There are no aggregate functions yet: SuperSQL does not declare user
 aggregates.  Aggregating geometries (a union of polygons, the extent of a
 layer) is done today with SuperSQL's own aggregates over the values the
 extension computes, for instance `min` and `max` of the boxes given by
-[geo_bbox](functions/geo_geometry.md#geo_bbox).
+[spatial.bbox](functions/geo_geometry.md#geo_bbox).
 
 ## Naming
 
 | Prefix | Kind | Example |
 |---|---|---|
-| `st_` | scalar function with a PostGIS name, lower case | `st_area(g)` |
-| `geo_` | operator on a stream of rows, or scalar helper | `geo_area`, `geo_bbox(g)` |
-| `geo9_` | predicate on a DE-9IM matrix | `geo9_touches(im)` |
+| `st_` | scalar function with a PostGIS name, lower case | `spatial.area(g)` |
+| `geo_` | operator on a stream of rows, or scalar helper | `spatial.areas`, `spatial.bbox(g)` |
+| `geo9_` | predicate on a DE-9IM matrix | `spatial.im_touches(im)` |
 | `_geo`, `_st` | internal, not to be called | |
 
 Names are lower case only: SuperSQL user functions are case sensitive, and
-`ST_Area` is not `st_area`.
+`ST_Area` is not `spatial.area`.

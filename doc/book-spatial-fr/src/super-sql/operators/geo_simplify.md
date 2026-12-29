@@ -8,23 +8,23 @@ frontières communes
 ## Synopsis {#synopsis}
 
 ```
-geo_dp_start
-geo_dp_round <tol>, <metres>
-geo_dp_vertices
-geo_dp_degrees
-geo_dp_chains
-geo_dp_kept_points
-geo_dp_rebuild
-geo_dp_segments
-geo_dp_cells <offs>
-geo_dp_conflicts
-geo_dp_loops
-geo_dp_swallow <offs>
+spatial.dp_start
+spatial.dp_round <tol>, <metres>
+spatial.dp_vertices
+spatial.dp_degrees
+spatial.dp_chains
+spatial.dp_kept_points
+spatial.dp_rebuild
+spatial.dp_segments
+spatial.dp_cells <offs>
+spatial.dp_conflicts
+spatial.dp_loops
+spatial.dp_swallow <offs>
 ```
 ```
-geo_dp_start   entrée: {c: int64, fr: int64, coordinates: [[float64, float64]]}   (une chaîne)
+spatial.dp_start   entrée: {c: int64, fr: int64, coordinates: [[float64, float64]]}   (une chaîne)
                sortie: lignes d'état {c, k, u, v, s, e, su, sv, eu, ev, fr, keep, drop}
-geo_dp_round   entrée: lignes d'état dont keep et drop sont faux
+spatial.dp_round   entrée: lignes d'état dont keep et drop sont faux
                sortie: les lignes d'état suivantes, les sommets nouvellement conservés (keep), les sommets retirés (drop)
 ```
 
@@ -42,9 +42,9 @@ chaque moitié. Les fonctions SuperSQL
 peuvent être récursives, mais seulement sur des valeurs : il faudrait placer toute une couche dans un seul tableau, ce
 qui devient lent à cette échelle. Chaque niveau de la récursion devient donc une *passe*, c'est-à-dire une requête sur
 une table d'état :
-- `geo_dp_start` transforme chaque chaîne `{c, fr, coordinates}` en une ligne par sommet, avec le segment `[s, e]`
+- `spatial.dp_start` transforme chaque chaîne `{c, fr, coordinates}` en une ligne par sommet, avec le segment `[s, e]`
   qui contient ce sommet (au départ, la chaîne entière). Les deux extrémités sont produites avec `keep` vrai ;
-- `geo_dp_round <tol>, <metres>` mesure la distance de chaque sommet à son segment, avec la formule et l'ordre des
+- `spatial.dp_round <tol>, <metres>` mesure la distance de chaque sommet à son segment, avec la formule et l'ordre des
   opérations de `Distance::pointToSegment` de GEOS. Pour chaque segment, il retient le sommet le plus éloigné (le
   premier en cas d'égalité, comme GEOS) et coupe le segment à cet endroit si la distance dépasse `<tol>`, ou si `fr`,
   le nombre de coupures forcées restantes, est positif. Sinon, il retire les sommets du segment (`drop` vrai, avec le
@@ -59,27 +59,27 @@ de courbure de WGS 84 au sommet. Les sommets conservés sont les mêmes qu'avec 
 
 La simplification de chaque polygone pris isolément crée des interstices et des chevauchements entre voisins. La
 procédure découpe donc la couche en *chaînes* et simplifie chacune une seule fois :
-- `geo_dp_vertices` énumère les sommets de chaque anneau sur la grille de 1e-7 degré, sans les sommets répétés. Une
+- `spatial.dp_vertices` énumère les sommets de chaque anneau sur la grille de 1e-7 degré, sans les sommets répétés. Une
   géométrie nulle ou vide n'en produit aucun. Une valeur qui n'est pas une géométrie valide, ou d'un autre type,
-  produit une ligne d'erreur `{message, on}` : `geo_dp_degrees` et `geo_dp_chains` l'écartent, comme la jointure des
-  chaînes plus bas (`where not is_error(this)`), et `geo_dp_rebuild` la renvoie telle quelle, après les polygones ;
-- `geo_dp_degrees` dénombre les voisins distincts de chaque point dans toute la couche. Un point qui n'a pas exactement
+  produit une ligne d'erreur `{message, on}` : `spatial.dp_degrees` et `spatial.dp_chains` l'écartent, comme la jointure des
+  chaînes plus bas (`where not is_error(this)`), et `spatial.dp_rebuild` la renvoie telle quelle, après les polygones ;
+- `spatial.dp_degrees` dénombre les voisins distincts de chaque point dans toute la couche. Un point qui n'a pas exactement
   2 voisins est un *nœud* : un endroit où trois polygones se rencontrent, ou bien où une frontière commune prend fin ;
-- `geo_dp_chains` coupe les anneaux aux nœuds et ne conserve qu'une fois chaque chaîne, dans un sens canonique ; un
+- `spatial.dp_chains` coupe les anneaux aux nœuds et ne conserve qu'une fois chaque chaîne, dans un sens canonique ; un
   anneau sans nœud forme une chaîne fermée. Les coupures forcées (`fr`) empêchent les petits anneaux de dégénérer ;
 - les chaînes sont ensuite traitées par les passes ;
-- `geo_dp_kept_points` donne les points que leur chaîne conserve (les nœuds sont toujours conservés), et
-  `geo_dp_rebuild` réduit les sommets de chaque polygone à ces points. Deux voisins conservent ainsi exactement les
-  mêmes sommets sur leur frontière commune. `geo_dp_rebuild` construit ses MultiPolygons à partir de ces nombres : il
+- `spatial.dp_kept_points` donne les points que leur chaîne conserve (les nœuds sont toujours conservés), et
+  `spatial.dp_rebuild` réduit les sommets de chaque polygone à ces points. Deux voisins conservent ainsi exactement les
+  mêmes sommets sur leur frontière commune. `spatial.dp_rebuild` construit ses MultiPolygons à partir de ces nombres : il
   renvoie donc la forme typée, comme les constructeurs (voir
   [Ce que renvoient les constructeurs](../../migration-2.0.md#what-the-constructors-return)).
 
 Des segments simplifiés peuvent encore se croiser, ou englober un petit anneau. Les opérateurs de réparation
 détectent ces cas :
-- `geo_dp_segments` et `geo_dp_cells <offs>` placent chaque segment simplifié dans des cellules carrées ;
-  `geo_dp_conflicts` donne ensuite les segments qui en croisent ou en touchent un autre ailleurs qu'en une extrémité
+- `spatial.dp_segments` et `spatial.dp_cells <offs>` placent chaque segment simplifié dans des cellules carrées ;
+  `spatial.dp_conflicts` donne ensuite les segments qui en croisent ou en touchent un autre ailleurs qu'en une extrémité
   commune (tests d'orientation exacts en `int64`, par une autojointure de la table `geo_dp_cel`) ;
-- `geo_dp_loops` et `geo_dp_swallow <offs>` donnent les segments dont la partie retirée, refermée par le segment,
+- `spatial.dp_loops` et `spatial.dp_swallow <offs>` donnent les segments dont la partie retirée, refermée par le segment,
   entoure le début d'une autre chaîne.
 
 Les sommets que ces segments ont retirés sont soumis de nouveau aux passes, avec une coupure forcée et une tolérance
@@ -97,7 +97,7 @@ Différences avec PostGIS :
   une seule fois), avec le critère de Douglas-Peucker. Comme chaque frontière commune n'est simplifiée qu'une fois,
   les voisins ne présentent ni interstice ni chevauchement. La boucle de réparation retire les croisements qu'elle
   détecte, et une chaîne encore en conflit après cinq passes reste entière. Ce n'est pas une preuve de validité :
-  vérifiez le résultat avec [geo_validate](geo_validate.md).
+  vérifiez le résultat avec [spatial.validate](geo_validate.md).
 
 ## Exemples {#examples}
 
@@ -112,14 +112,14 @@ Simplifions une ligne de dix sommets avec une tolérance de 0,5 :
 ```mdtest-command dir=lib
 super db init -q ~/lake
 super db -attach ~/lake create -q -orderby c st0
-super -I geo-simplify.spq -o ~/st0.bsup -c "geo_dp_start" ~/line.json
+super -o ~/st0.bsup -c "import spatial spatial.dp_start" ~/line.json
 super db -attach ~/lake load -q -use st0 ~/st0.bsup
 r=0
 while :; do
   n=$((r + 1))
   super db -attach ~/lake create -q -orderby c st$n
-  super db -attach ~/lake -I geo-simplify.spq -o /dev/null -c "
-    from st$r | where not keep and not drop | geo_dp_round 0.5, false | load st$n" 2>/dev/null || break
+  super db -attach ~/lake -o /dev/null -c "import spatial
+    from st$r | where not keep and not drop | spatial.dp_round 0.5, false | load st$n" 2>/dev/null || break
   r=$n
 done
 echo "rounds: $r"
@@ -150,20 +150,19 @@ La couche se décompose en trois chaînes : la frontière commune, du nœud (0�
 des deux anneaux.
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 super db init -q ~/lakep
 for t in "fid geo_dp_v" "fid geo_dp_deg" "fid geo_dp_ch" "c geo_dp_keep" "fid geo_dp_pts" "c geo_dp_drop" \
          "c geo_dp_lp" "key geo_dp_cel" "c st0"; do
   super db -attach ~/lakep create -q -orderby $t
 done
-super $I -o ~/v.bsup -c "values {fid, geometry} | geo_dp_vertices" ~/two.json
+super -o ~/v.bsup -c "import spatial values {fid, geometry} | spatial.dp_vertices" ~/two.json
 super db -attach ~/lakep load -q -use geo_dp_v ~/v.bsup
-super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_v | geo_dp_degrees | load geo_dp_deg"
-super db -attach ~/lakep $I -o /dev/null -c "
+super db -attach ~/lakep -o /dev/null -c "import spatial from geo_dp_v | spatial.dp_degrees | load geo_dp_deg"
+super db -attach ~/lakep -o /dev/null -c "import spatial
   fork (from geo_dp_v | where not is_error(this)) (from geo_dp_deg)
   | join as {V, D} on V.X = D.X and V.Y = D.Y
   | values {...V, node:D.deg != 2}
-  | geo_dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
+  | spatial.dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
 super db -attach ~/lakep -s -c "from geo_dp_ch | values {fr, chain:[unnest ch | values [x, y]]} | sort chain"
 ```
 ```mdtest-output
@@ -178,27 +177,26 @@ le sens canonique réunit les deux parcours.
 Exécutons les passes sur les chaînes, puis reconstruisons les polygones :
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
-super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | geo_dp_start | load st0"
+super db -attach ~/lakep -o /dev/null -c "import spatial from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | spatial.dp_start | load st0"
 r=0
 while :; do
   n=$((r + 1))
   super db -attach ~/lakep create -q -orderby c st$n
-  super db -attach ~/lakep $I -o /dev/null -c "from st$r | where not keep and not drop | geo_dp_round 0.1, false | load st$n" 2>/dev/null || break
+  super db -attach ~/lakep -o /dev/null -c "import spatial from st$r | where not keep and not drop | spatial.dp_round 0.1, false | load st$n" 2>/dev/null || break
   r=$n
 done
 super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done) | values {c, k} | load geo_dp_keep"
 super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 1 $r); do printf '(from st%d | where drop) ' $i; done)
   | values {c, s, e, k, u, v, su, sv, eu, ev} | load geo_dp_drop"
-super db -attach ~/lakep $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pts"
-super db -attach ~/lakep $I -s -c "geo_dp_rebuild"
+super db -attach ~/lakep -o /dev/null -c "import spatial spatial.dp_kept_points | load geo_dp_pts"
+super db -attach ~/lakep -s -c "import spatial spatial.dp_rebuild"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
-{fid:1,geometry:{coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}::MultiPolygon}
-{fid:2,geometry:{coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}::MultiPolygon}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.MultiPolygon"={coordinates:[[["spatial.Position"]]],bbox?:"spatial.BBox",foreign?:super(all)}
+{fid:1,geometry:{coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}::spatial.MultiPolygon}
+{fid:2,geometry:{coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}::spatial.MultiPolygon}
 ```
 
 Les deux polygones conservent le même sommet (1 ; 0,02) sur leur frontière commune : il n'y a ni interstice ni
@@ -210,12 +208,11 @@ nœuds), tout comme le sommet (2 ; 4,05) du côté nord.
 Appliquons au résultat les contrôles de réparation : aucun segment n'en croise un autre, et aucun n'englobe d'anneau.
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 OFFS="[$(seq -s, -f %.0f 0 4095 | sed 's/,$//')]"
-super db -attach ~/lakep $I -o /dev/null -c "geo_dp_segments | geo_dp_cells $OFFS | load geo_dp_cel"
-super db -attach ~/lakep $I -o /dev/null -c "geo_dp_loops | load geo_dp_lp"
-echo "crossings: $(super db -attach ~/lakep $I -f line -c 'geo_dp_conflicts | aggregate count()')"
-echo "swallowed: $(super db -attach ~/lakep $I -f line -c "geo_dp_swallow $OFFS | aggregate count()")"
+super db -attach ~/lakep -o /dev/null -c "import spatial spatial.dp_segments | spatial.dp_cells $OFFS | load geo_dp_cel"
+super db -attach ~/lakep -o /dev/null -c "import spatial spatial.dp_loops | load geo_dp_lp"
+echo "crossings: $(super db -attach ~/lakep -f line -c 'import spatial spatial.dp_conflicts | aggregate count()')"
+echo "swallowed: $(super db -attach ~/lakep -f line -c "import spatial spatial.dp_swallow $OFFS | aggregate count()")"
 ```
 ```mdtest-output
 crossings: 0
@@ -248,13 +245,13 @@ sh ../scripts/maps/simplify-richelieu.sh ../../../../data /dev/null 2>&1 >/dev/n
 Interprétation du résultat :
 - `broken` : les segments simplifiés qui longent une frontière commune dans l'entrée et que le voisin n'a pas ;
   chacun ouvre un interstice ou un chevauchement. La méthode naïve retire les coordonnées de grille de chaque polygone
-  avant `geo_dp_degrees`, pour que chaque anneau soit simplifié isolément, comme avec `ST_Simplify` ;
+  avant `spatial.dp_degrees`, pour que chaque anneau soit simplifié isolément, comme avec `ST_Simplify` ;
 - `overlaps_ha` : la superficie couverte par deux municipalités à la fois
-  ([geo_intersection_area](geo_intersection_area.md) du résultat avec lui-même). L'entrée présente déjà des
+  ([spatial.intersection_area](geo_intersection_area.md) du résultat avec lui-même). L'entrée présente déjà des
   chevauchements, en 121 paires, là où le service cartographique a généralisé les voisins séparément. Ces frontières
   ne sont pas communes sommet par sommet : la procédure y simplifie donc aussi chaque côté isolément ;
 - `crossings` et `swallowed` : les contrôles de réparation de la procédure. À 1 m, où presque rien n'est simplifié,
-  `geo_dp_conflicts` trouve déjà 575 segments qui en croisent ou en touchent un autre : ils proviennent des
+  `spatial.dp_conflicts` trouve déjà 575 segments qui en croisent ou en touchent un autre : ils proviennent des
   chevauchements de l'entrée, et non de la simplification. La carte montre les passes et la reconstruction, sans
   la boucle de réparation ; les segments qui englobent un anneau (12 et 13) sont ceux que cette boucle simplifie de
   nouveau. Pour la méthode naïve, les contrôles examinent chaque polygone isolément.
@@ -262,7 +259,7 @@ Interprétation du résultat :
 Le script [`scripts/maps/simplify-richelieu.sh`](../../scripts/maps/simplify-richelieu.sh) produit la carte (`sh
 doc/book-spatial/src/scripts/maps/simplify-richelieu.sh data map.svg` à la racine du dépôt) à partir de l'extrait
 que [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`. Pour la distance
-maximale, voir [st_hausdorffdistance](../functions/st_compare.md#st_hausdorffdistance).
+maximale, voir [spatial.hausdorffdistance](../functions/st_compare.md#spatialhausdorffdistance).
 
 ## Voir aussi {#see-also}
 

@@ -1,12 +1,12 @@
 -- Point patterns in a window (after geo-types.spq, geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq and
 -- geo-points.spq): Ripley's K and L (spatstat::Kest, Lest), the quadrat test (spatstat::quadrat.test).
 --
--- The statistics are planar, as spatstat's: the points {lon, lat} are projected to EPSG (as geo_mean_center: Quebec
+-- The statistics are planar, as spatstat's: the points {lon, lat} are projected to EPSG (as mean_center: Quebec
 -- Lambert 32198, MTM, UTM...), distances and areas in metres and m².  The window W is either a rectangle in the
 -- projected coordinates, {xmin, ymin, xmax, ymax} (spatstat's owin(c(xmin, xmax), c(ymin, ymax))), or a Polygon or
 -- MultiPolygon in lon/lat (GeoJSON or typed), projected vertex by vertex (owin(poly = ...)); holes are holes.  Points
 -- outside W are given back as errors and left out, as ppp() leaves them out.
---   op geo_kest EPSG, W, RMAX, NR    rows {lon, lat} -> one row per r = k RMAX / NR (k = 0 .. NR): {r, n, area,
+--   op kest EPSG, W, RMAX, NR    rows {lon, lat} -> one row per r = k RMAX / NR (k = 0 .. NR): {r, n, area,
 --                                    theo, un, border, trans, iso, l_theo, l_un, l_border, l_trans, l_iso}: K(r)
 --                                    with no edge correction (un), the border correction (border), and, for a
 --                                    rectangular window only, the translation (trans) and Ripley's isotropic (iso)
@@ -22,7 +22,7 @@
 --   both null for r >= half the diagonal of the rectangle (spatstat's Krect.engine, which Kest uses for a rectangle
 --   and evenly spaced r)
 -- The pairs within RMAX are found on a grid of cells of side RMAX; more than 20,000,000 pairs is refused (lower RMAX).
---   op geo_quadrat_test EPSG, W, NX, NY  rows {lon, lat} -> one row {n, nx, ny, tiles, X2, df, p, p_clustered,
+--   op quadrat_test EPSG, W, NX, NY  rows {lon, lat} -> one row {n, nx, ny, tiles, X2, df, p, p_clustered,
 --                                    p_regular, quadrats: [{i, j, observed, expected, area, residual}]}: the frame
 --                                    of W (its box) cut in NX columns and NY rows (i from the west, j from the
 --                                    south: spatstat numbers its rows from the north), each quadrat clipped to W;
@@ -148,8 +148,8 @@ op _pp_points EPSG, W, NAME: (
 
 -- ---------------------------------------------------------------- Ripley's K and L
 
-op geo_kest EPSG, W, RMAX, NR: (
-  _pp_points EPSG, W, "geo_kest"
+op kest EPSG, W, RMAX, NR: (
+  _pp_points EPSG, W, "kest"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -171,9 +171,9 @@ op geo_kest EPSG, W, RMAX, NR: (
 )
 -- the parameters, and the number of points
 fn _pp_kchk(kcn, kcrmax, kcnr): (
-  not _gp_num(kcrmax) or not (kcrmax > 0.0) ? error({message:"geo_kest: RMAX must be a number > 0 (metres)", on:kcrmax})
-    : not _gp_int(kcnr) or kcnr < 1 or kcnr > 1000 ? error({message:"geo_kest: NR must be an integer between 1 and 1000", on:kcnr})
-    : kcn < 2 ? error({message:"geo_kest: fewer than 2 points in the window", on:kcn})
+  not _gp_num(kcrmax) or not (kcrmax > 0.0) ? error({message:"spatial.kest: RMAX must be a number > 0 (metres)", on:kcrmax})
+    : not _gp_int(kcnr) or kcnr < 1 or kcnr > 1000 ? error({message:"spatial.kest: NR must be an integer between 1 and 1000", on:kcnr})
+    : kcn < 2 ? error({message:"spatial.kest: fewer than 2 points in the window", on:kcn})
     : true
 )
 -- r_k = k RMAX / NR (as R computes (0:nr) * rmax / nr); the first k with d <= r_k, the last k with r_k <= b
@@ -208,7 +208,7 @@ fn _pp_eiso2(ei2d, ei2l, ei2r, ei2b, ei2t): (
                             / (2.0 * pi())))
 )
 
--- rows {x, y, b, win, k, n, cx, cy, kb} -> the rows of geo_kest
+-- rows {x, y, b, win, k, n, cx, cy, kb} -> the rows of kest
 op _pp_k2 RMAX, NR: (
   fork
     ( values {c:0, p:this} )
@@ -223,7 +223,7 @@ op _pp_k2 RMAX, NR: (
   | join as {P, G} on P.c = G.c
   | where not (G.np > 20000000 and P.p.k > 0)
   | values G.np > 20000000
-      ? error({message:"geo_kest: more than 20,000,000 pairs to examine within RMAX of each other: lower RMAX", on:G.np})
+      ? error({message:"spatial.kest: more than 20,000,000 pairs to examine within RMAX of each other: lower RMAX", on:G.np})
       : P.p
   | fork
     ( where is_error(this) )
@@ -283,15 +283,15 @@ fn _pp_krow2(kr2r, kr2n, kr2w, kr2un, kr2b, kr2t, kr2i): (
 
 -- ---------------------------------------------------------------- quadrat counts
 
-op geo_quadrat_test EPSG, W, NX, NY: (
-  _pp_points EPSG, W, "geo_quadrat_test"
+op quadrat_test EPSG, W, NX, NY: (
+  _pp_points EPSG, W, "quadrat_test"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | fork
         ( values {c:0, p:this} )
         ( aggregate n:=count() by c:=0
-          | values {c, n, w:_pp_win(EPSG, W, "geo_quadrat_test"), chk:_pp_qchk(n, NX, NY)} )
+          | values {c, n, w:_pp_win(EPSG, W, "quadrat_test"), chk:_pp_qchk(n, NX, NY)} )
       | join as {P, G} on P.c = G.c
       | fork
         ( where is_error(G.chk) | head 1 | values G.chk )
@@ -304,7 +304,7 @@ op geo_quadrat_test EPSG, W, NX, NY: (
 )
 fn _pp_qchk(qcn, qcnx, qcny): (
   not _gp_int(qcnx) or not _gp_int(qcny) or qcnx < 1 or qcny < 1 or qcnx * qcny > 10000
-    ? error({message:"geo_quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats", on:{nx:qcnx, ny:qcny}})
+    ? error({message:"spatial.quadrat_test: NX and NY must be integers >= 1, at most 10,000 quadrats", on:{nx:qcnx, ny:qcny}})
     : true
 )
 -- the column (or row) of a coordinate: the breaks are x0 + k (x1 - x0) / n, the last one x1
@@ -324,7 +324,7 @@ fn _pp_q3(q3n, q3nx, q3ny, q3t): (
   _pp_q4(q3n, q3nx, q3ny, q3t, [unnest q3t | aggregate s:=sum(area) | values s][0])
 )
 fn _pp_q4(q4n, q4nx, q4ny, q4t, q4a): (
-  len(q4t) < 2 ? error({message:"geo_quadrat_test: fewer than 2 quadrats meet the window", on:len(q4t)})
+  len(q4t) < 2 ? error({message:"spatial.quadrat_test: fewer than 2 quadrats meet the window", on:len(q4t)})
     : _pp_q5(q4n, q4nx, q4ny,
              [unnest [{t:q4t, n:q4n, a:q4a}] | unnest e:=t with n, a
               | values {i:e.i, j:e.j, observed:e.o, expected:n * e.area / a, area:e.area}
@@ -336,8 +336,8 @@ fn _pp_q5(q5n, q5nx, q5ny, q5t): (
 )
 fn _pp_q6(q6n, q6nx, q6ny, q6t, q6x2, q6df): (
   {n:q6n, nx:q6nx, ny:q6ny, tiles:len(q6t), X2:q6x2, df:q6df,
-   p:2.0 * least(geo_chisq_sf(q6x2, q6df), geo_chisq_cdf(q6x2, q6df)),
-   p_clustered:geo_chisq_sf(q6x2, q6df), p_regular:geo_chisq_cdf(q6x2, q6df), quadrats:q6t}
+   p:2.0 * least(chisq_sf(q6x2, q6df), chisq_cdf(q6x2, q6df)),
+   p_clustered:chisq_sf(q6x2, q6df), p_regular:chisq_cdf(q6x2, q6df), quadrats:q6t}
 )
 
 -- the area of the window inside the rectangle [x0, x1] × [y0, y1]: each ring clipped (Sutherland and Hodgman,

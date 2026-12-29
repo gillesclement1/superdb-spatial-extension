@@ -4,7 +4,7 @@ How large, how long and how far.  Measures are in metres and square metres on th
 page says otherwise.  Which function to use, in which system and unit, and when the answer can mislead: see
 [Understanding Distances, Areas and Units](../../geospatial/units.md).
 
-**Under `super db` only.**  [geo_intersection_area, geo_area_shares, geo_length_in](../operators/geo_intersection_area.md) (and geo_crossings) read tables of the database (geo_acells, geo_aedges, geo_across, geo_bands, geo_boxes): they run under
+**Under `super db` only.**  [spatial.intersection_area, spatial.area_shares, spatial.length_in](../operators/geo_intersection_area.md) (and spatial.crossings) read tables of the database (geo_acells, geo_aedges, geo_across, geo_bands, geo_boxes): they run under
 `super db`, and under `super -c` the query stops with an error (see
 [Queries on Files, Queries on a Database](../queries.md#queries-on-files-queries-on-a-database)).
 
@@ -13,8 +13,8 @@ plane):
 
 | Entry | Kind | What it answers | Unit |
 |---|---|---|---|
-| [geo_area](../operators/geo_area.md) | operator | the geodesic area of each polygon | m², ellipsoid |
-| [geo_intersection_area](../operators/geo_intersection_area.md) | operator | the area shared by polygons of two layers, the length of lines inside polygons | m², m, ellipsoid; longitude and latitude only |
+| [spatial.areas](../operators/geo_area.md) | operator | the geodesic area of each polygon | m², ellipsoid |
+| [spatial.intersection_area](../operators/geo_intersection_area.md) | operator | the area shared by polygons of two layers, the length of lines inside polygons | m², m, ellipsoid; longitude and latitude only |
 | [geo_* distance](../operators/geo_measures.md) | operators | the distance from points of a layer to the polygons of another | m, ellipsoid |
 | [Measures](../functions/st_measures.md) | functions | areas, lengths and distances of one geometry or a pair | m², m, ellipsoid |
 | [Comparing Two Geometries](../functions/st_compare.md) | functions | how far apart two geometries are as shapes (Hausdorff, Fréchet), their farthest points | **degrees**, planar: project first for metres |

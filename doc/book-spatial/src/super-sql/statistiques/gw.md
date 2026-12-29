@@ -13,5 +13,5 @@ of their data, and the pages give the diagnostics.
 
 | Entry | Kind | What it answers | R |
 |---|---|---|---|
-| [geo_gwss](../operators/geo_gwss.md) | operator | local means, spreads and correlations | `GWmodel::gwss` |
-| [geo_gwr, geo_gwr_bw](../operators/geo_gwr.md) | operators | a regression whose slopes vary in space, and its bandwidth | `GWmodel::gwr.basic`, `bw.gwr` |
+| [spatial.gwss](../operators/geo_gwss.md) | operator | local means, spreads and correlations | `GWmodel::gwss` |
+| [spatial.gwr, spatial.gwr_bw](../operators/geo_gwr.md) | operators | a regression whose slopes vary in space, and its bandwidth | `GWmodel::gwr.basic`, `bw.gwr` |

@@ -17,7 +17,7 @@ Un point appartient à une seule de ces trois parties. La municipalité de Saint
 appartient à une autre municipalité. Un point situé dans cette enclave se trouve donc hors de Saint-Aimé, même si la
 municipalité l'entoure :
 
-![La municipalité de Saint-Aimé, ombrée, sa frontière tracée d'un trait épais : l'anneau extérieur et l'anneau d'un petit trou, une enclave. Trois points : A à l'intérieur, où st_contains et st_intersects sont vrais ; B sur l'anneau extérieur, où st_contains est faux et st_intersects vrai ; C dans le trou, où les deux sont faux](../images/maps/relations-saint-aime.svg)
+![La municipalité de Saint-Aimé, ombrée, sa frontière tracée d'un trait épais : l'anneau extérieur et l'anneau d'un petit trou, une enclave. Trois points : A à l'intérieur, où spatial.contains et spatial.intersects sont vrais ; B sur l'anneau extérieur, où spatial.contains est faux et spatial.intersects vrai ; C dans le trou, où les deux sont faux](../images/maps/relations-saint-aime.svg)
 
 <small>Données : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié : généralisé par le serveur.</small>
 
@@ -31,22 +31,22 @@ suivant énonce le sens des principaux :
 
 | Signification | Prédicat | Sur la frontière |
 |---|---|---|
-| le point est à l'intérieur du polygone, et non sur sa frontière | `st_contains(polygon, point)`, ou `st_within(point, polygon)` | faux |
-| le point est à l'intérieur ou sur la frontière | `st_covers(polygon, point)`, ou `st_coveredby(point, polygon)` | vrai |
-| les deux formes partagent au moins un point | `st_intersects(a, b)` | vrai |
-| les deux formes ne partagent aucun point | `st_disjoint(a, b)`, le contraire de `st_intersects` | faux |
+| le point est à l'intérieur du polygone, et non sur sa frontière | `spatial.contains(polygon, point)`, ou `spatial.within(point, polygon)` | faux |
+| le point est à l'intérieur ou sur la frontière | `spatial.covers(polygon, point)`, ou `spatial.coveredby(point, polygon)` | vrai |
+| les deux formes partagent au moins un point | `spatial.intersects(a, b)` | vrai |
+| les deux formes ne partagent aucun point | `spatial.disjoint(a, b)`, le contraire de `spatial.intersects` | faux |
 
 Ces relations ne dépendent que des contacts entre les formes, et non des distances : on les appelle des *relations
 topologiques*. Soit un carré percé d'un trou, et quatre points :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
+super -s -c "import spatial (
   const zone = {type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],
                                              [[-71.27,46.83],[-71.23,46.83],[-71.23,46.87],[-71.27,46.87],[-71.27,46.83]]]}
-  values {name:'A, inside', p:st_point(-71.29, 46.85)}, {name:'B, on the boundary', p:st_point(-71.2, 46.85)},
-         {name:'C, in the hole', p:st_point(-71.25, 46.85)}, {name:'D, outside', p:st_point(-71.1, 46.85)}
-  | values {name, contains:st_contains(zone, p), covers:st_covers(zone, p), intersects:st_intersects(zone, p),
-            disjoint:st_disjoint(zone, p)} )"
+  values {name:'A, inside', p:spatial.point(-71.29, 46.85)}, {name:'B, on the boundary', p:spatial.point(-71.2, 46.85)},
+         {name:'C, in the hole', p:spatial.point(-71.25, 46.85)}, {name:'D, outside', p:spatial.point(-71.1, 46.85)}
+  | values {name, contains:spatial.contains(zone, p), covers:spatial.covers(zone, p), intersects:spatial.intersects(zone, p),
+            disjoint:spatial.disjoint(zone, p)} )"
 ```
 ```mdtest-output
 {name:"A, inside",contains:true,covers:true,intersects:true,disjoint:false}
@@ -56,8 +56,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
 ```
 
 Le choix du prédicat dépend de la question posée. Une école située à l'extrême bord d'une zone inondable est *couverte*
-par la zone, mais n'y est pas *contenue*. Pour la plupart des questions de localisation, `st_intersects` (ou
-`st_covers`) reste le choix le plus sûr : un point situé sur une frontière commune appartient alors aux deux polygones,
+par la zone, mais n'y est pas *contenue*. Pour la plupart des questions de localisation, `spatial.intersects` (ou
+`spatial.covers`) reste le choix le plus sûr : un point situé sur une frontière commune appartient alors aux deux polygones,
 plutôt qu'à aucun.
 
 Ces prédicats scalaires acceptent un point et un point, ou un point et un polygone (voir
@@ -71,8 +71,8 @@ Deux polygones peuvent entretenir davantage de relations qu'un point et un polyg
 c'est-à-dire partager une surface tout en gardant chacun une surface propre ; l'un peut se trouver *dans* l'autre ; ils
 peuvent aussi se *toucher*, c'est-à-dire se rencontrer seulement le long de leurs frontières, comme deux municipalités
 voisines. Pour comparer deux couches entières de polygones, on recourt aux opérateurs de flux, qui traitent des flux de
-lignes. [geo_relate](../super-sql/operators/geo_relate.md) répond à la question « se rencontrent-ils, et l'un est-il
-dans l'autre ? », et [geo_de9im_staged](../super-sql/operators/geo_de9im.md) donne toutes les relations, sous forme de
+lignes. [spatial.relate](../super-sql/operators/geo_relate.md) répond à la question « se rencontrent-ils, et l'un est-il
+dans l'autre ? », et [spatial.de9im_staged](../super-sql/operators/geo_de9im.md) donne toutes les relations, sous forme de
 la matrice présentée plus bas. Ces deux opérateurs lisent des jeux de données préparés dans une base de données
 SuperDB (voir [Rectangles englobants, index et jointures spatiales](boxes.md)).
 
@@ -88,11 +88,11 @@ quelques mètres carrés à moins d'un hectare : une fois généralisées, leur
 exactement. Le prédicat reste exact, mais il s'applique à la représentation, et non au terrain (voir
 [Qualité des données](quality.md)). Pour savoir si deux municipalités sont voisines dans de telles données, acceptez
 donc aussi une petite surface commune, mesurée avec
-[geo_intersection_area](../super-sql/operators/geo_intersection_area.md), plutôt que de vous fier à `touches` seul.
+[spatial.intersection_area](../super-sql/operators/geo_intersection_area.md), plutôt que de vous fier à `touches` seul.
 
 ## La matrice DE-9IM, pas à pas {#the-de-9im-matrix-step-by-step}
 
-`st_contains` et `st_intersects` suffisent à la plupart des traitements ; il n'est pas nécessaire de lire cette section
+`spatial.contains` et `spatial.intersects` suffisent à la plupart des traitements ; il n'est pas nécessaire de lire cette section
 pour les employer. Pour deux polygones, l'ensemble des relations se lit dans un tableau de neuf cases :
 
 1. Chaque forme compte trois parties : intérieur, frontière, extérieur.
@@ -111,9 +111,9 @@ ligne (`1`). Deux carrés qui se chevauchent donnent `212101212` : leurs intéri
 fonctions `geo9_*` reconnaissent ces motifs :
 
 ```mdtest-command dir=lib
-super -I geo-de9im.spq -s -c "
-  values {matrix:'FF2F11212', touches:geo9_touches('FF2F11212'), overlaps:geo9_overlaps('FF2F11212'), intersects:geo9_intersects('FF2F11212')},
-         {matrix:'212101212', touches:geo9_touches('212101212'), overlaps:geo9_overlaps('212101212'), intersects:geo9_intersects('212101212')}"
+super -s -c "import spatial
+  values {matrix:'FF2F11212', touches:spatial.im_touches('FF2F11212'), overlaps:spatial.im_overlaps('FF2F11212'), intersects:spatial.im_intersects('FF2F11212')},
+         {matrix:'212101212', touches:spatial.im_touches('212101212'), overlaps:spatial.im_overlaps('212101212'), intersects:spatial.im_intersects('212101212')}"
 ```
 ```mdtest-output
 {matrix:"FF2F11212",touches:true,overlaps:false,intersects:true}
@@ -128,7 +128,7 @@ La page des [Prédicats DE-9IM](../super-sql/functions/geo9_predicates.md) prés
 chevauche la rivière Richelieu.
 
 Voir aussi : [Prédicats](../super-sql/functions/st_predicates.md),
-[geo_locate](../super-sql/operators/geo_locate.md) pour confronter une couche de points à une couche de polygones,
+[spatial.locate](../super-sql/operators/geo_locate.md) pour confronter une couche de points à une couche de polygones,
 [Situer et mettre en relation](../super-sql/interroger/relations.md).
 
 Suivant : [Rectangles englobants, index et jointures spatiales](boxes.md).

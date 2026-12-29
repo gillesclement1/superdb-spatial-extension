@@ -1,4 +1,4 @@
-# geo_gwss
+# spatial.gwss
 
 *Operator*
 
@@ -8,7 +8,7 @@ each place
 ## Synopsis
 
 ```
-geo_gwss <kernel>, <bw>
+spatial.gwss <kernel>, <bw>
 ```
 ```
 input:   {cid: any, tid: any, d: number, x: number, y: number}     (y null or absent: x alone)
@@ -24,15 +24,15 @@ equivalent in PostGIS.
 | | |
 |---|---|
 | Units | `<bw>`: the units of `d`; `mean_*`, `sd_*`: the units of the value; `var_*`: their square; `skew_*`, `cv_*`, `corr`, `spearman`: no unit |
-| Coordinate assumption | the distances as given by the caller, as for [geo_idw](geo_idw.md) |
+| Coordinate assumption | the distances as given by the caller, as for [spatial.idw](geo_idw.md) |
 | Edge cases | a null where a value is undefined: the skewness of a constant, the cv of a mean of 0, the covariance of a single point; a null `cid` or `tid`, a negative distance, or a value that is not a number: left out, given back as an error |
 | Limitations | a fixed bandwidth only; `spearman` ranks over the whole data, not locally, as gwss |
-| Related | [geo_gwr](geo_gwr.md) for the kernels, [geo_lee](geo_lee.md), [Geographically Weighted Models](../statistiques/gw.md) |
+| Related | [spatial.gwr](geo_gwr.md) for the kernels, [spatial.lee](geo_lee.md), [Geographically Weighted Models](../statistiques/gw.md) |
 
 ## Description
 
 At each place cid, the values x (and y) of the data points tid count by a weight that falls with their distance d,
-with the kernels of [geo_gwr](geo_gwr.md) and the fixed bandwidth `<bw>`.  With the weights divided by their sum:
+with the kernels of [spatial.gwr](geo_gwr.md) and the fixed bandwidth `<bw>`.  With the weights divided by their sum:
 `mean` Σ w x, `var` Σ w (x - mean)² (not corrected, as gwss), `sd` its root, `skew` Σ w (x - mean)³ / sd³, `cv` sd /
 mean; `cov` is R's cov.wt (divided by 1 - Σ w², as gwss), `corr` the weighted Pearson correlation, and `spearman`
 the weighted correlation of the ranks of x and y among all the data points (the ranks of the whole data, not local
@@ -40,7 +40,7 @@ ones, as gwss; ties averaged).  `n` counts the pairs of weight above 0 and `sum_
 null where a value is undefined: the skewness of a constant, the cv of a mean of 0, the covariance of a single
 point.
 
-The pairs {cid, tid, d} are given by the caller, as for [geo_idw](geo_idw.md); the places need not be data points.
+The pairs {cid, tid, d} are given by the caller, as for [spatial.idw](geo_idw.md); the places need not be data points.
 A null cid or tid, a negative distance, or a value that is not a number, is left out and given back as an error.
 On the 1,051 municipalities of southern Québec, bisquare of 100 km: 0.15 s (gwss: 0.34 s), within 3e-12.
 
@@ -115,7 +115,7 @@ Around each of the first three points, within 4 km (bisquare), the local mean an
 correlation with y:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 | head 3 | values {cid, n, mean_x:round(mean_x * 1e5) / 1e5, sd_x:round(sd_x * 1e5) / 1e5, corr:round(corr * 1e6) / 1e6, spearman:round(spearman * 1e6) / 1e6}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | values {cid, tid, d, x:x1, y} | spatial.gwss 'bisquare', 4000.0 | head 3 | values {cid, n, mean_x:round(mean_x * 1e5) / 1e5, sd_x:round(sd_x * 1e5) / 1e5, corr:round(corr * 1e6) / 1e6, spearman:round(spearman * 1e6) / 1e6}" ~/gw.json
 ```
 ```mdtest-output
 {cid:1,n:27,mean_x:3.75713,sd_x:1.68055,corr:0.935061,spearman:0.940865}
@@ -164,13 +164,13 @@ of the operators:
 **Is the link between industrial land and contaminated sites the same in the south and the north?**  Local mean and correlation within 25 km:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
+super -s -c "import spatial
   from '$HOME/munis.json'
   | values {k:0, id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05,
             y:1000.0 * sites / pop, x:[4.0, 2.0, 3.0, 2.5, 5.0, 3.0, 2.0, 1.5, 9.0, 7.0, 3.5, 2.0, 12.0, 8.0, 4.0, 2.0][id - 1]}
   | fork (pass) (pass) | join as {A, B} on A.k = B.k
-  | values {cid:A.id, tid:B.id, d:geo_geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
-  | geo_gwss 'bisquare', 25000.0 | where cid in [1, 13]
+  | values {cid:A.id, tid:B.id, d:spatial.geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
+  | spatial.gwss 'bisquare', 25000.0 | where cid in [1, 13]
   | values {cid, n, mean_rate:round(mean_y * 100) / 100, corr:round(corr * 100) / 100}"
 ```
 ```mdtest-output

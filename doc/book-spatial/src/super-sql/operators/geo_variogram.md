@@ -1,4 +1,4 @@
-# geo_variogram, geo_variogram_fit
+# spatial.variogram, spatial.variogram_fit
 
 *Operators*
 
@@ -8,12 +8,12 @@ model
 ## Synopsis
 
 ```
-geo_variogram <epsg>, <cutoff>, <width>
-geo_variogram_fit <model>
+spatial.variogram <epsg>, <cutoff>, <width>
+spatial.variogram_fit <model>
 ```
 ```
-geo_variogram      input: {lon: number, lat: number, v: number}   output: {bin, np, dist, gamma}   (one row per bin)
-geo_variogram_fit  input: {np, dist, gamma}                        output: {model, nugget, psill, range, sse, at_limit}
+spatial.variogram      input: {lon: number, lat: number, v: number}   output: {bin, np, dist, gamma}   (one row per bin)
+spatial.variogram_fit  input: {np, dist, gamma}                        output: {model, nugget, psill, range, sse, at_limit}
 ```
 
 Library: `geo-interp.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
@@ -29,7 +29,7 @@ Library: `geo-interp.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-
 | Edge cases | empty bins are left out; a null, NaN or non-numeric coordinate or value: left out, given back as an error; for the fit, fewer than 3 bins, or a bin with `np` 0, `dist` 0 or a negative `gamma`: an error |
 | Limitations | more than 20,000,000 pairs to examine, or more than 10,000 bins, is an error; `at_limit` true: the best range is at an end of the search, the model does not suit these bins |
 | How to read the result | the range is the distance up to which a measure says something about its surroundings; the nugget is the difference between very close points, measure error included |
-| Related | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+| Related | [spatial.krige_points](geo_krige.md), [spatial.idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description
 
@@ -55,14 +55,14 @@ difference between very close points, measure error included) to a sill, reached
 measures are no longer related.  It is the input of kriging, and a reading in itself: the distance up to which a
 measure says something about its surroundings.
 
-**geo_variogram** projects the points to `<epsg>` (a projection in metres, such as Quebec Lambert 32198: degrees and Web
+**spatial.variogram** projects the points to `<epsg>` (a projection in metres, such as Quebec Lambert 32198: degrees and Web
 Mercator are refused, as by the other planar operators), takes every pair within `<cutoff>` metres, and puts them in bins of `<width>`, as gstat: bin 0 holds the
 distances from 0 to `<width>` (both included), bin k those above k × width up to (k + 1) × width.  `dist` is the
 mean distance of the pairs of the bin; empty bins are left out.  The pairs are found by a grid of cells of
 `<cutoff>`; more than 20,000,000 pairs to examine, or more than 10,000 bins, is an error.  A null, NaN or
 non-numeric coordinate or value is left out and given back as an error.
 
-**geo_variogram_fit** fits `gamma(h) = nugget + psill × f(h / range)` to the bins, with gstat's models (`vgm`):
+**spatial.variogram_fit** fits `gamma(h) = nugget + psill × f(h / range)` to the bins, with gstat's models (`vgm`):
 `"Sph"`, f(t) = 1.5 t - 0.5 t³ up to t = 1, then 1; `"Exp"`, f(t) = 1 - exp(-t); `"Gau"`, f(t) = 1 - exp(-t²).  The
 fit is gstat's default, weighted least squares with weights `np / dist²` (`fit.method = 7`), nugget and psill
 at least 0; `sse` is the weighted sum of squares left (gstat's `attr(fit, "SSErr")`).  For a given range, nugget
@@ -71,7 +71,7 @@ largest distance, then refined by golden section.  gstat iterates from the start
 stop short (it warns "No convergence"); the search here reaches the minimum, so its `sse` is at most gstat's.
 `at_limit` is true when the best range is at an end of the grid: the model does not suit these bins (no sill
 within the distances, or no structure at all).  Fewer than 3 bins, or a bin with `np` 0, `dist` 0 or a negative
-`gamma`, is an error.  The input can be the output of geo_variogram, or bins chosen otherwise (the first ones only,
+`gamma`, is an error.  The input can be the output of spatial.variogram, or bins chosen otherwise (the first ones only,
 for instance).
 
 Measured on the 1,281 municipalities (log of the density, at a point inside each), cutoff 300 km, width 20 km:
@@ -129,7 +129,7 @@ within 1e-6, and the Gaussian a smaller sse than gstat's (which had stopped shor
 The variogram of the forty stations, up to 20 km in bins of 2 km:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1e4) / 1e4}" ~/stations.json
+super -s -c "import spatial values {lon, lat, v:z} | spatial.variogram 32198, 20000.0, 2000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1e4) / 1e4}" ~/stations.json
 ```
 ```mdtest-output
 {bin:0,np:3,dist:1171.,gamma:7.57}
@@ -152,7 +152,7 @@ The same as gstat's `variogram(z ~ 1, s, cutoff = 20000, width = 2000)`: `np` 3,
 A spherical model on the first five bins (up to 10 km), and a Gaussian one:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
+super -s -c "import spatial values {lon, lat, v:z} | spatial.variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (spatial.variogram_fit 'Sph') (spatial.variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
 ```
 ```mdtest-output
 {model:"Gau",nugget:0.,psill:321.423,range:2904.,sse:0.0071014,at_limit:false}
@@ -203,7 +203,7 @@ made-up mean annual temperature `t` (°C) that falls toward the north, and three
 **How does the temperature difference grow with distance?**  Bins of 5 km up to 30 km:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1000) / 1000}" ~/meteo.json
+super -s -c "import spatial values {lon, lat, v:t} | spatial.variogram 32198, 30000.0, 5000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1000) / 1000}" ~/meteo.json
 ```
 ```mdtest-output
 {bin:0,np:2,dist:4696.,gamma:0.073}
@@ -221,11 +221,11 @@ Gamma keeps rising: stations further apart differ more, the mark of a trend (nor
 **Fit a model.**  A spherical model runs to the limit of its range (`at_limit`); a Gaussian one fits:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1000) / 1000, psill:round(psill * 1000) / 1000, range:round(range), at_limit} | sort model" ~/meteo.json
+super -s -c "import spatial values {lon, lat, v:t} | spatial.variogram 32198, 30000.0, 5000.0 | fork (spatial.variogram_fit 'Sph') (spatial.variogram_fit 'Gau') | values {model, nugget:round(nugget * 1000) / 1000, psill:round(psill * 1000) / 1000, range:round(range), at_limit} | sort model" ~/meteo.json
 ```
 ```mdtest-output
 {model:"Gau",nugget:0.044,psill:4.097,range:122694.,at_limit:false}
 {model:"Sph",nugget:0.002,psill:14.05,range:2716122.,at_limit:true}
 ```
 
-The Gaussian model, with its range of 123 km, is the one passed to [geo_krige_points](geo_krige.md#common-uses).
+The Gaussian model, with its range of 123 km, is the one passed to [spatial.krige_points](geo_krige.md#common-uses).

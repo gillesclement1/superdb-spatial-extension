@@ -1,4 +1,4 @@
-# geo_quadrat_test
+# spatial.quadrat_test
 
 *Operator*
 
@@ -7,7 +7,7 @@ The quadrat test: cut the window in a grid, count the points of each cell, compa
 ## Synopsis
 
 ```
-geo_quadrat_test <epsg>, <window>, <nx>, <ny>
+spatial.quadrat_test <epsg>, <window>, <nx>, <ny>
 ```
 ```
 input:   {lon: number, lat: number}
@@ -24,11 +24,11 @@ in PostGIS.
 | | |
 |---|---|
 | Units | `observed`, `expected`: counts of points; `area`: m²; `X2`, `residual`: no unit; `df`: degrees of freedom; `p`: two-sided, `p_clustered` and `p_regular` one-sided |
-| Coordinate assumption | as [geo_kest](geo_kest.md): points in longitude and latitude, projected to `<epsg>` in metres; degrees (4326, 4269, 4617) and Web Mercator (3857) are refused |
+| Coordinate assumption | as [spatial.kest](geo_kest.md): points in longitude and latitude, projected to `<epsg>` in metres; degrees (4326, 4269, 4617) and Web Mercator (3857) are refused |
 | Edge cases | points outside the window: errors, left out; quadrats that do not meet the window: left out; fewer than 2 quadrats meeting it: an error |
 | Limitations | `<nx>` and `<ny>` integers from 1, at most 10,000 quadrats; the chi-squared approximation needs expected counts of about 5 or more: choose fewer quadrats otherwise |
 | How to read the result | a small `p_clustered`: more variation between quadrats than chance, clusters; a small `p_regular`: too even |
-| Related | [geo_kest](geo_kest.md), [The chi-squared distribution](../functions/geo_norm.md#the-chi-squared-distribution), [Point Patterns](../statistiques/points.md) |
+| Related | [spatial.kest](geo_kest.md), [The chi-squared distribution](../functions/geo_norm.md#the-chi-squared-distribution), [Point Patterns](../statistiques/points.md) |
 
 ## Description
 
@@ -36,13 +36,13 @@ The box of the window (spatstat's `Frame(W)`) is cut in `nx` columns and `ny` ro
 clipped to the window, and those that do not meet it are left out.  If the points were spread at random, evenly
 (complete spatial randomness), a quadrat would hold on average `expected = n × area / A`, A the area of the window.
 Pearson's statistic `X2 = Σ (observed - expected)² / expected` follows a chi-squared distribution with `df =
-quadrats - 1` degrees of freedom ([geo_chisq_sf](../functions/geo_norm.md#the-chi-squared-distribution)): `p` is
+quadrats - 1` degrees of freedom ([spatial.chisq_sf](../functions/geo_norm.md#the-chi-squared-distribution)): `p` is
 two-sided (twice the smaller tail, R's default), `p_clustered` the upper tail (more variation between quadrats than
 chance: clusters), `p_regular` the lower one (too even).  `residual` is Pearson's `(observed - expected) /
 sqrt(expected)`.  `i` counts the columns from the west and `j` the rows from the south (spatstat numbers its rows
 from the north).
 
-The projection, the window and the points outside it are as for [geo_kest](geo_kest.md): an EPSG in degrees
+The projection, the window and the points outside it are as for [spatial.kest](geo_kest.md): an EPSG in degrees
 (4326, 4269, 4617) or Web Mercator (3857, 900913) is refused, once.  The approximation by
 the chi-squared distribution needs expected counts of about 5 or more (spatstat warns below); choose fewer
 quadrats otherwise.
@@ -103,10 +103,10 @@ Québec in a rectangle, 50 × 50: 0.1 s.
 {"lon":-71.1951965,"lat":46.7977334}
 ```
 
-The forty random points of [geo_kest](geo_kest.md), in their rectangle of 2 km × 1 km, cut in 4 × 2 quadrats:
+The forty random points of [spatial.kest](geo_kest.md), in their rectangle of 2 km × 1 km, cut in 4 × 2 quadrats:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 4, 2 | values {n, tiles, X2, df, p:round(p * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.quadrat_test 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 4, 2 | values {n, tiles, X2, df, p:round(p * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/points.json
 ```
 ```mdtest-output
 {n:40,tiles:8,X2:8.4,df:7,p:0.5973,counts:[4,9,4,3,8,4,6,2]}
@@ -119,7 +119,7 @@ Five points expected in each quadrat; the counts vary as chance makes them vary,
 The same points in a polygon of lon/lat, whose box is cut in 2 × 2; the points outside are left out:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.19,46.796],[-71.19,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 2, 2 | where not is_error(this) | unnest quadrats | values {i, j, observed, expected:round(expected * 100) / 100, area:round(area)}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.19,46.796],[-71.19,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 2, 2 | where not is_error(this) | unnest quadrats | values {i, j, observed, expected:round(expected * 100) / 100, area:round(area)}" ~/points.json
 ```
 ```mdtest-output
 {i:0,j:0,observed:7,expected:8.52,area:463423.}
@@ -184,7 +184,7 @@ share.
 **Are contaminated sites spread evenly over the city?**  3 × 2 tiles over the window:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | values {n, X2:round(X2 * 10) / 10, df, p_clustered:round(p_clustered * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {lon, lat} | spatial.quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | values {n, X2:round(X2 * 10) / 10, df, p_clustered:round(p_clustered * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/sites.json
 ```
 ```mdtest-output
 {n:20,X2:27.1,df:5,p_clustered:0.0001,counts:[2,3,2,12,1,0]}
@@ -197,7 +197,7 @@ One tile holds 12 of the 20 sites, where 3.3 are expected: the sites are not spr
 **Which tiles hold more than their share?**  The residuals, positive where there are more points than expected:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | unnest quadrats | where residual > 1.0 | values {i, j, observed, residual:round(residual * 100) / 100}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {lon, lat} | spatial.quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | unnest quadrats | where residual > 1.0 | values {i, j, observed, residual:round(residual * 100) / 100}" ~/sites.json
 ```
 ```mdtest-output
 {i:1,j:1,observed:12,residual:4.59}

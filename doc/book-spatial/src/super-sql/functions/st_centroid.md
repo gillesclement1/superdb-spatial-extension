@@ -1,4 +1,4 @@
-# st_centroid
+# spatial.centroid
 
 *Function*
 
@@ -7,24 +7,24 @@ the centre of mass of a geometry
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
-lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
+lower case only (`spatial.area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
 The centroid is the balance point of a shape.  It need not lie on the shape: the centroid of a crescent, of a ring
 of land around a lake, or of a polygon with a large hole can fall outside it (the example below).  For a point
 guaranteed inside a polygon, to place a label or to locate the polygon, use
-[geo_point_on_surface](../operators/geo_point_on_surface.md).
+[spatial.point_on_surface](../operators/geo_point_on_surface.md).
 
 The centroid is computed in the plane of longitude and latitude, as PostGIS on `geometry` (GEOS): on real
 polygons it agrees with GEOS within 1e-11 degree.
 
 | Function | Returns |
 |---|---|
-| [`st_centroid`](#st_centroid) | Point |
+| [`spatial.centroid`](#spatialcentroid) | Point |
 
-## st_centroid
+## spatial.centroid
 
 ```
-st_centroid(g geometry) -> Point
+spatial.centroid(g geometry) -> Point
 ```
 
 PostGIS: `ST_Centroid(geom)`.
@@ -39,7 +39,7 @@ Difference from PostGIS: planar, as on `geometry`; PostGIS on `geography` uses a
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_centroid({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}), st_centroid({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})]"
+super -s -c "import spatial values [spatial.centroid({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}), spatial.centroid({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})]"
 ```
 ```mdtest-output
 [{type:"Point",coordinates:[-71.24999999999999,46.849999999999994]},{type:"Point",coordinates:[-71.25000000000001,46.825]}]
@@ -60,8 +60,8 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_centroid(g).coordinates AS c FROM '$HOME/places.json' ORDER BY id"
+super -static -s -c "import spatial
+  SELECT id, spatial.centroid(g).coordinates AS c FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output
 {id:1,c:[-71.25,46.849999999999994]}
@@ -74,5 +74,5 @@ depends on the sums, so compare centroids with a tolerance, not for equality.
 
 ## See also
 
-- [geo_point_on_surface](../operators/geo_point_on_surface.md), a point surely inside each polygon
+- [spatial.point_on_surface](../operators/geo_point_on_surface.md), a point surely inside each polygon
 - PostGIS [ST_Centroid](https://postgis.net/docs/ST_Centroid.html)

@@ -33,7 +33,7 @@ input back.  See [Named Types](#named-types) and
 **The GeoJSON form**, for exchange: a
 [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) geometry object, a
 record with a `type` string and its `coordinates`, as files and web pages
-carry it.  `geo_typed` and `geo_untyped` go from one form to the other.  In
+carry it.  `spatial.typed` and `spatial.untyped` go from one form to the other.  In
 the GeoJSON form, the names used in the synopses stand for these record
 types:
 
@@ -49,7 +49,7 @@ types:
 
 A position is `[longitude, latitude]` in degrees, WGS 84.  A third value
 (altitude) is accepted and ignored by the measures;
-[st_force2d](functions/st_editors.md) removes it.  A polygon is an array of
+[spatial.force2d](functions/st_editors.md) removes it.  A polygon is an array of
 rings, the outer ring first, then its holes; each ring is closed (its last
 position repeats the first).  The winding of the rings does not matter on
 input.
@@ -60,10 +60,10 @@ supported by a few functions only; its members must be simple geometries
 
 | Functions | With a GeometryCollection |
 |---|---|
-| WKT, EWKT, WKB, KML, GML, SVG, FlatGeobuf input and output; `st_astext`, `st_asgeojson`, `st_geometrytype` | read and written |
-| `st_area`, `st_length`, `st_perimeter` | the sum over the members |
-| `st_numgeometries`, `st_geometryn`, `st_npoints`, `st_isempty`, bounding box (`st_xmin`, …, `st_envelope`, `st_expand`), `st_geohash`, `st_force2d`, `st_flipcoordinates` | over the members |
-| every other function and operator (predicates, `st_distance`, `st_centroid`, `st_transform`, …) | an error: split the collection into its members first |
+| WKT, EWKT, WKB, KML, GML, SVG, FlatGeobuf input and output; `spatial.astext`, `spatial.asgeojson`, `spatial.geometrytype` | read and written |
+| `spatial.area`, `spatial.length`, `spatial.perimeter` | the sum over the members |
+| `spatial.numgeometries`, `spatial.geometryn`, `spatial.npoints`, `spatial.isempty`, bounding box (`spatial.xmin`, …, `spatial.envelope`, `spatial.expand`), `spatial.geohash`, `spatial.force2d`, `spatial.flipcoordinates` | over the members |
+| every other function and operator (predicates, `spatial.distance`, `spatial.centroid`, `spatial.transform`, …) | an error: split the collection into its members first |
 
 Since some kinds share a record type (MultiPoint and LineString,
 MultiLineString and Polygon), the extension tells them apart by the
@@ -79,22 +79,22 @@ The operators read and write rows of a few recurring shapes:
 
 | Row | Type | Used by |
 |---|---|---|
-| a polygon of a layer | `{layer:string,fid:int64,geometry:MultiPolygon}` | the [geo_prepare](operators/geo_prepare.md) operators |
-| a point to locate | `{pid:any,lon:float64,lat:float64}` | [geo_locate](operators/geo_locate.md) |
-| a geometry to measure | `{pid:any,geometry:Polygon\|MultiPolygon}` | [geo_area](operators/geo_area.md), [geo_point_on_surface](operators/geo_point_on_surface.md) |
-| a pair of polygons | `{a:int64,b:int64,...}` | [geo_relate](operators/geo_relate.md), [geo_de9im_staged](operators/geo_de9im.md), [geo_intersection_area](operators/geo_intersection_area.md) |
+| a polygon of a layer | `{layer:string,fid:int64,geometry:MultiPolygon}` | the [spatial.prepare](operators/geo_prepare.md) operators |
+| a point to locate | `{pid:any,lon:float64,lat:float64}` | [spatial.locate](operators/geo_locate.md) |
+| a geometry to measure | `{pid:any,geometry:Polygon\|MultiPolygon}` | [spatial.areas](operators/geo_area.md), [spatial.point_on_surface](operators/geo_point_on_surface.md) |
+| a pair of polygons | `{a:int64,b:int64,...}` | [spatial.relate](operators/geo_relate.md), [spatial.de9im_staged](operators/geo_de9im.md), [spatial.intersection_area](operators/geo_intersection_area.md) |
 
 `fid` identifies a polygon within its layer and must be unique there;
 `pid` identifies a point or a geometry and may be of any type.
-[geo_to_multipolygon](operators/geo_utilities.md) and
-[geo_polygons](operators/geo_utilities.md) turn a layer of polygons and
+[spatial.to_multipolygon](operators/geo_utilities.md) and
+[spatial.polygons](operators/geo_utilities.md) turn a layer of polygons and
 multipolygons into multipolygons with a `fid`.
 
 ## Grid Coordinates
 
 The prepared datasets and the exact tests use integer coordinates: longitude
 and latitude in units of 1e-7 degree, as `int64` (about 1 cm).  The
-tables are described with [geo_prepare](operators/geo_prepare.md).
+tables are described with [spatial.prepare](operators/geo_prepare.md).
 
 ## Precision
 
@@ -115,9 +115,9 @@ line.
 The measures are in floating point: areas agree with GeographicLib within a
 relative 1e-7, lengths and distances with PROJ's `geod` within about 10 µm
 up to 2 800 km ([st_* measures](functions/st_measures.md)).  The operator
-[geo_point_distance](operators/geo_measures.md#geo_point_distance) trades
+[spatial.point_distance](operators/geo_measures.md#geo_point_distance) trades
 accuracy for speed: up to 1.3 m within 7 km.  The readers that round
-(`digits` 7 of [geo_geoarrow_rows](operators/geo_geoarrow.md)) put the
+(`digits` 7 of [spatial.geoarrow_rows](operators/geo_geoarrow.md)) put the
 coordinates on the grid of the tests.
 
 ## DE-9IM Matrices
@@ -126,7 +126,7 @@ A [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM) matrix is a `string` of
 nine characters (`F`, `0`, `1`, `2`), in the order of PostGIS's
 `ST_Relate`, for instance `"FF2F11212"` for two polygons that touch.  The
 `geo9_*` predicates take such a string
-(see [geo_de9im_staged](operators/geo_de9im.md)); how to read one is explained, with a drawing, in
+(see [spatial.de9im_staged](operators/geo_de9im.md)); how to read one is explained, with a drawing, in
 [The DE-9IM Matrix, Step by Step](../geospatial/relations.md#the-de-9im-matrix-step-by-step).
 
 ## Errors
@@ -136,8 +136,8 @@ A function that cannot handle its input returns an
 field holds the input, for instance
 `error({message:"st: unsupported geometry type",on:{type:"Circle",…}})`.
 A null geometry gives `"st: null geometry"` from the `st_*` functions.  The `geo_*` helper functions
-([geo_bbox, geo_to_multipolygon](functions/geo_geometry.md)) return null for null instead, and the operators
-[geo_area](operators/geo_area.md) and [geo_point_on_surface](operators/geo_point_on_surface.md) give no row for it.  An empty geometry has an
+([spatial.bbox, spatial.to_multipolygon](functions/geo_geometry.md)) return null for null instead, and the operators
+[spatial.areas](operators/geo_area.md) and [spatial.point_on_surface](operators/geo_point_on_surface.md) give no row for it.  An empty geometry has an
 area and a length of 0, as in PostGIS; where a function has no value to
 give (the bounding box, the distance, the geohash), it gives
 `"st: empty geometry"`.

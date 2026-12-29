@@ -19,26 +19,26 @@ référence donnent les détails.
 
 Le tableau suivant s'applique aux données en longitude et en latitude. En coordonnées projetées, les fonctions marquées
 « sur l'ellipsoïde » ou « géodésique » calculent plutôt dans le plan, dans les unités de la projection. Deux
-exceptions : `geo_knn` et `geo_intersection_area`. `geo_knn` refuse les coordonnées projetées par une erreur, tout comme
-`geo_dbscan` et `geo_voronoi`. `geo_prepare_area`, qui prépare les couches de `geo_intersection_area`, les refuse
-aussi, comme les autres opérateurs qui préparent une couche pour `geo_locate`, `geo_relate` et `geo_validate`.
+exceptions : `spatial.knn` et `spatial.intersection_area`. `spatial.knn` refuse les coordonnées projetées par une erreur, tout comme
+`spatial.dbscan` et `spatial.voronoi`. `spatial.prepare_area`, qui prépare les couches de `spatial.intersection_area`, les refuse
+aussi, comme les autres opérateurs qui préparent une couche pour `spatial.locate`, `spatial.relate` et `spatial.validate`.
 
 | Question | À employer | Calcul | Unité de la réponse |
 |---|---|---|---|
-| Quelle distance sépare deux points ? | [st_distance](../super-sql/functions/st_measures.md#st_distance), [geo_geodesic](../super-sql/functions/geo_geodesy.md) | sur l'ellipsoïde (Vincenty) | mètres |
-| La même distance, calculée plus rapidement sur une sphère | [st_distancesphere](../super-sql/functions/st_closest.md#st_distancesphere) | sur une sphère | mètres (0,2 % de moins entre Québec et Montréal) |
-| À quelle distance d'une ligne ou d'un polygone un point se trouve-t-il ? | [st_distance](../super-sql/functions/st_measures.md#st_distance) | point le plus proche des arêtes, chaque arête étant traitée comme un segment droit en longitude et en latitude, puis géodésique jusqu'à ce point ; 0 à l'intérieur | mètres |
-| La même distance, pour chaque point d'une couche par rapport aux polygones d'une autre couche | [geo_point_distance](../super-sql/operators/geo_measures.md#geo_point_distance) | point le plus proche cherché dans un plan local, puis géodésique jusqu'à ce point ; 0 à l'intérieur | mètres |
-| Un point se trouve-t-il à moins d'une distance donnée ? | [st_dwithin](../super-sql/functions/st_measures.md#st_dwithin) | comme `st_distance` | la distance `d` s'exprime en mètres |
-| Les points les plus proches | [geo_knn](../super-sql/operators/geo_knn.md) | géodésique ; longitude et latitude seulement | mètres |
-| Quelle est la longueur d'une ligne ou d'un contour ? | [st_length](../super-sql/functions/st_measures.md), [st_perimeter](../super-sql/functions/st_measures.md) (trous compris) | sur l'ellipsoïde | mètres |
-| Quelle est la superficie d'un polygone ? | [st_area](../super-sql/functions/st_measures.md), [geo_area](../super-sql/operators/geo_area.md) pour une couche | sur l'ellipsoïde (Karney) | mètres carrés (÷ 1e6 pour des km²) |
-| Quelle part d'un polygone se trouve dans un autre ? | [geo_intersection_area](../super-sql/operators/geo_intersection_area.md) | sur l'ellipsoïde ; longitude et latitude seulement | mètres carrés |
-| Dans quelle direction ? | [st_azimuth](../super-sql/functions/st_azimuth.md) | géodésique | radians, dans le sens horaire à partir du nord |
+| Quelle distance sépare deux points ? | [spatial.distance](../super-sql/functions/st_measures.md#spatialdistance), [spatial.geodesic](../super-sql/functions/geo_geodesy.md) | sur l'ellipsoïde (Vincenty) | mètres |
+| La même distance, calculée plus rapidement sur une sphère | [spatial.distancesphere](../super-sql/functions/st_closest.md#spatialdistancesphere) | sur une sphère | mètres (0,2 % de moins entre Québec et Montréal) |
+| À quelle distance d'une ligne ou d'un polygone un point se trouve-t-il ? | [spatial.distance](../super-sql/functions/st_measures.md#spatialdistance) | point le plus proche des arêtes, chaque arête étant traitée comme un segment droit en longitude et en latitude, puis géodésique jusqu'à ce point ; 0 à l'intérieur | mètres |
+| La même distance, pour chaque point d'une couche par rapport aux polygones d'une autre couche | [spatial.point_distance](../super-sql/operators/geo_measures.md#geo_point_distance) | point le plus proche cherché dans un plan local, puis géodésique jusqu'à ce point ; 0 à l'intérieur | mètres |
+| Un point se trouve-t-il à moins d'une distance donnée ? | [spatial.dwithin](../super-sql/functions/st_measures.md#spatialdwithin) | comme `spatial.distance` | la distance `d` s'exprime en mètres |
+| Les points les plus proches | [spatial.knn](../super-sql/operators/geo_knn.md) | géodésique ; longitude et latitude seulement | mètres |
+| Quelle est la longueur d'une ligne ou d'un contour ? | [spatial.length](../super-sql/functions/st_measures.md), [spatial.perimeter](../super-sql/functions/st_measures.md) (trous compris) | sur l'ellipsoïde | mètres |
+| Quelle est la superficie d'un polygone ? | [spatial.area](../super-sql/functions/st_measures.md), [spatial.areas](../super-sql/operators/geo_area.md) pour une couche | sur l'ellipsoïde (Karney) | mètres carrés (÷ 1e6 pour des km²) |
+| Quelle part d'un polygone se trouve dans un autre ? | [spatial.intersection_area](../super-sql/operators/geo_intersection_area.md) | sur l'ellipsoïde ; longitude et latitude seulement | mètres carrés |
+| Dans quelle direction ? | [spatial.azimuth](../super-sql/functions/st_azimuth.md) | géodésique | radians, dans le sens horaire à partir du nord |
 | La surface située à une distance donnée d'une forme | [geo_buffer](../super-sql/multi-step/geo_buffer.md) | construite en conique conforme de Lambert du Québec | la distance s'exprime en mètres au sol |
-| Des décomptes par hexagone | [geo_hex_bin](../super-sql/operators/geo_hex.md) | grille en conique conforme de Lambert du Québec | la taille correspond à la superficie d'un hexagone, en km² |
-| Le rectangle englobant d'une forme, éventuellement agrandi d'une marge | [st_envelope, st_expand](../super-sql/functions/st_bbox.md) | dans le plan des coordonnées | degrés |
-| Translater, faire pivoter, aligner sur une grille | [st_translate, st_rotate, st_snaptogrid](../super-sql/functions/st_affine.md) | dans le plan des coordonnées | degrés (angles en radians, dans le sens antihoraire) |
+| Des décomptes par hexagone | [spatial.hex_bin](../super-sql/operators/geo_hex.md) | grille en conique conforme de Lambert du Québec | la taille correspond à la superficie d'un hexagone, en km² |
+| Le rectangle englobant d'une forme, éventuellement agrandi d'une marge | [spatial.envelope, spatial.expand](../super-sql/functions/st_bbox.md) | dans le plan des coordonnées | degrés |
+| Translater, faire pivoter, aligner sur une grille | [spatial.translate, spatial.rotate, spatial.snaptogrid](../super-sql/functions/st_affine.md) | dans le plan des coordonnées | degrés (angles en radians, dans le sens antihoraire) |
 | Simplifier une frontière | [geo_simplify](../super-sql/operators/geo_simplify.md) | dans le plan | tolérance en degrés, ou en mètres si on le précise à l'opérateur |
 | Les opérateurs planaires de statistique spatiale | [Statistique spatiale](../super-sql/statistiques/intro.md) | dans le plan d'une projection désignée par son code EPSG | mètres ; les opérateurs refusent les codes en degrés et Web Mercator (3857) |
 
@@ -50,17 +50,17 @@ latitude augmente. La requête suivante agrandit de 0,01 degré le rectangle en
 Québec :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values st_expand(st_point(-71.21, 46.81), 0.01)
-  | values {width_m:round(st_distance(st_point(st_xmin(this), 46.81), st_point(st_xmax(this), 46.81))),
-            height_m:round(st_distance(st_point(-71.21, st_ymin(this)), st_point(-71.21, st_ymax(this))))}"
+super -s -c "import spatial
+  values spatial.expand(spatial.point(-71.21, 46.81), 0.01)
+  | values {width_m:round(spatial.distance(spatial.point(spatial.xmin(this), 46.81), spatial.point(spatial.xmax(this), 46.81))),
+            height_m:round(spatial.distance(spatial.point(-71.21, spatial.ymin(this)), spatial.point(-71.21, spatial.ymax(this))))}"
 ```
 ```mdtest-output
 {width_m:1527.,height_m:2223.}
 ```
 
 Le rectangle mesure 0,02 degré dans les deux sens, mais 1,5 km de large pour 2,2 km de haut. Pour une marge en mètres,
-employez `st_dwithin`, ou projetez d'abord.
+employez `spatial.dwithin`, ou projetez d'abord.
 
 Autres sources d'erreur :
 - **Les mètres de Web Mercator ne sont pas des mètres au sol.** Une distance ou une superficie mesurée sur des
@@ -71,12 +71,12 @@ Autres sources d'erreur :
   [Dans quel système est une géométrie ?](coordinates.md#which-system-is-a-geometry-in)).
 - **Un polygone non valide produit une superficie fausse, sans erreur** (voir
   [Ce qui rend un polygone valide](adm-values.md#what-makes-a-polygon-valid)).
-- **Deux mesures du « plus proche » peuvent différer légèrement.** `st_distance` et `geo_point_distance` cherchent le
-  point le plus proche d'une arête par deux méthodes différentes (leurs pages chiffrent l'écart). `geo_voronoi` trace
-  ses cellules d'après la distance en ligne droite en conique conforme de Lambert du Québec, alors que `geo_knn` mesure
+- **Deux mesures du « plus proche » peuvent différer légèrement.** `spatial.distance` et `spatial.point_distance` cherchent le
+  point le plus proche d'une arête par deux méthodes différentes (leurs pages chiffrent l'écart). `spatial.voronoi` trace
+  ses cellules d'après la distance en ligne droite en conique conforme de Lambert du Québec, alors que `spatial.knn` mesure
   sur l'ellipsoïde. Près de la limite entre deux candidats, les deux opérateurs peuvent donc attribuer un point à des
   candidats différents.
-- **Deux lignes ou deux polygones n'ont pas de distance scalaire.** `st_distance` mesure la distance entre un point et
+- **Deux lignes ou deux polygones n'ont pas de distance scalaire.** `spatial.distance` mesure la distance entre un point et
   un point, une ligne ou un polygone ; entre deux lignes ou deux polygones, elle renvoie une erreur.
 
 Voir aussi : [Mesurer sur une Terre courbe](measuring.md), [Mesures](../super-sql/functions/st_measures.md),

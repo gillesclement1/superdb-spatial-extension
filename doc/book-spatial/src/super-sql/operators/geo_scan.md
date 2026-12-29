@@ -1,4 +1,4 @@
-# geo_scan
+# spatial.scan
 
 *Operator*
 
@@ -7,7 +7,7 @@ Rasterization by scanlines: the cells of a grid whose centre lies in each polygo
 ## Synopsis
 
 ```
-geo_scan <x0>, <y0>, <w>, <h>, <off>, <nc>, <nr>
+spatial.scan <x0>, <y0>, <w>, <h>, <off>, <nc>, <nr>
 ```
 ```
 input:  {id: any, geometry: Polygon | MultiPolygon}   (planar coordinates)
@@ -20,7 +20,7 @@ Library: `geo-scan.spq` (with `geo-types.spq`, `geo.spq` and `geo-rel.spq`).  Eq
 ## Description
 
 The grid is planar: use coordinates in a projected reference system (metres), not longitude and latitude
-([st_transform](../functions/st_transform.md#supported-projections) converts them; other projections will be added
+([spatial.transform](../functions/st_transform.md#supported-projections) converts them; other projections will be added
 progressively).  The cell
 of column `c` and row `r` has its centre at
 
@@ -40,7 +40,7 @@ There is no point-in-polygon test at all:
    centre lies in it make a run `{id, r, c, n}` (cells `c` to `c + n − 1`).
 
 Holes come out by themselves (even-odd rule), and the work grows with the edges and the rows, not with the cells:
-far less than testing each centre with `geo_locate`.  The cells are those of `gdal_rasterize`, except for a rare
+far less than testing each centre with `spatial.locate`.  The cells are those of `gdal_rasterize`, except for a rare
 centre that lies exactly on a boundary.
 
 Differences from GDAL:
@@ -64,8 +64,8 @@ A triangle and a 10 × 10 square with a 4 × 4 hole, on a grid of unit squares c
 The runs of the triangle: the centre (3.5, 0.5) lies on the edge and is left out.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
-  where id == 1 | geo_scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | sort r" ~/polys.json
+super -s -c "import spatial
+  where id == 1 | spatial.scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | sort r" ~/polys.json
 ```
 ```mdtest-output
 {id:1,r:0,c:0,n:3}
@@ -81,8 +81,8 @@ run; a polygon on the other side of the edge would get them.
 The number of cells of each polygon (the square: 100 − 16):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
-  geo_scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | aggregate cells:=sum(n) by id | sort id" ~/polys.json
+super -s -c "import spatial
+  spatial.scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | aggregate cells:=sum(n) by id | sort id" ~/polys.json
 ```
 ```mdtest-output
 {id:1,cells:6}
@@ -99,8 +99,8 @@ Hexagons 2 units wide (rows √3 apart, odd rows shifted by 1): the holed square
 area 3.46 each.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
-  where id == 2 | geo_scan 0.0, 0.0, 2.0, 1.7320508075688772, 1.0, 100, 100 | aggregate cells:=sum(n)" ~/polys.json
+super -s -c "import spatial
+  where id == 2 | spatial.scan 0.0, 0.0, 2.0, 1.7320508075688772, 1.0, 100, 100 | aggregate cells:=sum(n)" ~/polys.json
 ```
 ```mdtest-output
 {cells:24}
@@ -109,4 +109,4 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
 ## See also
 
 - GDAL [gdal_rasterize](https://gdal.org/programs/gdal_rasterize.html)
-- [geo_locate](geo_locate.md): the polygon of each point, when the points are not on a grid
+- [spatial.locate](geo_locate.md): the polygon of each point, when the points are not on a grid

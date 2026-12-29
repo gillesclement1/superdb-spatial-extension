@@ -1,8 +1,9 @@
 # Premiers pas {#getting-started}
 
-L'extension spatiale pour SuperDB est une bibliothèque de fichiers sources SuperSQL. Elle ne requiert aucune
-compilation : une fois la commande `super` de SuperDB installée, chaque requête inclut avec `-I` les fichiers dont elle
-a besoin, puis appelle leurs fonctions et leurs opérateurs.
+L'extension spatiale pour SuperDB est une bibliothèque de fichiers sources SuperSQL, livrée en package : `spatial`
+(et `postgis`, pour les noms PostGIS). Elle ne requiert aucune compilation : avec une commande `super` de SuperDB qui
+connaît les packages, `super get` les installe, puis chaque requête importe `spatial` et appelle ses fonctions et ses
+opérateurs.
 
 Pour un aperçu rapide, consultez la page [En bref](tldr.md).
 
@@ -11,7 +12,7 @@ Pour une présentation progressive :
 * puis [situez un point](where-are-you.md), l'équivalent géométrique du programme « Hello World » : quelles zones
   contiennent un point, et à quelle distance se trouvent les autres ?
 
-L'extension ne modifie en rien le fonctionnement de `super` : toute la
+L'extension ne modifie en rien le fonctionnement de `super` : toute la
 [documentation de SuperDB](https://superdb.org/getting-started/intro.html) reste valable. Les fonctions scalaires et les
 opérateurs qui traitent une ligne à la fois s'exécutent dans tous les contextes, sur des fichiers comme sur l'entrée
 standard. Les opérateurs qui mettent deux couches en relation (la région qui contient chaque point, les polygones qui se

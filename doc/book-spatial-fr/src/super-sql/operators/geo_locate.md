@@ -1,4 +1,4 @@
-# geo_locate {#geo_locate}
+# spatial.locate {#spatiallocate}
 
 *Opérateur*
 
@@ -7,13 +7,13 @@ Détermine, pour chaque point, les polygones d'une couche qui le contiennent
 ## Synopsis {#synopsis}
 
 ```
-geo_prepare_locate
-geo_locate <layer>
+spatial.prepare_locate
+spatial.locate <layer>
 ```
 ```
-geo_prepare_locate  entrée:  {layer: string, fid: int64, geometry: MultiPolygon}
+spatial.prepare_locate  entrée:  {layer: string, fid: int64, geometry: MultiPolygon}
                     charge:  tables geo_bands, geo_boxes
-geo_locate          entrée:  {pid: any, lon: float64, lat: float64}
+spatial.locate          entrée:  {pid: any, lon: float64, lat: float64}
                     sortie:  {pid: any, fid: int64, loc: int64}
 ```
 
@@ -25,14 +25,14 @@ Bibliothèque : `geo-rel.spq`. Équivalents PostGIS : `ST_Intersects(point, po
 | | |
 |---|---|
 | Unités | aucune : `loc` vaut 1 à l'intérieur, 2 sur la frontière |
-| Hypothèse sur les coordonnées | longitude et latitude, arrondies à 1e-7 degré (environ 1 cm) ; arêtes droites en longitude et en latitude. Transformez d'abord une couche projetée avec [st_transform](../functions/st_transform.md) |
+| Hypothèse sur les coordonnées | longitude et latitude, arrondies à 1e-7 degré (environ 1 cm) ; arêtes droites en longitude et en latitude. Transformez d'abord une couche projetée avec [spatial.transform](../functions/st_transform.md) |
 | Cas limites | point hors de tout polygone : aucune ligne ; point sur une frontière commune à deux polygones : une ligne pour chacun |
 | Limites | s'exécute sous `super db`, sur une couche préparée une fois pour toutes ; les polygones doivent être valides |
-| Voir aussi | [st_contains, st_covers](../functions/st_predicates.md) pour un seul point, [Joindre sur un prédicat spatial](../../joins.md), [Rectangles englobants, index et jointures spatiales](../../geospatial/boxes.md) |
+| Voir aussi | [spatial.contains, spatial.covers](../functions/st_predicates.md) pour un seul point, [Joindre sur un prédicat spatial](../../joins.md), [Rectangles englobants, index et jointures spatiales](../../geospatial/boxes.md) |
 
 ## Description {#description}
 
-Pour chaque point `{pid, lon, lat}`, l'opérateur `geo_locate` détermine les polygones de la couche `<layer>` qui le
+Pour chaque point `{pid, lon, lat}`, l'opérateur `spatial.locate` détermine les polygones de la couche `<layer>` qui le
 contiennent. Il produit une ligne `{pid, fid, loc}` pour chaque polygone `fid` qui contient le point `pid` :
 - `loc` vaut 1 quand le point est à l'intérieur du polygone ;
 - `loc` vaut 2 quand il est sur la frontière.
@@ -42,14 +42,14 @@ polygones produit une ligne pour chacun.
 
 Dans le vocabulaire de PostGIS, `loc` 1 ou 2 correspond à `ST_Intersects` (et à `ST_Covers`), et `loc` 1 seul à
 `ST_Contains`, qui est faux pour un point situé sur la frontière. PostGIS sélectionne les polygones candidats au moyen
-d'un index GiST sur leurs rectangles englobants, puis teste chacun d'eux. `geo_locate` procède de même, avec des
+d'un index GiST sur leurs rectangles englobants, puis teste chacun d'eux. `spatial.locate` procède de même, avec des
 jointures :
 - chaque point est mis en relation avec les rectangles englobants des polygones proches, dans une grille à plusieurs
   niveaux ;
 - l'opérateur teste ensuite le point contre les arêtes de ces polygones qui croisent sa latitude ; une jointure sur des
   bandes horizontales permet de sélectionner ces arêtes.
 
-Préparez d'abord les polygones, une seule fois, avec `geo_prepare_locate`. Cet opérateur charge les tables `geo_bands`
+Préparez d'abord les polygones, une seule fois, avec `spatial.prepare_locate`. Cet opérateur charge les tables `geo_bands`
 et `geo_boxes` de la base de données courante, que toutes les couches partagent (chaque ligne comporte un champ
 `layer`). Pour limiter l'occupation mémoire, vous pouvez préparer une couche en plusieurs requêtes, par plages de `fid`.
 
@@ -58,8 +58,8 @@ Différences avec PostGIS :
   sur des entiers `int64`. Un point situé exactement sur une arête est donc toujours détecté sur la frontière, ce que la
   virgule flottante ne peut garantir ;
 - le test est planaire en longitude et en latitude, comme avec le type `geometry` de PostGIS (et non `geography`) : une
-  arête est le segment rectiligne qui relie ses extrémités, en degrés. `geo_prepare_locate` refuse un polygone en
-  coordonnées projetées, avec une erreur qui le nomme (voir [geo_prepare](geo_prepare.md)). Un point en coordonnées
+  arête est le segment rectiligne qui relie ses extrémités, en degrés. `spatial.prepare_locate` refuse un polygone en
+  coordonnées projetées, avec une erreur qui le nomme (voir [spatial.prepare](geo_prepare.md)). Un point en coordonnées
   projetées se trouve hors de tous les polygones et ne produit aucune ligne ;
 - les polygones doivent être valides (anneaux fermés, sans auto-intersection).
 
@@ -88,7 +88,7 @@ super db init -q ~/lake
 for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use regions ~/regions.json
 super db -attach ~/lake load -q -use pts ~/pts.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+super db -attach ~/lake -o /dev/null -c "import spatial from regions | values {layer:'regions', fid, geometry} | spatial.prepare_locate"
 super db -attach ~/lake -s -c "from geo_boxes"
 ```
 ```mdtest-output
@@ -98,7 +98,7 @@ super db -attach ~/lake -s -c "from geo_boxes"
 
 Les rectangles englobants s'expriment en unités de 1e-7 degré (-713000000 correspond à -71,3°), et les deux rectangles
 partagent le côté x = -712000000. Un rectangle englobant sert uniquement à sélectionner les polygones candidats : un
-point situé dans un rectangle peut néanmoins se trouver hors de son polygone. Le test exact de `geo_locate` permet de
+point situé dans un rectangle peut néanmoins se trouver hors de son polygone. Le test exact de `spatial.locate` permet de
 trancher.
 
 ---
@@ -107,7 +107,7 @@ En syntaxe de pipeline, on constate que le point 2 se trouve sur la frontière d
 dans aucun :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-rel.spq -s -c "from pts | geo_locate 'regions' | sort pid, fid"
+super db -attach ~/lake -s -c "import spatial from pts | spatial.locate 'regions' | sort pid, fid"
 ```
 ```mdtest-output
 {pid:1,fid:1,loc:1}
@@ -125,9 +125,9 @@ dans les deux carrés ; à -71,20000006, il obtient `loc` 1 dans West.
 En SQL, recherchons le nom de la région de chaque point, en ne conservant que l'intérieur (comme `ST_Contains`) :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-rel.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
-  FROM (FROM pts | geo_locate 'regions') AS p
+  FROM (FROM pts | spatial.locate 'regions') AS p
   JOIN regions AS m ON p.fid = m.fid
   WHERE p.loc = 1
   ORDER BY pid"
@@ -164,10 +164,10 @@ représentées approximativement par des rectangles, et quatre écoles définies
 for t in "fid mrc" "pid ecoles"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use mrc ~/mrc.json
 super db -attach ~/lake load -q -use ecoles ~/ecoles.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from mrc | values {layer:'mrc', fid, geometry} | geo_prepare_locate"
-super db -attach ~/lake -I geo-rel.spq -s -c "
+super db -attach ~/lake -o /dev/null -c "import spatial from mrc | values {layer:'mrc', fid, geometry} | spatial.prepare_locate"
+super db -attach ~/lake -s -c "import spatial
   SELECT e.pid AS school, m.name AS mrc
-  FROM (FROM ecoles | geo_locate 'mrc') AS e
+  FROM (FROM ecoles | spatial.locate 'mrc') AS e
   JOIN mrc AS m ON e.fid = m.fid
   ORDER BY school"
 ```
@@ -182,7 +182,7 @@ d'`ecoles` la conserve, avec une MRC null.
 
 ---
 
-**Combien de terrains contaminés chaque MRC contient-elle ?** Dénombrez les lignes de `geo_locate` par polygone :
+**Combien de terrains contaminés chaque MRC contient-elle ?** Dénombrez les lignes de `spatial.locate` par polygone :
 
 ```mdtest-input terrains.json
 {"pid":101,"lon":-71.45,"lat":46.9}
@@ -194,8 +194,8 @@ d'`ecoles` la conserve, avec une MRC null.
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby pid terrains
 super db -attach ~/lake load -q -use terrains ~/terrains.json
-super db -attach ~/lake -I geo-rel.spq -s -c "
-  from terrains | geo_locate 'mrc'
+super db -attach ~/lake -s -c "import spatial
+  from terrains | spatial.locate 'mrc'
   | aggregate sites:=count() by fid | sort fid"
 ```
 ```mdtest-output
@@ -211,4 +211,4 @@ terrains.
 - [ST_Intersects](https://postgis.net/docs/ST_Intersects.html),
   [ST_Contains](https://postgis.net/docs/ST_Contains.html),
   [ST_Covers](https://postgis.net/docs/ST_Covers.html) de PostGIS
-- [geo_de9im_staged](geo_de9im.md), pour les paires de polygones
+- [spatial.de9im_staged](geo_de9im.md), pour les paires de polygones

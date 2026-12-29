@@ -7,9 +7,9 @@
 and nothing fails:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {right_km:round(st_distance(st_point(-71.21, 46.81), st_point(-73.57, 45.50)) / 1000),
-          swapped_km:round(st_distance(st_point(46.81, -71.21), st_point(45.50, -73.57)) / 1000)}"
+super -s -c "import spatial
+  values {right_km:round(spatial.distance(spatial.point(-71.21, 46.81), spatial.point(-73.57, 45.50)) / 1000),
+          swapped_km:round(spatial.distance(spatial.point(46.81, -71.21), spatial.point(45.50, -73.57)) / 1000)}"
 ```
 ```mdtest-output
 {right_km:233.,swapped_km:267.}
@@ -29,10 +29,10 @@ A degree of latitude is about 111 km everywhere.  A degree of longitude shrinks 
 cosine of the latitude:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -s -c "
+super -s -c "import spatial
   values 46.0, 52.0, 58.0
-  | values {lat:this, one_degree_of_longitude_km:round(geo_geodesic(-72.0, this, -71.0, this) / 100) / 10,
-            one_degree_of_latitude_km:round(geo_geodesic(-72.0, this, -72.0, this + 1.0) / 100) / 10}"
+  | values {lat:this, one_degree_of_longitude_km:round(spatial.geodesic(-72.0, this, -71.0, this) / 100) / 10,
+            one_degree_of_latitude_km:round(spatial.geodesic(-72.0, this, -72.0, this + 1.0) / 100) / 10}"
 ```
 ```mdtest-output
 {lat:46.,one_degree_of_longitude_km:77.5,one_degree_of_latitude_km:111.2}
@@ -87,15 +87,15 @@ Longitude and latitude drawn as x and y widen the circles more and more to the n
 shrinks there, but the drawing keeps it the same width); Web Mercator keeps them round but inflates them, 3.56
 times at 58° N; Québec Lambert keeps them within 1.4 %.  The areas follow: Nord-du-Québec measures 860,017 km²
 on the ellipsoid, 852,080 km² on the Lambert map and 2,776,958 km² on the Mercator map.  The query and the method are on the page of
-[st_transform](../super-sql/functions/st_transform.md#common-uses).
+[spatial.transform](../super-sql/functions/st_transform.md#common-uses).
 
-`st_transform` converts a geometry from one system to another: the place on the ground stays the same, only its
+`spatial.transform` converts a geometry from one system to another: the place on the ground stays the same, only its
 numbers change.  Both codes are its arguments:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values st_transform(st_point(-71.21, 46.81), 4326, 32198), st_transform(st_point(-71.21, 46.81), 4326, 3857)
-  | values {x:round(st_x(this)), y:round(st_y(this))}"
+super -s -c "import spatial
+  values spatial.transform(spatial.point(-71.21, 46.81), 4326, 32198), spatial.transform(spatial.point(-71.21, 46.81), 4326, 3857)
+  | values {x:round(spatial.x(this)), y:round(spatial.y(this))}"
 ```
 ```mdtest-output
 {x:-206469.,y:316634.}
@@ -104,7 +104,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 
 The same point, in metres of Québec Lambert, then of Web Mercator.  Keep the data in longitude and latitude, and
 project for a map or for a computation in a plane; some extracts of `data/` are stored in Québec Lambert, and
-the queries of the book take them back with `st_transform(g, 32198, 4326)`.
+the queries of the book take them back with `spatial.transform(g, 32198, 4326)`.
 
 ## Which System Is a Geometry In?
 
@@ -113,7 +113,7 @@ the same place, in degrees and in metres of Québec Lambert.  Something outside 
 
 > [!IMPORTANT]
 > **Key assumption: coordinate reference system.**  A geometry of the extension carries no reference system, and
-> `st_srid` always answers 4326.  The extension decides how to read a geometry from its numbers alone: if any
+> `spatial.srid` always answers 4326.  The extension decides how to read a geometry from its numbers alone: if any
 > coordinate is beyond 360 in absolute value, the geometry is taken as projected, and measured in the plane, in
 > the units of its coordinates; otherwise it is taken as longitude and latitude in degrees, and measured on the
 > ellipsoid.  So projected coordinates that all stay within 360 (a small local frame in metres, say) are read as
@@ -123,9 +123,9 @@ the same place, in degrees and in metres of Québec Lambert.  Something outside 
 Two points 100 m apart, in a small local frame and in Québec Lambert:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {local_frame_km:round(st_distance(st_point(0., 0.), st_point(100., 0.)) / 1000),
-          lambert_m:st_distance(st_point(-206469., 316634.), st_point(-206369., 316634.))}"
+super -s -c "import spatial
+  values {local_frame_km:round(spatial.distance(spatial.point(0., 0.), spatial.point(100., 0.)) / 1000),
+          lambert_m:spatial.distance(spatial.point(-206469., 316634.), spatial.point(-206369., 316634.))}"
 ```
 ```mdtest-output
 {local_frame_km:11132.,lambert_m:100.}
@@ -134,12 +134,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 The local frame comes out 11,132 km long, read as 100 degrees of longitude along the equator; Québec Lambert,
 whose coordinates are beyond 360, comes out right.
 
-`st_transform` trusts its first code in the same way: a point in degrees given as `st_transform(g, 32198, 4326)`
+`spatial.transform` trusts its first code in the same way: a point in degrees given as `spatial.transform(g, 32198, 4326)`
 is read as a few metres from the origin of Québec Lambert, and comes back near 44° N, 68.5° W, off the coast of
-Maine, without an error.  `st_setsrid` changes nothing: it returns its input as is, so it can neither declare
+Maine, without an error.  `spatial.setsrid` changes nothing: it returns its input as is, so it can neither declare
 nor convert a system.
 
-See also: [st_transform](../super-sql/functions/st_transform.md) and its supported codes; position, SRID,
+See also: [spatial.transform](../super-sql/functions/st_transform.md) and its supported codes; position, SRID,
 datum and projection in the [Glossary](../glossary.md#reference-systems-and-units).
 
 Next: [Measuring on a Curved Earth](measuring.md).

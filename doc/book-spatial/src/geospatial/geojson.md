@@ -51,11 +51,11 @@ stays one value, with its nested arrays, and the next query can filter on an att
 same expression.  The primary schools that lie in a small rectangle, the geometries typed on the way in:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -i json -c "
+super -s -i json -c "import spatial
   unnest features
-  | values {...properties, geometry:geo_typed(geometry)}
+  | values {...properties, geometry:spatial.typed(geometry)}
   | where level == 'primary'
-  | values {name, in_rectangle:st_within(geometry, st_makeenvelope(-71.215, 46.808, -71.2, 46.818))}" ~/schools.geojson
+  | values {name, in_rectangle:spatial.within(geometry, spatial.makeenvelope(-71.215, 46.808, -71.2, 46.818))}" ~/schools.geojson
 ```
 ```mdtest-output
 {name:"School A",in_rectangle:true}
@@ -70,12 +70,12 @@ JSON is.  It is the exchange format the book recommends; GDAL's `ogr2ogr` conver
 [File Formats](../super-sql/preparer/formats.md) gives the commands.
 
 To write a layer back as GeoJSON, rebuild the Feature, and turn a typed geometry back into its GeoJSON form with
-`geo_untyped`:
+`spatial.untyped`:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -i json -c "
+super -s -i json -c "import spatial
   unnest features
-  | values {type:'Feature', properties:{name:properties.name}, geometry:geo_untyped(geo_typed(geometry))}
+  | values {type:'Feature', properties:{name:properties.name}, geometry:spatial.untyped(spatial.typed(geometry))}
   | head 1" ~/schools.geojson
 ```
 ```mdtest-output

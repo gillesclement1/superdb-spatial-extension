@@ -1,4 +1,4 @@
-# geo_moran_mc, geo_lisa_perm
+# spatial.moran_mc, spatial.lisa_perm
 
 *Operators*
 
@@ -7,17 +7,17 @@ Moran's I and the local Moran with p-values from permutations instead of the nor
 ## Synopsis
 
 ```
-geo_moran_mc <wid>, <nsim>, <seed>
-geo_lisa_perm <wid>, <nsim>, <seed>
+spatial.moran_mc <wid>, <nsim>, <seed>
+spatial.lisa_perm <wid>, <nsim>, <seed>
 ```
 ```
 input:          {id: any, v: number}
-geo_moran_mc:   {n, nsim, seed, I, rank, p_greater, p_less, p_two_sided, mean, var}             (one row)
-geo_lisa_perm:  {id, v, ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness, kurtosis, quadrant}  (one row per id)
+spatial.moran_mc:   {n, nsim, seed, I, rank, p_greater, p_less, p_two_sided, mean, var}             (one row)
+spatial.lisa_perm:  {id, v, ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness, kurtosis, quadrant}  (one row per id)
 ```
 
 Library: `geo-perm.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`
-and `geo-points.spq`); the weights `<wid>` are in the table `geo_weights` ([geo_weights_*](geo_weights.md)).
+and `geo-points.spq`); the weights `<wid>` are in the table `geo_weights` ([spatial.weights_*](geo_weights.md)).
 Equivalents in R: `spdep::moran.mc(x, listw, nsim, zero.policy = TRUE, alternative)` and
 `spdep::localmoran_perm(x, listw, nsim, zero.policy = TRUE)`.  No equivalent in PostGIS.
 
@@ -26,19 +26,19 @@ Equivalents in R: `spdep::moran.mc(x, listw, nsim, zero.policy = TRUE, alternati
 | | |
 |---|---|
 | Units | `I`, `ii`: no unit; `z`: a z-score; `p_*`, `p`: p-values; `rank`: from 1 to `nsim + 1` |
-| Edge cases | an island has no simulation: its columns are null; all values equal: an error; weights that sum to 0 or less: refused by `geo_moran_mc`; a unit that is its own neighbour: refused by `geo_lisa_perm` |
-| Limitations | `nsim` from 1 to 9,999, `seed` an integer from 1; `geo_lisa_perm` refuses more than 500,000,000 draws (units × `nsim` × the largest number of neighbours); the p-values differ from R's by the Monte Carlo error, about `sqrt(p (1 - p) / nsim)` |
+| Edge cases | an island has no simulation: its columns are null; all values equal: an error; weights that sum to 0 or less: refused by `spatial.moran_mc`; a unit that is its own neighbour: refused by `spatial.lisa_perm` |
+| Limitations | `nsim` from 1 to 9,999, `seed` an integer from 1; `spatial.lisa_perm` refuses more than 500,000,000 draws (units × `nsim` × the largest number of neighbours); the p-values differ from R's by the Monte Carlo error, about `sqrt(p (1 - p) / nsim)` |
 | How to read the result | a p-value of 0 is not a certainty: read it as p < 1 / (nsim + 1).  The same seed gives the same p-values: record it with the result |
-| Related | [geo_moran, geo_lisa](geo_moran.md), [geo_emerging_hotspots](geo_emerging_hotspots.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+| Related | [spatial.moran, spatial.lisa](geo_moran.md), [spatial.emerging_hotspots](geo_emerging_hotspots.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
 
 ## Description
 
-The p-values of [geo_moran and geo_lisa](geo_moran.md) assume that the statistic follows a normal distribution,
+The p-values of [spatial.moran and spatial.lisa](geo_moran.md) assume that the statistic follows a normal distribution,
 which is poor for few units or skewed values.  A permutation test makes no such assumption: it places the values
 at random on the units `nsim` times, computes the statistic each time, and counts how often chance did as well as
 the observed arrangement.
 
-**`geo_moran_mc`** gives Moran's I (as `geo_moran`), its rank among the `nsim` simulated values and itself (ties
+**`spatial.moran_mc`** gives Moran's I (as `spatial.moran`), its rank among the `nsim` simulated values and itself (ties
 share their mean rank, as R's `rank`), and the three p-values of `moran.mc`: `p_greater = (nsim + 2 - rank) /
 (nsim + 1)` (more autocorrelation than chance, R's default), `p_less = 1 - p_greater` and `p_two_sided`.  `mean` and
 `var` are the mean and variance of the simulated values.  `n` counts the units with a neighbour (spdep's `adjust.n`).
@@ -46,16 +46,16 @@ share their mean rank, as R's `rank`), and the three p-values of `moran.mc`: `p_
 and `p_two_sided` (at rank `nsim + 1`) reach 0 exactly, as spdep's formulas do.  **A p-value of 0 is not a
 certainty: read it as p < 1 / (nsim + 1).**
 
-**`geo_lisa_perm`** gives, for each unit, the local Moran `ii` and its distribution under conditional permutation:
+**`spatial.lisa_perm`** gives, for each unit, the local Moran `ii` and its distribution under conditional permutation:
 the value of the unit stays, its neighbours' values are drawn from the other units, `nsim` times (with replacement,
 `localmoran_perm`'s default).  `e_ii` and `var_ii` are the mean and variance of the simulated values, `z = (ii -
 e_ii) / sqrt(var_ii)` and `p` its two-sided normal p-value; `p_sim` is the two-sided p-value from the rank
 (spdep's `Pr(z != E(Ii)) Sim`), `p_folded` the folded one (`Pr(folded) Sim`: the smaller tail, plus one, over
 `nsim + 1`), `skewness` and `kurtosis` those of the simulated values (e1071's type 3, as spdep).  `quadrant` is
-`geo_lisa`'s.  An island has no simulation: its columns are null.  `p_folded` is at least `1 / (nsim + 1)`;
+`spatial.lisa`'s.  An island has no simulation: its columns are null.  `p_folded` is at least `1 / (nsim + 1)`;
 `p_sim`, like `p_two_sided` above, is 0 when `ii` is beyond every simulated value (read p < 1 / (nsim + 1)).
 
-**Reproducible.**  The permutations come from the generator of [st_generatepoints](../functions/st_points.md)
+**Reproducible.**  The permutations come from the generator of [spatial.generatepoints](../functions/st_points.md)
 (L'Ecuyer 1988, a stream of its own for each seed), not from SuperDB's `random()`: the same seed gives the same
 permutations and the same p-values, on any computer and any version of the engine; record the seed with the result.
 R uses another generator, so its p-values differ from these by the Monte Carlo error, about `sqrt(p (1 - p) /
@@ -64,13 +64,13 @@ values summed in another order can differ in their last bits, and R, which compa
 one side.
 
 **Limits.**  `nsim` is an integer from 1 to 9,999, `seed` an integer from 1.  Negative weights are accepted, as
-spdep accepts them; `geo_moran_mc` refuses weights that sum to 0 or less (S0 ≤ 0), and in `geo_lisa_perm` a unit
-whose weights are all 0 is an island.  `geo_lisa_perm` refuses weights where
+spdep accepts them; `spatial.moran_mc` refuses weights that sum to 0 or less (S0 ≤ 0), and in `spatial.lisa_perm` a unit
+whose weights are all 0 is an island.  `spatial.lisa_perm` refuses weights where
 a unit is its own neighbour (as spdep: the draws are among the other units).  All equal values (variance 0) are an
-error, as for `geo_moran`.  The work grows as units × `nsim` for `geo_moran_mc` (0.3 s for 999 permutations of
-1,277 municipalities, 2 s for 9,999) and as units × `nsim` × the largest number of neighbours for `geo_lisa_perm`
+error, as for `spatial.moran`.  The work grows as units × `nsim` for `spatial.moran_mc` (0.3 s for 999 permutations of
+1,277 municipalities, 2 s for 9,999) and as units × `nsim` × the largest number of neighbours for `spatial.lisa_perm`
 (0.8 s and 100 MB for 999, 7 s and 490 MB for 9,999 on the same municipalities; spdep, in C, takes 2.6 s for
-9,999).  `geo_lisa_perm` draws about 7 million neighbours a second, and its memory grows with `nsim` (100 MB at
+9,999).  `spatial.lisa_perm` draws about 7 million neighbours a second, and its memory grows with `nsim` (100 MB at
 999, 490 MB at 9,999 here): it refuses more than 500,000,000 draws (units × `nsim` × the largest number of
 neighbours), with one error, rather than run for more than a minute.
 
@@ -96,7 +96,7 @@ The nine districts of [Spatial Statistics](../statistiques/intro.md), with their
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid"
 ```
 ```mdtest-output
@@ -108,7 +108,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid"
 Moran's I against 999 permutations, seed 1: the observed I is above all of them.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from quartiers | values {id, v} | geo_moran_mc 'reine_w', 999, 1 | values {I:round(I * 1e4) / 1e4, rank, p_greater, mean:round(mean * 1e4) / 1e4}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.moran_mc 'reine_w', 999, 1 | values {I:round(I * 1e4) / 1e4, rank, p_greater, mean:round(mean * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {I:0.3159,rank:1000.,p_greater:0.001,mean:-0.1261}
@@ -119,9 +119,9 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 The same seed gives the same p-value; another seed, another draw of 999 permutations:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -f line -c "from quartiers | values {id, v:events * 1.0 / pop} | geo_moran_mc 'reine_w', 999, 1 | values f'seed 1: I {round(I * 1e4) / 1e4}, p {p_greater}'"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -f line -c "from quartiers | values {id, v:events * 1.0 / pop} | geo_moran_mc 'reine_w', 999, 1 | values f'seed 1: I {round(I * 1e4) / 1e4}, p {p_greater}'"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -f line -c "from quartiers | values {id, v:events * 1.0 / pop} | geo_moran_mc 'reine_w', 999, 2 | values f'seed 2: I {round(I * 1e4) / 1e4}, p {p_greater}'"
+super db -attach ~/lake -f line -c "import spatial from quartiers | values {id, v:events * 1.0 / pop} | spatial.moran_mc 'reine_w', 999, 1 | values f'seed 1: I {round(I * 1e4) / 1e4}, p {p_greater}'"
+super db -attach ~/lake -f line -c "import spatial from quartiers | values {id, v:events * 1.0 / pop} | spatial.moran_mc 'reine_w', 999, 1 | values f'seed 1: I {round(I * 1e4) / 1e4}, p {p_greater}'"
+super db -attach ~/lake -f line -c "import spatial from quartiers | values {id, v:events * 1.0 / pop} | spatial.moran_mc 'reine_w', 999, 2 | values f'seed 2: I {round(I * 1e4) / 1e4}, p {p_greater}'"
 ```
 ```mdtest-output
 seed 1: I 0.0559, p 0.111
@@ -134,7 +134,7 @@ seed 2: I 0.0559, p 0.145
 The local Moran of three districts, with 999 conditional permutations:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from quartiers | values {id, v} | geo_lisa_perm 'reine_w', 999, 1 | where id in [1, 5, 9] | values {id, ii:round(ii * 1e4) / 1e4, e_ii:round(e_ii * 1e4) / 1e4, p_sim:round(p_sim * 1e4) / 1e4, p_folded, quadrant}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.lisa_perm 'reine_w', 999, 1 | where id in [1, 5, 9] | values {id, ii:round(ii * 1e4) / 1e4, e_ii:round(e_ii * 1e4) / 1e4, p_sim:round(p_sim * 1e4) / 1e4, p_folded, quadrant}"
 ```
 ```mdtest-output
 {id:1,ii:0.6544,e_ii:-0.1662,p_sim:0.196,p_folded:0.129,quadrant:"LL"}
@@ -142,7 +142,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {id:9,ii:1.0897,e_ii:-0.5802,p_sim:0.046,p_folded:0.035,quadrant:"HH"}
 ```
 
-District 5 has every other district as a neighbour: its analytic variance is 0 ([geo_lisa](geo_moran.md)), but its
+District 5 has every other district as a neighbour: its analytic variance is 0 ([spatial.lisa](geo_moran.md)), but its
 neighbours are drawn with replacement here, so its simulated values vary.
 
 ---
@@ -150,10 +150,10 @@ neighbours are drawn with replacement here, so its simulated values vary.
 The parameters are checked:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from quartiers | values {id, v} | geo_moran_mc 'reine_w', 10000, 1"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.moran_mc 'reine_w', 10000, 1"
 ```
 ```mdtest-output
-error({message:"geo_moran_mc: NSIM must be an integer between 1 and 9999",on:10000})
+error({message:"spatial.moran_mc: NSIM must be an integer between 1 and 9999",on:10000})
 ```
 
 ## Common uses
@@ -190,8 +190,8 @@ corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -205,7 +205,7 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 **Is the clustering of contaminated sites real?**  Moran's I against 999 random placements of the same rates:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from munis | values {id, v:1000.0 * sites / pop} | geo_moran_mc 'mq_w', 999, 1 | values {I:round(I * 1000) / 1000, rank, p_greater}"
+super db -attach ~/lake -s -c "import spatial from munis | values {id, v:1000.0 * sites / pop} | spatial.moran_mc 'mq_w', 999, 1 | values {I:round(I * 1000) / 1000, rank, p_greater}"
 ```
 ```mdtest-output
 {I:0.575,rank:1000.,p_greater:0.001}
@@ -218,7 +218,7 @@ No random placement reaches the observed I: the rates are clustered.
 **Which local clusters survive the permutations?**  `p_folded` is the permutation p-value of each local I:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -s -c "from munis | values {id, v:1000.0 * sites / pop} | geo_lisa_perm 'mq_w', 999, 1 | where p_folded < 0.05 | values {id, quadrant, p_folded} | sort id"
+super db -attach ~/lake -s -c "import spatial from munis | values {id, v:1000.0 * sites / pop} | spatial.lisa_perm 'mq_w', 999, 1 | where p_folded < 0.05 | values {id, quadrant, p_folded} | sort id"
 ```
 ```mdtest-output
 {id:3,quadrant:"LL",p_folded:0.011}
@@ -227,5 +227,5 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 {id:14,quadrant:"HH",p_folded:0.013}
 ```
 
-Saint-Frédéric (10), significant at 0.044 with the analytic test of [geo_lisa](geo_moran.md#common-uses), is
+Saint-Frédéric (10), significant at 0.044 with the analytic test of [spatial.lisa](geo_moran.md#common-uses), is
 not here: with few units, prefer the permutations.

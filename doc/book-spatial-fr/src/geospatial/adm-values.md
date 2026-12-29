@@ -4,17 +4,17 @@
 de géométrie ni type géométrique natif. Une géométrie prend l'une de deux formes. La première est un enregistrement
 [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946), tel qu'il est lu dans un fichier, dont le champ `type` nomme le
 genre. La seconde, la forme typée, place les mêmes coordonnées dans une valeur d'un type nommé, de `Point` à
-`GeometryCollection`, que la bibliothèque déclare en SuperSQL (`geo-types.spq`). `geo_typed` produit la forme typée,
+`GeometryCollection`, que la bibliothèque déclare en SuperSQL (`geo-types.spq`). `spatial.typed` produit la forme typée,
 dont le type est le genre :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -s -c "values geo_typed({type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}) | values {kind:nameof(this), type:typeof(this)}"
+super -s -c "import spatial values spatial.typed({type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}) | values {kind:nameof(this), type:typeof(this)}"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
-{kind:"Polygon",type:<Polygon>}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Polygon"={coordinates:[["spatial.Position"]],bbox?:"spatial.BBox",foreign?:super(all)}
+{kind:"Polygon",type:<"spatial.Polygon">}
 ```
 
 Les genres de géométrie se définissent comme suit :
@@ -41,10 +41,10 @@ Pour un développeur SuperDB, il en découle les conséquences suivantes :
   `values {...properties, geometry}` transforme une Feature en ligne d'une couche (voir
   [Formats de fichiers](../super-sql/preparer/formats.md)).
 - Le vérificateur de types connaît les genres présents dans une colonne typée, c'est-à-dire l'union de ceux qu'elle
-  contient, et refuse un champ que seuls certains de ces genres possèdent. `geo_kind`, `geo_coords` et `geo_parts`
+  contient, et refuse un champ que seuls certains de ces genres possèdent. `spatial.kindof`, `spatial.coords` et `spatial.parts`
   lisent tous les genres, sous l'une ou l'autre forme.
 - Chaque fonction de l'extension accepte l'une ou l'autre forme. Quand elle calcule une géométrie à partir de son
-  argument, elle la renvoie sous la même forme que cet argument ; `geo_untyped` réécrit le résultat en GeoJSON pour la
+  argument, elle la renvoie sous la même forme que cet argument ; `spatial.untyped` réécrit le résultat en GeoJSON pour la
   sortie.
 - Un polygone typé occupe environ la moitié de la mémoire de sa forme GeoJSON, car ses coordonnées sont uniformément
   des `float64`.
@@ -58,9 +58,9 @@ papillon, dont deux
 arêtes se croisent au milieu, a une superficie nulle :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {square_km2:round(st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100,
-          bow_tie_km2:round(st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.9],[-71.2,46.8],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100}"
+super -s -c "import spatial
+  values {square_km2:round(spatial.area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100,
+          bow_tie_km2:round(spatial.area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.9],[-71.2,46.8],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100}"
 ```
 ```mdtest-output
 {square_km2:84.79,bow_tie_km2:0.}
@@ -72,10 +72,10 @@ sens opposés, et leurs superficies s'annulent.
 > [!IMPORTANT]
 > **Hypothèse clé : la validité des géométries.** Les mesures et les tests ne vérifient pas la validité. Un anneau
 > qui se recoupe, ou qui n'est pas fermé, ne déclenche aucune erreur et peut produire une superficie, une longueur ou
-> une réponse erronée. Les constructeurs `st_polygon` et `st_makepolygon` ainsi que les lecteurs de WKT et de WKB
-> (`st_geomfromtext`, `st_geomfromwkb`) refusent un anneau non fermé, comme PostGIS. L'extension accepte en revanche le
+> une réponse erronée. Les constructeurs `spatial.polygon` et `spatial.makepolygon` ainsi que les lecteurs de WKT et de WKB
+> (`spatial.geomfromtext`, `spatial.geomfromwkb`) refusent un anneau non fermé, comme PostGIS. L'extension accepte en revanche le
 > GeoJSON sans vérification, comme le fait `ST_GeomFromGeoJSON` dans PostGIS. Vérifiez donc chaque couche une fois, lors de
-> son chargement, avec [geo_validate](../super-sql/operators/geo_validate.md), qui indique la règle enfreinte par chaque
+> son chargement, avec [spatial.validate](../super-sql/operators/geo_validate.md), qui indique la règle enfreinte par chaque
 > polygone ; [geo_makevalid](../super-sql/multi-step/geo_makevalid.md) répare ces polygones.
 
 ## Pour aller plus loin {#further-reading}

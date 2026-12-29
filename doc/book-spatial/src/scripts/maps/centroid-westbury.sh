@@ -1,10 +1,10 @@
 #!/bin/sh
 # usage: sh centroid-westbury.sh DATA OUTPUT.svg
 # The figure of the page Building Geometries of Geospatial for SuperDB Developers: the municipality of Westbury
-# (Estrie), which wraps around a neighbour, with its centroid (st_centroid), which falls outside it, and the point that
-# geo_point_on_surface gives, which lies inside.
+# (Estrie), which wraps around a neighbour, with its centroid (spatial.centroid), which falls outside it, and the point that
+# spatial.point_on_surface gives, which lies inside.
 #   DATA  the repository's data/ (sda/estrie.jsonl)
-# Whether each point is in Westbury is the answer of st_contains, drawn as the query gives it.  The summary goes to
+# Whether each point is in Westbury is the answer of spatial.contains, drawn as the query gives it.  The summary goes to
 # stderr: each point and that answer.
 set -eu
 [ $# -eq 2 ] || { echo "usage: centroid-westbury.sh DATA OUTPUT.svg" >&2; exit 2; }
@@ -15,13 +15,13 @@ geo_libs st-extra
 I="$I -I $H/card.spq"
 D=$1 OUT=$2
 
-# 1. Westbury, its centroid and its point on the surface, each with st_contains
+# 1. Westbury, its centroid and its point on the surface, each with spatial.contains
 run -o "$T/w.bsup" -c "where name == 'Westbury' | values {fid, g:geometry}" "$D/sda/estrie.jsonl"
-run -o "$T/pos.bsup" -c "values {pid:fid, geometry:g} | geo_point_on_surface" "$T/w.bsup"
+run -o "$T/pos.bsup" -c "values {pid:fid, geometry:g} | spatial.point_on_surface" "$T/w.bsup"
 run -o "$T/points.bsup" -c "
   from '$T/w.bsup' | join (from '$T/pos.bsup') as {w, s} on w.fid == s.pid
-  | values {i:0, label:'st_centroid', p:st_centroid(w.g), g:w.g}, {i:1, label:'geo_point_on_surface', p:st_point(s.x, s.y), g:w.g}
-  | values {i, label, lon:p.coordinates[0], lat:p.coordinates[1], inside:st_contains(g, p)}
+  | values {i:0, label:'spatial.centroid', p:spatial.centroid(w.g), g:w.g}, {i:1, label:'spatial.point_on_surface', p:spatial.point(s.x, s.y), g:w.g}
+  | values {i, label, lon:p.coordinates[0], lat:p.coordinates[1], inside:spatial.contains(g, p)}
   | sort i"
 run -s -c "values {label, inside}" "$T/points.bsup" >&2
 
@@ -45,7 +45,7 @@ run -f line -o "$OUT" -c "
           cs_text(506.0, 220.0, '', 'The centroid is the balance point of'),
           cs_text(506.0, 236.0, '', 'the shape: Westbury wraps around a'),
           cs_text(506.0, 252.0, '', 'neighbour, and its centroid falls there.'),
-          cs_text(506.0, 268.0, '', 'geo_point_on_surface gives a point inside.'),
+          cs_text(506.0, 268.0, '', 'spatial.point_on_surface gives a point inside.'),
           cs_key(506.0, 300.0, 'shape', '', 'Westbury'),
           cs_key(506.0, 322.0, 'land', '', 'Other municipalities'),
           cs_scale(frame(), 506.0, 352.0, 2000.0, '2 km'),

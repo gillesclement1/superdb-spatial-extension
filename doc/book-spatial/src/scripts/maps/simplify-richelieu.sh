@@ -1,20 +1,20 @@
 #!/bin/sh
 # usage: sh simplify-richelieu.sh DATA OUTPUT.svg
-# The map of geo_simplify and st_hausdorffdistance: the 73 municipalities of the lower Richelieu valley simplified
+# The map of geo_simplify and spatial.hausdorffdistance: the 73 municipalities of the lower Richelieu valley simplified
 # at 100 m and at 500 m, two ways: polygon by polygon (naive), and by the recipe of geo_simplify, which simplifies
 # each shared boundary once.
 #   DATA  the repository's data/ (sda/richelieu.jsonl)
-# Both ways run the same steps of the page geo_simplify (geo_dp_vertices to geo_dp_rebuild, tolerance in metres);
-# the naive way moves the grid coordinates (X, NX) of each polygon apart before geo_dp_degrees, so that no vertex is
+# Both ways run the same steps of the page geo_simplify (spatial.dp_vertices to spatial.dp_rebuild, tolerance in metres);
+# the naive way moves the grid coordinates (X, NX) of each polygon apart before spatial.dp_degrees, so that no vertex is
 # shared and every ring is simplified on its own, as ST_Simplify does.  For each result:
-#   - the vertices (st_npoints) and the largest Hausdorff distance between a municipality and its simplified
-#     outline, in metres (st_hausdorffdistance in Québec Lambert, EPSG:32198);
+#   - the vertices (spatial.npoints) and the largest Hausdorff distance between a municipality and its simplified
+#     outline, in metres (spatial.hausdorffdistance in Québec Lambert, EPSG:32198);
 #   - the broken segments: the simplified segments that run along a boundary shared in the input (the input edge
 #     that leaves their first vertex belongs to two municipalities) and that the neighbour does not have; each
 #     opens a gap or an overlap;
-#   - the area of the overlaps, from geo_intersection_area on the result against itself (pairs of different
+#   - the area of the overlaps, from spatial.intersection_area on the result against itself (pairs of different
 #     municipalities);
-#   - the repair checks of geo_simplify (geo_dp_conflicts, geo_dp_swallow), for the recipe; the recipe also runs at
+#   - the repair checks of geo_simplify (spatial.dp_conflicts, spatial.dp_swallow), for the recipe; the recipe also runs at
 #     1 m, where nearly nothing is simplified, to count the crossings already in the input (its neighbours overlap
 #     where the source generalised them separately).
 # The summary goes to stderr; the map shows the input and both results at 500 m.
@@ -31,7 +31,7 @@ OFFS="[$(seq -s, -f %.0f 0 4095 | sed 's/,$//')]"
 run -o "$T/in.bsup" -c "values {fid, geometry:geometry.type == 'Polygon' ? {type:'MultiPolygon', coordinates:[geometry.coordinates]} : geometry}" \
   "$D/sda/richelieu.jsonl"
 # the edges of the input shared by two municipalities, {X, Y, NX, NY} in both directions
-run -o "$T/v.bsup" -c "values {fid, geometry} | geo_dp_vertices" "$T/in.bsup"
+run -o "$T/v.bsup" -c "values {fid, geometry} | spatial.dp_vertices" "$T/in.bsup"
 run -o "$T/shared.bsup" -c "
   values {fid, a:{X, Y, NX, NY}}
   | values {fid, k:a.X < a.NX or (a.X == a.NX and a.Y < a.NY) ? a : {X:a.NX, Y:a.NY, NX:a.X, NY:a.Y}}
@@ -49,12 +49,12 @@ overlaps() {
   "$S" db -attach "$L" load -q -use b "$1"
   for l in a b; do
     # shellcheck disable=SC2086
-    "$S" db -attach "$L" $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+    "$S" db -attach "$L" $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | spatial.prepare_area"
   done
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o /dev/null -c "geo_crossings 'a', 'b' | load geo_across"
+  "$S" db -attach "$L" $I -o /dev/null -c "spatial.crossings 'a', 'b' | load geo_across"
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o "$2/ia.bsup" -c "geo_intersection_area 'a', 'b' | where a != b"
+  "$S" db -attach "$L" $I -o "$2/ia.bsup" -c "spatial.intersection_area 'a', 'b' | where a != b"
 }
 # simplify MODE TOL: MODE naive or recipe, TOL in metres; leaves $T/MODE-TOL/out.bsup and stats.bsup
 simplify() {
@@ -72,21 +72,21 @@ simplify() {
   esac
   "$S" db -attach "$L" load -q -use geo_dp_v "$W/v.bsup"
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o /dev/null -c "from geo_dp_v | geo_dp_degrees | load geo_dp_deg"
+  "$S" db -attach "$L" $I -o /dev/null -c "from geo_dp_v | spatial.dp_degrees | load geo_dp_deg"
   # shellcheck disable=SC2086
   "$S" db -attach "$L" $I -o /dev/null -c "
     fork (from geo_dp_v | where not is_error(this)) (from geo_dp_deg)
     | join as {V, D} on V.X = D.X and V.Y = D.Y
     | values {...V, node:D.deg != 2}
-    | geo_dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
+    | spatial.dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | geo_dp_start | load st0"
+  "$S" db -attach "$L" $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | spatial.dp_start | load st0"
   r=0
   while :; do
     n=$((r + 1))
     "$S" db -attach "$L" create -q -orderby c st$n
     # shellcheck disable=SC2086
-    "$S" db -attach "$L" $I -o /dev/null -c "from st$r | where not keep and not drop | geo_dp_round $2.0, true | load st$n" 2> /dev/null || break
+    "$S" db -attach "$L" $I -o /dev/null -c "from st$r | where not keep and not drop | spatial.dp_round $2.0, true | load st$n" 2> /dev/null || break
     r=$n
     [ $r -lt 60 ] || { echo "simplify-richelieu.sh: no end to the rounds" >&2; exit 1; }
   done
@@ -94,21 +94,21 @@ simplify() {
   "$S" db -attach "$L" -o /dev/null -c "fork $(for i in $(seq 1 $r); do printf '(from st%d | where drop) ' "$i"; done)
     | values {c, s, e, k, u, v, su, sv, eu, ev} | load geo_dp_drop"
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pts"
+  "$S" db -attach "$L" $I -o /dev/null -c "spatial.dp_kept_points | load geo_dp_pts"
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o "$W/out.bsup" -c "geo_dp_rebuild | values {fid, geometry:geo_untyped(geometry)}"
+  "$S" db -attach "$L" $I -o "$W/out.bsup" -c "spatial.dp_rebuild | values {fid, geometry:spatial.untyped(geometry)}"
   # the repair checks (on the moved grid for the naive way: they then see each polygon alone)
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o /dev/null -c "geo_dp_segments | geo_dp_cells $OFFS | load geo_dp_cel"
+  "$S" db -attach "$L" $I -o /dev/null -c "spatial.dp_segments | spatial.dp_cells $OFFS | load geo_dp_cel"
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o /dev/null -c "geo_dp_loops | load geo_dp_lp"
+  "$S" db -attach "$L" $I -o /dev/null -c "spatial.dp_loops | load geo_dp_lp"
   # shellcheck disable=SC2086
-  cr=$("$S" db -attach "$L" $I -f line -c 'geo_dp_conflicts | aggregate n:=count() | values n')
+  cr=$("$S" db -attach "$L" $I -f line -c 'spatial.dp_conflicts | aggregate n:=count() | values n')
   # shellcheck disable=SC2086
-  sw=$("$S" db -attach "$L" $I -f line -c "geo_dp_swallow $OFFS | aggregate n:=count() | values n")
+  sw=$("$S" db -attach "$L" $I -f line -c "spatial.dp_swallow $OFFS | aggregate n:=count() | values n")
   overlaps "$W/out.bsup" "$W"
   # the segments of the result {fid, X, Y, NX, NY} on the 1e-7 grid, broken when shared in the input and not by the neighbour
-  run -o "$W/seg.bsup" -c "values {fid, geometry} | geo_dp_vertices | values {fid, X, Y, NX, NY, x, y, nx:NX / 1e7, ny:NY / 1e7}" "$W/out.bsup"
+  run -o "$W/seg.bsup" -c "values {fid, geometry} | spatial.dp_vertices | values {fid, X, Y, NX, NY, x, y, nx:NX / 1e7, ny:NY / 1e7}" "$W/out.bsup"
   run -o "$W/broken.bsup" -c "
     fn norm(a): ( a.X < a.NX or (a.X == a.NX and a.Y < a.NY) ? {X:a.X, Y:a.Y, NX:a.NX, NY:a.NY} : {X:a.NX, Y:a.NY, NX:a.X, NY:a.Y} )
     from '$W/seg.bsup' | values {...this, side:'s'}
@@ -124,8 +124,8 @@ simplify() {
   run -o "$W/stats.bsup" -c "
     fork
       ( from '$W/out.bsup' | values {...this, side:'o'} | join (from '$T/in.bsup') as {o, i} on o.fid == i.fid
-        | aggregate n:=sum(st_npoints(o.geometry)),
-                    h:=max(st_hausdorffdistance(st_transform(i.geometry, 4326, 32198), st_transform(o.geometry, 4326, 32198)))
+        | aggregate n:=sum(spatial.npoints(o.geometry)),
+                    h:=max(spatial.hausdorffdistance(spatial.transform(i.geometry, 4326, 32198), spatial.transform(o.geometry, 4326, 32198)))
         | values {k:1, n, h} )
       ( from '$W/broken.bsup' | aggregate b:=count() | values {k:1, b} )
       ( from '$W/ia.bsup' | aggregate m2:=sum(m2) | values {k:1, m2:m2 / 2.0} )
@@ -137,7 +137,7 @@ mkdir -p "$T/input"
 overlaps "$T/in.bsup" "$T/input"
 run -o "$T/input/stats.bsup" -c "
   fork
-    ( from '$T/in.bsup' | aggregate n:=sum(st_npoints(geometry)), p:=count() | values {k:1, n, p} )
+    ( from '$T/in.bsup' | aggregate n:=sum(spatial.npoints(geometry)), p:=count() | values {k:1, n, p} )
     ( from '$T/input/ia.bsup' | aggregate m2:=sum(m2), q:=sum(a < b and m2 > 1.0 ? 1 : 0) | values {k:1, m2:m2 / 2.0, q} )
   | aggregate n:=max(n), p:=max(p), m2:=max(m2), q:=max(q) by k
   | values {mode:'input', tol:0, n, p, m2, pairs:q}"
@@ -182,8 +182,8 @@ run -f line -o "$OUT" -c "
           row(bottom() + 102.0, ['Polygon by polygon, 500 m', thou(n5.n), f'{round(n5.h)::int64} m', thou(n5.b), f'{km2(n5.m2)} km²']),
           row(bottom() + 118.0, ['geo_simplify, 100 m', thou(r1.n), f'{round(r1.h)::int64} m', thou(r1.b), f'{km2(r1.m2)} km²']),
           row(bottom() + 134.0, ['geo_simplify, 500 m', thou(r5.n), f'{round(r5.h)::int64} m', thou(r5.b), f'{km2(r5.m2)} km²']),
-          cs_text(16.0, bottom() + 160.0, 'f', 'Worst distance: the largest Hausdorff distance between a municipality and its simplified outline (st_hausdorffdistance, Québec Lambert).'),
-          cs_text(16.0, bottom() + 173.0, 'f', f'Overlaps: area covered by two municipalities (geo_intersection_area). The input already overlaps, in {i.pairs} pairs, where its source generalised'),
+          cs_text(16.0, bottom() + 160.0, 'f', 'Worst distance: the largest Hausdorff distance between a municipality and its simplified outline (spatial.hausdorffdistance, Québec Lambert).'),
+          cs_text(16.0, bottom() + 173.0, 'f', f'Overlaps: area covered by two municipalities (spatial.intersection_area). The input already overlaps, in {i.pairs} pairs, where its source generalised'),
           cs_text(16.0, bottom() + 186.0, 'f', 'neighbours separately; geo_simplify keeps every boundary that the input shares, and simplifies the others as they are.'),
           cs_foot(16.0, bottom() + 210.0, [
             'Boundaries: Découpages administratifs (SDA), MRNF (Government of Québec), via Données Québec, CC BY 4.0. Accessed 2026-12-25.']),

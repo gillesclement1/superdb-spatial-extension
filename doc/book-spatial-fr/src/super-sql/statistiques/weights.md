@@ -13,8 +13,8 @@ indiquez toujours la matrice employée pour obtenir un résultat.
 
 | Entrée | Genre | Questions traitées | R |
 |---|---|---|---|
-| [geo_weights_*](../operators/geo_weights.md) | opérateurs | quelles unités sont voisines, et avec quel poids | `spdep::poly2nb`, `knn2nb`, `dnearneigh`, `nb2listw` |
-| [geo_spatial_lag](../operators/geo_weights.md) | opérateur | la somme pondérée des valeurs des voisins | `spdep::lag.listw` |
+| [spatial.weights_*](../operators/geo_weights.md) | opérateurs | quelles unités sont voisines, et avec quel poids | `spdep::poly2nb`, `knn2nb`, `dnearneigh`, `nb2listw` |
+| [spatial.spatial_lag](../operators/geo_weights.md) | opérateur | la somme pondérée des valeurs des voisins | `spdep::lag.listw` |
 
 ## Les pondérations dans une table {#weights-in-a-table}
 
@@ -29,4 +29,4 @@ voisines.
 Les statistiques lisent des lignes `{id, v}` (une unité et sa valeur) ainsi que le nom d'une matrice. Seules sont prises
 en compte les paires dont les deux unités figurent parmi les lignes : filtrer les valeurs revient donc aussi à filtrer
 la matrice. Les sommes par ligne des pondérations standardisées ne sont toutefois pas recalculées ; standardisez donc
-après avoir choisi les unités (voir [geo_weights_row](../operators/geo_weights.md)).
+après avoir choisi les unités (voir [spatial.weights_row](../operators/geo_weights.md)).

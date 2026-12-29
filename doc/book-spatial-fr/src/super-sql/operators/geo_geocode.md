@@ -1,4 +1,4 @@
-# geo_address_parse, geo_geocode, geo-geocode.sh {#geo_address_parse-geo_geocode-geo-geocodesh}
+# spatial.address_parse, spatial.geocode, geo-geocode.sh {#spatialaddress_parse-spatialgeocode-geo-geocodesh}
 
 *Fonctions, un opérateur et une opération en plusieurs étapes*
 
@@ -7,9 +7,9 @@ Géocodent les adresses civiques du Québec à partir d'une copie locale du réf
 ## Synopsis {#synopsis}
 
 ```
-geo_address_parse(text string) -> {raw, civic, suffix, unit, street, direction, municipality, postal, fsa}
-geo_address_key(name string) -> string
-geo_geocode                              entrée {id, address}   sortie {id, address, muni, seqodo, street, score, how, level, lon, lat, quality, unit, suffix}
+spatial.address_parse(text string) -> {raw, civic, suffix, unit, street, direction, municipality, postal, fsa}
+spatial.address_key(name string) -> string
+spatial.geocode                              entrée {id, address}   sortie {id, address, muni, seqodo, street, score, how, level, lon, lat, quality, unit, suffix}
 sh scripts/geo-geocode.sh prepare RQA DATABASE [RQRR]
 sh scripts/geo-geocode.sh DATABASE INPUT OUTPUT
 sh scripts/geo-geocode-ai.sh DATABASE INPUT OUTPUT
@@ -30,31 +30,31 @@ option, le **Référentiel québécois du réseau routier** (RQRR, même éditeu
 numéros des segments de route, ainsi que les 9 537 rues qui n'ont encore aucune adresse dans le RQA (« Référentiel
 québécois du réseau routier, MRNF, CC BY 4.0 »).
 
-## geo_address_parse, geo_address_key {#geo_address_parse-geo_address_key}
+## spatial.address_parse, spatial.address_key {#spatialaddress_parse-spatialaddress_key}
 
 *Fonctions*
 
-Normalisent les adresses : c'est la première étape. `geo_address_key` uniformise un nom : minuscules, sans accents
+Normalisent les adresses : c'est la première étape. `spatial.address_key` uniformise un nom : minuscules, sans accents
 ni ponctuation, abréviations usuelles écrites au long (« St » donne saint, « boul » boulevard, « ch » chemin, « mtée »
-montée…), ordinaux en chiffres (« 1re » donne 1). `geo_address_parse` découpe une adresse civique écrite librement :
+montée…), ordinaux en chiffres (« 1re » donne 1). `spatial.address_parse` découpe une adresse civique écrite librement :
 
 - la fonction repère le code postal n'importe où dans l'adresse et en tire la région de tri d'acheminement (RTA) ;
 - elle retire les unités (« app. », « bureau », « # ») ;
 - « 12-345 » désigne l'unité 12 au numéro civique 345, mais « 345-347 » (écart de 10 au plus) désigne le numéro
   civique 345 ; « 593 1/2 » porte le suffixe 1/2 ; « 8e Rue » est une rue sans numéro civique ;
 - les virgules séparent la rue, la municipalité et le reste. Sans virgule, la municipalité reste à la fin de
-  `street`, et `geo_geocode` la reconnaît parmi les noms de la base ;
+  `street`, et `spatial.geocode` la reconnaît parmi les noms de la base ;
 - le point cardinal est le dernier mot de la rue, quand ce mot en désigne un (« E. », « Ouest »).
 
 ```mdtest-command dir=lib
-super -I geo-geocode.spq -s -c "values geo_address_parse('app. 4, 1234 boul. St-Joseph E., Québec (Qc) G1K 3B2'), geo_address_parse('12-345 1re Avenue, Ste-Foy') | drop raw"
+super -s -c "import spatial values spatial.address_parse('app. 4, 1234 boul. St-Joseph E., Québec (Qc) G1K 3B2'), spatial.address_parse('12-345 1re Avenue, Ste-Foy') | drop raw"
 ```
 ```mdtest-output
 {civic:1234,suffix:null,unit:"4",street:"boulevard saint joseph",direction:"est",municipality:"quebec",postal:"G1K 3B2",fsa:"G1K"}
 {civic:345,suffix:null,unit:"12",street:"1 avenue",direction:null,municipality:"sainte foy",postal:null,fsa:null}
 ```
 
-## geo_geocode {#geo_geocode}
+## spatial.geocode {#spatialgeocode}
 
 *Opérateur*
 

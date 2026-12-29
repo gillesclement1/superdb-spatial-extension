@@ -11,4 +11,4 @@ layer.
 | [Polygon Helpers](../functions/geo_geometry.md) | functions | a polygon as a multipolygon, its bounding box |
 | [Collections and Extent](../functions/st_collections.md) | functions | polygons from lines, collections, extent |
 | [Centroid](../functions/st_centroid.md) | functions | the centre of mass of a geometry |
-| [geo_point_on_surface](../operators/geo_point_on_surface.md) | operator | a point surely inside each polygon |
+| [spatial.point_on_surface](../operators/geo_point_on_surface.md) | operator | a point surely inside each polygon |

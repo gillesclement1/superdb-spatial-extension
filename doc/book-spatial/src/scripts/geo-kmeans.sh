@@ -11,10 +11,10 @@ set -eu
 [ $# -eq 3 ] || { echo "usage: geo-kmeans.sh K INPUT OUTPUT" >&2; exit 2; }
 geo_work
 geo_libs geo-cluster
-run -o "$T/k.bsup" -c "geo_kmeans_start ($1)::int64" "$2"
+run -o "$T/k.bsup" -c "spatial.kmeans_start ($1)::int64" "$2"
 # the seeds, 8 a pass
-geo_repeat geo-kmeans 100000 "kk < k" "$T/k.bsup" "geo_kmeans_seeds"
-run -o "$T/k2.bsup" -c "geo_kmeans_assign" "$T/k.bsup"; mv "$T/k2.bsup" "$T/k.bsup"
+geo_repeat geo-kmeans 100000 "kk < k" "$T/k.bsup" "spatial.kmeans_seeds"
+run -o "$T/k2.bsup" -c "spatial.kmeans_assign" "$T/k.bsup"; mv "$T/k2.bsup" "$T/k.bsup"
 # Lloyd, 10 rounds a pass, until no point moves (at most 1000 rounds)
-geo_repeat geo-kmeans 100 "moved" "$T/k.bsup" "geo_kmeans_rounds"
+geo_repeat geo-kmeans 100 "moved" "$T/k.bsup" "spatial.kmeans_rounds"
 run -o "$3" -c "values {pid, x, y, c}" "$T/k.bsup"

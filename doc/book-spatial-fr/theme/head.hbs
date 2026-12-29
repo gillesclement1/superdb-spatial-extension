@@ -21,3 +21,19 @@ document.addEventListener('DOMContentLoaded', function () {
   if (bar) bar.appendChild(a);
 });
 </script>
+<!-- Prototype 3.0 : un bandeau en tête de chaque page.  L'adresse du livre stable (2.x) n'est définie qu'ici. -->
+<meta name="stable-book" content="https://gillesclement1.github.io/superdb-spatial-extension/fr/">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var main = document.querySelector('main');
+  if (!main) return;
+  var stable = document.querySelector('meta[name="stable-book"]').content;
+  var d = document.createElement('div');
+  d.className = 'prototype-banner';
+  d.style.cssText = 'border:1px solid #c9a227;background:rgba(201,162,39,.12);padding:.5rem .8rem;margin:0 0 1rem;border-radius:4px;font-size:.9em;';
+  d.innerHTML = '<strong>Prototype 3.0</strong>\u00a0: l\'extension sous forme de packages SuperSQL (<code>spatial</code>, <code>postgis</code>). ' +
+    'Elle exige SuperDB avec les packages, issus de la demande <a href="https://github.com/superdb/super/pull/7807">superdb/super#7807</a>, pas encore fusionnée. ' +
+    'La version stable, 2.x, est décrite dans <a href="' + stable + '">le livre de l\'extension spatiale pour SuperDB</a>.';
+  main.insertBefore(d, main.firstChild);
+});
+</script>

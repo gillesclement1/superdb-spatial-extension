@@ -21,7 +21,7 @@ SuperDB binary, `$GEO_LIB` the library, `GEO_WORK=DIR` keeps the work files.
 
 ## Description
 
-The first step, the operator `geo_makevalid_segments` (rows `{fid, geometry}` -> the segments of every ring), gives
+The first step, the operator `spatial.makevalid_segments` (rows `{fid, geometry}` -> the segments of every ring), gives
 for a geometry that is not valid, or not a Polygon or MultiPolygon, the error `{message, on}` as the row itself; a
 null or empty geometry gives no row.  The driver takes out before it the geometries that are null, not valid or
 of another kind, and gives each as `{fid, geometry: the error}` (above).
@@ -68,6 +68,6 @@ between grid points is rounded to the 1e-7 degree grid.  The spike from (0.01, 0
 
 ## See also
 
-- [geo_validate](../operators/geo_validate.md), which finds the invalid polygons
+- [spatial.validate](../operators/geo_validate.md), which finds the invalid polygons
 - [geo_overlay](geo_overlay.md), whose noding and face classification it uses
 - PostGIS [ST_MakeValid](https://postgis.net/docs/ST_MakeValid.html)

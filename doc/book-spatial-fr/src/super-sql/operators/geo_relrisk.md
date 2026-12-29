@@ -1,4 +1,4 @@
-# geo_relrisk, geo_relrisk_bw {#geo_relrisk-geo_relrisk_bw}
+# spatial.relrisk, spatial.relrisk_bw {#spatialrelrisk-spatialrelrisk_bw}
 
 *Opérateurs*
 
@@ -8,15 +8,15 @@ de ce lissage
 ## Synopsis {#synopsis}
 
 ```
-geo_relrisk <epsg>, <sigma>
-geo_relrisk_bw <epsg>, <window>, <method>
+spatial.relrisk <epsg>, <sigma>
+spatial.relrisk_bw <epsg>, <window>, <method>
 ```
 ```
-geo_relrisk     entrée: {pid: any, lon: number, lat: number, case: bool}   (un point : un cas, ou un témoin)
+spatial.relrisk     entrée: {pid: any, lon: number, lat: number, case: bool}   (un point : un cas, ou un témoin)
                         {cid: any, lon: number, lat: number}               (une cible, facultative)
                 sortie: {pid, case, p, rr, p_norm, rr_norm}   (chaque point, d'après les autres)
                         {cid, p, rr, p_norm, rr_norm}         (chaque cible)
-geo_relrisk_bw  entrée: {pid, lon, lat, case}
+spatial.relrisk_bw  entrée: {pid, lon, lat, case}
                 sortie: {method, sigma, iopt, at_limit, hmin, hmax, n, n_case, cv: [{h, cv}]}   (une ligne)
 ```
 
@@ -30,11 +30,11 @@ où X est un semis de points marqués témoin ou cas. PostGIS n'a pas d'équival
 | | |
 |---|---|
 | Unités | `<sigma>`, `hmin`, `hmax`, `h` : mètres ; `p`, `p_norm` : probabilités ; `rr`, `rr_norm` : rapports, sans unité |
-| Hypothèse sur les coordonnées | points et cibles en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés et Web Mercator sont refusés. Fenêtre de `geo_relrisk_bw` : un rectangle dans `<epsg>`, ou un polygone ou un multipolygone en longitude et en latitude |
-| Cas limites | un lieu où la densité des témoins est nulle (aucun `rr` fini), ou une cible sans aucun point à moins de 8 `<sigma>` : erreur pour ce lieu, les autres lieux sont calculés ; moins de 2 points, ou une seule catégorie : erreur ; dans `geo_relrisk_bw`, un point hors de la fenêtre : erreur, et le point est écarté ; un `cv` non fini : null |
-| Limites | au-delà de 20 000 000 de paires (environ 4 400 points), l'opérateur refuse le calcul ; `geo_relrisk_bw` évalue 32 largeurs de bande de `hmin` à `hmax` : `at_limit` vrai signale une plage trop étroite |
+| Hypothèse sur les coordonnées | points et cibles en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés et Web Mercator sont refusés. Fenêtre de `spatial.relrisk_bw` : un rectangle dans `<epsg>`, ou un polygone ou un multipolygone en longitude et en latitude |
+| Cas limites | un lieu où la densité des témoins est nulle (aucun `rr` fini), ou une cible sans aucun point à moins de 8 `<sigma>` : erreur pour ce lieu, les autres lieux sont calculés ; moins de 2 points, ou une seule catégorie : erreur ; dans `spatial.relrisk_bw`, un point hors de la fenêtre : erreur, et le point est écarté ; un `cv` non fini : null |
+| Limites | au-delà de 20 000 000 de paires (environ 4 400 points), l'opérateur refuse le calcul ; `spatial.relrisk_bw` évalue 32 largeurs de bande de `hmin` à `hmax` : `at_limit` vrai signale une plage trop étroite |
 | Lire le résultat | `rr_norm` vaut 1 là où les cas sont aussi fréquents qu'ailleurs, et dépasse 1 là où ils sont plus fréquents |
-| Voir aussi | [geo_kde](geo_kde.md), [geo_kest](geo_kest.md), [Semis de points](../statistiques/points.md) |
+| Voir aussi | [spatial.kde](geo_kde.md), [spatial.kest](geo_kest.md), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
@@ -51,7 +51,7 @@ mètres :
 En un point, les densités sont estimées à partir des autres points, par validation croisée par exclusion
 (*leave-one-out*), comme relrisk évalué aux points. En une cible, elles sont estimées à partir de tous les points (le
 `densityfun` de spatstat pour chaque catégorie). L'opérateur projette les points et les cibles en mètres dans `<epsg>`,
-comme [geo_kest](geo_kest.md) : les codes en degrés et Web Mercator sont refusés. Comme dans spatstat, chaque somme
+comme [spatial.kest](geo_kest.md) : les codes en degrés et Web Mercator sont refusés. Comme dans spatstat, chaque somme
 porte sur les points situés à moins de 8 `<sigma>` et, aux points, au moins sur ceux situés à moins de deux fois la plus
 grande distance entre un point et son plus proche voisin. La correction des effets de bord de relrisk divise les deux
 densités d'un lieu par la même masse du noyau dans la fenêtre : elle s'annule donc dans `p` et `rr`, et aucune fenêtre
@@ -64,7 +64,7 @@ proche. L'extension calcule effectivement `p`. Un lieu où la densité des témo
 cible sans aucun point à moins de 8 `<sigma>` n'a aucun `p` : un tel lieu produit une erreur, et les autres lieux sont
 calculés. Moins de 2 points, ou une seule catégorie, produisent une erreur ; `case` doit valoir true ou false.
 
-**geo_relrisk_bw** sélectionne `<sigma>` selon la méthode de bw.relrisk. Il évalue 32 largeurs de bande de `hmin` à
+**spatial.relrisk_bw** sélectionne `<sigma>` selon la méthode de bw.relrisk. Il évalue 32 largeurs de bande de `hmin` à
 `hmax` (une suite géométrique) et calcule pour chacune un score de validation croisée, `cv`. La largeur de bande de plus
 petit score devient `sigma` ; `iopt` donne son rang, à partir de 1. `at_limit` est vrai lorsque ce rang est le premier
 ou le dernier : spatstat avertit alors que la plage est trop étroite. `<method>` vaut :
@@ -76,7 +76,7 @@ ou le dernier : spatstat avertit alors que la plage est trop étroite. `<method
 distincts, ou de catégories distinctes) et 0,15 / sqrt(n_max / aire) / 5. `hmax` est le plus petit du quart de la
 diagonale du rectangle englobant de la fenêtre et de 0,15 / sqrt(n_min / aire) × 20, sans descendre sous 2 `hmin` ;
 n_max et n_min sont les effectifs des deux catégories. La fenêtre est soit un rectangle `{xmin, ymin, xmax, ymax}` dans
-`<epsg>`, soit un polygone ou un multipolygone en longitude et en latitude, comme celle de geo_kest. Un point hors de la
+`<epsg>`, soit un polygone ou un multipolygone en longitude et en latitude, comme celle de spatial.kest. Un point hors de la
 fenêtre produit une erreur et est écarté (comme avec `ppp`). Un `cv` non fini (une catégorie d'un seul point : log 0)
 vaut null ; si aucun `cv` n'est fini, l'opérateur renvoie une erreur.
 
@@ -89,7 +89,7 @@ PROJ diffèrent de quelques nanomètres, et l'exposant du noyau, d² / 2 sigma²
 petit. Avec les mêmes coordonnées, l'écart se réduit à 6e-14.
 
 **Volume de calcul.** L'opérateur forme toutes les paires de points (les points multipliés par les points et les cibles)
-et refuse d'en former plus de 20 000 000 (environ 4 400 points). geo_relrisk_bw ne les forme qu'une fois ; son temps de
+et refuse d'en former plus de 20 000 000 (environ 4 400 points). spatial.relrisk_bw ne les forme qu'une fois ; son temps de
 calcul est consacré aux pondérations et les sommes de chaque point pour chacune des 32 largeurs de bande, dans les
 distances de coupure. À 4 470 points, près de la limite, il prend 153 s et 3,9 Go. Les pondérations se calculent par
 `exp(-((d - d_min) / sigma) ((d + d_min) / sigma) / 2)`, si bien qu'aucun carré de distance ni de sigma ne provoque de
@@ -99,10 +99,10 @@ les mesures sur les 1 334 centroïdes municipaux du Québec (cas : une valeur 
 
 | Opération | Temps | Mémoire | spatstat |
 |---|---|---|---|
-| geo_relrisk, aux points | 1,0 s | 296 Mo | 0,01 s |
-| geo_relrisk, les points et 1 600 cibles | 3,6 s | 800 Mo | |
-| geo_relrisk_bw, vraisemblance | 12,6 s | 385 Mo | 0,18 s |
-| geo_relrisk_bw, moindres carrés | 13,2 s | 400 Mo | 0,10 s |
+| spatial.relrisk, aux points | 1,0 s | 296 Mo | 0,01 s |
+| spatial.relrisk, les points et 1 600 cibles | 3,6 s | 800 Mo | |
+| spatial.relrisk_bw, vraisemblance | 12,6 s | 385 Mo | 0,18 s |
+| spatial.relrisk_bw, moindres carrés | 13,2 s | 400 Mo | 0,10 s |
 
 ## Exemples {#examples}
 
@@ -150,7 +150,7 @@ Considérons trente points près de Québec, dont treize cas, groupés pour la p
 Sélectionnons d'abord la largeur de bande :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "fork (geo_relrisk_bw 32198, {xmin:-218000.0, ymin:306000.0, xmax:-193000.0, ymax:330000.0}, 'likelihood') (geo_relrisk_bw 32198, {xmin:-218000.0, ymin:306000.0, xmax:-193000.0, ymax:330000.0}, 'leastsquares') | values {method, sigma:round(sigma * 10) / 10, iopt, at_limit, hmin:round(hmin * 10) / 10, hmax:round(hmax * 10) / 10} | sort method" ~/cases.json
+super -s -c "import spatial fork (spatial.relrisk_bw 32198, {xmin:-218000.0, ymin:306000.0, xmax:-193000.0, ymax:330000.0}, 'likelihood') (spatial.relrisk_bw 32198, {xmin:-218000.0, ymin:306000.0, xmax:-193000.0, ymax:330000.0}, 'leastsquares') | values {method, sigma:round(sigma * 10) / 10, iopt, at_limit, hmin:round(hmin * 10) / 10, hmax:round(hmax * 10) / 10} | sort method" ~/cases.json
 ```
 ```mdtest-output
 {method:"leastsquares",sigma:2298.8,iopt:20,at_limit:false,hmin:281.3,hmax:8663.9}
@@ -165,7 +165,7 @@ conique conforme de Lambert du Québec, dans le même rectangle, marqués témoi
 Calculons le risque aux deux lieux, avec un sigma de 2 km :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "geo_relrisk 32198, 2000.0 | where has(this, 'cid') | values {cid, p:round(p * 1e4) / 1e4, rr:round(rr * 1e4) / 1e4, p_norm:round(p_norm * 1e4) / 1e4, rr_norm:round(rr_norm * 1e4) / 1e4}" ~/cases.json ~/risk-places.json
+super -s -c "import spatial spatial.relrisk 32198, 2000.0 | where has(this, 'cid') | values {cid, p:round(p * 1e4) / 1e4, rr:round(rr * 1e4) / 1e4, p_norm:round(p_norm * 1e4) / 1e4, rr_norm:round(rr_norm * 1e4) / 1e4}" ~/cases.json ~/risk-places.json
 ```
 ```mdtest-output
 {cid:1,p:0.9602,rr:24.1371,p_norm:2.2159,rr_norm:31.5639}
@@ -181,7 +181,7 @@ donnent ces rapports aux deux lieux.
 Calculons maintenant le risque aux points, chacun d'après les autres :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "geo_relrisk 32198, 2000.0 | head 5 | values {pid, case, p:round(p * 1e4) / 1e4}" ~/cases.json
+super -s -c "import spatial spatial.relrisk 32198, 2000.0 | head 5 | values {pid, case, p:round(p * 1e4) / 1e4}" ~/cases.json
 ```
 ```mdtest-output
 {pid:1,case:false,p:0.1549}
@@ -214,12 +214,12 @@ collisions, et les données ne couvrent pas le réseau autoroutier.
 
 **Construction de la carte.** Le dépôt ne contient que des comptes par hexagone de 0,25 km²
 ([data/collisions](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/collisions) : `ped` pour
-les collisions avec un piéton blessé, `other` pour les autres), sans aucune collision, rue, date ni heure. geo_relrisk
+les collisions avec un piéton blessé, `other` pour les autres), sans aucune collision, rue, date ni heure. spatial.relrisk
 forme chaque paire de points et refuse d'en former plus de 20 millions. Le script prélève donc, aux centres des
 hexagones, un échantillon reproductible : une collision avec piéton sur 9 et une autre collision sur 180, soit 2 342
 points. Cet échantillonnage laisse `rr_norm` inchangé en espérance, puisque chaque densité est divisée par son propre
 total. Les cibles sont les 494 hexagones de 1 km² dont le centre se trouve sur la terre ferme. Le noyau gaussien a un
-écart type de 1,2 km : le critère de vraisemblance de geo_relrisk_bw continue de baisser jusqu'à sa borne supérieure,
+écart type de 1,2 km : le critère de vraisemblance de spatial.relrisk_bw continue de baisser jusqu'à sa borne supérieure,
 3,3 km, ce qui aplatirait la carte. Un hexagone qui compte moins de 20 collisions avec piéton à moins de 1,5 km est
 laissé en blanc, car son estimation viendrait des queues de noyaux éloignés. Le script
 [relrisk-pedestrians.sh](../../scripts/maps/relrisk-pedestrians.sh) produit la carte à partir des données, uniquement en
@@ -230,16 +230,16 @@ Appliquons les mêmes étapes aux 274 hexagones de 0,25 km² situés entre Sain
 collision avec piéton sur 3, une autre collision sur 60), en deux cibles :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -I geo-hex.spq -s -c "
+super -s -c "import spatial
   fork
     ( from '../../../../data/collisions/montreal-hex.jsonl'
-      | values {c, r, ped, other, x:geo_hex_center(c, r, 0.25)}
+      | values {c, r, ped, other, x:spatial.hex_center(c, r, 0.25)}
       | where x[0] > -73.74 and x[0] < -73.60 and x[1] > 45.47 and x[1] < 45.53
       | fork ( values {c, r, case:true, m:(ped + 1) / 3} ) ( values {c, r, case:false, m:(other + 30) / 60} )
-      | where m > 0 | unnest i:=_st_range(m) with c, r, case
-      | values {pid:f'{c}_{r}_{case}_{i}', lon:geo_hex_center(c, r, 0.25)[0], lat:geo_hex_center(c, r, 0.25)[1], case} )
+      | where m > 0 | unnest i:=spatial._st_range(m) with c, r, case
+      | values {pid:f'{c}_{r}_{case}_{i}', lon:spatial.hex_center(c, r, 0.25)[0], lat:spatial.hex_center(c, r, 0.25)[1], case} )
     ( values {cid:'Côte-des-Neiges', lon:-73.625, lat:45.495}, {cid:'Saint-Laurent', lon:-73.70, lat:45.50} )
-  | geo_relrisk 32198, 1000.0 | where has(this, 'cid') | values {cid, rr_norm:round(rr_norm * 100.0) / 100.0} | sort cid"
+  | spatial.relrisk 32198, 1000.0 | where has(this, 'cid') | values {cid, rr_norm:round(rr_norm * 100.0) / 100.0} | sort cid"
 ```
 ```mdtest-output
 {cid:"Côte-des-Neiges",rr_norm:1.42}
@@ -307,7 +307,7 @@ et dépasse 1 là où ils sont plus fréquents.
 autres bâtiments, les témoins. Affichons les trois points au risque le plus élevé :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "values {pid:tid, lon, lat, case:kind == 'site'} | geo_relrisk 32198, 1500.0 | where case | sort -r p | head 3 | values {pid, p:round(p * 100) / 100, rr:round(rr * 100) / 100}" ~/sites.json
+super -s -c "import spatial values {pid:tid, lon, lat, case:kind == 'site'} | spatial.relrisk 32198, 1500.0 | where case | sort -r p | head 3 | values {pid, p:round(p * 100) / 100, rr:round(rr * 100) / 100}" ~/sites.json
 ```
 ```mdtest-output
 {pid:13,p:0.9,rr:8.77}
@@ -324,7 +324,7 @@ moitié de l'ensemble des points. Les trois se trouvent dans la grappe de Saint-
 quels points sont des cas :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "values {pid:tid, lon, lat, case:kind == 'site'} | geo_relrisk_bw 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 'likelihood' | values {method, sigma:round(sigma), at_limit}" ~/sites.json
+super -s -c "import spatial values {pid:tid, lon, lat, case:kind == 'site'} | spatial.relrisk_bw 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 'likelihood' | values {method, sigma:round(sigma), at_limit}" ~/sites.json
 ```
 ```mdtest-output
 {method:"likelihood",sigma:1293.,at_limit:false}
@@ -337,7 +337,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 **Le risque en des lieux choisis.** Fournissez, avec les points, des lignes cibles `{cid, lon, lat}` :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-relrisk.spq -s -c "fork (from '$HOME/sites.json' | values {pid:tid, lon, lat, case:kind == 'site'}) (values {cid:'Saint-Roch', lon:-71.225, lat:46.815}, {cid:'Sillery', lon:-71.25, lat:46.775}) | geo_relrisk 32198, 1500.0 | where has(this, 'cid') | values {cid, rr:round(rr * 100) / 100}"
+super -s -c "import spatial fork (from '$HOME/sites.json' | values {pid:tid, lon, lat, case:kind == 'site'}) (values {cid:'Saint-Roch', lon:-71.225, lat:46.815}, {cid:'Sillery', lon:-71.25, lat:46.775}) | spatial.relrisk 32198, 1500.0 | where has(this, 'cid') | values {cid, rr:round(rr * 100) / 100}"
 ```
 ```mdtest-output
 {cid:"Sillery",rr:1.95}

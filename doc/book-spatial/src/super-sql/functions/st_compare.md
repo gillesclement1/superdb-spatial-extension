@@ -11,15 +11,15 @@ few thousand positions each.
 
 | Function | Returns |
 |---|---|
-| [`st_hausdorffdistance`](#st_hausdorffdistance) | float64 |
-| [`st_maxdistance`](#st_maxdistance-st_longestline) | float64 |
-| [`st_longestline`](#st_maxdistance-st_longestline) | LineString |
+| [`spatial.hausdorffdistance`](#spatialhausdorffdistance) | float64 |
+| [`spatial.maxdistance`](#spatialmaxdistance-spatiallongestline) | float64 |
+| [`spatial.longestline`](#spatialmaxdistance-spatiallongestline) | LineString |
 | [`geo-frechet.sh`](#geo-frechetsh) (multi-step) | `{..., d}` |
 
-## st_hausdorffdistance
+## spatial.hausdorffdistance
 
 ```
-st_hausdorffdistance(a geometry, b geometry) -> float64
+spatial.hausdorffdistance(a geometry, b geometry) -> float64
 ```
 
 PostGIS: `ST_HausdorffDistance(a, b)`.
@@ -30,7 +30,7 @@ densified form, `ST_HausdorffDistance(a, b, densifyFrac)`, is not provided.  Aga
 lines: the same value.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values st_hausdorffdistance({type:'LineString',coordinates:[[0,0],[2,0]]}, {type:'LineString',coordinates:[[0,1],[1,2],[2,1]]})"
+super -s -c "import spatial values spatial.hausdorffdistance({type:'LineString',coordinates:[[0,0],[2,0]]}, {type:'LineString',coordinates:[[0,1],[1,2],[2,1]]})"
 ```
 ```mdtest-output
 2.
@@ -43,7 +43,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 **How far does a simplified river stray from the detailed one?**  A trace of 8 positions (as at 1:20 000) against one of 3 (degrees, so ×~111 km for metres in latitude):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values round(st_hausdorffdistance({type:'LineString',coordinates:[[-71.37,46.86],[-71.35,46.852],[-71.33,46.84],[-71.31,46.836],[-71.29,46.83],[-71.27,46.823],[-71.25,46.82],[-71.22,46.82]]}, {type:'LineString',coordinates:[[-71.37,46.86],[-71.29,46.83],[-71.22,46.82]]}) * 1e6) / 1e6"
+super -s -c "import spatial values round(spatial.hausdorffdistance({type:'LineString',coordinates:[[-71.37,46.86],[-71.35,46.852],[-71.33,46.84],[-71.31,46.836],[-71.29,46.83],[-71.27,46.823],[-71.25,46.82],[-71.22,46.82]]}, {type:'LineString',coordinates:[[-71.37,46.86],[-71.29,46.83],[-71.22,46.82]]}) * 1e6) / 1e6"
 ```
 ```mdtest-output
 0.004682
@@ -51,15 +51,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 About 0.005°, some 400 m: too coarse for a test "within 100 m of a watercourse".  Compare versions of a layer this way before choosing a scale.
 
-In metres, project both geometries first (`st_transform(g, 4326, 32198)`): the map of
+In metres, project both geometries first (`spatial.transform(g, 4326, 32198)`): the map of
 [geo_simplify](../operators/geo_simplify.md#common-uses) measures that way the worst distance between each
 municipality and its simplified outline, at 100 m and 500 m.
 
-## st_maxdistance, st_longestline
+## spatial.maxdistance, spatial.longestline
 
 ```
-st_maxdistance(a geometry, b geometry) -> float64
-st_longestline(a geometry, b geometry) -> LineString
+spatial.maxdistance(a geometry, b geometry) -> float64
+spatial.longestline(a geometry, b geometry) -> LineString
 ```
 
 PostGIS: `ST_MaxDistance(a, b)`, `ST_LongestLine(a, b)`.
@@ -68,13 +68,13 @@ The largest distance between a point of `a` and a point of `b` (always reached a
 those two points, from `a` to `b`.  Against GEOS on the same 39 pairs: within 7e-18 degree.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {d:st_maxdistance(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75)), l:st_longestline(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75))}"
+super -s -c "import spatial values {d:spatial.maxdistance(spatial.point(-71.2, 46.8), spatial.makeenvelope(-71.3, 46.7, -71.25, 46.75)), l:spatial.longestline(spatial.point(-71.2, 46.8), spatial.makeenvelope(-71.3, 46.7, -71.25, 46.75))}"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
-{d:0.14142135623730148,l:{coordinates:[[-71.2,46.8],[-71.3,46.7]]}::LineString}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.LineString"={coordinates:["spatial.Position"],bbox?:"spatial.BBox",foreign?:super(all)}
+{d:0.14142135623730148,l:{coordinates:[[-71.2,46.8],[-71.3,46.7]]}::spatial.LineString}
 ```
 
 ### Common uses
@@ -84,7 +84,7 @@ type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 **The greatest extent of a lake**: the longest line between two points of its outline (Lac Saint-Charles, drawn roughly):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {type:'Polygon',coordinates:[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]} | values {line:st_astext(st_longestline(this, this)), m:round(st_length(st_longestline(this, this)))}"
+super -s -c "import spatial values {type:'Polygon',coordinates:[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]} | values {line:spatial.astext(spatial.longestline(this, this)), m:round(spatial.length(spatial.longestline(this, this)))}"
 ```
 ```mdtest-output
 {line:"LINESTRING(-71.36 46.93,-71.39 46.9)",m:4043.}
@@ -153,8 +153,8 @@ super -s -c "values {pair, d:round(d * 1e4) / 1e4}" ~/tr.bsup
 
 ## See also
 
-- [st_distance, st_dwithin](st_measures.md), the shortest distance, in metres on the ellipsoid
-- [Sphere distance and closest point](st_closest.md), `st_shortestline`
+- [spatial.distance, spatial.dwithin](st_measures.md), the shortest distance, in metres on the ellipsoid
+- [Sphere distance and closest point](st_closest.md), `spatial.shortestline`
 - PostGIS [ST_HausdorffDistance](https://postgis.net/docs/ST_HausdorffDistance.html),
   [ST_FrechetDistance](https://postgis.net/docs/ST_FrechetDistance.html),
   [ST_MaxDistance](https://postgis.net/docs/ST_MaxDistance.html), [ST_LongestLine](https://postgis.net/docs/ST_LongestLine.html)

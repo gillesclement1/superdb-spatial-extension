@@ -2,19 +2,24 @@
 
 A spatial extension for [SuperDB](https://superdb.org), written entirely in SuperSQL.
 
-**Documentation: [the SuperDB Spatial Extension book](https://gillesclement1.github.io/superdb-spatial-extension/) (also [in French](https://gillesclement1.github.io/superdb-spatial-extension/fr/))**
+> **Branch `package`: prototype 3.0.**  The extension as two SuperSQL packages, `spatial` and `postgis`, loaded
+> with `import`.  It needs SuperDB with packages, from a pull request that is **not merged yet**
+> ([superdb/super#7807](https://github.com/superdb/super/pull/7807)).  The stable version, 2.x, is on `main`, and
+> its book is at [gillesclement1.github.io/superdb-spatial-extension](https://gillesclement1.github.io/superdb-spatial-extension/)
+> (also [in French](https://gillesclement1.github.io/superdb-spatial-extension/fr/)).  The book of this branch is
+> in `doc/book-spatial/` and `doc/book-spatial-fr/` (see [The book](#the-book-docbook-spatial) to build it).
 
 The extension adds geometric operations comparable to part of PostGIS: geodesic areas and distances on the
 WGS 84 ellipsoid, exact point in polygon, relations and DE-9IM matrices of polygon layers, areas of intersection,
 validity, simplification, rasterization, polygon overlay (intersection, difference, union, symmetric difference), buffers,
-and more than a hundred scalar functions named after their PostGIS counterparts (`st_area`, `st_contains`,
-`st_distance`, …).
+and more than a hundred scalar functions named after their PostGIS counterparts (`spatial.area`, `spatial.contains`,
+`spatial.distance`, …; with the `postgis` package, `postgis.st_area`, …).
 
 It is a library of SuperSQL functions and operators (`.spq` files): no native function, no external geometry
 library, nothing to compile. It runs on an experimental SuperDB engine: `superdb/super` at `4d8853bce` with the
 patches of the branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine) (see below).
-Geometries are GeoJSON values or, since 2.0.0 (2026-12-23), their typed form (named types, `geo-types.spq`), longitude then latitude in
-degrees (WGS 84).
+Geometries are GeoJSON values or their typed form (named types `spatial.Point`, …, `geo-types.spq`), longitude then
+latitude in degrees (WGS 84).
 
 > The extension is a working prototype. It is not part of SuperDB, and its names and signatures may still change.
 
@@ -31,7 +36,7 @@ instead of bolting a geometry column type onto it:
 - **Work across whole layers is done by operators** on streams of rows, so SuperDB's vector engine handles every
   polygon in bulk. Scalar functions are kept for what a scalar does cheaply: one geometry, or a point against a
   geometry.
-- **The spatial index is ordinary tables.** `geo_prepare*` fills tables of a SuperDB database (grid cells, bands,
+- **The spatial index is ordinary tables.** `spatial.prepare*` fills tables of a SuperDB database (grid cells, bands,
   boxes, edges) that operators join on equality keys, instead of an R-tree. It is the equivalent of
   `CREATE INDEX … USING GIST`, but nothing is maintained automatically: prepare again after each load.
 - **Tests are exact.** Coordinates are rounded to a grid of 1e-7 degree (about 1 cm) in int64, and every
@@ -41,16 +46,61 @@ instead of bolting a geometry column type onto it:
 
 ## Install and use
 
-1. Install SuperDB's `super` command as described in the
-   [SuperDB installation guide](https://superdb.org/getting-started/install.html). The library uses recent
-   SuperSQL features that are not in the releases up to v0.5.0, and functions that are not yet in SuperDB: build
-   `super` from the branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine)
+### 3.0: the packages (prototype)
+
+1. **SuperDB with packages (temporary prerequisite).**  Packages and imports are in pull request
+   [superdb/super#7807](https://github.com/superdb/super/pull/7807), not merged yet.  Until they are released, build
+   `super` from that pull request (Go, the version named in its `go.mod`):
+
+   ```sh
+   git clone https://github.com/superdb/super.git superdb-packages
+   cd superdb-packages
+   git fetch origin pull/7807/head:pr-7807
+   git checkout pr-7807
+   go build -o super ./cmd/super
+   ```
+
+   This build has `super get` and `import`, but its Go engine stops on the named geometry types and lacks the
+   functions of the experimental Rust engine that the library needs: today it runs the package mechanics and a few
+   functions only.  The whole library will run through `import` when SuperDB's Rust engine has imports.
+2. **Install the packages** from GitHub, `spatial` first (`postgis` imports it); `@package` names this branch:
+
+   ```sh
+   super get github.com/gillesclement1/superdb-spatial-extension@package
+   super get github.com/gillesclement1/superdb-spatial-extension/postgis@package
+   ```
+
+   From a clone of this branch: `super get ./` and `super get ./postgis` (or `-link` to follow your changes).
+   Set `GITHUB_TOKEN` if GitHub refuses for its rate limit.
+3. **Import them** in a query:
+
+   ```sh
+   super -s -c "import spatial values round(spatial.area(spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+   # 84786180.
+   super -s -c "import postgis import spatial values round(postgis.st_area(spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+   # 84786180.
+   ```
+
+   Operators work on whole layers:
+
+   ```sh
+   super -s -c "import spatial values {pid:name, geometry} | spatial.areas | values {name:pid, km2:a / 1e6}" areas.json
+   ```
+
+Every 2.x name has a 3.0 name (`st_area` → `spatial.area`, `geo_knn` → `spatial.knn`, `geo_area` →
+`spatial.areas`, …): the table is in the book, page "The Two Packages" (`doc/book-spatial/src/getting-started/packages.md`).
+
+### Today: 2.x with `-I`, on the experimental engine
+
+Until SuperDB's Rust engine has imports, the version that runs every query is 2.x, on `main`:
+
+1. Build `super` from the branch [`spatial-engine`](https://github.com/gillesclement1/super/tree/spatial-engine)
    (`superdb/super` at `4d8853bce` with its patches, proposed in
    [superdb/super#7879](https://github.com/superdb/super/issues/7879)).  On an official build, a query that calls
    one of those functions stops with `no such function`; the last library that runs there is the release 2.0.0.
-2. Clone this repository, or copy the `lib/` directory anywhere.
-3. Include the library files a query needs with `super -I`, with the files they need (`lib/DEPENDS`, the column
-   "Needs" below), in any order:
+2. Clone the repository on `main`, or copy its `lib/` directory anywhere.
+3. Include the library files a query needs with `super -I`, with the files they need (`lib/DEPENDS`), and call the
+   2.x names:
 
 ```sh
 cd lib
@@ -58,47 +108,41 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(s
 # 84786180.
 ```
 
-Operators work on whole layers:
-
-```sh
-super -I geo-types.spq -I geo.spq -s -c "values {pid:name, geometry} | geo_area | values {name:pid, km2:a / 1e6}" areas.json
-```
-
-Operators that relate layers (`geo_locate`, `geo_relate`, `geo_de9im_staged`, `geo_intersection_area`,
-`geo_validate`) read tables that `geo_prepare*` loads into a SuperDB database; the book shows the steps for each.
+Operators that relate layers (`spatial.locate`, `spatial.relate`, `spatial.de9im_staged`, `spatial.intersection_area`,
+`spatial.validate`) read tables that `spatial.prepare*` loads into a SuperDB database; the book shows the steps for each.
 
 ## The library (`lib/`)
 
 | File | Role | Needs |
 |---|---|---|
-| `geo-types.spq` | Named types for the kinds of geometry (`Point`, …, `GeometryCollection`, as proposed by the SuperDB team); `geo_typed`, `geo_untyped` and their Feature and FeatureCollection forms. Every function takes either form since 2.0 (`docs/plan-types.md`) | |
+| `geo-types.spq` | Named types for the kinds of geometry (`Point`, …, `GeometryCollection`, as proposed by the SuperDB team); `spatial.typed`, `spatial.untyped` and their Feature and FeatureCollection forms. Every function takes either form since 2.0 (`docs/plan-types.md`) | |
 | `geo.spq` | WGS 84 geodesy: distance (Vincenty), area (Karney), bounding box, point on surface, grid cells | `geo-types.spq` |
-| `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`geo_locate`); contacts and relations of polygon pairs (`geo_relate`) | |
+| `geo-rel.spq` | Preparation of layers in a database (edges, bands, boxes); exact point in polygon (`spatial.locate`); contacts and relations of polygon pairs (`spatial.relate`) | |
 | `geo-area.spq` | Oriented edges and crossings; area of intersections, length of lines inside polygons | `geo-rel.spq`, `geo.spq` |
-| `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `geo_de9im_staged` (less memory) | `geo-rel.spq` |
+| `geo-de9im.spq` | DE-9IM matrix of polygon pairs and the predicates derived from it; staged version `spatial.de9im_staged` (less memory) | `geo-rel.spq` |
 | `geo-valid.spq` | OGC validity (`ST_IsValid`, with the reason), simplicity | `geo-rel.spq` |
 | `geo-simplify.spq` | Douglas-Peucker by rounds; polygon layers whose shared boundaries are simplified once, with local repair | `geo-rel.spq`, `geo-types.spq` |
 | `geo-build.spq` | Polygons from oriented segments: rings by pointer doubling, holes given to their shell | `geo-rel.spq`, `geo-types.spq`, `geo.spq` |
 | `geo-build-rec.spq` | The ring construction of `geo-build.spq` as one recursive query with `get()` (`GEO_RECURSIVE=1`): walks in chunks of 2 000 steps under SuperDB's recursion limit; degenerate groups fall back to the rounds | |
 | `geo-overlay.spq` | Overlay: snap rounding (hot pixels), classification by sides; built intersection, difference, union and symmetric difference (`scripts/geo-overlay.sh`) | `geo-build.spq`, `geo-rel.spq` |
 | `geo-buffer.spq` | Buffers: curves offset by d, kept where their winding number is positive (`scripts/geo-buffer.sh`); the union of the capsules as the reference | `geo-rel.spq`, `geo-types.spq`, `st-extra.spq` (and the overlay) |
-| `geo-hull.spq` | Hulls and enclosing shapes: `st_convexhull`, `st_minimumboundingradius`, `st_minimumboundingcircle`, `st_orientedenvelope`, `geo_maximum_inscribed_circle` | `geo-rel.spq`, `geo-types.spq`, `st-extra.spq`, `st.spq` |
+| `geo-hull.spq` | Hulls and enclosing shapes: `spatial.convexhull`, `spatial.minimumboundingradius`, `spatial.minimumboundingcircle`, `spatial.orientedenvelope`, `spatial.maximum_inscribed_circle` | `geo-rel.spq`, `geo-types.spq`, `st-extra.spq`, `st.spq` |
 | `geo-concave.spq` | Concave hulls (`ST_ConcaveHull`, GEOS's algorithm): Delaunay triangles of each feature eroded from the border (`scripts/geo-concavehull.sh`) | `geo-hull.spq`, `st-extra.spq` (and geo-build) |
-| `geo-compare.spq` | Comparing two geometries: `st_hausdorffdistance`, `st_maxdistance`, discrete Fréchet distance (`geo-frechet.sh`), `st_longestline` (planar, as PostGIS on geometry); same values as GEOS | `geo-types.spq`, `st-extra.spq`, `st.spq` |
-| `geo-cluster.spq` | Connected components (`geo_components`), clusters of intersecting polygons (`geo_cluster_intersecting`), k-means (`geo-kmeans.sh`); same clusters as GEOS and a reference Lloyd | `geo-knn.spq`, `geo-rel.spq` |
-| `geo-lines.spq` | Lines: `st_linelocatepoint`, `st_segmentize` (geodesic), `st_node`, `st_split`, `st_linemerge` (same pieces and chains as GEOS), `geo-subdivide.sh` (ST_Subdivide) | `geo-types.spq`, `geo.spq`, `st-extra.spq`, `st.spq` |
-| `geo-formats.spq` | WKB and EWKB in and out (`st_asbinary`, `st_geomfromwkb`…, the same bytes as SpatiaLite), encoded polylines, vector tiles (`st_asmvtgeom`, `geo_asmvt`), FlatGeobuf files in and out (`geo_asflatgeobuf`, `geo_fromflatgeobuf`); read back by GDAL | `geo-types.spq`, `st-extra.spq`, `st.spq` |
+| `geo-compare.spq` | Comparing two geometries: `spatial.hausdorffdistance`, `spatial.maxdistance`, discrete Fréchet distance (`geo-frechet.sh`), `spatial.longestline` (planar, as PostGIS on geometry); same values as GEOS | `geo-types.spq`, `st-extra.spq`, `st.spq` |
+| `geo-cluster.spq` | Connected components (`spatial.components`), clusters of intersecting polygons (`spatial.cluster_intersecting`), k-means (`geo-kmeans.sh`); same clusters as GEOS and a reference Lloyd | `geo-knn.spq`, `geo-rel.spq` |
+| `geo-lines.spq` | Lines: `spatial.linelocatepoint`, `spatial.segmentize` (geodesic), `spatial.node`, `spatial.split_geom`, `spatial.linemerge` (same pieces and chains as GEOS), `geo-subdivide.sh` (ST_Subdivide) | `geo-types.spq`, `geo.spq`, `st-extra.spq`, `st.spq` |
+| `geo-formats.spq` | WKB and EWKB in and out (`spatial.asbinary`, `spatial.geomfromwkb`…, the same bytes as SpatiaLite), encoded polylines, vector tiles (`spatial.asmvtgeom`, `spatial.asmvt`), FlatGeobuf files in and out (`spatial.asflatgeobuf`, `spatial.fromflatgeobuf`); read back by GDAL | `geo-types.spq`, `st-extra.spq`, `st.spq` |
 | `geo-geocode.spq` | Geocoding of Québec civic addresses against a local copy of the Référentiel québécois des adresses (MRNF, CC BY 4.0): normalization, matching, interpolation; with `scripts/geo-geocode.sh` | |
 | `geo-repair.spq` | Repair of polygons (`ST_MakeValid`): the rings as they are, for the overlay's even-odd rule (`scripts/geo-makevalid.sh`) | `geo-rel.spq`, `geo-types.spq`, `st-extra.spq` (and the overlay) |
-| `geo-scan.spq` | Rasterization by scanlines (`geo_scan`) on square or hexagonal grids | `geo.spq` |
-| `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`geo_hex_bin`, `geo_hex_cell`, `geo_hex_center`, `geo_hex_polygon`) | `geo-types.spq`, `st-extra.spq` |
-| `geo-knn.spq` | Nearest neighbours (`geo_prepare_knn`, `geo_knn`, `geo_knn_others`) and clusters of density (`geo_dbscan`, `geo_cluster_within`) | `geo.spq` |
-| `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`geo_voronoi`, `geo_delaunay`) | `geo-knn.spq`, `geo-types.spq`, `geo.spq`, `st-extra.spq` |
+| `geo-scan.spq` | Rasterization by scanlines (`spatial.scan`) on square or hexagonal grids | `geo.spq` |
+| `geo-hex.spq` | Hexagon tessellation in Québec Lambert (`spatial.hex_bin`, `spatial.hex_cell`, `spatial.hex_center`, `spatial.hex_polygon`) | `geo-types.spq`, `st-extra.spq` |
+| `geo-knn.spq` | Nearest neighbours (`spatial.prepare_knn`, `spatial.knn`, `spatial.knn_others`) and clusters of density (`spatial.dbscan`, `spatial.cluster_within`) | `geo.spq` |
+| `geo-voronoi.spq` | Voronoi tessellation and Delaunay triangles (`spatial.voronoi`, `spatial.delaunay`) | `geo-knn.spq`, `geo-types.spq`, `geo.spq`, `st-extra.spq` |
 | `st.spq` | 53 `st_*` scalar functions with PostGIS names (lower case), measures in metres as with `geography` | `geo-rel.spq`, `geo-types.spq`, `geo.spq` |
-| `st-extra.spq` | 33 more `st_*` functions: `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo-types.spq`, `geo.spq`, `st.spq` |
+| `st-extra.spq` | 33 more `st_*` functions: `spatial.transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones), WKT/EWKT input, EWKT/SVG/KML/GML output, geohash, collections and extent, sphere distance and closest point, linear referencing, affine transformations, snapping to a grid, clipping by a box | `geo-types.spq`, `geo.spq`, `st.spq` |
 | `geoarrow.spq` | Reading GeoArrow geometries (GeoParquet, for example as written by GDAL) | `geo-types.spq` |
 | `geo-stats.spq` | Spatial statistics on weights kept in a table: contiguity, k-nearest and distance weights, spatial lag, Moran's I and LISA, Getis-Ord Gi and Gi*, empirical Bayes rates; the normal distribution (p-values); the same numbers as R's spdep | `geo-knn.spq`, `geo-types.spq`, `geo.spq` |
-| `geo-points.spq` | Point patterns: centre, standard distance and ellipse (aspace), quartic kernel density and bandwidths (spatstat), Clark-Evans; `st_geometricmedian`, `geo_square_grid` (ST_SquareGrid), `st_generatepoints` with a seed | `geo-knn.spq`, `geo-stats.spq`, `geo-types.spq`, `geo.spq`, `st-extra.spq`, `st.spq` |
+| `geo-points.spq` | Point patterns: centre, standard distance and ellipse (aspace), quartic kernel density and bandwidths (spatstat), Clark-Evans; `spatial.geometricmedian`, `spatial.square_grid` (ST_SquareGrid), `spatial.generatepoints` with a seed | `geo-knn.spq`, `geo-stats.spq`, `geo-types.spq`, `geo.spq`, `st-extra.spq`, `st.spq` |
 
 ## Multi-step operations (`scripts/`)
 
@@ -161,7 +205,11 @@ mdbook build doc/book-spatial-fr
 ```
 
 Every example (`mdtest-command` blocks) is run and its output compared by the runner in `runner/`, which uses
-SuperDB's `mdtest` package and the `super` found first in the `PATH`:
+SuperDB's `mdtest` package and the `super` found first in the `PATH`.  The examples of this branch `import spatial`:
+put first in the `PATH` a `super` that has imports and the functions of the experimental engine.  Until one exists,
+they were checked on the experimental Rust engine through a wrapper named `super` that turns `import spatial` into
+`-I` of the scripts of `package.sup`, drops the prefix `spatial.` from the query, and names the library's types
+`spatial.Point`, … in the output, as a package does:
 
 ```sh
 cd doc/book-spatial/runner
@@ -182,7 +230,7 @@ the largest gap of a single result. It needs GDAL with SpatiaLite (`ogr2ogr`, `o
 sh validation/overlay/validate.sh validation/overlay/sample/a.json validation/overlay/sample/b.json /tmp/overlay-check
 ```
 
-`validation/knn/validate.sh` checks `geo_knn`, `geo_knn_others`, `geo_dbscan` and `geo_cluster_within` against
+`validation/knn/validate.sh` checks `spatial.knn`, `spatial.knn_others`, `spatial.dbscan` and `spatial.cluster_within` against
 all the pairs (3,000 points; about 40 s).
 
 `validation/buffer/validate.sh` checks `scripts/geo-buffer.sh` against the union of the capsules

@@ -1,4 +1,4 @@
-# geo_from_geoarrow {#geo_from_geoarrow}
+# spatial.from_geoarrow {#spatialfrom_geoarrow}
 
 *Fonction*
 
@@ -7,7 +7,7 @@ Convertit en GeoJSON une géométrie GeoArrow, telle que SuperDB la lit dans un 
 ## Synopsis {#synopsis}
 
 ```
-geo_from_geoarrow(g, type string, digits int, rewind bool) -> geometry
+spatial.from_geoarrow(g, type string, digits int, rewind bool) -> geometry
 ```
 
 Bibliothèque : `geoarrow.spq` (avec `geo-types.spq`, depuis la 2.0). Équivalent PostGIS : aucun ; il s'agit d'une
@@ -18,7 +18,7 @@ Bibliothèque : `geoarrow.spq` (avec `geo-types.spq`, depuis la 2.0). Équivale
 Quand GDAL écrit la géométrie dans l'encodage GeoArrow (`ogr2ogr -f Parquet -lco GEOMETRY_ENCODING=GEOARROW`),
 SuperDB la lit sous forme de tableaux imbriqués d'enregistrements `{x, y}` : `{x, y}` pour un point, `[{x, y}]` pour
 une ligne ou un multipoint, `[[{x, y}]]` pour un polygone ou une multiligne, `[[[{x, y}]]]` pour un multipolygone.
-`geo_from_geoarrow` convertit une telle valeur en géométrie de forme typée, du type `type` : le type de géométrie
+`spatial.from_geoarrow` convertit une telle valeur en géométrie de forme typée, du type `type` : le type de géométrie
 de la couche, défini par l'option `ogr2ogr -nlt`. Une valeur null reste null.
 
 - `digits` arrondit les coordonnées à ce nombre de décimales. La valeur 7 (environ 1 cm) correspond au GeoJSONSeq de
@@ -27,7 +27,7 @@ de la couche, défini par l'option `ogr2ogr -nlt`. Une valeur null reste null.
   le sens horaire), comme le fait GeoJSONSeq. Aucun opérateur de l'extension ne requiert cette orientation :
   ce paramètre sert uniquement à comparer le résultat avec un export GeoJSONSeq.
 
-Pour convertir un fichier entier, l'opérateur [geo_geoarrow_rows](../operators/geo_geoarrow.md) applique la fonction
+Pour convertir un fichier entier, l'opérateur [spatial.geoarrow_rows](../operators/geo_geoarrow.md) applique la fonction
 à chaque ligne.
 
 ## Exemples {#examples}
@@ -41,15 +41,15 @@ Avec `rewind` à true, l'anneau extérieur, orienté dans le sens horaire, est i
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geoarrow.spq -s -c "
-  SELECT code, geo_from_geoarrow(geometry, 'MultiPolygon', 7, true) AS geometry
+super -s -c "import spatial
+  SELECT code, spatial.from_geoarrow(geometry, 'MultiPolygon', 7, true) AS geometry
   FROM '$HOME/ga.sup'"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
-{code:"W",geometry:{coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}::MultiPolygon}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.MultiPolygon"={coordinates:[[["spatial.Position"]]],bbox?:"spatial.BBox",foreign?:super(all)}
+{code:"W",geometry:{coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]]}::spatial.MultiPolygon}
 ```
 
 Les cinq mêmes positions figurent dans l'ordre inverse : seul le sens de parcours a changé. Comme dans
@@ -58,5 +58,5 @@ comme des trous. Un anneau de superficie nulle reste tel quel, et les autres typ
 
 ## Voir aussi {#see-also}
 
-- [geo_geoarrow_rows](../operators/geo_geoarrow.md), [st_astext, st_asgeojson](st_output.md)
+- [spatial.geoarrow_rows](../operators/geo_geoarrow.md), [spatial.astext, spatial.asgeojson](st_output.md)
 - [Pilote Parquet de GDAL](https://gdal.org/drivers/vector/parquet.html), [GeoArrow](https://geoarrow.org)

@@ -1,4 +1,4 @@
-# geo_tps_points
+# spatial.tps_points
 
 *Operator*
 
@@ -8,10 +8,10 @@ near them
 ## Synopsis
 
 ```
-geo_tps_points <epsg>, <lambda>
+spatial.tps_points <epsg>, <lambda>
 ```
 ```
-geo_tps_points  input: {tid: any, lon: number, lat: number, v: number}   (a point)
+spatial.tps_points  input: {tid: any, lon: number, lat: number, v: number}   (a point)
                        {cid: any, lon: number, lat: number}              (a target)
                 output: {cid, pred}                                      (one row per target, in order of cid)
 ```
@@ -30,14 +30,14 @@ No equivalent in PostGIS.
 | Edge cases | fewer than 3 points, or points on a line: an error; two points at the same place: a singular system when `<lambda>` is 0, smoothed together otherwise; a target at a data point: the fitted value there |
 | Limitations | the spline is global: more than 500 points, or more than 20,000,000 pairs of a target and a point, is refused; `<lambda>` is a parameter, not chosen by cross-validation as fields does |
 | How to read the result | `<lambda>` 0 passes through every point; the larger it is, the smoother the surface, down to the least squares plane of the points |
-| Related | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+| Related | [spatial.krige_points](geo_krige.md), [spatial.idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description
 
 The thin plate spline is the surface f that bends the least while following the points: it minimises
 `sum (v_i - f(p_i))² + <lambda> J(f)`, J the bending energy (the integral of the squared second derivatives).
-With `<lambda>` 0 it passes through every point (an interpolation, like [geo_idw](geo_idw.md) and
-[geo_krige_points](geo_krige.md), but smooth and without a variogram); the larger `<lambda>`, the smoother the
+With `<lambda>` 0 it passes through every point (an interpolation, like [spatial.idw](geo_idw.md) and
+[spatial.krige_points](geo_krige.md), but smooth and without a variogram); the larger `<lambda>`, the smoother the
 surface, down to the least squares plane of the points.  The surface is
 `f(p) = sum_i c_i K(|p - p_i|) + d0 + d1 x + d2 y`, with `K(r) = r² log(r) / (8 pi)` (fields' kernel), r in metres:
 `<lambda>` is in the units of K, and the same value smooths more when the points are closer together; it goes from
@@ -45,7 +45,7 @@ surface, down to the least squares plane of the points.  The surface is
 squares plane of the points).  fields'
 `Tps` chooses lambda by generalised cross-validation when it is not given; here it is a parameter.
 
-The points and targets are projected to `<epsg>`, in metres (as [geo_kest](geo_kest.md): degrees and Web
+The points and targets are projected to `<epsg>`, in metres (as [spatial.kest](geo_kest.md): degrees and Web
 Mercator are refused).  The system holds all the points (the spline is global): solved once, in about 1 s at 150
 points, 2 s at 300 and 4.6 s and 560 MB at 500; more than 500 points is refused (one error, no prediction), and
 so are more than 20,000,000 pairs of a target and a point.  At least 3 points, not on a line (the plane would be
@@ -119,11 +119,11 @@ Measured on subsets of the 1,334 municipal centroids of Quebec (a synthetic fiel
 {"cid":2,"lon":-71.1,"lat":46.9}
 ```
 
-The forty stations of [geo_krige_points](geo_krige.md) and its two places: the spline through the stations
+The forty stations of [spatial.krige_points](geo_krige.md) and its two places: the spline through the stations
 (`<lambda>` 0), then a smooth one (10,000,000):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (geo_tps_points 32198, 0.0 | values {lambda:0.0, cid, pred:round(pred * 1e4) / 1e4}) (geo_tps_points 32198, 1e7 | values {lambda:1e7, cid, pred:round(pred * 1e4) / 1e4}) | sort lambda, cid" ~/tps-stations.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (spatial.tps_points 32198, 0.0 | values {lambda:0.0, cid, pred:round(pred * 1e4) / 1e4}) (spatial.tps_points 32198, 1e7 | values {lambda:1e7, cid, pred:round(pred * 1e4) / 1e4}) | sort lambda, cid" ~/tps-stations.json
 ```
 ```mdtest-output
 {lambda:0.,cid:1,pred:37.3616}
@@ -174,7 +174,7 @@ made-up mean annual temperature `t` (°C) that falls toward the north, and three
 **The temperature at three places**, exact spline:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_tps_points 32198, 0.0 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | spatial.tps_points 32198, 0.0 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
 ```
 ```mdtest-output
 {cid:"Québec, Parliament Hill",t:3.9}
@@ -189,7 +189,7 @@ As kriging, the spline follows the trend beyond the stations (2.6 °C at Saint-F
 **Smoothing**: a large `lambda` tends to a plane, the trend alone:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_tps_points 32198, 1e9 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | spatial.tps_points 32198, 1e9 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
 ```
 ```mdtest-output
 {cid:"Québec, Parliament Hill",t:3.8}

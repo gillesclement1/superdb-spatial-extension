@@ -13,9 +13,9 @@ ou la distance. Il convient donc de répéter le calcul à plusieurs échelles.
 
 | Entrée | Genre | Questions traitées | R |
 |---|---|---|---|
-| [geo_mean_center, geo_std_distance, geo_std_ellipse](../operators/geo_centrography.md) | opérateurs | le centre, la dispersion et la direction des points | `aspace::calc_mnc`, `calc_sdd`, `calc_sde` |
-| [geo_kde, geo_kde_sum, geo_kde_bandwidth](../operators/geo_kde.md) | opérateurs | la densité des points (noyau quartique) | `spatstat::density.ppp`, `bw.scott`, `bw.nrd0` |
-| [geo_clark_evans](../operators/geo_clark_evans.md) | opérateur | la répartition des points : regroupée, aléatoire ou régulière | `spatstat::clarkevans.test` |
-| [geo_kest](../operators/geo_kest.md) | opérateur | la même question à chaque distance, avec correction des effets de bord (K et L de Ripley) | `spatstat::Kest`, `Lest` |
-| [geo_quadrat_test](../operators/geo_quadrat_test.md) | opérateur | la répartition égale, ou non, des points sur une grille de quadrats | `spatstat::quadrat.test` |
-| [geo_relrisk, geo_relrisk_bw](../operators/geo_relrisk.md) | opérateurs | les lieux où les cas sont plus fréquents que les témoins, et la largeur de bande | `spatstat::relrisk`, `bw.relrisk` |
+| [spatial.mean_center, spatial.std_distance, spatial.std_ellipse](../operators/geo_centrography.md) | opérateurs | le centre, la dispersion et la direction des points | `aspace::calc_mnc`, `calc_sdd`, `calc_sde` |
+| [spatial.kde, spatial.kde_sum, spatial.kde_bandwidth](../operators/geo_kde.md) | opérateurs | la densité des points (noyau quartique) | `spatstat::density.ppp`, `bw.scott`, `bw.nrd0` |
+| [spatial.clark_evans](../operators/geo_clark_evans.md) | opérateur | la répartition des points : regroupée, aléatoire ou régulière | `spatstat::clarkevans.test` |
+| [spatial.kest](../operators/geo_kest.md) | opérateur | la même question à chaque distance, avec correction des effets de bord (K et L de Ripley) | `spatstat::Kest`, `Lest` |
+| [spatial.quadrat_test](../operators/geo_quadrat_test.md) | opérateur | la répartition égale, ou non, des points sur une grille de quadrats | `spatstat::quadrat.test` |
+| [spatial.relrisk, spatial.relrisk_bw](../operators/geo_relrisk.md) | opérateurs | les lieux où les cas sont plus fréquents que les témoins, et la largeur de bande | `spatstat::relrisk`, `bw.relrisk` |

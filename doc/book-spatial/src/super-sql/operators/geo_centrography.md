@@ -1,4 +1,4 @@
-# geo_mean_center, geo_std_distance, geo_std_ellipse
+# spatial.mean_center, spatial.std_distance, spatial.std_ellipse
 
 *Operators*
 
@@ -7,15 +7,15 @@ The centre of a set of points, its spread (standard distance) and its direction 
 ## Synopsis
 
 ```
-geo_mean_center <srid>
-geo_std_distance <srid>
-geo_std_ellipse <srid>
+spatial.mean_center <srid>
+spatial.std_distance <srid>
+spatial.std_ellipse <srid>
 ```
 ```
 input:             {g: any, lon: float64, lat: float64, w: float64}     (g a group, w a weight >= 0)
-geo_mean_center:   {g, n, w_sum, x, y, lon, lat}
-geo_std_distance:  {g, n, x, y, lon, lat, sdd, area}
-geo_std_ellipse:   {g, n, x, y, lon, lat, sigma_x, sigma_y, theta, major: "x" | "y", area, eccentricity,
+spatial.mean_center:   {g, n, w_sum, x, y, lon, lat}
+spatial.std_distance:  {g, n, x, y, lon, lat, sdd, area}
+spatial.std_ellipse:   {g, n, x, y, lon, lat, sigma_x, sigma_y, theta, major: "x" | "y", area, eccentricity,
                     geometry: Polygon}
 ```
 
@@ -29,25 +29,25 @@ the spread.
 | | |
 |---|---|
 | Units | `x`, `y`, `sdd`, `sigma_x`, `sigma_y`: the units of `<srid>` (metres in a projection such as 32198); `area`: their square; `theta`: degrees, clockwise; `lon`, `lat`: degrees |
-| Coordinate assumption | points in longitude and latitude, computed in the plane of `<srid>`, an EPSG code of [st_transform](../functions/st_transform.md) (4326 for degrees as they are); WGS 84 and NAD83 are taken as one datum |
+| Coordinate assumption | points in longitude and latitude, computed in the plane of `<srid>`, an EPSG code of [spatial.transform](../functions/st_transform.md) (4326 for degrees as they are); WGS 84 and NAD83 are taken as one datum |
 | Edge cases | fewer than 3 points, or weights summing to 2 or less: an error for the group; a missing, null, negative or non-numeric weight, or a null, NaN or non-numeric coordinate: an error for the row; `Σx'y'` 0 with `Σx'² < Σy'²`: `theta` 90 |
 | Limitations | over a whole province the projection's scale changes by up to 1 %: the spread is the spread on the map; the denominators `Σw - 2` and the √2 of the ellipse are aspace's and CrimeStat's, not ArcGIS's |
-| Related | [geo_kde](geo_kde.md), [st_geometricmedian](../functions/st_points.md), [Point Patterns](../statistiques/points.md) |
+| Related | [spatial.kde](geo_kde.md), [spatial.geometricmedian](../functions/st_points.md), [Point Patterns](../statistiques/points.md) |
 
 ## Description
 
 The three operators give one row per group `g` (give every row the same `g` for one result), each point counting
 with its weight `w` (1.0 for none).  They work in the plane of the projected CRS `<srid>`, an EPSG code of
-[st_transform](../functions/st_transform.md) (32198 for Québec Lambert, a UTM or MTM zone; 4326 for degrees as
+[spatial.transform](../functions/st_transform.md) (32198 for Québec Lambert, a UTM or MTM zone; 4326 for degrees as
 they are); `x` and `y` are in that CRS, `lon` and `lat` the same point in degrees.  The projection takes WGS 84
-and NAD83 as one datum, as st_transform does: PROJ, which shifts WGS 84 to NAD83 by about 25 cm in Québec, gives
+and NAD83 as one datum, as spatial.transform does: PROJ, which shifts WGS 84 to NAD83 by about 25 cm in Québec, gives
 the same coordinates from NAD83 (EPSG:4269).  Over a whole province the projection's scale changes by up to 1 %:
 the spread is the spread on the map.
 
-- **`geo_mean_center`**: the weighted mean of the coordinates.
-- **`geo_std_distance`**: the radius `sdd = sqrt(Σ w d² / (Σ w - 2))` around the weighted centre (`d` the
+- **`spatial.mean_center`**: the weighted mean of the coordinates.
+- **`spatial.std_distance`**: the radius `sdd = sqrt(Σ w d² / (Σ w - 2))` around the weighted centre (`d` the
   distance to it), and the area of that circle, π sdd².
-- **`geo_std_ellipse`**: the axes of the dispersion, after aspace (Yuill's ellipse, as CrimeStat computes it): with
+- **`spatial.std_ellipse`**: the axes of the dispersion, after aspace (Yuill's ellipse, as CrimeStat computes it): with
   `x'` and `y'` the deviations from the centre, `tan θ = (Σx'² - Σy'² + sqrt((Σx'² - Σy'²)² + 4 (Σx'y')²)) / (2
   Σx'y')` (θ in degrees, 0 to 180), then
   `sigma_x = √2 sqrt((Σx'² cos²θ - 2 Σx'y' sin θ cos θ + Σy'² sin²θ) / (Σw - 2))` and `sigma_y` likewise; `theta` is aspace's angle (clockwise, in degrees), `major` the longer axis,
@@ -82,7 +82,7 @@ Twelve places of Québec City and their weights (visitors, say): the centre, unw
 Lambert:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:'unweighted', lon, lat, w:1.0}, {g:'weighted', lon, lat, w:w * 1.0} | geo_mean_center 32198 | values {g, n, w_sum, x:round(x), y:round(y), lon:round(lon * 1e5) / 1e5, lat:round(lat * 1e5) / 1e5}" ~/lieux.json
+super -s -c "import spatial values {g:'unweighted', lon, lat, w:1.0}, {g:'weighted', lon, lat, w:w * 1.0} | spatial.mean_center 32198 | values {g, n, w_sum, x:round(x), y:round(y), lon:round(lon * 1e5) / 1e5, lat:round(lat * 1e5) / 1e5}" ~/lieux.json
 ```
 ```mdtest-output
 {g:"unweighted",n:12,w_sum:12.,x:-210393.,y:316338.,lon:-71.2613,lat:46.80599}
@@ -94,8 +94,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 The standard distance and the ellipse:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:0, lon, lat, w:1.0} | geo_std_distance 32198 | values {sdd:round(sdd), km2:round(area / 1e4) / 100}" ~/lieux.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:0, lon, lat, w:1.0} | geo_std_ellipse 32198 | values {sigma_x:round(sigma_x), sigma_y:round(sigma_y), theta:round(theta * 10) / 10, major, km2:round(area / 1e4) / 100, vertices:len(geometry.coordinates[0])}" ~/lieux.json
+super -s -c "import spatial values {g:0, lon, lat, w:1.0} | spatial.std_distance 32198 | values {sdd:round(sdd), km2:round(area / 1e4) / 100}" ~/lieux.json
+super -s -c "import spatial values {g:0, lon, lat, w:1.0} | spatial.std_ellipse 32198 | values {sigma_x:round(sigma_x), sigma_y:round(sigma_y), theta:round(theta * 10) / 10, major, km2:round(area / 1e4) / 100, vertices:len(geometry.coordinates[0])}" ~/lieux.json
 ```
 ```mdtest-output
 {sdd:7761.,km2:189.21}
@@ -103,7 +103,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 ```
 
 R gives the same numbers with `calc_sdd(points = xy)` and `calc_sde(points = xy)`, `xy` the coordinates projected
-by `sf::st_transform(…, 32198)` from NAD83 (sdd 7 760.73 m; sigma 3 994.66 and 10 222.56 m, θ 66.83°).  The long axis
+by `sf::spatial.transform(…, 32198)` from NAD83 (sdd 7 760.73 m; sigma 3 994.66 and 10 222.56 m, θ 66.83°).  The long axis
 (`sigma_y`, turned 66.8° clockwise from north) follows the river, from Saint-Augustin to Beauport: the places spread
 two and a half times more along it than across it.
 
@@ -118,15 +118,15 @@ two and a half times more along it than across it.
 The schools of each school service centre of the Capitale-Nationale (public, French-language, preschool to
 secondary): the three centres of Québec City have small ellipses that overlap, the city's grid of neighbourhoods;
 those of Portneuf and Charlevoix stretch tens of kilometres, and Charlevoix's lies along the river (θ 44°, 62 km by
-20 km), where its villages are.  A school belongs to the centre whose territory contains it (`st_contains`); the
+20 km), where its villages are.  A school belongs to the centre whose territory contains it (`spatial.contains`); the
 ellipse is drawn twice sigma wide, its `geometry` as is.  The query of the map, on the extracts of `data/`:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+super -s -c "import spatial
   from '../../../../data/meq/capitale-nationale.jsonl' | values {...this, side:'s'}
   | join (from '../../../../data/meq/css-capitale-nationale.jsonl') as {s, c} on true
-  | where st_contains(c.geometry, st_point(s.lon, s.lat))
-  | values {g:c.name, lon:s.lon, lat:s.lat, w:1.0} | geo_std_ellipse 32198
+  | where spatial.contains(c.geometry, spatial.point(s.lon, s.lat))
+  | values {g:c.name, lon:s.lon, lat:s.lat, w:1.0} | spatial.std_ellipse 32198
   | values {css:g, n, sx_km:round(sigma_x / 100) / 10, sy_km:round(sigma_y / 100) / 10, theta:round(theta)} | sort css"
 ```
 ```mdtest-output
@@ -183,7 +183,7 @@ direction of the spread.
 **Where is the centre of the charging stations, year by year?**  One group per year (made-up stations in Québec City and Lévis):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:year, lon, lat, w:1.0} | geo_mean_center 32198 | values {year:g, n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000} | sort year"
+super -s -c "import spatial from '$HOME/bornes.json' | values {g:year, lon, lat, w:1.0} | spatial.mean_center 32198 | values {year:g, n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000} | sort year"
 ```
 ```mdtest-output
 {year:2020,n:5,lon:-71.262,lat:46.822}
@@ -197,7 +197,7 @@ The centre moves south-east: the stations of 2024 are on the south shore.
 **The centre of population of the Beauce**, each municipality at the centre of its square, weighted by its population:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/munis.json' | values {g:'Beauce', lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05, w:pop * 1.0} | geo_mean_center 32198 | values {n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000}"
+super -s -c "import spatial from '$HOME/munis.json' | values {g:'Beauce', lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05, w:pop * 1.0} | spatial.mean_center 32198 | values {n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000}"
 ```
 ```mdtest-output
 {n:16,lon:-70.896,lat:46.26}
@@ -211,8 +211,8 @@ the grid (-70.8, 46.3).
 **How spread out, and in which direction?**  Standard distance and ellipse of all the stations:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:0, lon, lat, w:1.0} | geo_std_distance 32198 | values {sdd_km:round(sdd / 100) / 10}"
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from '$HOME/bornes.json' | values {g:0, lon, lat, w:1.0} | geo_std_ellipse 32198 | values {major, theta:round(theta), sx_km:round(sigma_x / 100) / 10, sy_km:round(sigma_y / 100) / 10}"
+super -s -c "import spatial from '$HOME/bornes.json' | values {g:0, lon, lat, w:1.0} | spatial.std_distance 32198 | values {sdd_km:round(sdd / 100) / 10}"
+super -s -c "import spatial from '$HOME/bornes.json' | values {g:0, lon, lat, w:1.0} | spatial.std_ellipse 32198 | values {major, theta:round(theta), sx_km:round(sigma_x / 100) / 10, sy_km:round(sigma_y / 100) / 10}"
 ```
 ```mdtest-output
 {sdd_km:6.4}

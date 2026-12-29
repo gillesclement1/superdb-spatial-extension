@@ -30,7 +30,7 @@ SuperDB way, an index made of tables and a join on equal keys.  In the SuperDB b
 ## A Predicate in the Join Condition
 
 The extension has the predicate as a scalar function,
-[st_contains](super-sql/functions/st_predicates.md), and SuperDB accepts it
+[spatial.contains](super-sql/functions/st_predicates.md), and SuperDB accepts it
 in a join condition.  The examples use two adjacent squares and four points:
 inside West, on the shared side, outside both, inside East.
 
@@ -50,10 +50,10 @@ super db init -q ~/lake
 for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use regions ~/regions.json
 super db -attach ~/lake load -q -use pts ~/pts.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p JOIN regions AS m
-    ON st_contains(m.geometry, st_point(p.lon, p.lat))
+    ON spatial.contains(m.geometry, spatial.point(p.lon, p.lat))
   ORDER BY pid"
 ```
 ```mdtest-output
@@ -77,13 +77,13 @@ write it.
 **With `AND`.**  The form most SQL users write first:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
-  JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
-               st_ymin(geometry) AS y0, st_ymax(geometry) AS y1 FROM regions) AS m
+  JOIN (SELECT name, geometry, spatial.xmin(geometry) AS x0, spatial.xmax(geometry) AS x1,
+               spatial.ymin(geometry) AS y0, spatial.ymax(geometry) AS y1 FROM regions) AS m
     ON p.lon >= m.x0 AND p.lon <= m.x1 AND p.lat >= m.y0 AND p.lat <= m.y1
-       AND st_intersects(m.geometry, st_point(p.lon, p.lat))
+       AND spatial.intersects(m.geometry, spatial.point(p.lon, p.lat))
   ORDER BY pid, name"
 ```
 ```mdtest-output
@@ -96,13 +96,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 and in pipe syntax:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from pts
   | join (from regions | values {name, geometry,
-                             x0:st_xmin(geometry), x1:st_xmax(geometry),
-                             y0:st_ymin(geometry), y1:st_ymax(geometry)}) as {P, M}
+                             x0:spatial.xmin(geometry), x1:spatial.xmax(geometry),
+                             y0:spatial.ymin(geometry), y1:spatial.ymax(geometry)}) as {P, M}
     on P.lon >= M.x0 and P.lon <= M.x1 and P.lat >= M.y0 and P.lat <= M.y1
-       and st_intersects(M.geometry, st_point(P.lon, P.lat))
+       and spatial.intersects(M.geometry, spatial.point(P.lon, P.lat))
   | values {pid:P.pid, name:M.name}
   | sort pid, name"
 ```
@@ -113,7 +113,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 {pid:4,name:"East"}
 ```
 
-(`st_intersects` keeps point 2, on the boundary of both squares.)  The
+(`spatial.intersects` keeps point 2, on the boundary of both squares.)  The
 result is right, but SuperDB's
 [`and`](https://superdb.org/super-sql/expressions/logic.html) does **not**
 short-circuit: SuperDB evaluates an expression on a whole vector of rows at
@@ -128,13 +128,13 @@ evaluates each branch only on the rows that take it, so the exact test only runs
 In SQL, with `CASE`:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
-  JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
-               st_ymin(geometry) AS y0, st_ymax(geometry) AS y1 FROM regions) AS m
+  JOIN (SELECT name, geometry, spatial.xmin(geometry) AS x0, spatial.xmax(geometry) AS x1,
+               spatial.ymin(geometry) AS y0, spatial.ymax(geometry) AS y1 FROM regions) AS m
     ON CASE WHEN p.lon >= m.x0 AND p.lon <= m.x1 AND p.lat >= m.y0 AND p.lat <= m.y1
-            THEN st_intersects(m.geometry, st_point(p.lon, p.lat)) ELSE false END
+            THEN spatial.intersects(m.geometry, spatial.point(p.lon, p.lat)) ELSE false END
   ORDER BY pid, name"
 ```
 ```mdtest-output
@@ -147,13 +147,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 and in pipe syntax, with `? :`:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from pts
   | join (from regions | values {name, geometry,
-                             x0:st_xmin(geometry), x1:st_xmax(geometry),
-                             y0:st_ymin(geometry), y1:st_ymax(geometry)}) as {P, M}
+                             x0:spatial.xmin(geometry), x1:spatial.xmax(geometry),
+                             y0:spatial.ymin(geometry), y1:spatial.ymax(geometry)}) as {P, M}
     on (P.lon >= M.x0 and P.lon <= M.x1 and P.lat >= M.y0 and P.lat <= M.y1)
-       ? st_intersects(M.geometry, st_point(P.lon, P.lat)) : false
+       ? spatial.intersects(M.geometry, spatial.point(P.lon, P.lat)) : false
   | values {pid:P.pid, name:M.name}
   | sort pid, name"
 ```
@@ -175,11 +175,11 @@ A join on *equal keys* is what SuperDB runs well: a hash join over whole
 columns.  The extension therefore turns the spatial index into tables, and
 the predicate into joins on keys:
 1. **prepare** the polygons once,
-   [geo_prepare_locate](super-sql/operators/geo_locate.md): their boxes get
+   [spatial.prepare_locate](super-sql/operators/geo_locate.md): their boxes get
    keys in a multilevel grid (table `geo_boxes`), and their edges are cut
    into horizontal bands (table `geo_bands`).  These prepared datasets play
    the part of a spatial index (PostGIS's `CREATE INDEX … USING GIST`);
-2. **locate** the points, [geo_locate](super-sql/operators/geo_locate.md):
+2. **locate** the points, [spatial.locate](super-sql/operators/geo_locate.md):
    each point meets the boxes of its grid cells (the index search), then
    the edges of the candidate polygons in its band (the exact test, a
    crossing count in integers).  It outputs `{pid, fid, loc}`, `loc` 1 inside
@@ -188,10 +188,10 @@ the predicate into joins on keys:
    equality join.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
-super db -attach ~/lake -I geo-rel.spq -s -c "
+super db -attach ~/lake -o /dev/null -c "import spatial from regions | values {layer:'regions', fid, geometry} | spatial.prepare_locate"
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
-  FROM (FROM pts | geo_locate 'regions') AS p
+  FROM (FROM pts | spatial.locate 'regions') AS p
   JOIN regions AS m ON p.fid = m.fid
   WHERE p.loc = 1
   ORDER BY pid"
@@ -201,9 +201,9 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 {pid:4,name:"East"}
 ```
 
-`geo_locate` itself returns point 2 twice, once per square, with `loc` 2:
-`WHERE p.loc = 1` gives the answer of `st_contains`, and without it the
-query gives that of `st_intersects`.  Point 3 lies in no box and gets no
+`spatial.locate` itself returns point 2 twice, once per square, with `loc` 2:
+`WHERE p.loc = 1` gives the answer of `spatial.contains`, and without it the
+query gives that of `spatial.intersects`.  Point 3 lies in no box and gets no
 row at all: a point in no polygon is missing from the output, not returned
 with a null `fid`.
 
@@ -216,7 +216,7 @@ geometry never travels with the attributes.
 The forms differ in how much work they do, not in their result.  The
 scalar predicate in `ON`, with or without the boxes, is a nested loop: its
 work grows as points × polygons, and each exact test reads all the edges of
-its polygon (`st_contains` is written in SuperSQL).  That suits a few
+its polygon (`spatial.contains` is written in SuperSQL).  That suits a few
 hundred points and a few polygons.  The box test spares most exact tests,
 but only when it is written as a conditional, and it is still made for
 every pair.
@@ -242,17 +242,17 @@ The zones that lie within a region: two layers of polygons.
 > JOIN regions AS m ON ST_Within(z.geom, m.geom);
 > ```
 
-The extension has no scalar predicate for two polygons (`st_within` of two
+The extension has no scalar predicate for two polygons (`spatial.within` of two
 polygons returns an error that points to the operators): a polygon pair can
 cost as much as all the edges of both.  The steps are the same as for
 points:
-1. **prepare** both layers, [geo_prepare](super-sql/operators/geo_prepare.md);
+1. **prepare** both layers, [spatial.prepare](super-sql/operators/geo_prepare.md);
 2. **candidates**: the pairs whose boxes meet, a join on the table
-   `geo_boxes` (a box join; the grid keys of `geo_prepare` do the same for
+   `geo_boxes` (a box join; the grid keys of `spatial.prepare` do the same for
    large layers);
-3. **predicate**: [geo_relate](super-sql/operators/geo_relate.md) turns the
+3. **predicate**: [spatial.relate](super-sql/operators/geo_relate.md) turns the
    pairs `{a, b}` into `{a, b, intersects, within}`, from the contacts of
-   their edges ([geo_contacts](super-sql/operators/geo_relate.md), computed
+   their edges ([spatial.contacts](super-sql/operators/geo_relate.md), computed
    once for the two layers);
 4. **join** with the attributes on the keys.
 
@@ -267,22 +267,22 @@ Layer `zones`: a rectangle across both squares (1), a small square inside West
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
-for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" \
+for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a contacts" \
          "fid regions" "fid zones"; do
   super db -attach ~/lake2 create -q -orderby $t
 done
 super db -attach ~/lake2 load -q -use regions ~/regions.json
 super db -attach ~/lake2 load -q -use zones ~/zones.json
 for l in regions zones; do
-  super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
+  super db -attach ~/lake2 -o /dev/null -c "import spatial from $l | values {layer:'$l', fid, geometry} | spatial.prepare"
 done
-super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "geo_contacts 'zones', 'regions' | load geo_contacts"
-super db -attach ~/lake2 -I geo-rel.spq -s -c "
+super db -attach ~/lake2 -o /dev/null -c "import spatial spatial.contacts 'zones', 'regions' | load contacts"
+super db -attach ~/lake2 -s -c "import spatial
   SELECT z.fid AS a, m.fid AS b
   FROM geo_boxes AS z JOIN geo_boxes AS m
     ON z.x0 <= m.x1 AND z.x1 >= m.x0 AND z.y0 <= m.y1 AND z.y1 >= m.y0
   WHERE z.layer = 'zones' AND m.layer = 'regions'
-  | geo_relate 'zones', 'regions'
+  | spatial.relate 'zones', 'regions'
   | where within
   | fork (pass) (from regions)
   | join as {R, M} on R.b = M.fid
@@ -295,9 +295,9 @@ super db -attach ~/lake2 -I geo-rel.spq -s -c "
 Zone 1 intersects both squares but lies within neither; zone 3 has no
 candidate.  For the other predicates (`ST_Touches`, `ST_Overlaps`, the full
 `ST_Relate` matrix), replace step 3 with
-[geo_de9im_staged](super-sql/operators/geo_de9im.md); for the area of the
+[spatial.de9im_staged](super-sql/operators/geo_de9im.md); for the area of the
 intersections (`ST_Area(ST_Intersection(…))`), with
-[geo_intersection_area](super-sql/operators/geo_intersection_area.md).
+[spatial.intersection_area](super-sql/operators/geo_intersection_area.md).
 
 ## Side by Side
 

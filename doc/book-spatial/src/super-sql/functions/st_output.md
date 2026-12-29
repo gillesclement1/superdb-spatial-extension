@@ -7,16 +7,16 @@ geometries as WKT or GeoJSON text
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
-lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
+lower case only (`spatial.area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
 These functions write geometries; to read WKT, WKB and other formats, see [st_formats](st_formats.md) and
 [GeoParquet input](../operators/geo_geoarrow.md).
 
 | Function | Returns |
 |---|---|
-| [`st_astext`](#st_astext) | string |
-| [`st_asgeojson`](#st_asgeojson) | string |
-| [`st_asgeojson_digits`](#st_asgeojson_digits) | string |
+| [`spatial.astext`](#spatialastext) | string |
+| [`spatial.asgeojson`](#spatialasgeojson) | string |
+| [`spatial.asgeojson_digits`](#spatialasgeojson_digits) | string |
 
 The common uses below read a small file of shapes, drawn roughly: a lake with an island (a hole), a municipality of
 two islands, a river and a weather station.
@@ -28,10 +28,10 @@ two islands, a river and a weather station.
 {"name":"Québec/Jean-Lesage station","g":{"type":"Point","coordinates":[-71.38,46.79]}}
 ```
 
-## st_astext
+## spatial.astext
 
 ```
-st_astext(g geometry) -> string
+spatial.astext(g geometry) -> string
 ```
 
 PostGIS: `ST_AsText(geom)`.
@@ -43,7 +43,7 @@ Difference from PostGIS: PostGIS writes at most 15 significant digits; the two a
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
+super -s -c "import spatial values spatial.astext({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
 ```
 ```mdtest-output
 "POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8),(-71.27 46.83,-71.27 46.87,-71.23 46.87,-71.23 46.83,-71.27 46.83))"
@@ -54,16 +54,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_aste
 **Show a shape in a report**, in WKT, readable and short for a point:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, wkt:st_astext(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Point' | values {name, wkt:spatial.astext(g)}"
 ```
 ```mdtest-output
 {name:"Québec/Jean-Lesage station",wkt:"POINT(-71.38 46.79)"}
 ```
 
-## st_asgeojson
+## spatial.asgeojson
 
 ```
-st_asgeojson(g geometry) -> string
+spatial.asgeojson(g geometry) -> string
 ```
 
 PostGIS: `ST_AsGeoJSON(geom)`.
@@ -73,7 +73,7 @@ The GeoJSON text of the geometry, without spaces, numbers rounded to at most 9 d
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson(st_point(-71.123456789123, 46.8))"
+super -s -c "import spatial values spatial.asgeojson(spatial.point(-71.123456789123, 46.8))"
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123456789,46.8]}"
@@ -87,28 +87,28 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 properties:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, geometry:st_asgeojson(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Point' | values {name, geometry:spatial.asgeojson(g)}"
 ```
 ```mdtest-output
 {name:"Québec/Jean-Lesage station",geometry:"{\"type\":\"Point\",\"coordinates\":[-71.38,46.79]}"}
 ```
 
-## st_asgeojson_digits
+## spatial.asgeojson_digits
 
 ```
-st_asgeojson_digits(g geometry, digits int) -> string
+spatial.asgeojson_digits(g geometry, digits int) -> string
 ```
 
 PostGIS: `ST_AsGeoJSON(geom, maxdecimaldigits)`.
 
-As `st_asgeojson`, with at most `digits` decimals.
+As `spatial.asgeojson`, with at most `digits` decimals.
 
 Difference from PostGIS: a separate name: SuperSQL functions have a fixed number of arguments.
 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson_digits(st_point(-71.123456789123, 46.8), 3)"
+super -s -c "import spatial values spatial.asgeojson_digits(spatial.point(-71.123456789123, 46.8), 3)"
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123,46.8]}"
@@ -120,7 +120,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 its digits and with 5:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'LineString', coordinates:[[-71.3712345678, 46.8601234567], [-71.3298765432, 46.8412345678], [-71.2901234567, 46.8298765432]]} | values {full:st_asgeojson(this), digits_5:st_asgeojson_digits(this, 5)}"
+super -s -c "import spatial values {type:'LineString', coordinates:[[-71.3712345678, 46.8601234567], [-71.3298765432, 46.8412345678], [-71.2901234567, 46.8298765432]]} | values {full:spatial.asgeojson(this), digits_5:spatial.asgeojson_digits(this, 5)}"
 ```
 ```mdtest-output
 {full:"{\"type\":\"LineString\",\"coordinates\":[[-71.371234568,46.860123457],[-71.329876543,46.841234568],[-71.290123457,46.829876543]]}",digits_5:"{\"type\":\"LineString\",\"coordinates\":[[-71.37123,46.86012],[-71.32988,46.84123],[-71.29012,46.82988]]}"}
@@ -137,8 +137,8 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_astext(g) AS wkt FROM '$HOME/places.json' ORDER BY id"
+super -static -s -c "import spatial
+  SELECT id, spatial.astext(g) AS wkt FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output
 {id:1,wkt:"POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8))"}
@@ -148,7 +148,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 
 Each coordinate comes back as written in the file, because it is the shortest decimal of its `float64`.  The text is
 two-dimensional: a third coordinate is dropped without warning (`POINT(-71.2 46.8)` for `[-71.2,46.8,120.5]`), by
-`st_asgeojson` as well.
+`spatial.asgeojson` as well.
 
 ## See also
 

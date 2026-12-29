@@ -1,11 +1,11 @@
 #!/bin/sh
 # usage: sh lisa-turnout.sh DATA OUTPUT.svg
-# The map of geo_lisa: clusters of turnout by polling section, election day of the general election of Québec of
+# The map of spatial.lisa: clusters of turnout by polling section, election day of the general election of Québec of
 # 3 October 2022, six ridings of Québec City.
 #   DATA  the repository's data/ (dgeq/quebec-sections.jsonl, sda/quebec-city.jsonl, grhq/quebec-cma-water.jsonl)
 # Turnout: ballots cast on election day (valid and rejected) over the electors on the list.  The sections without
 # a ballot that day (their electors vote elsewhere, at a mobile station) are left out.  The weights are the 6
-# nearest sections (centroids, geo_weights_knn), standardised by row: the section boundaries are generalised, and
+# nearest sections (centroids, spatial.weights_knn), standardised by row: the section boundaries are generalised, and
 # contiguity would miss neighbours.  The summary goes to stderr.
 set -eu
 [ $# -eq 2 ] || { echo "usage: lisa-turnout.sh DATA OUTPUT.svg" >&2; exit 2; }
@@ -18,16 +18,16 @@ D=$1 OUT=$2
 
 # 1. the sections with ballots, their centroids; the 6 nearest, by row; Moran's I and the local Moran
 run -o "$T/sv.bsup" -c "from '$D/dgeq/quebec-sections.jsonl' | where votes > 0
-  | values {id:f'{riding}-{section}', v:1.0 * votes / electors, c:st_centroid(geometry).coordinates}"
+  | values {id:f'{riding}-{section}', v:1.0 * votes / electors, c:spatial.centroid(geometry).coordinates}"
 map_lake
 for t in "key geo_knn_points" "key geo_knn_counts" "wid geo_weights" "id sv"; do "$S" db -attach "$L" create -q -orderby $t; done
 "$S" db -attach "$L" load -q -use sv "$T/sv.bsup"
-rundb -o /dev/null -c "from sv | values {layer:'sv', tid:id, lon:c[0], lat:c[1]} | geo_prepare_knn"
-rundb -o /dev/null -c "from sv | values {pid:id, lon:c[0], lat:c[1]} | geo_weights_knn 'k6', 'sv', 6 | geo_weights_row | load geo_weights"
-rundb -s -c "from sv | values {id, v} | geo_moran 'k6' | values {n, I, z_rand, p_rand}" >&2
-rundb -o "$T/lisa.bsup" -c "from sv | values {id, v} | geo_lisa 'k6'
+rundb -o /dev/null -c "from sv | values {layer:'sv', tid:id, lon:c[0], lat:c[1]} | spatial.prepare_knn"
+rundb -o /dev/null -c "from sv | values {pid:id, lon:c[0], lat:c[1]} | spatial.weights_knn 'k6', 'sv', 6 | spatial.weights_row | load geo_weights"
+rundb -s -c "from sv | values {id, v} | spatial.moran 'k6' | values {n, I, z_rand, p_rand}" >&2
+rundb -o "$T/lisa.bsup" -c "from sv | values {id, v} | spatial.lisa 'k6'
   | values {id, v, quadrant, p, k:p >= 0.05 ? 0 : quadrant == 'HH' ? 1 : quadrant == 'LL' ? 2 : quadrant == 'HL' ? 3 : 4}"
-rundb -f line -o "$T/moran.txt" -c "from sv | values {id, v} | geo_moran 'k6' | values f'{round(I * 100.0) / 100.0}'"
+rundb -f line -o "$T/moran.txt" -c "from sv | values {id, v} | spatial.moran 'k6' | values f'{round(I * 100.0) / 100.0}'"
 run -s -c "aggregate n:=count(), hh:=count() filter (k == 1), ll:=count() filter (k == 2), hl:=count() filter (k == 3),
                      lh:=count() filter (k == 4), vmin:=min(v), vmax:=max(v), mean:=avg(v)" "$T/lisa.bsup" >&2
 MI=$(cat "$T/moran.txt")
@@ -68,7 +68,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(frame().top + frame().h + 88.0)::int64,
               'Clusters of turnout by polling section, Québec City, 2022',
-              'Local Moran (geo_lisa), general election of 3 October 2022, election day, six ridings',
+              'Local Moran (spatial.lisa), general election of 3 October 2022, election day, six ridings',
               '.b{font-weight:600}.water{fill:#e6e6e1}.lake{fill:#dce8f2;stroke:none}.sec{stroke:#ffffff;stroke-width:.3;vector-effect:non-scaling-stroke}',
               '.water{fill:#202020}.lake{fill:#1f3140}.sec{stroke:#191919}'),
       cs_open(frame(), 'ml'), join([unnest s | sort o | values s], ''))"

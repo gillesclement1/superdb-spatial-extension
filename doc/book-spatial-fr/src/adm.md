@@ -122,15 +122,15 @@ est transmise avec les données, et une requête peut la détecter avec
 (voir [Error Functions](https://superdb.org/super-sql/functions/errors/intro.html)) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
+super -s -c "import spatial values spatial.npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
 ```
 ```mdtest-output
-error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
+error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
 ```
 
 L'erreur en indique la cause, et son champ `on` contient le cercle lui-même. Chaque fonction lit son argument au moyen
-de `geo_typed` (voir [Requêtes sur les géométries typées](super-sql/typed-geometries.md)) : une valeur qui n'est pas
-une géométrie valide produit donc l'erreur de `geo_typed`, la même pour toutes les fonctions. Un null produit
+de `spatial.typed` (voir [Requêtes sur les géométries typées](super-sql/typed-geometries.md)) : une valeur qui n'est pas
+une géométrie valide produit donc l'erreur de `spatial.typed`, la même pour toutes les fonctions. Un null produit
 `"st: null geometry"`. Une géométrie vide produit `"st: empty geometry"` quand la fonction n'a aucune valeur à rendre
 (le rectangle englobant ou la distance d'une géométrie vide, par exemple). Un sous-type incorrect, une géométrie vide
 et une valeur absente demeurent ainsi distincts.
@@ -138,7 +138,7 @@ et une valeur absente demeurent ainsi distincts.
 ### Des coordonnées exactes {#exact-coordinates}
 
 Comme l'exige GeoJSON, les coordonnées sont la longitude et la latitude en degrés (WGS 84) : il n'y a pas de SRID
-(`st_transform` convertit vers les systèmes projetés et à partir d'eux ; voir [Dans quel système est une géométrie ?](geospatial/coordinates.md#which-system-is-a-geometry-in)).
+(`spatial.transform` convertit vers les systèmes projetés et à partir d'eux ; voir [Dans quel système est une géométrie ?](geospatial/coordinates.md#which-system-is-a-geometry-in)).
 Ce sont des [nombres float64](https://superdb.org/super-sql/types/numbers.html) ordinaires de la base de données.
 Pour chaque test de position (de quel côté d'une arête se trouve un point, deux arêtes se croisent-elles), l'extension
 les arrondit à une grille de 1e-7 degré et calcule avec des entiers `int64`. Un pas de cette grille vaut 1,1 cm du
@@ -178,9 +178,9 @@ comporte simplement pas de champ `right`, et la requête détermine le traitemen
 {"pid":3,"lon":-71.12,"lat":46.81}
 ```
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '$HOME/points.json'
-  | left join (from '$HOME/regions.json') on st_contains(right.geometry, st_point(left.lon, left.lat))
+  | left join (from '$HOME/regions.json') on spatial.contains(right.geometry, spatial.point(left.lon, left.lat))
   | values {pid:left.pid, region:right.name.ok() ?? 'outside'}
   | sort pid"
 ```
@@ -191,8 +191,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 ```
 
 Le point 2 se trouve au nord des deux carrés (latitude 46,95, au-delà de 46,9) : sa ligne ne comporte donc pas de
-champ `right`, et la requête lui attribue l'étiquette « outside ». `st_contains` exclut la frontière : un point situé sur le méridien
-commun -71,2 serait lui aussi « outside », alors que `st_intersects` l'associerait aux deux carrés, en deux lignes.
+champ `right`, et la requête lui attribue l'étiquette « outside ». `spatial.contains` exclut la frontière : un point situé sur le méridien
+commun -71,2 serait lui aussi « outside », alors que `spatial.intersects` l'associerait aux deux carrés, en deux lignes.
 
 La jointure produit un enregistrement à deux champs, `left` et `right`, et non une seule ligne large : le point et
 la
@@ -203,7 +203,7 @@ entières, voir [Joindre sur un prédicat spatial](joins.md).)
 ## Les index spatiaux comme tables {#spatial-indexes-as-tables}
 
 Les structures que l'extension calcule à partir des géométries sont, elles aussi, des valeurs. Les tables qui jouent
-le rôle d'un index spatial (arêtes, bandes, rectangles englobants ; voir [geo_prepare](super-sql/operators/geo_prepare.md)) sont des
+le rôle d'un index spatial (arêtes, bandes, rectangles englobants ; voir [spatial.prepare](super-sql/operators/geo_prepare.md)) sont des
 [tables](https://superdb.org/database/intro.html) ordinaires de la base de données. Elles contiennent des
 enregistrements à coordonnées entières, que toute requête peut lire, et les prédicats deviennent des jointures sur
 leurs clés ([join](https://superdb.org/super-sql/operators/join.html),

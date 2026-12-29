@@ -65,13 +65,13 @@ la joindre et l'écrire. Sa géométrie figure parmi ses autres champs, et aucun
 synchronisée. Les étapes de traitement demeurent explicites : le filtrage par rectangles englobants, la préparation
 d'une couche et la jointure sur des clés figurent dans la requête, au lieu d'être choisis par un planificateur de
 requêtes. En contrepartie, la forme n'est pas validée à l'écriture (une couche se valide une fois pour toutes avec
-[geo_validate](super-sql/operators/geo_validate.md)), et certaines opérations qui tiennent en un appel de fonction
+[spatial.validate](super-sql/operators/geo_validate.md)), et certaines opérations qui tiennent en un appel de fonction
 dans PostGIS exigent ici plusieurs requêtes (les [opérations en plusieurs étapes](super-sql/multi-step/intro.md)).
 
 Plus d'une centaine de fonctions scalaires portent le nom de leur
-[équivalent PostGIS](https://postgis.net/docs/reference.html) (`st_area`, `st_contains`, `st_distance`, …). Ce nom
-indique ce que la fonction calcule ; il ne garantit pas tous les comportements de PostGIS. Par exemple, `st_contains`
-et `st_intersects` comparent un point à un point ou à un polygone ; pour deux polygones, il faut recourir aux
+[équivalent PostGIS](https://postgis.net/docs/reference.html) (`spatial.area`, `spatial.contains`, `spatial.distance`, …). Ce nom
+indique ce que la fonction calcule ; il ne garantit pas tous les comportements de PostGIS. Par exemple, `spatial.contains`
+et `spatial.intersects` comparent un point à un point ou à un polygone ; pour deux polygones, il faut recourir aux
 opérateurs conçus pour les couches entières (voir
 [Où êtes-vous ?](getting-started/where-are-you.md#which-pairs-the-predicates-take)).
 
@@ -80,7 +80,8 @@ opérateurs conçus pour les couches entières (voir
 L'extension est une bibliothèque de
 [fonctions](https://superdb.org/super-sql/declarations/functions.html) et
 d'[opérateurs](https://superdb.org/super-sql/declarations/operators.html) SuperSQL, écrite entièrement en SuperSQL ;
-une requête l'inclut au moyen de l'option `super -I`. Elle ne requiert ni code natif, ni bibliothèque géométrique
+une requête la charge avec `import spatial` (version 3.0, un prototype ; la 2.x inclut ses fichiers avec
+`super -I`). Elle ne requiert ni code natif, ni bibliothèque géométrique
 externe, ni compilation. Elle fonctionne actuellement avec une version expérimentale de SuperDB, qui offre des
 fonctions absentes des versions officielles ; avec une version officielle, la requête s'interrompt sur l'erreur
 `no such function` (voir [Installation](getting-started/install.md)).
@@ -91,16 +92,16 @@ fonctions absentes des versions officielles ; avec une version officielle, la 
 >
 > | Objectif | Composant | Exemple |
 > |---|---|---|
-> | effectuer un calcul sur une géométrie, ou sur une paire de géométries, au sein d'une expression | une **fonction scalaire** (`fn`, surtout `st_*`) : une valeur en entrée, une valeur en sortie | `st_area(geometry)` |
-> | appliquer une étape à chaque ligne d'une couche entière, dans un pipeline de traitement | un **opérateur de flux** (`op`, `geo_*`) : des lignes en entrée, des lignes en sortie | `geo_point_on_surface` |
-> | mettre en relation deux couches entières : quel polygone contient chaque point, quels polygones se touchent | des **jeux de données préparés** : des tables d'une base de données SuperDB, produites à partir d'une couche par un opérateur `geo_prepare*` (ses rectangles englobants, munis de clés sur une grille, et ses arêtes découpées en bandes), puis lues par les opérateurs qui mettent des couches en relation ; elles jouent le rôle d'un index spatial | `geo_prepare`, puis `geo_locate 'regions'` |
+> | effectuer un calcul sur une géométrie, ou sur une paire de géométries, au sein d'une expression | une **fonction scalaire** (`fn`, surtout `st_*`) : une valeur en entrée, une valeur en sortie | `spatial.area(geometry)` |
+> | appliquer une étape à chaque ligne d'une couche entière, dans un pipeline de traitement | un **opérateur de flux** (`op`, `geo_*`) : des lignes en entrée, des lignes en sortie | `spatial.point_on_surface` |
+> | mettre en relation deux couches entières : quel polygone contient chaque point, quels polygones se touchent | des **jeux de données préparés** : des tables d'une base de données SuperDB, produites à partir d'une couche par un opérateur `spatial.prepare*` (ses rectangles englobants, munis de clés sur une grille, et ses arêtes découpées en bandes), puis lues par les opérateurs qui mettent des couches en relation ; elles jouent le rôle d'un index spatial | `spatial.prepare`, puis `spatial.locate 'regions'` |
 > | obtenir un résultat nécessitant plusieurs requêtes : superposition spatiale de polygones, zones tampons, construction de polygones, réparation | une **opération en plusieurs étapes** : des requêtes successives, dont chacune lit les tables chargées par la précédente | les étapes de `geo_overlay` |
 > | lancer en une seule commande une opération en plusieurs étapes ou un traitement plus long (géocodage, k-moyennes) | un **script de pilotage**, c'est-à-dire un script shell situé dans le répertoire `scripts/` | `sh scripts/geo-overlay.sh intersection A B OUTPUT` |
 
 La superficie d'un carré de 0,1 degré de côté, en mètres carrés :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+super -s -c "import spatial values round(spatial.area(spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
 ```
 ```mdtest-output
 84786180.
@@ -118,7 +119,7 @@ PostGIS, fonction par fonction, figure dans [Différences avec PostGIS](postgis.
 Les évolutions suivantes sont envisagées, sans constituer des engagements ; aucune n'est disponible à ce jour :
 * **un environnement d'essai** qui exécuterait les exemples dans le navigateur ; il suppose une compilation
   WebAssembly de SuperDB qui intègre la bibliothèque ;
-* **d'autres projections** dans `st_transform`, ajoutées progressivement par ordre de priorité ; pour en demander une, ouvrez
+* **d'autres projections** dans `spatial.transform`, ajoutées progressivement par ordre de priorité ; pour en demander une, ouvrez
   un signalement (*issue*) dans le dépôt (voir [Projections prises en charge](super-sql/functions/st_transform.md#supported-projections)) ;
 * **un opérateur `and` à évaluation en court-circuit dans SuperDB**, proposé à l'équipe de SuperDB : la forme la plus
   simple d'une jointure filtrée deviendrait aussi économique que la forme conditionnelle (voir

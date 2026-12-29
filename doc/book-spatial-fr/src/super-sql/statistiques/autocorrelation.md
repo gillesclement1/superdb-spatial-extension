@@ -12,8 +12,8 @@ notion de voisinage.
 
 | Entrée | Genre | Questions traitées | R |
 |---|---|---|---|
-| [geo_moran, geo_lisa](../operators/geo_moran.md) | opérateurs | l'autocorrélation spatiale globale et locale | `spdep::moran.test`, `localmoran` |
-| [geo_moran_mc, geo_lisa_perm](../operators/geo_moran_mc.md) | opérateurs | la même autocorrélation, avec des valeurs p obtenues par permutation (reproductibles à partir d'une graine) | `spdep::moran.mc`, `localmoran_perm` |
-| [geo_geary](../operators/geo_geary.md) | opérateur | l'autocorrélation mesurée par les différences entre voisins | `spdep::geary.test` |
-| [geo_joincount](../operators/geo_joincount.md) | opérateur | la contiguïté d'unités de même catégorie | `spdep::joincount.test` |
-| [geo_lee](../operators/geo_lee.md) | opérateur | la covariation de deux valeurs d'un voisinage à l'autre | `spdep::lee.test` |
+| [spatial.moran, spatial.lisa](../operators/geo_moran.md) | opérateurs | l'autocorrélation spatiale globale et locale | `spdep::moran.test`, `localmoran` |
+| [spatial.moran_mc, spatial.lisa_perm](../operators/geo_moran_mc.md) | opérateurs | la même autocorrélation, avec des valeurs p obtenues par permutation (reproductibles à partir d'une graine) | `spdep::moran.mc`, `localmoran_perm` |
+| [spatial.geary](../operators/geo_geary.md) | opérateur | l'autocorrélation mesurée par les différences entre voisins | `spdep::geary.test` |
+| [spatial.joincount](../operators/geo_joincount.md) | opérateur | la contiguïté d'unités de même catégorie | `spdep::joincount.test` |
+| [spatial.lee](../operators/geo_lee.md) | opérateur | la covariation de deux valeurs d'un voisinage à l'autre | `spdep::lee.test` |

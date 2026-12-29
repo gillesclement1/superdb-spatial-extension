@@ -7,16 +7,16 @@ Mesure la distance entre les points d'une couche et les polygones d'une autre co
 ## Synopsis {#synopsis}
 
 ```
-geo_edge_rows
-geo_near_boxes
-geo_point_distance
+spatial.edge_rows
+spatial.near_boxes
+spatial.point_distance
 ```
 ```
-geo_edge_rows       entrée: {fid, geometry: MultiPolygon, ymin, ymax}     (geo_polygons)
+spatial.edge_rows       entrée: {fid, geometry: MultiPolygon, ymin, ymax}     (spatial.polygons)
                     sortie: {fid, cy, x1, y1, x2, y2}
-geo_near_boxes      entrée: {pid, lon, lat, fid, xmin, ymin, xmax, ymax}   (un point contre chaque boîte)
+spatial.near_boxes      entrée: {pid, lon, lat, fid, xmin, ymin, xmax, ymax}   (un point contre chaque boîte)
                     sortie: les lignes dont le polygone peut être le plus proche
-geo_point_distance  entrée: {pid, fid, lon, lat, cy, x1, y1, x2, y2}       (un point contre chaque arête)
+spatial.point_distance  entrée: {pid, fid, lon, lat, cy, x1, y1, x2, y2}       (un point contre chaque arête)
                     sortie: {pid, fid, d: float64}
 ```
 
@@ -31,37 +31,37 @@ entières.
 | Hypothèse sur les coordonnées | chaque arête est un segment rectiligne en longitude et en latitude |
 | Cas limites | point à l'intérieur d'un polygone : 0 (règle pair-impair) |
 | Limites | le passage par un plan local peut retenir un point légèrement plus éloigné que le point le plus proche : écart d'au plus 1,3 m en deçà de 7 km et de 29 m en deçà de 130 km, mesuré sur les polygones municipaux du Québec |
-| Voir aussi | [st_distance](../functions/st_measures.md#st_distance), plus exacte, pour un seul point et un seul polygone |
+| Voir aussi | [spatial.distance](../functions/st_measures.md#spatialdistance), plus exacte, pour un seul point et un seul polygone |
 
 ## Description {#description}
 
 <a id="geo_point_distance"></a>La distance entre chaque point d'une couche et les polygones d'une autre couche se
 calcule en trois étapes, chacune assurée par un opérateur qui traite des lignes :
-- `geo_edge_rows` produit une ligne par arête de chaque polygone, avec `cy`, la latitude du centre de son rectangle
+- `spatial.edge_rows` produit une ligne par arête de chaque polygone, avec `cy`, la latitude du centre de son rectangle
   englobant ;
-- `geo_near_boxes` conserve, pour chaque point, les polygones susceptibles d'être les plus proches, d'après leurs seuls
+- `spatial.near_boxes` conserve, pour chaque point, les polygones susceptibles d'être les plus proches, d'après leurs seuls
   rectangles englobants. Un polygone touche chacun des côtés de son rectangle englobant : sa distance au point n'excède
   donc pas celle de la plus proche des extrémités éloignées des quatre côtés (borne supérieure) et n'est pas inférieure
   à la distance au rectangle lui-même (borne inférieure). L'opérateur écarte un polygone dont la borne inférieure
   dépasse le double de la plus petite borne supérieure parmi les polygones candidats du point. Le facteur 2 absorbe
   l'écart entre la mesure plane employée à cette étape (longitudes multipliées par le cosinus de la latitude) et la
   géodésique ;
-- `geo_point_distance` confronte chaque point à chaque arête d'un polygone, détermine dans un plan local le point le
+- `spatial.point_distance` confronte chaque point à chaque arête d'un polygone, détermine dans un plan local le point le
   plus proche des arêtes, puis mesure la géodésique jusqu'à ce point avec la fonction
-  [geo_geodesic](../functions/geo_geodesy.md#geo_geodesic). Un point situé à l'intérieur du polygone reçoit une distance
+  [spatial.geodesic](../functions/geo_geodesy.md#geo_geodesic). Un point situé à l'intérieur du polygone reçoit une distance
   nulle (règle pair-impair).
 
 Les coordonnées sont considérées comme projetées lorsqu'une coordonnée du point ou du polygone dépasse 360 en valeur
-absolue (voir [Mesures](../functions/st_measures.md)). `geo_near_boxes` et `geo_point_distance` n'appliquent alors
+absolue (voir [Mesures](../functions/st_measures.md)). `spatial.near_boxes` et `spatial.point_distance` n'appliquent alors
 aucun facteur d'échelle au plan : la distance est planaire et s'exprime dans l'unité des coordonnées, comme avec le type
 `geometry` de PostGIS.
 
-Pour un seul point et un seul polygone, [st_distance](../functions/st_measures.md#st_distance) renvoie la distance
+Pour un seul point et un seul polygone, [spatial.distance](../functions/st_measures.md#spatialdistance) renvoie la distance
 sous forme de valeur scalaire, avec une meilleure exactitude. Elle recherche le point le plus proche sur
-l'ellipsoïde, alors que `geo_point_distance` passe par un plan local, qui peut retenir un point légèrement plus
+l'ellipsoïde, alors que `spatial.point_distance` passe par un plan local, qui peut retenir un point légèrement plus
 éloigné. Pour 5 000 points et les polygones municipaux du Québec, nous avons comparé les résultats au minimum
-géodésique calculé par recherche exhaustive. `geo_point_distance` l'a dépassé d'au plus 1,3 m pour les points situés à
-moins de 7 km, de 29 m à moins de 130 km et de 2,2 km (0,17 %) jusqu'à 2 100 km ; `st_distance`, de moins de 0,01 mm.
+géodésique calculé par recherche exhaustive. `spatial.point_distance` l'a dépassé d'au plus 1,3 m pour les points situés à
+moins de 7 km, de 29 m à moins de 130 km et de 2,2 km (0,17 %) jusqu'à 2 100 km ; `spatial.distance`, de moins de 0,01 mm.
 
 Différences avec PostGIS :
 - une arête est le segment rectiligne en longitude et en latitude, alors que le type `geography` de PostGIS lui fait
@@ -85,16 +85,16 @@ jointure SQL forme les paires, puis les opérateurs s'appliquent) :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -o ~/p.bsup -c "geo_polygons" ~/polys.json
-super -I geo-types.spq -I geo.spq -o ~/e.bsup -c "geo_edge_rows" ~/p.bsup
-super -I geo-types.spq -I geo.spq -s -c "
+super -o ~/p.bsup -c "import spatial spatial.polygons" ~/polys.json
+super -o ~/e.bsup -c "import spatial spatial.edge_rows" ~/p.bsup
+super -s -c "import spatial
   from '$HOME/pts.json'
   | join (from '$HOME/p.bsup' | values {fid, xmin, ymin, xmax, ymax}) as {P, B} on true
   | values {...P, ...B}
-  | geo_near_boxes
+  | spatial.near_boxes
   | join (from '$HOME/e.bsup') as {N, E} on N.fid = E.fid
   | values {pid:N.pid, fid:N.fid, lon:N.lon, lat:N.lat, cy:E.cy, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
-  | geo_point_distance
+  | spatial.point_distance
   | sort pid, d
   | values {pid, fid, d:round(d)}"
 ```
@@ -104,11 +104,11 @@ super -I geo-types.spq -I geo.spq -s -c "
 {pid:2,fid:1,d:0.}
 ```
 
-Le point 1 se trouve entre les carrés, plus près de celui de l'ouest ; `geo_near_boxes` conserve les deux, car la
+Le point 1 se trouve entre les carrés, plus près de celui de l'ouest ; `spatial.near_boxes` conserve les deux, car la
 borne inférieure du carré de l'est reste en deçà du double de la plus petite borne supérieure. Le point 2 se trouve à
 l'intérieur du carré de l'ouest.
 
-`geo_point_distance` produit une ligne pour chaque polygone retenu par `geo_near_boxes`, et non pour le seul plus
+`spatial.point_distance` produit une ligne pour chaque polygone retenu par `spatial.near_boxes`, et non pour le seul plus
 proche : conservez la première ligne de chaque `pid` après le tri, ou calculez `min(d)` par `pid`. Les 3 813 m du
 point 1 correspondent à la géodésique jusqu'au côté situé à -71,2°, le long du parallèle du point, telle que la calcule
 `geod` (3 813,4 m).
@@ -137,19 +137,19 @@ Considérons cinq aires protégées au nord de Québec, représentées approxima
 ---
 
 **À quelle distance chaque école se trouve-t-elle de l'aire protégée la plus proche ?** Produisons les lignes de
-`geo_point_distance`, puis conservons la plus petite distance par école :
+`spatial.point_distance`, puis conservons la plus petite distance par école :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -o ~/ap.bsup -c "values {code:name, geometry} | geo_polygons" ~/aires.json
-super -I geo-types.spq -I geo.spq -o ~/ae.bsup -c "geo_edge_rows" ~/ap.bsup
-super -I geo-types.spq -I geo.spq -s -c "
+super -o ~/ap.bsup -c "import spatial values {code:name, geometry} | spatial.polygons" ~/aires.json
+super -o ~/ae.bsup -c "import spatial spatial.edge_rows" ~/ap.bsup
+super -s -c "import spatial
   from '$HOME/ecoles.json'
   | join (from '$HOME/ap.bsup' | values {fid, xmin, ymin, xmax, ymax}) as {P, B} on true
   | values {...P, ...B}
-  | geo_near_boxes
+  | spatial.near_boxes
   | join (from '$HOME/ae.bsup') as {N, E} on N.fid = E.fid
   | values {pid:N.pid, fid:N.fid, lon:N.lon, lat:N.lat, cy:E.cy, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
-  | geo_point_distance
+  | spatial.point_distance
   | aggregate km:=round(min(d) / 100) / 10 by pid | sort pid"
 ```
 ```mdtest-output
@@ -160,22 +160,22 @@ super -I geo-types.spq -I geo.spq -s -c "
 ```
 
 Pour sélectionner les points situés « à moins de 100 m d'un plan d'eau », appliquez le même pipeline aux polygones
-des lacs, en ajoutant `where d <= 100.0` après `geo_point_distance`.
+des lacs, en ajoutant `where d <= 100.0` après `spatial.point_distance`.
 
 ---
 
-**Quelle aire est la plus proche, et quel est son nom ?** `geo_polygons` numérote les polygones dans `fid` et
+**Quelle aire est la plus proche, et quel est son nom ?** `spatial.polygons` numérote les polygones dans `fid` et
 conserve le nom dans `code` :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -s -c "
+super -s -c "import spatial
   from '$HOME/ecoles.json'
   | join (from '$HOME/ap.bsup' | values {fid, xmin, ymin, xmax, ymax}) as {P, B} on true
   | values {...P, ...B}
-  | geo_near_boxes
+  | spatial.near_boxes
   | join (from '$HOME/ae.bsup') as {N, E} on N.fid = E.fid
   | values {pid:N.pid, fid:N.fid, lon:N.lon, lat:N.lat, cy:E.cy, x1:E.x1, y1:E.y1, x2:E.x2, y2:E.y2}
-  | geo_point_distance
+  | spatial.point_distance
   | aggregate best:=min(d) by pid, fid | sort pid, best
   | aggregate f:=collect(fid) by pid
   | join (from '$HOME/ap.bsup') as {S, A} on S.f[0] = A.fid
@@ -190,5 +190,5 @@ super -I geo-types.spq -I geo.spq -s -c "
 
 ## Voir aussi {#see-also}
 
-- [geo_geodesic, geo_edge_area](../functions/geo_geodesy.md), [st_distance](../functions/st_measures.md#st_distance), [geo_area](geo_area.md), [geo_polygons](geo_utilities.md#geo_polygons)
+- [spatial.geodesic, spatial.edge_area](../functions/geo_geodesy.md), [spatial.distance](../functions/st_measures.md#spatialdistance), [spatial.areas](geo_area.md), [spatial.polygons](geo_utilities.md#geo_polygons)
 - C. F. F. Karney, *Algorithms for geodesics*, J. Geodesy 87 (2013)

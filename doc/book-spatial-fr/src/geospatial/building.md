@@ -13,21 +13,21 @@ Simple à calculer, il sert habituellement à placer une étiquette ou à mesure
 se trouve toutefois pas toujours à l'intérieur du polygone : pour une forme concave, comme un U ou une municipalité
 qui entoure en partie une municipalité voisine, le centre de gravité se situe dans la concavité.
 
-![La municipalité de Westbury, enroulée autour d'une voisine : son centroïde, calculé par st_centroid, se trouve dans la voisine, hors de Westbury ; le point que donne geo_point_on_surface se trouve à l'intérieur](../images/maps/centroid-westbury.svg)
+![La municipalité de Westbury, enroulée autour d'une voisine : son centroïde, calculé par spatial.centroid, se trouve dans la voisine, hors de Westbury ; le point que donne spatial.point_on_surface se trouve à l'intérieur](../images/maps/centroid-westbury.svg)
 
 <small>Données : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25. Modifié : géométrie, code et nom seulement ; généralisé par le serveur.</small>
 
 Quand le point doit se trouver à l'intérieur, pour étiqueter la surface ou la joindre à une autre couche par position,
-employez [geo_point_on_surface](../super-sql/operators/geo_point_on_surface.md). Cet opérateur traite un flux de lignes
+employez [spatial.point_on_surface](../super-sql/operators/geo_point_on_surface.md). Cet opérateur traite un flux de lignes
 `{pid, geometry}` et garantit un point intérieur. La comparaison suivante porte sur un polygone en forme de U :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
+super -s -c "import spatial (
   const u = {type:'Polygon', coordinates:[[[0.,0.],[3.,0.],[3.,3.],[2.,3.],[2.,1.],[1.,1.],[1.,3.],[0.,3.],[0.,0.]]]}
   values {pid:1, geometry:u}
-  | geo_point_on_surface
-  | values {centroid:st_centroid(u).coordinates, centroid_inside:st_contains(u, st_centroid(u)),
-            point_on_surface:[x, y], inside:st_contains(u, st_point(x, y))} )"
+  | spatial.point_on_surface
+  | values {centroid:spatial.centroid(u).coordinates, centroid_inside:spatial.contains(u, spatial.centroid(u)),
+            point_on_surface:[x, y], inside:spatial.contains(u, spatial.point(x, y))} )"
 ```
 ```mdtest-output
 {centroid:[1.5,1.3571428571428572],centroid_inside:false,point_on_surface:[0.5,2.],inside:true}
@@ -43,7 +43,7 @@ une opération en plusieurs étapes, [geo_buffer](../super-sql/multi-step/geo_bu
 plusieurs requêtes successives. Sa page présente des zones tampons de 10 à 500 m le long de la rivière Saint-Charles.
 
 Pour *sélectionner* ce qui se trouve à proximité, une zone tampon n'est pas nécessaire : le prédicat
-`st_dwithin(geometry, point, 100.0)` répond directement, sans construire de forme (voir les écoles proches des zones
+`spatial.dwithin(geometry, point, 100.0)` répond directement, sans construire de forme (voir les écoles proches des zones
 inondables de Maniwaki dans l'[étude de cas](case-study.md)). Réservez la zone tampon aux cas où la zone elle-même
 constitue le résultat.
 
@@ -61,23 +61,23 @@ Le résultat est une nouvelle couche de polygones, et non une réponse par vrai 
 [geo_overlay](../super-sql/multi-step/geo_overlay.md), une autre opération en plusieurs étapes, calcule les quatre ;
 sa page cartographie les aires protégées de l'Estrie découpées selon les limites municipales. Si seule la superficie
 de chaque intersection vous intéresse, et non sa forme,
-[geo_intersection_area](../super-sql/operators/geo_intersection_area.md) la calcule sans construire les polygones.
+[spatial.intersection_area](../super-sql/operators/geo_intersection_area.md) la calcule sans construire les polygones.
 
 ## Des formes qui englobent {#shapes-that-enclose}
 
 Deux formes résument l'emprise d'un ensemble de positions :
 - l'**enveloppe**, le rectangle englobant sous forme de polygone, alignée sur la longitude et la latitude
-  ([st_envelope](../super-sql/functions/st_bbox.md#st_envelope)) ;
+  ([spatial.envelope](../super-sql/functions/st_bbox.md#spatialenvelope)) ;
 - l'**enveloppe convexe**, le plus petit polygone convexe qui contient toutes les positions, comme un élastique tendu
-  autour d'elles ([st_convexhull](../super-sql/functions/st_hulls.md#st_convexhull)).
+  autour d'elles ([spatial.convexhull](../super-sql/functions/st_hulls.md#spatialconvexhull)).
 
 Sur cinq positions, l'enveloppe conserve quatre coins où ne se trouve aucune position, alors que l'enveloppe convexe ne
 retient que les positions extérieures :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "(
+super -s -c "import spatial (
   const pts = {type:'MultiPoint', coordinates:[[0.,0.],[4.,0.],[1.,1.],[2.,3.],[0.,2.]]}
-  values {envelope:geo_untyped(st_envelope(pts)).coordinates, hull:geo_untyped(st_convexhull(pts)).coordinates} )"
+  values {envelope:spatial.untyped(spatial.envelope(pts)).coordinates, hull:spatial.untyped(spatial.convexhull(pts)).coordinates} )"
 ```
 ```mdtest-output
 {envelope:[[[0.,0.],[0.,3.],[4.,3.],[4.,0.],[0.,0.]]],hull:[[[0.,0.],[4.,0.],[2.,3.],[0.,2.],[0.,0.]]]}
@@ -88,6 +88,6 @@ Une enveloppe convexe recouvre aussi les concavités vides entre les positions�
 
 Voir aussi : [Enveloppes et formes englobantes](../super-sql/functions/st_hulls.md),
 [geo_build](../super-sql/multi-step/geo_build.md) pour construire des polygones,
-[st_centroid](../super-sql/functions/st_centroid.md).
+[spatial.centroid](../super-sql/functions/st_centroid.md).
 
 Suivant : [Qualité des données](quality.md).

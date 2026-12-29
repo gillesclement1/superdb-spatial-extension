@@ -1,4 +1,4 @@
-# geo_tps_points {#geo_tps_points}
+# spatial.tps_points {#spatialtps_points}
 
 *Opérateur*
 
@@ -8,10 +8,10 @@ lisse qui passe par les points ou à proximité de ceux-ci
 ## Synopsis {#synopsis}
 
 ```
-geo_tps_points <epsg>, <lambda>
+spatial.tps_points <epsg>, <lambda>
 ```
 ```
-geo_tps_points  entrée: {tid: any, lon: number, lat: number, v: number}   (un point)
+spatial.tps_points  entrée: {tid: any, lon: number, lat: number, v: number}   (un point)
                         {cid: any, lon: number, lat: number}              (une cible)
                 sortie: {cid, pred}                                       (une ligne par cible, dans l'ordre de cid)
 ```
@@ -30,14 +30,14 @@ contient les points dans la même projection. PostGIS n'a pas d'équivalent.
 | Cas limites | moins de 3 points, ou des points alignés : erreur ; deux points au même endroit : système singulier lorsque `<lambda>` vaut 0, sinon des points lissés ensemble ; une cible sur un point de données : la valeur ajustée à cet endroit |
 | Limites | la spline est globale : au-delà de 500 points, ou de 20 000 000 de paires formées d'une cible et d'un point, l'opérateur refuse le calcul ; `<lambda>` est un paramètre, et non une valeur choisie par validation croisée comme dans fields |
 | Lire le résultat | avec `<lambda>` à 0, la surface passe par chaque point ; plus `<lambda>` est grand, plus elle est lisse, jusqu'au plan des moindres carrés des points |
-| Voir aussi | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+| Voir aussi | [spatial.krige_points](geo_krige.md), [spatial.idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description {#description}
 
 La spline de plaque mince est la surface f de courbure minimale qui s'ajuste aux points. Elle minimise
 `sum (v_i - f(p_i))² + <lambda> J(f)`, où J est l'énergie de flexion (l'intégrale des carrés des dérivées secondes).
-Avec `<lambda>` à 0, elle passe par chaque point : c'est une interpolation, comme [geo_idw](geo_idw.md) et
-[geo_krige_points](geo_krige.md), mais lisse et sans variogramme. Plus `<lambda>` est grand, plus la surface est
+Avec `<lambda>` à 0, elle passe par chaque point : c'est une interpolation, comme [spatial.idw](geo_idw.md) et
+[spatial.krige_points](geo_krige.md), mais lisse et sans variogramme. Plus `<lambda>` est grand, plus la surface est
 lisse, jusqu'à devenir le plan des moindres carrés des points.
 
 La surface s'écrit `f(p) = sum_i c_i K(|p - p_i|) + d0 + d1 x + d2 y`, avec `K(r) = r² log(r) / (8 pi)` (le noyau de
@@ -47,7 +47,7 @@ lorsque les points sont plus rapprochés. Elle varie de 0 à 1e300 : l'opérate
 Lorsque lambda n'est pas fourni, `Tps` de fields le détermine par validation croisée généralisée ; l'extension en fait
 un paramètre explicite.
 
-L'opérateur projette les points et les cibles en mètres dans `<epsg>`, comme [geo_kest](geo_kest.md) : les codes en
+L'opérateur projette les points et les cibles en mètres dans `<epsg>`, comme [spatial.kest](geo_kest.md) : les codes en
 degrés et Web Mercator sont refusés. Le système contient tous les points, car la spline est globale. L'opérateur le
 résout une seule fois, en environ 1 s à 150 points, 2 s à 300 points, et 4,6 s et 560 Mo à 500 points. Au-delà de
 500 points, il renvoie une erreur et aucune prédiction ; il refuse de même plus de 20 000 000 de paires formées d'une
@@ -123,11 +123,11 @@ Voici les mesures sur des sous-ensembles des 1 334 centroïdes municipaux du Qu
 {"cid":2,"lon":-71.1,"lat":46.9}
 ```
 
-Reprenons les quarante stations de [geo_krige_points](geo_krige.md) et ses deux lieux. Calculons la spline qui passe
+Reprenons les quarante stations de [spatial.krige_points](geo_krige.md) et ses deux lieux. Calculons la spline qui passe
 par les stations (`<lambda>` à 0), puis une spline lisse (10 000 000) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (geo_tps_points 32198, 0.0 | values {lambda:0.0, cid, pred:round(pred * 1e4) / 1e4}) (geo_tps_points 32198, 1e7 | values {lambda:1e7, cid, pred:round(pred * 1e4) / 1e4}) | sort lambda, cid" ~/tps-stations.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (spatial.tps_points 32198, 0.0 | values {lambda:0.0, cid, pred:round(pred * 1e4) / 1e4}) (spatial.tps_points 32198, 1e7 | values {lambda:1e7, cid, pred:round(pred * 1e4) / 1e4}) | sort lambda, cid" ~/tps-stations.json
 ```
 ```mdtest-output
 {lambda:0.,cid:1,pred:37.3616}
@@ -180,7 +180,7 @@ estimée en trois lieux :
 **La température en trois lieux**, avec la spline exacte :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_tps_points 32198, 0.0 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | spatial.tps_points 32198, 0.0 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
 ```
 ```mdtest-output
 {cid:"Québec, Parliament Hill",t:3.9}
@@ -195,7 +195,7 @@ Comme le krigeage, la spline prolonge la tendance au-delà des stations (2,6 °C
 **Lissage.** Un grand `lambda` fait tendre la surface vers un plan, c'est-à-dire vers la tendance seule :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -I geo-tps.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_tps_points 32198, 1e9 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | spatial.tps_points 32198, 1e9 | values {cid, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
 ```
 ```mdtest-output
 {cid:"Québec, Parliament Hill",t:3.8}

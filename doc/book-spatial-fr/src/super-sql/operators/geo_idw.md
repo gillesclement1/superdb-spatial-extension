@@ -1,4 +1,4 @@
-# geo_idw {#geo_idw}
+# spatial.idw {#spatialidw}
 
 *Opérateur*
 
@@ -7,12 +7,12 @@ Estime la valeur en un lieu à partir des points voisins, par pondération inver
 ## Synopsis {#synopsis}
 
 ```
-geo_idw <p>, <nmax>, <maxdist>
-geo_idw_points <epsg>, <p>, <nmax>, <maxdist>
+spatial.idw <p>, <nmax>, <maxdist>
+spatial.idw_points <epsg>, <p>, <nmax>, <maxdist>
 ```
 ```
-geo_idw:         {cid: any, tid: any, d: number, v: number}   (une cible, un point, leur distance, la valeur du point)
-geo_idw_points:  {tid: any, lon: number, lat: number, v: number}   (un point)
+spatial.idw:         {cid: any, tid: any, d: number, v: number}   (une cible, un point, leur distance, la valeur du point)
+spatial.idw_points:  {tid: any, lon: number, lat: number, v: number}   (un point)
                  {cid: any, lon: number, lat: number}              (une cible)
 sortie:          {cid, n, pred}                                    (une ligne par cible, dans l'ordre de cid)
 ```
@@ -26,11 +26,11 @@ L'extension, elle, accepte des cibles quelconques : centroïdes de municipalit�
 
 | | |
 |---|---|
-| Unités | `pred` : l'unité de `v` ; `d` et `<maxdist>` : l'unité choisie par l'appelant pour `geo_idw`, le mètre pour `geo_idw_points` ; `n` : un nombre de points |
-| Hypothèse sur les coordonnées | `geo_idw` : distances prises telles quelles (planaires dans une projection, ou géodésiques tirées de [geo_knn](geo_knn.md)) ; `geo_idw_points` : points et cibles en longitude et latitude, projetés dans `<epsg>` en mètres ; degrés et Web Mercator refusés |
-| Cas limites | un point à distance 0 impose sa valeur (s'il y en a plusieurs, celle du plus petit `tid`) ; à égalité à la `<nmax>`-ième distance, le plus petit `tid` l'emporte ; une cible sans aucun point retenu : `pred` null ; avec `geo_idw`, une cible sans aucune ligne ne produit aucune ligne ; une distance null, négative ou NaN, ou une valeur non numérique : écartée et renvoyée comme erreur |
+| Unités | `pred` : l'unité de `v` ; `d` et `<maxdist>` : l'unité choisie par l'appelant pour `spatial.idw`, le mètre pour `spatial.idw_points` ; `n` : un nombre de points |
+| Hypothèse sur les coordonnées | `spatial.idw` : distances prises telles quelles (planaires dans une projection, ou géodésiques tirées de [spatial.knn](geo_knn.md)) ; `spatial.idw_points` : points et cibles en longitude et latitude, projetés dans `<epsg>` en mètres ; degrés et Web Mercator refusés |
+| Cas limites | un point à distance 0 impose sa valeur (s'il y en a plusieurs, celle du plus petit `tid`) ; à égalité à la `<nmax>`-ième distance, le plus petit `tid` l'emporte ; une cible sans aucun point retenu : `pred` null ; avec `spatial.idw`, une cible sans aucune ligne ne produit aucune ligne ; une distance null, négative ou NaN, ou une valeur non numérique : écartée et renvoyée comme erreur |
 | Limites | au-delà de 20 000 000 de paires, refus : une seule erreur et aucune prédiction (fixez `<maxdist>` ou abaissez-le) |
-| Voir aussi | [geo_krige_points](geo_krige.md), [geo_tps_points](geo_tps.md), [Interpolation](../statistiques/interpolation.md) |
+| Voir aussi | [spatial.krige_points](geo_krige.md), [spatial.tps_points](geo_tps.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description {#description}
 
@@ -47,31 +47,31 @@ petit `tid` l'emporte aussi. `n` donne le nombre de points retenus ; une cible
 null.
 
 L'opérateur utilise les distances telles qu'elles sont fournies, ce qui laisse à l'appelant le choix de la métrique :
-planaires dans une projection, comme gstat (voir plus bas), ou géodésiques, tirées de [geo_knn](geo_knn.md) pour les
+planaires dans une projection, comme gstat (voir plus bas), ou géodésiques, tirées de [spatial.knn](geo_knn.md) pour les
 points les plus proches d'une grande couche. Une cible sans aucune ligne ne produit aucune ligne. L'opérateur écarte
 toute distance null, négative ou NaN, et toute valeur non numérique, et la renvoie comme erreur.
 
-**geo_idw_points** forme lui-même les paires à partir des points et des cibles. Il les projette dans `<epsg>`, en
-mètres, comme [geo_kest](geo_kest.md) ; il refuse les degrés et Web Mercator. Si `<maxdist>` est fixé, il n'apparie une
+**spatial.idw_points** forme lui-même les paires à partir des points et des cibles. Il les projette dans `<epsg>`, en
+mètres, comme [spatial.kest](geo_kest.md) ; il refuse les degrés et Web Mercator. Si `<maxdist>` est fixé, il n'apparie une
 cible qu'aux points des 9 cellules qui l'entourent, sur une grille dont la maille vaut `<maxdist>` mètres (un peu plus,
 en fait : 1 + 1e-9 fois, pour que les erreurs d'arrondi ne placent jamais un point situé à `<maxdist>` deux cellules
 plus loin). Les autres points se trouvent au-delà de `<maxdist>` : les prédictions sont donc identiques au bit près à
-celles de geo_idw sur toutes les paires. Chaque cible obtient une ligne, avec `n` à 0 et un `pred` null quand aucun
+celles de spatial.idw sur toutes les paires. Chaque cible obtient une ligne, avec `n` à 0 et un `pred` null quand aucun
 point n'est assez proche.
 
-**Taille.** Une paire occupe environ 150 octets pendant le regroupement des cibles. geo_idw refuse donc plus de
-20 000 000 de paires (environ 3 Go) : il renvoie une seule erreur et aucune prédiction. geo_idw_points refuse de même
+**Taille.** Une paire occupe environ 150 octets pendant le regroupement des cibles. spatial.idw refuse donc plus de
+20 000 000 de paires (environ 3 Go) : il renvoie une seule erreur et aucune prédiction. spatial.idw_points refuse de même
 plus de 20 000 000 de paires à examiner (fixez `<maxdist>` ou abaissez-le). Nous avons mesuré l'interpolation de
 1 281 municipalités (le logarithme de leur densité) vers 3 617 écoles, avec `nmax` 12 ; chaque prédiction s'écarte de
 moins de 2e-12 de celle de gstat (gstat : 0,09 s) :
 
 | Paires | Temps | Mémoire |
 |---|---|---|
-| un produit cartésien (4,6 millions de paires) et geo_idw | 2,9 s | 1,1 Go |
-| geo_idw_points, `<maxdist>` 50 km | 0,36 s | 190 Mo |
-| geo_idw_points, `<maxdist>` 5 km | 0,09 s | 53 Mo |
+| un produit cartésien (4,6 millions de paires) et spatial.idw | 2,9 s | 1,1 Go |
+| spatial.idw_points, `<maxdist>` 50 km | 0,36 s | 190 Mo |
+| spatial.idw_points, `<maxdist>` 5 km | 0,09 s | 53 Mo |
 
-Pour une grande couche sans limite de distance, fournissez à geo_idw les points les plus proches tirés de [geo_knn](geo_knn.md).
+Pour une grande couche sans limite de distance, fournissez à spatial.idw les points les plus proches tirés de [spatial.knn](geo_knn.md).
 
 ## Exemples {#examples}
 
@@ -129,7 +129,7 @@ Prenons quarante stations près de Québec, chacune avec une mesure `z`, et deux
 station-lieu, avec des distances planaires dans la conique conforme de Lambert du Québec (EPSG:32198), comme gstat :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "fork (where has(this, 'sid') | values {k:0, tid:sid, xy:_gp_fwd(32198, lon, lat), v:z}) (where has(this, 'cid') | values {k:0, cid, xy:_gp_fwd(32198, lon, lat)}) | join as {P, C} on P.k = C.k | values {cid:C.cid, tid:P.tid, v:P.v, d:sqrt(pow(P.xy[0] - C.xy[0], 2.0) + pow(P.xy[1] - C.xy[1], 2.0))} | geo_idw 2.0, null, null | values {cid, n, pred:round(pred * 1e5) / 1e5}" ~/stations.json ~/targets.json
+super -s -c "import spatial fork (where has(this, 'sid') | values {k:0, tid:sid, xy:spatial._gp_fwd(32198, lon, lat), v:z}) (where has(this, 'cid') | values {k:0, cid, xy:spatial._gp_fwd(32198, lon, lat)}) | join as {P, C} on P.k = C.k | values {cid:C.cid, tid:P.tid, v:P.v, d:sqrt(pow(P.xy[0] - C.xy[0], 2.0) + pow(P.xy[1] - C.xy[1], 2.0))} | spatial.idw 2.0, null, null | values {cid, n, pred:round(pred * 1e5) / 1e5}" ~/stations.json ~/targets.json
 ```
 ```mdtest-output
 {cid:1,n:40,pred:46.31542}
@@ -143,7 +143,7 @@ gstat donne le même résultat avec `idw(z ~ 1, s, t, idp = 2)` : 46,31542 et 40
 Retenons seulement les cinq stations les plus proches, puis celles à 3 km ou moins :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "fork (where has(this, 'sid') | values {k:0, tid:sid, xy:_gp_fwd(32198, lon, lat), v:z}) (where has(this, 'cid') | values {k:0, cid, xy:_gp_fwd(32198, lon, lat)}) | join as {P, C} on P.k = C.k | values {cid:C.cid, tid:P.tid, v:P.v, d:sqrt(pow(P.xy[0] - C.xy[0], 2.0) + pow(P.xy[1] - C.xy[1], 2.0))} | fork (geo_idw 2.0, 5, null | values {nmax:5, cid, n, pred:round(pred * 1e5) / 1e5}) (geo_idw 2.0, null, 3000.0 | values {maxdist:3000, cid, n, pred:pred is null ? null : round(pred * 1e5) / 1e5}) | sort this" ~/stations.json ~/targets.json
+super -s -c "import spatial fork (where has(this, 'sid') | values {k:0, tid:sid, xy:spatial._gp_fwd(32198, lon, lat), v:z}) (where has(this, 'cid') | values {k:0, cid, xy:spatial._gp_fwd(32198, lon, lat)}) | join as {P, C} on P.k = C.k | values {cid:C.cid, tid:P.tid, v:P.v, d:sqrt(pow(P.xy[0] - C.xy[0], 2.0) + pow(P.xy[1] - C.xy[1], 2.0))} | fork (spatial.idw 2.0, 5, null | values {nmax:5, cid, n, pred:round(pred * 1e5) / 1e5}) (spatial.idw 2.0, null, 3000.0 | values {maxdist:3000, cid, n, pred:pred is null ? null : round(pred * 1e5) / 1e5}) | sort this" ~/stations.json ~/targets.json
 ```
 ```mdtest-output
 {maxdist:3000,cid:1,n:1,pred:41.5}
@@ -161,7 +161,7 @@ Refaisons le calcul à partir des points, sans construire les paires (les statio
 `{tid, lon, lat, v}`) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | geo_idw_points 32198, 2.0, null, 3000.0 | values {cid, n, pred:round(pred * 1e5) / 1e5}" ~/stations.json ~/targets.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | spatial.idw_points 32198, 2.0, null, 3000.0 | values {cid, n, pred:round(pred * 1e5) / 1e5}" ~/stations.json ~/targets.json
 ```
 ```mdtest-output
 {cid:1,n:1,pred:41.5}
@@ -211,7 +211,7 @@ Chacune est associée à une température annuelle moyenne `t` (°C), fictive, q
 **Quelle est la température moyenne en trois lieux sans station ?** Avec toutes les stations, à la puissance 2 :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_idw_points 32198, 2.0, null, null | values {cid, n, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | spatial.idw_points 32198, 2.0, null, null | values {cid, n, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
 ```
 ```mdtest-output
 {cid:"Québec, Parliament Hill",n:15,t:3.8}
@@ -229,7 +229,7 @@ que la température y est vraisemblablement plus basse. Comparez avec le [krigea
 plutôt qu'une estimation non fondée :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_idw_points 32198, 2.0, 4, 15000.0 | values {cid, n, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | spatial.idw_points 32198, 2.0, 4, 15000.0 | values {cid, n, t:round(pred * 10) / 10}" ~/meteo.json ~/cibles.json
 ```
 ```mdtest-output
 {cid:"Québec, Parliament Hill",n:3,t:3.9}

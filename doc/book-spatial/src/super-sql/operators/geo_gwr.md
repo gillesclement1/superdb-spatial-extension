@@ -1,4 +1,4 @@
-# geo_gwr, geo_gwr_bw
+# spatial.gwr, spatial.gwr_bw
 
 *Operators*
 
@@ -8,13 +8,13 @@ for its bandwidth
 ## Synopsis
 
 ```
-geo_gwr <kernel>, <bw>
-geo_gwr_bw <kernel>, <bws>
+spatial.gwr <kernel>, <bw>
+spatial.gwr_bw <kernel>, <bws>
 ```
 ```
 input:   {cid: any, tid: any, d: number, y: number, x1: number, x2: number}   (x2 null or absent: one covariate)
-geo_gwr     output: {cid, beta, se, t, yhat, residual, stud_residual, local_r2, diag}   (one row per data point)
-geo_gwr_bw  output: {bw, cv, aicc, trs, singular}                                     (one row per bandwidth)
+spatial.gwr     output: {cid, beta, se, t, yhat, residual, stud_residual, local_r2, diag}   (one row per data point)
+spatial.gwr_bw  output: {bw, cv, aicc, trs, singular}                                     (one row per bandwidth)
 ```
 
 Library: `geo-gw.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq` and
@@ -27,10 +27,10 @@ Library: `geo-gw.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.
 |---|---|
 | Units | `<bw>`, `<bws>`: the units of `d`; `beta`: units of y per unit of each covariate; `yhat`, `residual`: the units of y; `t`, `stud_residual`, `local_r2`: no unit |
 | Coordinate assumption | the distances as given by the caller: planar in a projection as GWmodel, or geodesic |
-| Edge cases | a local regression with fewer points of weight above 0 than parameters, or with collinear covariates, is singular: one error per such point and nothing else; fewer than 4 data points, `x2` in some rows only, a `cid` without its own pair, or a null or NaN value: an error; in `geo_gwr_bw`, singular fits are counted in `singular`, and `cv`, `aicc` and `trs` are then null |
+| Edge cases | a local regression with fewer points of weight above 0 than parameters, or with collinear covariates, is singular: one error per such point and nothing else; fewer than 4 data points, `x2` in some rows only, a `cid` without its own pair, or a null or NaN value: an error; in `spatial.gwr_bw`, singular fits are counted in `singular`, and `cv`, `aicc` and `trs` are then null |
 | Limitations | a fixed bandwidth, one or two covariates; `<bws>` holds 1 to 200 bandwidths given by the caller (no golden-section search); every pair of weight above 0 must be in the input |
 | How to read the result | the map of a local slope shows where the relation is strong, weak or reversed |
-| Related | [geo_gwss](geo_gwss.md), [geo_idw](geo_idw.md) for the pairs, [Geographically Weighted Models](../statistiques/gw.md) |
+| Related | [spatial.gwss](geo_gwss.md), [spatial.idw](geo_idw.md) for the pairs, [Geographically Weighted Models](../statistiques/gw.md) |
 
 ## Description
 
@@ -41,7 +41,7 @@ an intercept, x1 and x2 in which every other point counts by a weight that falls
 slope shows where the relation is strong, weak or reversed.
 
 The input is the pairs {cid, tid, d}: a regression point, a data point and their distance, as for
-[geo_idw](geo_idw.md): planar in a projection as GWmodel (below), or geodesic.  Each row carries the data of tid
+[spatial.idw](geo_idw.md): planar in a projection as GWmodel (below), or geodesic.  Each row carries the data of tid
 (y, x1, x2).  As gwr.basic without `regression.points`, the regression points are the data points: every tid is
 a cid, with its pair to itself (d 0).  Every pair of weight above 0 must be there: all of them for the gaussian and
 exponential kernels, those within the bandwidth for the others.
@@ -57,17 +57,17 @@ Each local regression is solved with the covariates less those of its point, whi
 conditioned (the latitude, 47 ± 1, against the intercept): on the municipalities below, the slopes agree with R's
 `lm` (QR) within 1e-13, while gwr.basic's solve of the raw system is off by up to 2e-7 on a slope near 0.  A local
 regression with too few points of weight above 0 (fewer than the parameters), or with collinear covariates, is
-singular: geo_gwr then gives one error per such point and nothing else, where GWmodel still prints numbers.  Fewer
+singular: spatial.gwr then gives one error per such point and nothing else, where GWmodel still prints numbers.  Fewer
 than 4 data points, x2 in some rows only, a cid without its own pair, or a null or NaN value are errors.
 
-**geo_gwr_bw** gives, for each bandwidth of the array `<bws>` (1 to 200), the two criteria of bw.gwr: `cv`, the
+**spatial.gwr_bw** gives, for each bandwidth of the array `<bws>` (1 to 200), the two criteria of bw.gwr: `cv`, the
 leave-one-out score of gwr.cv, Σ (y_i - yhat_-i)², with yhat_-i fitted at i without i; and `aicc`, as gwr.aic.
 bw.gwr searches the bandwidth by golden section; here the caller gives the candidates, a grid then a finer one
 about the best (the pairs must cover the largest).  When a local fit (with or without its point) is singular,
 `singular` counts them and `cv`, `aicc` and `trs` are null; GWmodel gives Inf or a score from such fits.
 
 Measured on 1,051 municipalities of southern Québec (log of the density on the log of the area and the latitude,
-bisquare of 100 km, 362,295 pairs within 150 km): geo_gwr 0.3 s and 220 MB (GWmodel 0.04 s); geo_gwr_bw, three
+bisquare of 100 km, 362,295 pairs within 150 km): spatial.gwr 0.3 s and 220 MB (GWmodel 0.04 s); spatial.gwr_bw, three
 bandwidths, 1.0 s; cv equal to gwr.cv's within 1e-12, diagnostics within 2e-11.
 
 ## Examples
@@ -141,7 +141,7 @@ Sixty points in a square of 10 km (planar coordinates `px`, `py` in metres), whe
 west to east (y = 3 + (1 + px / 5000) x1 - 0.02 x2 + noise).  The local slopes of x1 at the first three points:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 3 | values {cid, b0:round(beta[0] * 1e5) / 1e5, b1:round(beta[1] * 1e5) / 1e5, b2:round(beta[2] * 1e7) / 1e7, se1:round(se[1] * 1e7) / 1e7, local_r2:round(local_r2 * 1e6) / 1e6}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr 'bisquare', 4000.0 | head 3 | values {cid, b0:round(beta[0] * 1e5) / 1e5, b1:round(beta[1] * 1e5) / 1e5, b2:round(beta[2] * 1e7) / 1e7, se1:round(se[1] * 1e7) / 1e7, local_r2:round(local_r2 * 1e6) / 1e6}" ~/gw.json
 ```
 ```mdtest-output
 {cid:1,b0:1.42511,b1:1.99425,b2:-0.0164481,se1:0.1248171,local_r2:0.979811}
@@ -158,8 +158,8 @@ The diagnostics (GWmodel: AICc 179.0205, enp 21.8347, R² 0.98118), and the slop
 mean over thirds of px):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 1 | values {aicc:round(diag.aicc * 1e4) / 1e4, enp:round(diag.enp * 1e4) / 1e4, r2:round(diag.r2 * 1e6) / 1e6}" ~/gw.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "fork (values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | values {tid:cid, b1:beta[1]}) (values {tid, px}) | join as {G, P} on G.tid = P.tid | aggregate b1:=avg(G.b1) by third:=floor(P.px / 3334.0)::int64 | values {third, b1:round(b1 * 100) / 100} | sort third" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr 'bisquare', 4000.0 | head 1 | values {aicc:round(diag.aicc * 1e4) / 1e4, enp:round(diag.enp * 1e4) / 1e4, r2:round(diag.r2 * 1e6) / 1e6}" ~/gw.json
+super -s -c "import spatial fork (values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr 'bisquare', 4000.0 | values {tid:cid, b1:beta[1]}) (values {tid, px}) | join as {G, P} on G.tid = P.tid | aggregate b1:=avg(G.b1) by third:=floor(P.px / 3334.0)::int64 | values {third, b1:round(b1 * 100) / 100} | sort third" ~/gw.json
 ```
 ```mdtest-output
 {aicc:179.0205,enp:21.8347,r2:0.98118}
@@ -173,8 +173,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 The bandwidth: the CV score over a grid, then around its best (bw.gwr: 3,906 m):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3000.0, 3500.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv:cv is null ? null : round(cv * 1e3) / 1e3, singular}" ~/gw.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3800.0, 3850.0, 3900.0, 3950.0] | values {bw, cv:round(cv * 1e5) / 1e5}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr_bw 'bisquare', [3000.0, 3500.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv:cv is null ? null : round(cv * 1e3) / 1e3, singular}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr_bw 'bisquare', [3800.0, 3850.0, 3900.0, 3950.0] | values {bw, cv:round(cv * 1e5) / 1e5}" ~/gw.json
 ```
 ```mdtest-output
 {bw:3000.,cv:null,singular:2}
@@ -215,7 +215,7 @@ dwellings, with the cartographic boundaries
 ([data/statcan](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/statcan)).  A fixed
 bisquare kernel needs enough neighbours everywhere: the regression keeps the areas with both values and at least 25
 others within 4 km, the urban areas.  The distances are those between centroids in Québec Lambert; the bandwidth, 4
-km, has the smallest `cv` and `aicc` of geo_gwr_bw among 2.5 to 8 km.  Significant means a local `t` of the slope
+km, has the smallest `cv` and `aicc` of spatial.gwr_bw among 2.5 to 8 km.  Significant means a local `t` of the slope
 beyond ±1.96 (not corrected for the number of areas).  The script [gwr-housing.sh](../../scripts/maps/gwr-housing.sh)
 draws the map from the data, in SuperSQL only (`sh doc/book-spatial/src/scripts/maps/gwr-housing.sh data map.svg`
 at the root of the repository); [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and
@@ -225,15 +225,15 @@ The same steps on the 312 areas of the centre (centroids between -71.32 and -71.
 latitude), bisquare of 3 km:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/da.bsup -c "
+super -o ~/da.bsup -c "import spatial
   from '../../../../data/statcan/quebec-da.jsonl' | where income is not null and owner_cost is not null
-  | values {id:dauid, c:st_centroid(geometry).coordinates, y:owner_cost, x1:income / 1000.0}
+  | values {id:dauid, c:spatial.centroid(geometry).coordinates, y:owner_cost, x1:income / 1000.0}
   | where c[0] > -71.32 and c[0] < -71.18 and c[1] > 46.77 and c[1] < 46.85
-  | values {id, xy:st_transform(st_point(c[0], c[1]), 4326, 32198).coordinates, y, x1}"
+  | values {id, xy:spatial.transform(spatial.point(c[0], c[1]), 4326, 32198).coordinates, y, x1}"
 super -o ~/pairs.bsup -c "from '$HOME/da.bsup' | join (from '$HOME/da.bsup') as {a, b} on true
   | values {cid:a.id, tid:b.id, d:sqrt(pow(a.xy[0] - b.xy[0], 2) + pow(a.xy[1] - b.xy[1], 2)), y:b.y, x1:b.x1} | where d <= 3000.0"
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
-  geo_gwr 'bisquare', 3000.0 | values {b:beta[1], t:t[1]}
+super -s -c "import spatial
+  spatial.gwr 'bisquare', 3000.0 | values {b:beta[1], t:t[1]}
   | aggregate areas:=count(), negative:=count() filter (t <= -1.96), positive:=count() filter (t >= 1.96), b_min:=min(b), b_max:=max(b)
   | values {areas, negative, positive, b_min:round(b_min * 10) / 10, b_max:round(b_max * 10) / 10}" ~/pairs.bsup
 ```
@@ -247,7 +247,7 @@ In the centre alone, the slope is significant in 68 of the 312 areas, positive i
 
 Use a geographically weighted regression when a relation may change from place to place: one regression per
 municipality, on its neighbours weighted by distance.  Read `beta[1]` as the local slope, `local_r2` as how well
-the local model fits.  Choose the bandwidth first with `geo_gwr_bw`: the smallest `aicc` wins.
+the local model fits.  Choose the bandwidth first with `spatial.gwr_bw`: the smallest `aicc` wins.
 
 Sixteen municipalities of the Beauce, drawn as squares of 0.1° in a 4 × 4 grid (numbered from the south-west), with
 a made-up population and number of contaminated sites.  The rate of sites per 1,000 people is high in the north-west
@@ -281,13 +281,13 @@ of the operators:
 **Choose the bandwidth.**  AICc for five bandwidths, in metres:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
+super -s -c "import spatial
   from '$HOME/munis.json'
   | values {k:0, id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05,
             y:1000.0 * sites / pop, x:[4.0, 2.0, 3.0, 2.5, 5.0, 3.0, 2.0, 1.5, 9.0, 7.0, 3.5, 2.0, 12.0, 8.0, 4.0, 2.0][id - 1]}
   | fork (pass) (pass) | join as {A, B} on A.k = B.k
-  | values {cid:A.id, tid:B.id, d:geo_geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
-  | values {cid, tid, d, y, x1:x} | geo_gwr_bw 'bisquare', [15000.0, 20000.0, 25000.0, 35000.0, 50000.0]
+  | values {cid:A.id, tid:B.id, d:spatial.geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
+  | values {cid, tid, d, y, x1:x} | spatial.gwr_bw 'bisquare', [15000.0, 20000.0, 25000.0, 35000.0, 50000.0]
   | values {bw, aicc:round(aicc * 100) / 100}"
 ```
 ```mdtest-output
@@ -305,13 +305,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 **How many more sites per point of industrial land, municipality by municipality?**  The local slope at the four corners:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
+super -s -c "import spatial
   from '$HOME/munis.json'
   | values {k:0, id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05,
             y:1000.0 * sites / pop, x:[4.0, 2.0, 3.0, 2.5, 5.0, 3.0, 2.0, 1.5, 9.0, 7.0, 3.5, 2.0, 12.0, 8.0, 4.0, 2.0][id - 1]}
   | fork (pass) (pass) | join as {A, B} on A.k = B.k
-  | values {cid:A.id, tid:B.id, d:geo_geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
-  | values {cid, tid, d, y, x1:x} | geo_gwr 'bisquare', 35000.0 | where cid in [1, 4, 13, 16]
+  | values {cid:A.id, tid:B.id, d:spatial.geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
+  | values {cid, tid, d, y, x1:x} | spatial.gwr 'bisquare', 35000.0 | where cid in [1, 4, 13, 16]
   | values {cid, slope:round(beta[1] * 1000) / 1000, local_r2:round(local_r2 * 100) / 100}"
 ```
 ```mdtest-output

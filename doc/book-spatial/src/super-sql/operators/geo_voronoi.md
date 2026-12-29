@@ -1,4 +1,4 @@
-# geo_voronoi, geo_delaunay
+# spatial.voronoi, spatial.delaunay
 
 *Operators*
 
@@ -7,36 +7,36 @@ Voronoi tessellation: the part of the plane nearer to each point than to any oth
 ## Synopsis
 
 ```
-geo_voronoi <layer>, <box>, <R>
-geo_delaunay <layer>, <box>
+spatial.voronoi <layer>, <box>, <R>
+spatial.delaunay <layer>, <box>
 ```
 ```
 input:  {pid: any, lon: float64, lat: float64}     (points of the layer: pid is their tid)
-geo_voronoi  output: {pid, geometry: Polygon}       (one cell per point, in longitude and latitude)
-geo_delaunay output: {pid, a, b}                     (a triangle pid, a, b per corner)
+spatial.voronoi  output: {pid, geometry: Polygon}       (one cell per point, in longitude and latitude)
+spatial.delaunay output: {pid, a, b}                     (a triangle pid, a, b per corner)
 ```
 
 Library: `geo-voronoi.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` and
-[`geo-knn.spq`](geo_knn.md)); the layer is prepared by `geo_prepare_knn`.  Equivalents in PostGIS:
+[`geo-knn.spq`](geo_knn.md)); the layer is prepared by `spatial.prepare_knn`.  Equivalents in PostGIS:
 `ST_VoronoiPolygons` and `ST_DelaunayTriangles`.
 
 ## Description
 
 The cell of a point is the part of the plane nearer to it than to any other point of the layer: the zone it serves
 if each place goes to the nearest point (a school, a charging station, a restaurant), as the crow flies.  Distances are planar, in Québec
-Lambert (EPSG:32198; other projections will be added progressively to `st_transform`, see
+Lambert (EPSG:32198; other projections will be added progressively to `spatial.transform`, see
 [Supported Projections](../functions/st_transform.md#supported-projections)).  Points at the same place get the same
 cell.
 
 `<box>` = `[lon_min, lat_min, lon_max, lat_max]`: the cells are cut by the Lambert rectangle that holds this box,
 so that the cells on the outside are closed.  The box and the points are in longitude and latitude: a box or a point
 outside [-180, 180] × [-90, 90], such as projected coordinates in metres, is an error that names it (convert them
-first with [st_transform](../functions/st_transform.md)).  `<R>` > 0 limits each cell to the square of side 2 R metres around its
+first with [spatial.transform](../functions/st_transform.md)).  `<R>` > 0 limits each cell to the square of side 2 R metres around its
 point: the zone within R, and a bound on the work where points are sparse; `<R>` = 0: no limit.
 
 Each cell is proven exact, not approximate:
 1. the vertices of a cell are the centres of the circles through the point and two neighbours that hold no other
-   point; from the 16 nearest neighbours (`geo_knn`) and the mirror images of the point across the sides of the
+   point; from the 16 nearest neighbours (`spatial.knn`) and the mirror images of the point across the sides of the
    rectangle (and of the square of R), each bisector is clipped by all the others, and the ends of what is left are
    the vertices (O(k²) for k neighbours);
 2. the cell is exact when it lies within half the distance of the 16th neighbour: no farther point can cut it;
@@ -46,10 +46,10 @@ Each cell is proven exact, not approximate:
 A cell not proven exact after 5 passes is an error, never a wrong cell.  The tests check every vertex against all
 the points, and that the cells tile the rectangle without gaps or overlaps; they agree with GEOS to 10⁻⁶ of the area.
 
-`geo_delaunay` gives the triangles of the point and two neighbours whose cells meet at a vertex inside the rectangle
+`spatial.delaunay` gives the triangles of the point and two neighbours whose cells meet at a vertex inside the rectangle
 (a triangle whose circumcentre lies outside is left out); each comes once per corner.
 
-Differences from PostGIS: `ST_DelaunayTriangles` gives the whole triangulation of the points.  `geo_delaunay`
+Differences from PostGIS: `ST_DelaunayTriangles` gives the whole triangulation of the points.  `spatial.delaunay`
 leaves out the triangles whose circumcentre lies outside the rectangle (often thin triangles along the convex hull)
 and those of cells not proven exact, so its triangles can leave gaps near the edge of the layer.
 
@@ -72,7 +72,7 @@ Create a database and prepare the places as layer `lieux`:
 super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from lieux | values {layer:'lieux', tid, lon, lat} | spatial.prepare_knn"
 ```
 ```mdtest-output
 ```
@@ -82,10 +82,10 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null 
 The cell of each place in a box around Québec City: its number of vertices and its area in km²:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from lieux | values {pid:tid, lon, lat}
-  | geo_voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 0
-  | values {pid, sommets:len(geometry.coordinates[0]) - 1, km2:round(st_area(geometry) / 10000.0) / 100.0} | sort pid"
+  | spatial.voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 0
+  | values {pid, sommets:len(geometry.coordinates[0]) - 1, km2:round(spatial.area(geometry) / 10000.0) / 100.0} | sort pid"
 ```
 ```mdtest-output
 {pid:1,sommets:5,km2:31.23}
@@ -105,10 +105,10 @@ on the box as much as on the places.
 The same, each cell limited to 1 km around its place (at most a square of 4 km²):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from lieux | values {pid:tid, lon, lat}
-  | geo_voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 1000
-  | values {pid, km2:round(st_area(geometry) / 10000.0) / 100.0} | sort pid"
+  | spatial.voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 1000
+  | values {pid, km2:round(spatial.area(geometry) / 10000.0) / 100.0} | sort pid"
 ```
 ```mdtest-output
 {pid:1,km2:2.28}
@@ -127,9 +127,9 @@ The Université and the Aéroport, more than 4 km from every other place, keep t
 The Delaunay triangles, each once:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from lieux | values {pid:tid, lon, lat}
-  | geo_delaunay 'lieux', [-71.45, 46.75, -71.15, 46.85]
+  | spatial.delaunay 'lieux', [-71.45, 46.75, -71.15, 46.85]
   | values [unnest [pid, a, b] | sort this] | values {a:this[0], b:this[1], c:this[2]} | sort a, b, c | uniq"
 ```
 ```mdtest-output
@@ -153,25 +153,25 @@ The zone nearest to each public general hospital of Bas-Saint-Laurent, as the cr
 around Amqui is by far the largest (6 819 km²), more than three times that of Trois-Pistoles.  The cells are cut by
 the land of the region, the region minus its part of the estuary: a difference, then an intersection with
 [geo_overlay](../multi-step/geo_overlay.md).  The cells use straight-line distances in Québec Lambert; they are not service areas by road or by travel time,
-which `geo_voronoi` does not compute.
+which `spatial.voronoi` does not compute.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/h.bsup -c "sort name | values {name, lon, lat} | aggregate a:=collect(this)
-  | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, name:a[i].name, lon:a[i].lon, lat:a[i].lat}" ../../../../data/msss/bas-saint-laurent.jsonl
+super -o ~/h.bsup -c "import spatial sort name | values {name, lon, lat} | aggregate a:=collect(this)
+  | unnest i:=spatial._st_range(len(a)) with a | values {tid:i + 1, name:a[i].name, lon:a[i].lon, lat:a[i].lat}" ../../../../data/msss/bas-saint-laurent.jsonl
 super db init -q ~/hlake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid hosp"; do super db -attach ~/hlake create -q -orderby $t; done
 super db -attach ~/hlake load -q -use hosp ~/h.bsup
-super db -attach ~/hlake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from hosp | values {layer:'hosp', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/hlake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -o ~/cells.bsup -c "
-  from hosp | values {pid:tid, lon, lat} | geo_voronoi 'hosp', [-71.0, 46.5, -65.0, 49.8], 0 | values {fid:pid, geometry}"
+super db -attach ~/hlake -o /dev/null -c "import spatial from hosp | values {layer:'hosp', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/hlake -o ~/cells.bsup -c "import spatial
+  from hosp | values {pid:tid, lon, lat} | spatial.voronoi 'hosp', [-71.0, 46.5, -65.0, 49.8], 0 | values {fid:pid, geometry}"
 super -o ~/reg.bsup -c "values {fid:1, geometry}" ../../../../data/sda/bas-saint-laurent-region.jsonl
 super -o ~/est.bsup -c "where region == '01' and water | values {fid, geometry}" ../../../../data/sda/bas-saint-laurent.jsonl
 sh ../scripts/geo-overlay.sh difference ~/reg.bsup ~/est.bsup ~/land.bsup 2> /dev/null
 super -o ~/land1.bsup -c "values {fid:1, geometry}" ~/land.bsup
 sh ../scripts/geo-overlay.sh intersection ~/cells.bsup ~/land1.bsup ~/zones.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '$HOME/zones.bsup' | values {...this, side:'z'} | join (from '$HOME/h.bsup') as {z, h} on z.a == h.tid
-  | values {name:h.name, km2:round(st_area(z.geometry) / 1e6)} | sort -r km2"
+  | values {name:h.name, km2:round(spatial.area(z.geometry) / 1e6)} | sort -r km2"
 ```
 ```mdtest-output
 {name:"HÔPITAL D'AMQUI",km2:6819.}
@@ -195,7 +195,7 @@ that [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) wr
 <small>Data Source: Environment and Climate Change Canada (MSC GeoMet API, climate-monthly). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md). Accessed 2026-12-25. Changes: the stations with monthly means for July 2026, stations at the same place counted once. Not endorsed by Environment and Climate Change Canada.</small><br>
 <small>Boundaries: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
 
-**geo_delaunay: triangulating the weather stations.**  The 81 stations of the map of
+**spatial.delaunay: triangulating the weather stations.**  The 81 stations of the map of
 [geo_krige](geo_krige.md#common-uses) (monthly means of July 2026, south of 50° N) give 139 Delaunay triangles.
 Small triangles around Montréal and Québec City show where the stations are dense; the long thin triangles of the
 north and the Gulf, between stations hundreds of kilometres apart, say how little is measured there: the kriging map
@@ -203,22 +203,22 @@ leaves those areas blank, its standard error above 1.5 °C.  The triangles, each
 of their longest side:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/st.bsup -c "where days >= 20 and lat < 50.0 | aggregate v:=avg(t), sid:=min(sid) by lon, lat | sort sid
-  | aggregate a:=collect({sid, lon, lat, v}) | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, lon:a[i].lon, lat:a[i].lat, v:a[i].v}" ../../../../data/eccc/stations-2026-07.jsonl
+super -o ~/st.bsup -c "import spatial where days >= 20 and lat < 50.0 | aggregate v:=avg(t), sid:=min(sid) by lon, lat | sort sid
+  | aggregate a:=collect({sid, lon, lat, v}) | unnest i:=spatial._st_range(len(a)) with a | values {tid:i + 1, lon:a[i].lon, lat:a[i].lat, v:a[i].v}" ../../../../data/eccc/stations-2026-07.jsonl
 super db init -q ~/tlake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid st"; do super db -attach ~/tlake create -q -orderby $t; done
 super db -attach ~/tlake load -q -use st ~/st.bsup
-super db -attach ~/tlake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from st | values {layer:'st', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/tlake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -o ~/tri.bsup -c "
-  from st | values {pid:tid, lon, lat} | geo_delaunay 'st', [-80.0, 44.5, -57.0, 50.5]
+super db -attach ~/tlake -o /dev/null -c "import spatial from st | values {layer:'st', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/tlake -o ~/tri.bsup -c "import spatial
+  from st | values {pid:tid, lon, lat} | spatial.delaunay 'st', [-80.0, 44.5, -57.0, 50.5]
   | values [unnest [pid, a, b] | sort this] | sort this | uniq"
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  from '$HOME/tri.bsup' | aggregate a:=collect(this) | unnest i:=_st_range(len(a)) with a | values {t:i, c:a[i]}
+super -s -c "import spatial
+  from '$HOME/tri.bsup' | aggregate a:=collect(this) | unnest i:=spatial._st_range(len(a)) with a | values {t:i, c:a[i]}
   | unnest c with t | values {t, tid:this.c} | values {...this, side:'t'}
   | join (from '$HOME/st.bsup') as {x, s} on x.tid == s.tid
   | sort x.t, s.tid | aggregate p:=collect([s.lon, s.lat]) by t:=x.t
-  | values {km:greatest(geo_geodesic(p[0][0], p[0][1], p[1][0], p[1][1]), geo_geodesic(p[1][0], p[1][1], p[2][0], p[2][1]),
-                        geo_geodesic(p[2][0], p[2][1], p[0][0], p[0][1])) / 1000.0}
+  | values {km:greatest(spatial.geodesic(p[0][0], p[0][1], p[1][0], p[1][1]), spatial.geodesic(p[1][0], p[1][1], p[2][0], p[2][1]),
+                        spatial.geodesic(p[2][0], p[2][1], p[0][0], p[0][1])) / 1000.0}
   | aggregate triangles:=count() by longest_side:=km < 50.0 ? '1. under 50 km' : km < 150.0 ? '2. 50 to 150 km' : '3. 150 km or more'
   | sort longest_side"
 ```

@@ -23,24 +23,24 @@ polygone en ligne droite entre ses deux positions, comme sur la première carte 
 La requête suivante mesure la distance de Québec à Montréal, sur l'ellipsoïde puis sur une sphère :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values {ellipsoid_km:round(st_distance(st_point(-71.21, 46.81), st_point(-73.57, 45.50))) / 1000,
-          sphere_km:round(st_distancesphere(st_point(-71.21, 46.81), st_point(-73.57, 45.50))) / 1000,
-          geodesic_km:round(geo_geodesic(-71.21, 46.81, -73.57, 45.50)) / 1000}"
+super -s -c "import spatial
+  values {ellipsoid_km:round(spatial.distance(spatial.point(-71.21, 46.81), spatial.point(-73.57, 45.50))) / 1000,
+          sphere_km:round(spatial.distancesphere(spatial.point(-71.21, 46.81), spatial.point(-73.57, 45.50))) / 1000,
+          geodesic_km:round(spatial.geodesic(-71.21, 46.81, -73.57, 45.50)) / 1000}"
 ```
 ```mdtest-output
 {ellipsoid_km:233.299,sphere_km:232.926,geodesic_km:233.299}
 ```
 
-`st_distance` et `geo_geodesic` calculent la géodésique sur l'ellipsoïde (formule de Vincenty). `st_distancesphere`
+`spatial.distance` et `spatial.geodesic` calculent la géodésique sur l'ellipsoïde (formule de Vincenty). `spatial.distancesphere`
 utilise une sphère, un modèle plus simple, et obtient ici une valeur inférieure de 0,2 %.
 
-Entre un point et une ligne ou un polygone, `st_distance` mesure la distance jusqu'au point le plus proche des arêtes,
+Entre un point et une ligne ou un polygone, `spatial.distance` mesure la distance jusqu'au point le plus proche des arêtes,
 et renvoie 0 si le point est à l'intérieur du polygone. La fonction traite chaque arête comme le segment droit qui
 relie ses extrémités en longitude et en latitude (les mêmes arêtes que pour les tests de position), puis mesure sur
 l'ellipsoïde la distance jusqu'au point le plus proche. Si l'arête suivait plutôt la géodésique, la distance
 changerait de moins de 0,03 % sur des arêtes ordinaires, et de 0,8 % au plus sur des arêtes de plusieurs dizaines de
-kilomètres dans le Nord (voir [st_distance](../super-sql/functions/st_measures.md#st_distance)). Entre deux lignes ou
+kilomètres dans le Nord (voir [spatial.distance](../super-sql/functions/st_measures.md#spatialdistance)). Entre deux lignes ou
 deux polygones, la fonction renvoie une erreur.
 
 Le chemin lui-même est une *géodésique*, la ligne la plus courte sur l'ellipsoïde. Une carte ne la trace en ligne
@@ -61,16 +61,16 @@ La requête suivante calcule la superficie d'un carré de 0,1 degré de côté 
 cartes :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values st_makeenvelope(-71.3, 46.8, -71.2, 46.9)
-  | values {ellipsoid_km2:round(st_area(this) / 1e4) / 100, lambert_km2:round(st_area(st_transform(this, 4326, 32198)) / 1e4) / 100,
-            mercator_km2:round(st_area(st_transform(this, 4326, 3857)) / 1e4) / 100}"
+super -s -c "import spatial
+  values spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)
+  | values {ellipsoid_km2:round(spatial.area(this) / 1e4) / 100, lambert_km2:round(spatial.area(spatial.transform(this, 4326, 32198)) / 1e4) / 100,
+            mercator_km2:round(spatial.area(spatial.transform(this, 4326, 3857)) / 1e4) / 100}"
 ```
 ```mdtest-output
 {ellipsoid_km2:84.79,lambert_km2:84.51,mercator_km2:181.19}
 ```
 
-Sur l'ellipsoïde, `st_area` (ou l'opérateur `geo_area`, pour des couches entières) additionne la superficie située
+Sur l'ellipsoïde, `spatial.area` (ou l'opérateur `spatial.areas`, pour des couches entières) additionne la superficie située
 sous chaque arête, traitée comme une géodésique (méthode de Karney). Sur une carte, la superficie est planaire : la
 conique conforme de Lambert du Québec donne ici une valeur inférieure de 0,3 %, et Web Mercator une valeur plus de deux
 fois supérieure. L'écart de Mercator augmente vers le nord : sur la carte de la page précédente, il multiplie la
@@ -86,9 +86,9 @@ calculer dans un plan**. Les opérateurs de statistique acceptent un code EPSG �
 > mètres au sol). Les fonctions qui opèrent sur les coordonnées elles-mêmes (rectangles englobants, translations,
 > grilles) opèrent en **degrés**. Les angles s'expriment en radians. La page suivante donne l'unité de chaque fonction.
 
-Voir aussi : [Géodésie](../super-sql/functions/geo_geodesy.md) (`geo_geodesic`, les superficies sous les arêtes),
-[Mesures](../super-sql/functions/st_measures.md) (`st_area`, `st_length`, `st_distance`),
-[geo_area](../super-sql/operators/geo_area.md),
+Voir aussi : [Géodésie](../super-sql/functions/geo_geodesy.md) (`spatial.geodesic`, les superficies sous les arêtes),
+[Mesures](../super-sql/functions/st_measures.md) (`spatial.area`, `spatial.length`, `spatial.distance`),
+[spatial.areas](../super-sql/operators/geo_area.md),
 [Distance sur la sphère et point le plus proche](../super-sql/functions/st_closest.md),
 [Azimut et projection](../super-sql/functions/st_azimuth.md) ; planaire, géodésique et arête dans le
 [Glossaire](../glossary.md#computation).

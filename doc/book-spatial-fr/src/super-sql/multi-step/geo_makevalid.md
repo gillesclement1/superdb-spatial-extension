@@ -22,7 +22,7 @@ superposition spatiale (`geo-overlay.spq`, qu'exécute `geo-overlay.sh`). `$SUPE
 
 ## Description {#description}
 
-La première étape est l'opérateur `geo_makevalid_segments` (lignes `{fid, geometry}` -> les segments de chaque
+La première étape est l'opérateur `spatial.makevalid_segments` (lignes `{fid, geometry}` -> les segments de chaque
 anneau). Pour une géométrie non valide, ou qui n'est ni un Polygon ni un MultiPolygon, il renvoie l'erreur
 `{message, on}` à la place de la ligne ; une géométrie null ou vide ne produit aucune ligne. Le script de pilotage
 écarte au préalable les géométries null, non valides ou d'un autre type, et renvoie chacune sous la forme
@@ -73,6 +73,6 @@ de 1e-7 degré. La pointe qui allait de (0,01 ; 0,01) à (0,02 ; 0,01) a di
 
 ## Voir aussi {#see-also}
 
-- [geo_validate](../operators/geo_validate.md), qui détecte les polygones invalides
+- [spatial.validate](../operators/geo_validate.md), qui détecte les polygones invalides
 - [geo_overlay](geo_overlay.md), dont l'opération reprend le découpage aux nœuds et la classification des faces
 - [ST_MakeValid](https://postgis.net/docs/ST_MakeValid.html) de PostGIS

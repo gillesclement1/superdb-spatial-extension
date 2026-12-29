@@ -10,9 +10,9 @@
 -- rows {fid, geometry (Polygon or MultiPolygon, degrees)} -> {l: "a", f: fid, x1, y1, x2, y2}: every edge of every
 -- ring as it is, on the 1e-7 degree grid (repeated points dropped; an open ring is closed).  A null or empty geometry
 -- gives no row; a value that is not a valid geometry, or another kind, an error row {message, on} (_gt_area_row)
-op geo_makevalid_segments: (
+op makevalid_segments: (
   values {fid, g0:geometry, gt:_gt_in(geometry)}
-  | values {fid, gt, e:_gt_area_row(g0, gt, "geo_makevalid_segments")}
+  | values {fid, gt, e:_gt_area_row(g0, gt, "makevalid_segments")}
   | fork
     ( where is_error(e) | values e )
     ( where not is_error(e) | _mv_segment_rows )

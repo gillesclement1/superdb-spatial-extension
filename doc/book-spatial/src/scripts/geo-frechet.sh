@@ -11,6 +11,6 @@ set -eu
 [ $# -eq 2 ] || { echo "usage: geo-frechet.sh INPUT OUTPUT" >&2; exit 2; }
 geo_work
 geo_libs geo-compare
-run -o "$T/f.bsup" -c "geo_frechet_start" "$1"
-geo_repeat geo-frechet 1000 "not geo_frechet_done(this)" "$T/f.bsup" "geo_frechet_rounds"
-run -o "$2" -c "geo_frechet_end" "$T/f.bsup"
+run -o "$T/f.bsup" -c "spatial.frechet_start" "$1"
+geo_repeat geo-frechet 1000 "not spatial.frechet_done(this)" "$T/f.bsup" "spatial.frechet_rounds"
+run -o "$2" -c "spatial.frechet_end" "$T/f.bsup"

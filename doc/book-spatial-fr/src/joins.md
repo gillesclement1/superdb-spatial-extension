@@ -32,7 +32,7 @@ SQL, et [Join Is Record Composition](https://superdb.org/adm.html#join-is-record
 ## Un prédicat dans la condition de jointure {#a-predicate-in-the-join-condition}
 
 L'extension spatiale pour SuperDB fournit le prédicat sous forme de fonction scalaire,
-[st_contains](super-sql/functions/st_predicates.md), et SuperDB l'accepte dans une condition de jointure. Les
+[spatial.contains](super-sql/functions/st_predicates.md), et SuperDB l'accepte dans une condition de jointure. Les
 exemples emploient deux carrés adjacents et quatre points : un dans West (ouest), un sur le côté commun, un hors
 des deux carrés, un dans East (est).
 
@@ -52,10 +52,10 @@ super db init -q ~/lake
 for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use regions ~/regions.json
 super db -attach ~/lake load -q -use pts ~/pts.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p JOIN regions AS m
-    ON st_contains(m.geometry, st_point(p.lon, p.lat))
+    ON spatial.contains(m.geometry, spatial.point(p.lon, p.lat))
   ORDER BY pid"
 ```
 ```mdtest-output
@@ -77,13 +77,13 @@ plus s'exécuter que sur les candidats. Il existe deux façons de l'écrire.
 **Avec `AND`.** C'est la forme que la plupart des utilisateurs de SQL écrivent spontanément :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
-  JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
-               st_ymin(geometry) AS y0, st_ymax(geometry) AS y1 FROM regions) AS m
+  JOIN (SELECT name, geometry, spatial.xmin(geometry) AS x0, spatial.xmax(geometry) AS x1,
+               spatial.ymin(geometry) AS y0, spatial.ymax(geometry) AS y1 FROM regions) AS m
     ON p.lon >= m.x0 AND p.lon <= m.x1 AND p.lat >= m.y0 AND p.lat <= m.y1
-       AND st_intersects(m.geometry, st_point(p.lon, p.lat))
+       AND spatial.intersects(m.geometry, spatial.point(p.lon, p.lat))
   ORDER BY pid, name"
 ```
 ```mdtest-output
@@ -96,13 +96,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 et en syntaxe de pipeline de traitement :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from pts
   | join (from regions | values {name, geometry,
-                             x0:st_xmin(geometry), x1:st_xmax(geometry),
-                             y0:st_ymin(geometry), y1:st_ymax(geometry)}) as {P, M}
+                             x0:spatial.xmin(geometry), x1:spatial.xmax(geometry),
+                             y0:spatial.ymin(geometry), y1:spatial.ymax(geometry)}) as {P, M}
     on P.lon >= M.x0 and P.lon <= M.x1 and P.lat >= M.y0 and P.lat <= M.y1
-       and st_intersects(M.geometry, st_point(P.lon, P.lat))
+       and spatial.intersects(M.geometry, spatial.point(P.lon, P.lat))
   | values {pid:P.pid, name:M.name}
   | sort pid, name"
 ```
@@ -113,7 +113,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 {pid:4,name:"East"}
 ```
 
-(`st_intersects` conserve le point 2, situé sur la frontière des deux carrés.) Le résultat est juste, mais le
+(`spatial.intersects` conserve le point 2, situé sur la frontière des deux carrés.) Le résultat est juste, mais le
 [`and`](https://superdb.org/super-sql/expressions/logic.html) de SuperDB **n'évalue pas** en court-circuit. SuperDB
 évalue en effet une expression sur tout un vecteur de lignes à la fois, et le `and` vectoriel évalue ses deux côtés sur
 chaque ligne. Le test exact s'exécute donc encore sur chaque paire, y compris celles que le test des rectangles
@@ -126,13 +126,13 @@ les lignes qui l'empruntent : le test exact ne s'exécute donc que là où les 
 SQL, on l'écrit avec `CASE` :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
   FROM pts AS p
-  JOIN (SELECT name, geometry, st_xmin(geometry) AS x0, st_xmax(geometry) AS x1,
-               st_ymin(geometry) AS y0, st_ymax(geometry) AS y1 FROM regions) AS m
+  JOIN (SELECT name, geometry, spatial.xmin(geometry) AS x0, spatial.xmax(geometry) AS x1,
+               spatial.ymin(geometry) AS y0, spatial.ymax(geometry) AS y1 FROM regions) AS m
     ON CASE WHEN p.lon >= m.x0 AND p.lon <= m.x1 AND p.lat >= m.y0 AND p.lat <= m.y1
-            THEN st_intersects(m.geometry, st_point(p.lon, p.lat)) ELSE false END
+            THEN spatial.intersects(m.geometry, spatial.point(p.lon, p.lat)) ELSE false END
   ORDER BY pid, name"
 ```
 ```mdtest-output
@@ -145,13 +145,13 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s 
 et en syntaxe de pipeline, avec `? :` :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from pts
   | join (from regions | values {name, geometry,
-                             x0:st_xmin(geometry), x1:st_xmax(geometry),
-                             y0:st_ymin(geometry), y1:st_ymax(geometry)}) as {P, M}
+                             x0:spatial.xmin(geometry), x1:spatial.xmax(geometry),
+                             y0:spatial.ymin(geometry), y1:spatial.ymax(geometry)}) as {P, M}
     on (P.lon >= M.x0 and P.lon <= M.x1 and P.lat >= M.y0 and P.lat <= M.y1)
-       ? st_intersects(M.geometry, st_point(P.lon, P.lat)) : false
+       ? spatial.intersects(M.geometry, spatial.point(P.lon, P.lat)) : false
   | values {pid:P.pid, name:M.name}
   | sort pid, name"
 ```
@@ -172,21 +172,21 @@ un second `where`, ne soumet au second que les lignes retenues par le premier.
 SuperDB est particulièrement efficace pour les jointures sur des *clés égales*, qu'il exécute par hachage sur des
 colonnes d'entiers.
 L'extension transforme donc l'index spatial en tables, et le prédicat en jointures sur des clés :
-1. **préparer** les polygones, une seule fois, avec [geo_prepare_locate](super-sql/operators/geo_locate.md) : leurs
+1. **préparer** les polygones, une seule fois, avec [spatial.prepare_locate](super-sql/operators/geo_locate.md) : leurs
    rectangles englobants reçoivent des clés dans une grille à plusieurs niveaux (table `geo_boxes`), et leurs arêtes
    sont découpées en bandes horizontales (table `geo_bands`). Ces jeux de données préparés jouent le rôle d'un index
    spatial (le `CREATE INDEX … USING GIST` de PostGIS) ;
-2. **situer** les points avec [geo_locate](super-sql/operators/geo_locate.md) : chaque point est confronté aux
+2. **situer** les points avec [spatial.locate](super-sql/operators/geo_locate.md) : chaque point est confronté aux
    rectangles englobants de ses cellules de grille (c'est la recherche dans l'index), puis les arêtes des polygones
    candidats dans sa bande (c'est le test exact, un comptage de croisements en entiers). L'opérateur produit
    `{pid, fid, loc}`, où `loc` vaut 1 à l'intérieur et 2 sur la frontière ;
 3. **joindre** le résultat au reste de la table sur `fid`, par une jointure d'égalité ordinaire.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
-super db -attach ~/lake -I geo-rel.spq -s -c "
+super db -attach ~/lake -o /dev/null -c "import spatial from regions | values {layer:'regions', fid, geometry} | spatial.prepare_locate"
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
-  FROM (FROM pts | geo_locate 'regions') AS p
+  FROM (FROM pts | spatial.locate 'regions') AS p
   JOIN regions AS m ON p.fid = m.fid
   WHERE p.loc = 1
   ORDER BY pid"
@@ -196,8 +196,8 @@ super db -attach ~/lake -I geo-rel.spq -s -c "
 {pid:4,name:"East"}
 ```
 
-`geo_locate` renvoie le point 2 deux fois, une fois par carré, avec `loc` à 2 : `WHERE p.loc = 1` donne la
-réponse de `st_contains`, et sans cette clause, la requête donne celle de `st_intersects`. Le point 3 n'est
+`spatial.locate` renvoie le point 2 deux fois, une fois par carré, avec `loc` à 2 : `WHERE p.loc = 1` donne la
+réponse de `spatial.contains`, et sans cette clause, la requête donne celle de `spatial.intersects`. Le point 3 n'est
 contenu dans aucun rectangle englobant et n'obtient aucune ligne : un point situé hors de tout polygone est absent de la
 sortie, au lieu d'y figurer avec un `fid` null.
 
@@ -208,7 +208,7 @@ sont rattachés par des jointures sur ces clés. La géométrie n'est donc jamai
 
 Ces formes donnent le même résultat ; elles diffèrent par le volume de calcul. Le prédicat scalaire dans `ON`,
 avec ou sans les rectangles englobants, forme une boucle imbriquée : son coût croît comme le produit points × polygones,
-et chaque test exact lit toutes les arêtes de son polygone (`st_contains` est écrite en SuperSQL). Cette forme
+et chaque test exact lit toutes les arêtes de son polygone (`spatial.contains` est écrite en SuperSQL). Cette forme
 convient à quelques centaines de points et à quelques polygones. Le test des rectangles englobants évite la plupart
 des tests exacts, à condition d'être écrit comme une expression conditionnelle, mais il s'exécute encore sur chaque
 paire.
@@ -234,16 +234,16 @@ polygones.
 > JOIN regions AS m ON ST_Within(z.geom, m.geom);
 > ```
 
-L'extension n'a pas de prédicat scalaire pour deux polygones (`st_within`, appliquée à deux polygones, renvoie
+L'extension n'a pas de prédicat scalaire pour deux polygones (`spatial.within`, appliquée à deux polygones, renvoie
 une erreur qui oriente vers les opérateurs), car le test d'une paire de polygones peut exiger le
 parcours de toutes les arêtes des deux. Les étapes sont les mêmes que pour les points :
-1. **préparer** les deux couches avec [geo_prepare](super-sql/operators/geo_prepare.md) ;
+1. **préparer** les deux couches avec [spatial.prepare](super-sql/operators/geo_prepare.md) ;
 2. **trouver les candidats**, c'est-à-dire les paires dont les rectangles englobants se rencontrent, par une jointure
    sur la table `geo_boxes` (ici une jointure sur les rectangles englobants ; pour les grandes couches, les clés de
-   grille de `geo_prepare` jouent ce rôle) ;
-3. **appliquer le prédicat** : [geo_relate](super-sql/operators/geo_relate.md) transforme les paires `{a, b}` en
+   grille de `spatial.prepare` jouent ce rôle) ;
+3. **appliquer le prédicat** : [spatial.relate](super-sql/operators/geo_relate.md) transforme les paires `{a, b}` en
    `{a, b, intersects, within}` à partir des contacts entre leurs arêtes
-   ([geo_contacts](super-sql/operators/geo_relate.md), calculés une seule fois pour les deux couches) ;
+   ([spatial.contacts](super-sql/operators/geo_relate.md), calculés une seule fois pour les deux couches) ;
 4. **joindre** les attributs sur les clés.
 
 La couche `zones` contient un rectangle qui chevauche les deux carrés (1), un petit carré dans West (2) et un carré
@@ -257,22 +257,22 @@ La couche `zones` contient un rectangle qui chevauche les deux carrés (1), un p
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
-for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" \
+for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a contacts" \
          "fid regions" "fid zones"; do
   super db -attach ~/lake2 create -q -orderby $t
 done
 super db -attach ~/lake2 load -q -use regions ~/regions.json
 super db -attach ~/lake2 load -q -use zones ~/zones.json
 for l in regions zones; do
-  super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare"
+  super db -attach ~/lake2 -o /dev/null -c "import spatial from $l | values {layer:'$l', fid, geometry} | spatial.prepare"
 done
-super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "geo_contacts 'zones', 'regions' | load geo_contacts"
-super db -attach ~/lake2 -I geo-rel.spq -s -c "
+super db -attach ~/lake2 -o /dev/null -c "import spatial spatial.contacts 'zones', 'regions' | load contacts"
+super db -attach ~/lake2 -s -c "import spatial
   SELECT z.fid AS a, m.fid AS b
   FROM geo_boxes AS z JOIN geo_boxes AS m
     ON z.x0 <= m.x1 AND z.x1 >= m.x0 AND z.y0 <= m.y1 AND z.y1 >= m.y0
   WHERE z.layer = 'zones' AND m.layer = 'regions'
-  | geo_relate 'zones', 'regions'
+  | spatial.relate 'zones', 'regions'
   | where within
   | fork (pass) (from regions)
   | join as {R, M} on R.b = M.fid
@@ -284,8 +284,8 @@ super db -attach ~/lake2 -I geo-rel.spq -s -c "
 
 La zone 1 intersecte les deux carrés, sans être contenue dans aucun ; la zone 3 n'a aucun candidat. Pour les autres
 prédicats (`ST_Touches`, `ST_Overlaps`, la matrice complète de `ST_Relate`), remplacez l'étape 3 par
-[geo_de9im_staged](super-sql/operators/geo_de9im.md) ; pour la superficie des intersections
-(`ST_Area(ST_Intersection(…))`), remplacez-la par [geo_intersection_area](super-sql/operators/geo_intersection_area.md).
+[spatial.de9im_staged](super-sql/operators/geo_de9im.md) ; pour la superficie des intersections
+(`ST_Area(ST_Intersection(…))`), remplacez-la par [spatial.intersection_area](super-sql/operators/geo_intersection_area.md).
 
 ## Côte à côte {#side-by-side}
 

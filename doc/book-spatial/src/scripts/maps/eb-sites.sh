@@ -1,9 +1,9 @@
 #!/bin/sh
 # usage: sh eb-sites.sh DATA OUTPUT.svg
-# The map of geo_eb_rate: contaminated sites per 1,000 people in the municipalities of Estrie, the raw rate above,
+# The map of spatial.eb_rate: contaminated sites per 1,000 people in the municipalities of Estrie, the raw rate above,
 # the empirical Bayes rate below, in the same classes.
 #   DATA  the repository's data/ (gtc/estrie-municipalities.jsonl, sda/estrie.jsonl, grhq/estrie-water.jsonl)
-# The weights are the municipalities that touch (geo_weights_contig, queen); geo_eb_rate gives both estimates, the
+# The weights are the municipalities that touch (spatial.weights_contig, queen); spatial.eb_rate gives both estimates, the
 # map shows eb (drawn toward the rate of the region).  The water bodies are drawn once and used again in the second
 # panel (<use>).  The summary goes to stderr.
 set -eu
@@ -24,8 +24,8 @@ map_lake
 "$S" db -attach "$L" create -q -orderby wid geo_weights
 "$S" db -attach "$L" create -q -orderby id munis
 "$S" db -attach "$L" load -q -use munis "$T/munis.bsup"
-rundb -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-rundb -o "$T/eb.bsup" -c "from munis | values {id, events:sites, pop} | geo_eb_rate 'mq'
+rundb -o /dev/null -c "from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+rundb -o "$T/eb.bsup" -c "from munis | values {id, events:sites, pop} | spatial.eb_rate 'mq'
   | values {id, pop, sites:events, raw:1000.0 * raw, eb:1000.0 * eb, eb_local:1000.0 * eb_local}"
 run -s -c "aggregate municipalities:=count(), people:=sum(pop), sites:=sum(sites), without:=count() filter (sites == 0),
                      raw_max:=max(raw), eb_min:=min(eb), eb_max:=max(eb)
@@ -70,7 +70,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(fb().top + fb().h + 98.0)::int64,
               'Contaminated sites per 1,000 people, municipalities of Estrie',
-              'Raw rate and empirical Bayes rate (geo_eb_rate), queen contiguity',
+              'Raw rate and empirical Bayes rate (spatial.eb_rate), queen contiguity',
               '.water{fill:#e6e6e1}.lake{fill:#dce8f2}.mun{stroke:#ffffff;stroke-width:.5;vector-effect:non-scaling-stroke}.b{font-weight:600}',
               '.water{fill:#202020}.lake{fill:#1f3140}.mun{stroke:#191919}'),
       join([unnest s | sort o | values s], ''))"

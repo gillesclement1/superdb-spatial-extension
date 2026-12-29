@@ -1,4 +1,4 @@
-# geo_norm_sf, geo_norm_cdf, geo_norm_p2 {#geo_norm_sf-geo_norm_cdf-geo_norm_p2}
+# spatial.norm_sf, spatial.norm_cdf, spatial.norm_p2 {#spatialnorm_sf-spatialnorm_cdf-spatialnorm_p2}
 
 *Fonctions*
 
@@ -7,9 +7,9 @@ La loi normale centrée réduite, pour les valeurs p
 ## Synopsis {#synopsis}
 
 ```
-geo_norm_cdf(x float64) -> float64     P(Z <= x)
-geo_norm_sf(x float64) -> float64      P(Z > x)
-geo_norm_p2(z float64) -> float64      2 P(Z > |z|), la valeur p bilatérale de z
+spatial.norm_cdf(x float64) -> float64     P(Z <= x)
+spatial.norm_sf(x float64) -> float64      P(Z > x)
+spatial.norm_p2(z float64) -> float64      2 P(Z > |z|), la valeur p bilatérale de z
 ```
 
 Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`). Équivalents dans R : `pnorm(x)`, `pnorm(x, lower.tail = FALSE)`,
@@ -20,7 +20,7 @@ Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`). Équivalents dans R : 
 Ces fonctions reposent sur les approximations rationnelles de W. J. Cody (1969), avec les coefficients et les trois
 intervalles de `pnorm` dans R (`nmath/pnorm.c`). Sur les valeurs testées, elles donnent les mêmes résultats que R au
 dernier bit près, avec une erreur relative voisine de 1e-16, même loin dans les queues de la distribution :
-`geo_norm_sf(30)` vaut 4,9e-198, là où `1 - geo_norm_cdf(30)` donnerait 0. Au-delà de 38,47, le résultat vaut 0.
+`spatial.norm_sf(30)` vaut 4,9e-198, là où `1 - spatial.norm_cdf(30)` donnerait 0. Au-delà de 38,47, le résultat vaut 0.
 
 Une valeur null donne null et NaN donne NaN, quelle que soit la compilation. Depuis super #7687, SuperDB considère
 NaN comme égal à lui-même et le classe au-dessus des nombres, comme Postgres ; la détection de NaN ne repose donc pas
@@ -30,7 +30,7 @@ méthodes de la [Statistique spatiale](../statistiques/intro.md) s'en servent po
 ## Exemples {#examples}
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values geo_norm_cdf(1.96), geo_norm_sf(1.96), geo_norm_p2(-1.96), geo_norm_sf(30.0)"
+super -s -c "import spatial values spatial.norm_cdf(1.96), spatial.norm_sf(1.96), spatial.norm_p2(-1.96), spatial.norm_sf(30.0)"
 ```
 ```mdtest-output
 0.9750021048517796
@@ -44,11 +44,11 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 *Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 **La valeur p d'un point chaud.** Gi* a attribué à Sainte-Marie une cote z de 3,65
-([geo_gi](../operators/geo_gi.md#common-uses)). Voici sa valeur p bilatérale, puis la valeur p unilatérale associée
+([spatial.gi](../operators/geo_gi.md#common-uses)). Voici sa valeur p bilatérale, puis la valeur p unilatérale associée
 à l'hypothèse « plus chaud que ne le voudrait le hasard » :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values {p_two_sided:geo_norm_p2(3.65), p_hot:geo_norm_sf(3.65)}"
+super -s -c "import spatial values {p_two_sided:spatial.norm_p2(3.65), p_hot:spatial.norm_sf(3.65)}"
 ```
 ```mdtest-output
 {p_two_sided:0.0002622403088409693,p_hot:0.00013112015442048465}
@@ -60,7 +60,7 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 d'une carte de points chauds :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values [1.65, 1.96, 2.58] | unnest this | values {z:this, below:round(geo_norm_cdf(this) * 1000) / 1000}"
+super -s -c "import spatial values [1.65, 1.96, 2.58] | unnest this | values {z:this, below:round(spatial.norm_cdf(this) * 1000) / 1000}"
 ```
 ```mdtest-output
 {z:1.65,below:0.951}
@@ -71,8 +71,8 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 ## La loi du khi-deux {#the-chi-squared-distribution}
 
 ```
-geo_chisq_cdf(x float64, df float64) -> float64     P(X <= x), X suit une loi du khi-deux à df degrés de liberté
-geo_chisq_sf(x float64, df float64) -> float64      P(X > x)
+spatial.chisq_cdf(x float64, df float64) -> float64     P(X <= x), X suit une loi du khi-deux à df degrés de liberté
+spatial.chisq_sf(x float64, df float64) -> float64      P(X > x)
 ```
 
 Équivalents dans R : `pchisq(x, df)` et `pchisq(x, df, lower.tail = FALSE)`. Les fonctions calculent la fonction
@@ -86,10 +86,10 @@ des dizaines de milliers de termes. Les fonctions emploient alors le développem
 valeurs de `df` de 0,5 à 10 000 000 et des queues de 1e-100 à 1 - 1e-10 (`validation/geostat/chisq-grid.R`) : l'erreur
 relative sur la plus petite queue reste sous 1,2e-12, et l'erreur absolue sous 3e-15. Le résultat est null pour un
 argument null, ou pour un `df` infini ou inférieur ou égal à 0 ; il vaut 1 (sf) ou 0 (cdf) quand x est inférieur ou égal
-à 0. L'opérateur [geo_quadrat_test](../operators/geo_quadrat_test.md) les emploie.
+à 0. L'opérateur [spatial.quadrat_test](../operators/geo_quadrat_test.md) les emploie.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values geo_chisq_sf(3.841458820694124, 1), geo_chisq_cdf(0.6, 2), geo_chisq_sf(50.0, 3)"
+super -s -c "import spatial values spatial.chisq_sf(3.841458820694124, 1), spatial.chisq_cdf(0.6, 2), spatial.chisq_sf(50.0, 3)"
 ```
 ```mdtest-output
 0.05000000000000009
@@ -104,10 +104,10 @@ super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values 
 *Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
 **La valeur p d'un comptage par quadrats.** Dans 6 tuiles, 20 terrains contaminés ont donné X² = 27,1 avec 5 degrés
-de liberté ([geo_quadrat_test](../operators/geo_quadrat_test.md#common-uses)) :
+de liberté ([spatial.quadrat_test](../operators/geo_quadrat_test.md#common-uses)) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "values round(geo_chisq_sf(27.1, 5) * 1e5) / 1e5"
+super -s -c "import spatial values round(spatial.chisq_sf(27.1, 5) * 1e5) / 1e5"
 ```
 ```mdtest-output
 5e-05

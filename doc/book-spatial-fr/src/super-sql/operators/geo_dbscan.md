@@ -1,4 +1,4 @@
-# geo_dbscan, geo_cluster_within {#geo_dbscan-geo_cluster_within}
+# spatial.dbscan, spatial.cluster_within {#spatialdbscan-spatialcluster_within}
 
 *Opérateurs*
 
@@ -7,8 +7,8 @@ Forment des grappes fondées sur la densité (DBSCAN) et des groupes de points r
 ## Synopsis {#synopsis}
 
 ```
-geo_dbscan <layer>, <eps>, <minpts>
-geo_cluster_within <layer>, <eps>
+spatial.dbscan <layer>, <eps>, <minpts>
+spatial.cluster_within <layer>, <eps>
 ```
 ```
 entrée:  {pid: any, lon: float64, lat: float64}     (points de la couche : pid est leur tid ; toute la couche ou une partie)
@@ -16,7 +16,7 @@ sortie:  {pid, cluster, core: bool}                  (cluster null : bruit)
 ```
 
 Bibliothèque : `geo-knn.spq` (avec `geo-types.spq`, `geo.spq`) ; préparez la couche avec
-[geo_prepare_knn](geo_knn.md). Équivalents PostGIS : `ST_ClusterDBSCAN(geom, eps, minpoints) OVER ()` et
+[spatial.prepare_knn](geo_knn.md). Équivalents PostGIS : `ST_ClusterDBSCAN(geom, eps, minpoints) OVER ()` et
 `ST_ClusterWithin`.
 
 ## Description {#description}
@@ -28,7 +28,7 @@ voisin (celle de plus petit numéro s'il en a plusieurs). Un point éloigné de 
 **bruit** (`cluster` null). `cluster` reçoit le plus petit `pid` des points centraux de la grappe : les numéros ne
 dépendent donc pas de l'ordre de l'entrée.
 
-`geo_cluster_within <layer>, <eps>` applique DBSCAN avec `<minpts>` égal à 1 : chaque point est alors central, et les
+`spatial.cluster_within <layer>, <eps>` applique DBSCAN avec `<minpts>` égal à 1 : chaque point est alors central, et les
 grappes réunissent les points reliés par une chaîne de voisins à moins de `<eps>`.
 
 Les lignes sortent triées par `pid`, quel que soit le nombre de fils d'exécution (`SUPER_THREADS`).
@@ -55,7 +55,7 @@ La mémoire croît avec le nombre de points et d'itérations : environ 3 Ko pa
 
 Les points s'expriment en longitude et en latitude. Un point dont la `lon` sort de [-180, 180] ou dont la `lat` sort
 de [-90, 90], comme des coordonnées projetées en mètres, produit une erreur qui désigne sa ligne. Convertissez d'abord
-ces coordonnées avec [st_transform](../functions/st_transform.md).
+ces coordonnées avec [spatial.transform](../functions/st_transform.md).
 
 Différences avec PostGIS :
 - `<eps>` s'exprime en mètres, en distance géodésique. `ST_ClusterDBSCAN` travaille sur le type `geometry` : son
@@ -84,7 +84,7 @@ Créez une base de données et préparez les lieux sous forme de couche `lieux` 
 super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from lieux | values {layer:'lieux', tid, lon, lat} | spatial.prepare_knn"
 ```
 ```mdtest-output
 ```
@@ -96,7 +96,7 @@ car chacun a les deux autres à moins de 1,2 km. Le musée, à moins de 1,2 km
 sans être central. L'université et l'aéroport constituent du bruit :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_dbscan 'lieux', 1200, 3 | sort pid"
+super db -attach ~/lake -s -c "import spatial from lieux | values {pid:tid, lon, lat} | spatial.dbscan 'lieux', 1200, 3 | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1,core:true}
@@ -116,7 +116,7 @@ bruit, et les trois points centraux forment toujours une grappe. Si le Parlement
 Regroupons maintenant les lieux reliés par des distances inférieures à 5 km. L'université se trouve à 4,4 km du musée, et l'aéroport, à 9 km de l'université :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_cluster_within 'lieux', 5000 | sort pid"
+super db -attach ~/lake -s -c "import spatial from lieux | values {pid:tid, lon, lat} | spatial.cluster_within 'lieux', 5000 | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1,core:true}
@@ -151,13 +151,13 @@ contient que des comptes, sans la position des commerces : chaque commerce est 
 point. Voici la requête de la carte, appliquée à l'extrait :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o ~/shops.bsup -c "sort c, r | unnest k:=_st_range(n) with c, r
-  | values geo_hex_center(c, r, 0.01) | aggregate a:=collect(this) | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, lon:a[i][0], lat:a[i][1]}" ../../../../data/osm/quebec-city-shops-hex.jsonl
+super -o ~/shops.bsup -c "import spatial sort c, r | unnest k:=spatial._st_range(n) with c, r
+  | values spatial.hex_center(c, r, 0.01) | aggregate a:=collect(this) | unnest i:=spatial._st_range(len(a)) with a | values {tid:i + 1, lon:a[i][0], lat:a[i][1]}" ../../../../data/osm/quebec-city-shops-hex.jsonl
 super db init -q ~/slake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid shops"; do super db -attach ~/slake create -q -orderby $t; done
 super db -attach ~/slake load -q -use shops ~/shops.bsup
-super db -attach ~/slake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from shops | values {layer:'shops', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/slake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from shops | values {pid:tid, lon, lat} | geo_dbscan 'shops', 200, 10
+super db -attach ~/slake -o /dev/null -c "import spatial from shops | values {layer:'shops', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/slake -s -c "import spatial from shops | values {pid:tid, lon, lat} | spatial.dbscan 'shops', 200, 10
   | aggregate shops:=count() by cluster | sort -r shops | head 6"
 ```
 ```mdtest-output
@@ -173,11 +173,11 @@ La première ligne correspond au bruit. Le script
 [`scripts/maps/dbscan-shops.sh`](../../scripts/maps/dbscan-shops.sh) trace la carte
 (`sh doc/book-spatial/src/scripts/maps/dbscan-shops.sh data map.svg` à la racine du dépôt), à partir de l'extrait que
 [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) écrit dans `data/`. Il dessine aussi chaque
-grappe sous forme d'enveloppe convexe de ses commerces (`st_convexhull`).
+grappe sous forme d'enveloppe convexe de ses commerces (`spatial.convexhull`).
 
 DBSCAN forme des groupes de points sans que leur nombre soit fixé à l'avance. Un point qui compte au moins `minpts`
 points à moins de `eps` mètres devient un point central, et les points situés à cette distance de lui rejoignent sa
-grappe ; les autres constituent du bruit (`cluster` null). `geo_cluster_within` applique une règle plus simple : il
+grappe ; les autres constituent du bruit (`cluster` null). `spatial.cluster_within` applique une règle plus simple : il
 réunit les points reliés par une chaîne de distances d'au plus `eps`.
 
 Prenons des points fictifs à Québec : 20 terrains contaminés, dont 12 groupés autour de l'ancien secteur industriel
@@ -228,7 +228,7 @@ de Saint-Roch, et 20 autres bâtiments :
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby tid sites
 super db -attach ~/lake load -q -use sites ~/sites.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | spatial.prepare_knn"
 super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 ```
 ```mdtest-output
@@ -240,7 +240,7 @@ super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 **Les points chauds de terrains contaminés, sous forme de grappes.** Exigeons au moins 4 terrains à moins de 500 m les uns des autres :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_dbscan 'sites', 500, 4 | aggregate n:=count(), core:=sum(core ? 1 : 0) by cluster | sort cluster"
+super db -attach ~/lake -s -c "import spatial from sites | where kind == 'site' | values {pid:tid, lon, lat} | spatial.dbscan 'sites', 500, 4 | aggregate n:=count(), core:=sum(core ? 1 : 0) by cluster | sort cluster"
 ```
 ```mdtest-output
 {cluster:1,n:12,core:11}
@@ -254,7 +254,7 @@ Une seule grappe se forme, à Saint-Roch. La grappe null regroupe le bruit, c'es
 **Les terrains reliés par une chaîne de distances d'au plus 1 km.** Comptons les terrains de chaque groupe, du plus grand au plus petit :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_cluster_within 'sites', 1000 | aggregate n:=count() by cluster | sort -r n | head 3"
+super db -attach ~/lake -s -c "import spatial from sites | where kind == 'site' | values {pid:tid, lon, lat} | spatial.cluster_within 'sites', 1000 | aggregate n:=count() by cluster | sort -r n | head 3"
 ```
 ```mdtest-output
 {cluster:1,n:12}

@@ -49,8 +49,8 @@ disparaissent, contours ondulés denses) : leurs superficies concordent à 1e-5
 
 **Distances au sol.** L'opération construit les courbes dans la projection conique conforme de Lambert du Québec
 (EPSG:32198). Comme cette projection est conforme, un disque y demeure un disque. D est multiplié par le facteur
-d'échelle de la projection à la latitude de chaque sommet (`geo_lambert_scale` : 1,0022 à 45°, 0,9981 à 47°, 0,9925
-à 53°). *Évolution envisagée :* d'autres projections seront ajoutées progressivement à `st_transform` (voir
+d'échelle de la projection à la latitude de chaque sommet (`spatial.lambert_scale` : 1,0022 à 45°, 0,9981 à 47°, 0,9925
+à 53°). *Évolution envisagée :* d'autres projections seront ajoutées progressivement à `spatial.transform` (voir
 [Projections prises en charge](../functions/st_transform.md#supported-projections)).
 
 **Comparaison avec GEOS.** Sur les 11 524 terrains contaminés du Québec (points, lignes, polygones), l'écart moyen de
@@ -77,7 +77,7 @@ trou est comblé :
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 100 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -s -c "import spatial values {fid, polygons:len(geometry.coordinates), rings:len(geometry.coordinates[0]), km2:round(spatial.area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 ```
 ```mdtest-output
 {fid:1,polygons:1,rings:1,km2:0.031}
@@ -94,7 +94,7 @@ mesure environ 76 m sur 44 m au sol, disparaît, car chacun de ses points se t
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 20 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I st.spq -s -c "where fid == 3 | values {fid, rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -s -c "import spatial where fid == 3 | values {fid, rings:len(geometry.coordinates[0]), km2:round(spatial.area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 ```
 ```mdtest-output
 {fid:3,rings:2,km2:1.804}
@@ -110,7 +110,7 @@ divise le rectangle en deux. À 600 m, il ne reste rien :
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh -300 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -s -c "import spatial values {fid, polygons:len(geometry.coordinates), km2:round(spatial.area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 sh ../scripts/geo-buffer.sh -600 ~/lieux.json ~/b.bsup 2> /dev/null
 super -s -c "count()" ~/b.bsup
 ```
@@ -155,8 +155,8 @@ MultiLineString, afin que chaque zone tampon forme un seul polygone :
 super -o ~/river.bsup -c "aggregate c:=collect(geometry.coordinates)
   | values {fid:1, geometry:{type:'MultiLineString', coordinates:c}}" ../../../../data/grhq/saint-charles.jsonl
 sh ../scripts/geo-buffer.sh 100 ~/river.bsup ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {km:round(st_length(geometry) / 100) / 10}" ~/river.bsup
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {polygons:len(geometry.coordinates), km2:round(st_area(geometry) / 1e4) / 100}" ~/b.bsup
+super -s -c "import spatial values {km:round(spatial.length(geometry) / 100) / 10}" ~/river.bsup
+super -s -c "import spatial values {polygons:len(geometry.coordinates), km2:round(spatial.area(geometry) / 1e4) / 100}" ~/b.bsup
 ```
 ```mdtest-output
 {km:33.9}

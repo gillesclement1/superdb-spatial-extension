@@ -1,6 +1,6 @@
 #!/bin/sh
 # usage: sh kde-bandwidths.sh DATA OUTPUT.svg
-# The figure of the bandwidth on the page of geo_kde: the density of the shops of OpenStreetMap in the centre of
+# The figure of the bandwidth on the page of spatial.kde: the density of the shops of OpenStreetMap in the centre of
 # Montréal, quartic kernel, with three bandwidths side by side (250 m, 1 km, 3 km), at the centres of hexagons of
 # 0.1 km² on land.
 #   DATA  the repository's data/ (osm/hex-01ha.jsonl, montreal/land.jsonl, montreal/admin.jsonl)
@@ -17,29 +17,29 @@ D=$1 OUT=$2
 # the box of the panels, in Québec Lambert (EPSG:32198): from the Plateau to downtown
 X0=-405000.0 Y0=176000.0 X1=-389000.0 Y1=188000.0
 
-# 1. the shops, prepared for geo_kde
+# 1. the shops, prepared for spatial.kde
 map_lake
 for t in "key geo_knn_points" "key geo_knn_counts" "c osm" "c cells"; do "$S" db -attach "$L" create -q -orderby $t; done
 "$S" db -attach "$L" load -q -use osm "$D/osm/hex-01ha.jsonl"
 rundb -o /dev/null -c "from osm
-  | unnest k:=GEO_SEQ[0:n] with c, r
-  | values {layer:'shops', tid:f'{c}_{r}_{k}', p:geo_hex_center(c, r, 0.01)}
-  | values {layer, tid, lon:p[0], lat:p[1]} | geo_prepare_knn"
+  | unnest k:=spatial.SEQ[0:n] with c, r
+  | values {layer:'shops', tid:f'{c}_{r}_{k}', p:spatial.hex_center(c, r, 0.01)}
+  | values {layer, tid, lon:p[0], lat:p[1]} | spatial.prepare_knn"
 # 2. the hexagons of 0.1 km² on land whose centre is in the box, and the density at each for three bandwidths
 map_cells "$D/montreal/land.jsonl" 0.1 "$T/all.bsup"
 run -o "$T/cells.bsup" -c "
-  values {c, r, q:st_transform(st_point(geo_hex_center(c, r, 0.1)[0], geo_hex_center(c, r, 0.1)[1]), 4326, 32198).coordinates}
+  values {c, r, q:spatial.transform(spatial.point(spatial.hex_center(c, r, 0.1)[0], spatial.hex_center(c, r, 0.1)[1]), 4326, 32198).coordinates}
   | where q[0] >= $X0 and q[0] <= $X1 and q[1] >= $Y0 and q[1] <= $Y1 | values {c, r}" "$T/all.bsup"
 "$S" db -attach "$L" load -q -use cells "$T/cells.bsup"
 for h in 250 1000 3000; do
-  rundb -o "$T/kde-$h.bsup" -c "from cells | values {cid:f'{c}_{r}', p:geo_hex_center(c, r, 0.1)}
-    | values {cid, lon:p[0], lat:p[1]} | geo_kde 'shops', $h.0
+  rundb -o "$T/kde-$h.bsup" -c "from cells | values {cid:f'{c}_{r}', p:spatial.hex_center(c, r, 0.1)}
+    | values {cid, lon:p[0], lat:p[1]} | spatial.kde 'shops', $h.0
     | values {h:$h, c:split(cid, '_')[0]::int64, r:split(cid, '_')[1]::int64, density}"
 done
 run -o "$T/kde.bsup" -c "pass" "$T/kde-250.bsup" "$T/kde-1000.bsup" "$T/kde-3000.bsup"
 run -o "$T/peak.bsup" -c "
   sort h, -density | aggregate top:=collect({c, r, density}) by h
-  | values {h, c:top[0].c, r:top[0].r, density:top[0].density, p:geo_hex_center(top[0].c, top[0].r, 0.1)}
+  | values {h, c:top[0].c, r:top[0].r, density:top[0].density, p:spatial.hex_center(top[0].c, top[0].r, 0.1)}
   | sort h" "$T/kde.bsup"
 run -s -c "values {h, peak:round(density), lon:round(p[0] * 1000) / 1000, lat:round(p[1] * 1000) / 1000}" "$T/peak.bsup" >&2
 
@@ -62,13 +62,13 @@ run -f line -o "$OUT" -c "
     ( from '$D/montreal/admin.jsonl' | aggregate d:=collect(msvg_d(geometry))
       | values {o:0.6, s:concat('<path id=\"lim0\" class=\"lim\" d=\"', join(d, ' '), '\"/>', '</defs>')} )
     ( from '$T/kde.bsup' | where cls(density) > 0
-      | aggregate d:=collect(msvg_d(st_transform(geo_hex_polygon(c, r, 0.1), 4326, 32198))) by h, k:=cls(density)
+      | aggregate d:=collect(msvg_d(spatial.transform(spatial.hex_polygon(c, r, 0.1), 4326, 32198))) by h, k:=cls(density)
       | aggregate paths:=collect(msvg_path('', COL[k], join(d, ' '))) by h
       | join (from '$T/peak.bsup') as {kd, pk} on kd.h == pk.h
       | values {i:pk.h == 250 ? 0 : pk.h == 1000 ? 1 : 2, paths:kd.paths, pk}
       | values {o:i + 1.0, s:concat(popen(i), '<use href=\"#land0\"/>', join(paths, ''), '<use href=\"#lim0\"/>',
-          '<circle class=\"pk\" cx=\"', msvg_num(st_transform(st_point(pk.p[0], pk.p[1]), 4326, 32198).coordinates[0]),
-          '\" cy=\"', msvg_num(-st_transform(st_point(pk.p[0], pk.p[1]), 4326, 32198).coordinates[1]),
+          '<circle class=\"pk\" cx=\"', msvg_num(spatial.transform(spatial.point(pk.p[0], pk.p[1]), 4326, 32198).coordinates[0]),
+          '\" cy=\"', msvg_num(-st_transform(spatial.point(pk.p[0], pk.p[1]), 4326, 32198).coordinates[1]),
           '\" r=\"', msvg_num(4.0 / fr(i).k), '\"/>', msvg_close(),
           msvg_text(fr(i).left, 76.0, 'h', HL[i]),
           msvg_text(fr(i).left, 84.0 + fr(i).mh + 16.0, 'f', f'peak: {round(pk.density)::int64} shops per km²'))} )
@@ -86,6 +86,6 @@ run -f line -o "$OUT" -c "
           '</svg>')} )
     ( values {o:0.0, s:concat(msvg_head(760, (84.0 + fr(0).mh + 100.0)::int64,
                 'One set of shops, three bandwidths',
-                'Kernel density of the shops of OpenStreetMap in the centre of Montréal (geo_kde), h = 250 m, 1 km, 3 km'),
+                'Kernel density of the shops of OpenStreetMap in the centre of Montréal (spatial.kde), h = 250 m, 1 km, 3 km'),
                 '<style>.h{font-weight:600}.pk{fill:#1f2328;stroke:#ffffff;stroke-width:1.5;vector-effect:non-scaling-stroke}</style>')} )
   | sort o | values s"

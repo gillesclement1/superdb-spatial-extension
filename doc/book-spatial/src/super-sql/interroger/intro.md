@@ -17,5 +17,5 @@ layers) or **function** (a scalar function, for one value at a time).
 | [Reading Geometries](lire.md) | the parts, bounds and text of a geometry | accessors, `Box2D`, `ST_AsText` |
 
 These entries do not change the layers, with one exception: the contacts that
-[geo_de9im_staged](../operators/geo_de9im.md) reads are loaded first into the
-working table `geo9_contacts`.
+[spatial.de9im_staged](../operators/geo_de9im.md) reads are loaded first into the
+working table `de9im_contacts`.

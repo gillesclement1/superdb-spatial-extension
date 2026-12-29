@@ -1,12 +1,12 @@
 #!/bin/sh
 # usage: sh relrisk-pedestrians.sh DATA OUTPUT.svg
-# The map of geo_relrisk: where the collisions that hurt a pedestrian are more frequent than the other collisions,
+# The map of spatial.relrisk: where the collisions that hurt a pedestrian are more frequent than the other collisions,
 # Montréal, 2012-2021, at the centres of hexagons of 1 km².
 #   DATA  the repository's data/ (collisions/montreal-hex.jsonl, montreal/land.jsonl, montreal/admin.jsonl)
 # The data hold counts per hexagon of 0.25 km² only: ped (collisions with a pedestrian victim) and other.  The
 # points are a reproducible sample at the centres of these hexagons, one pedestrian collision in 9 and one other
 # collision in 180 (systematic, with an offset per hexagon: floor((n + offset) / k) points), which keeps the pairs
-# under the limit of geo_relrisk; rr_norm, the ratio of the two densities each of mass 1, does not depend on the
+# under the limit of spatial.relrisk; rr_norm, the ratio of the two densities each of mass 1, does not depend on the
 # sampling rates.  The targets are the hexagons of 1 km² whose centre is on land; sigma 1.2 km.  The summary goes
 # to stderr.
 set -eu
@@ -25,19 +25,19 @@ run -o "$T/in.bsup" -c "
     ( from '$D/collisions/montreal-hex.jsonl'
       | fork ( values {c, r, case:true, m:(ped + (c * 31 + r * 17 + 1000000) % 9) / 9} )
              ( values {c, r, case:false, m:(other + (c * 31 + r * 17 + 1000000) % 180) / 180} )
-      | where m > 0 | unnest i:=_st_range(m) with c, r, case
-      | values {pid:f'{c}_{r}_{case}_{i}', lon:geo_hex_center(c, r, 0.25)[0], lat:geo_hex_center(c, r, 0.25)[1], case} )
-    ( from '$T/cells.bsup' | values {cid:f'{c}_{r}', lon:geo_hex_center(c, r, 1.0)[0], lat:geo_hex_center(c, r, 1.0)[1]} )"
+      | where m > 0 | unnest i:=spatial._st_range(m) with c, r, case
+      | values {pid:f'{c}_{r}_{case}_{i}', lon:spatial.hex_center(c, r, 0.25)[0], lat:spatial.hex_center(c, r, 0.25)[1], case} )
+    ( from '$T/cells.bsup' | values {cid:f'{c}_{r}', lon:spatial.hex_center(c, r, 1.0)[0], lat:spatial.hex_center(c, r, 1.0)[1]} )"
 run -s -c "aggregate points:=count() filter (has(this, 'pid')), targets:=count() filter (has(this, 'cid'))" "$T/in.bsup" >&2
 # 3. the relative risk at the targets; a target with fewer than 20 pedestrian collisions within 1.5 km (all of
 # them, not the sample) is left out: its estimate comes from the tails of distant kernels
-run -o "$T/sup.bsup" -c "from '$T/cells.bsup' | values {cid:f'{c}_{r}', xy:st_transform(st_point(geo_hex_center(c, r, 1.0)[0], geo_hex_center(c, r, 1.0)[1]), 4326, 32198).coordinates}
+run -o "$T/sup.bsup" -c "from '$T/cells.bsup' | values {cid:f'{c}_{r}', xy:spatial.transform(spatial.point(spatial.hex_center(c, r, 1.0)[0], spatial.hex_center(c, r, 1.0)[1]), 4326, 32198).coordinates}
   | join (from '$D/collisions/montreal-hex.jsonl'
-          | values {ped, xy:st_transform(st_point(geo_hex_center(c, r, 0.25)[0], geo_hex_center(c, r, 0.25)[1]), 4326, 32198).coordinates}) as {t, h}
+          | values {ped, xy:spatial.transform(spatial.point(spatial.hex_center(c, r, 0.25)[0], spatial.hex_center(c, r, 0.25)[1]), 4326, 32198).coordinates}) as {t, h}
       on true
   | where (t.xy[0] - h.xy[0]) * (t.xy[0] - h.xy[0]) + (t.xy[1] - h.xy[1]) * (t.xy[1] - h.xy[1]) <= 1500.0 * 1500.0
   | aggregate ped:=sum(h.ped) by cid:=t.cid"
-run -o "$T/rr0.bsup" -c "geo_relrisk 32198, 1200.0 | where has(this, 'cid') and not is_error(rr_norm) | values {cid, rr_norm}" "$T/in.bsup"
+run -o "$T/rr0.bsup" -c "spatial.relrisk 32198, 1200.0 | where has(this, 'cid') and not is_error(rr_norm) | values {cid, rr_norm}" "$T/in.bsup"
 run -o "$T/rr.bsup" -c "from '$T/rr0.bsup' | join (from '$T/sup.bsup') as {g, s} on g.cid == s.cid
   | values {cid:g.cid, rr:g.rr_norm, ped:s.ped,
             k:s.ped < 20 ? 5 : g.rr_norm < 0.5 ? 0 : g.rr_norm < 0.8 ? 1 : g.rr_norm < 1.25 ? 2 : 3}"
@@ -48,12 +48,12 @@ run -f line -o "$OUT" -c "
   const COL = ['#2166ac', '#92c5de', '#d9d9d9', '#e8825f']
   const LAB = ['under 0.5', '0.5–0.8', '0.8–1.25', '1.25 or more']
   fn frame(): ( cs_frame_e({xmin:-430500.0, ymin:170500.0, xmax:-385500.0, ymax:205000.0}, 728.0, 16.0, 58.0) )
-  fn lam(g): ( st_assvg_opts(g, 1, 0) )
+  fn lam(g): ( spatial.assvg_opts(g, 1, 0) )
   fork
     ( from '$D/montreal/land.jsonl' | aggregate d:=collect(lam(geometry))
       | values {o:1, s:cs_path('land', '', join(d, ' '))} )
     ( from '$T/rr.bsup' | where k < 5 | values {k, cr:split(cid, '_')}
-      | values {k, d:cs_d(geo_hex_polygon(cr[0]::int64, cr[1]::int64, 1.0))}
+      | values {k, d:cs_d(spatial.hex_polygon(cr[0]::int64, cr[1]::int64, 1.0))}
       | aggregate d:=collect(d) by k
       | values {o:2 + k, s:cs_path('cell', COL[k], join(d, ' '))} )
     ( from '$D/montreal/admin.jsonl' | aggregate d:=collect(lam(geometry))
@@ -72,7 +72,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(frame().top + frame().h + 98.0)::int64,
               'Collisions that hurt a pedestrian, relative to all collisions, Montréal',
-              'Kernel relative risk (geo_relrisk), 2012–2021, at the centres of hexagons of 1 km²',
+              'Kernel relative risk (spatial.relrisk), 2012–2021, at the centres of hexagons of 1 km²',
               '.cell{stroke:#ffffff;stroke-width:.4;vector-effect:non-scaling-stroke}',
               '.cell{stroke:#191919}'),
       cs_open(frame(), 'mr'), join([unnest s | sort o | values s], ''))"

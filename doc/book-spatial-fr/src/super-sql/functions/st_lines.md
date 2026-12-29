@@ -6,35 +6,35 @@ Situer un point le long d'une ligne, segmenter, découper aux nœuds, couper, fu
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq`, `geo-lines.spq`. Les exemples
 s'exécutent dans le dossier `lib/`. Les mesures le long d'une ligne sont géodésiques, en mètres sur l'ellipsoïde
-WGS 84, comme pour [st_lineinterpolatepoint](st_linear_referencing.md) (et pour le type `geography` de PostGIS). Le
+WGS 84, comme pour [spatial.lineinterpolatepoint](st_linear_referencing.md) (et pour le type `geography` de PostGIS). Le
 découpage aux nœuds, la coupe et la fusion s'effectuent dans le plan des coordonnées, comme dans GEOS. Sur des
 coordonnées projetées (une coordonnée qui dépasse 360 en valeur absolue ; voir [Mesures](st_measures.md)),
-`st_linelocatepoint` et `st_segmentize` calculent dans le plan, dans l'unité des coordonnées, comme avec le type
+`spatial.linelocatepoint` et `spatial.segmentize` calculent dans le plan, dans l'unité des coordonnées, comme avec le type
 `geometry` de PostGIS.
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_linelocatepoint`](#st_linelocatepoint) | float64 |
-| [`st_segmentize`](#st_segmentize) | geometry |
-| [`st_node`](#st_node) | MultiLineString |
-| [`st_split`](#st_split) | GeometryCollection |
-| [`st_linemerge`](#st_linemerge) | LineString ou MultiLineString |
+| [`spatial.linelocatepoint`](#spatiallinelocatepoint) | float64 |
+| [`spatial.segmentize`](#spatialsegmentize) | geometry |
+| [`spatial.node`](#spatialnode) | MultiLineString |
+| [`spatial.split_geom`](#spatialsplit_geom) | GeometryCollection |
+| [`spatial.linemerge`](#spatiallinemerge) | LineString ou MultiLineString |
 | [`geo-subdivide.sh`](#geo-subdividesh) (plusieurs étapes) | une ligne par morceau |
 
-## st_linelocatepoint {#st_linelocatepoint}
+## spatial.linelocatepoint {#spatiallinelocatepoint}
 
 ```
-st_linelocatepoint(line LineString, p Point) -> float64
+spatial.linelocatepoint(line LineString, p Point) -> float64
 ```
 
 PostGIS : `ST_LineLocatePoint(line, point)` (sur `geography`, PostGIS 3.4 et plus).
 
 Renvoie la fraction de la longueur géodésique de la ligne à laquelle se trouve le point de la ligne le plus proche de
-`p`. La fonction cherche l'arête la plus proche sur la sphère, comme [st_closestpoint](st_closest.md). Ainsi,
-`st_lineinterpolatepoint(line, st_linelocatepoint(line, p))` restitue ce point le plus proche.
+`p`. La fonction cherche l'arête la plus proche sur la sphère, comme [spatial.closestpoint](st_closest.md). Ainsi,
+`spatial.lineinterpolatepoint(line, spatial.linelocatepoint(line, p))` restitue ce point le plus proche.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values {l:st_geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8,-71.2 46.9)')} | values {at:st_linelocatepoint(l, st_point(-71.2, 46.85)), back:st_astext(st_lineinterpolatepoint(l, st_linelocatepoint(l, st_point(-71.15, 46.85))))}"
+super -s -c "import spatial values {l:spatial.geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8,-71.2 46.9)')} | values {at:spatial.linelocatepoint(l, spatial.point(-71.2, 46.85)), back:spatial.astext(spatial.lineinterpolatepoint(l, spatial.linelocatepoint(l, spatial.point(-71.15, 46.85))))}"
 ```
 ```mdtest-output
 {at:0.7035623870409723,back:"POINT(-71.2 46.850010885571976)"}
@@ -49,7 +49,7 @@ approximativement) : pour chaque station, la requête calcule la fraction de la
 trouve le point le plus proche.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values {s:'A', lon:-71.25, lat:46.823}, {s:'B', lon:-71.35, lat:46.851}, {s:'C', lon:-71.30, lat:46.832} | values {station:s, at:round(st_linelocatepoint({type:'LineString',coordinates:[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}, st_point(lon, lat)) * 1000) / 1000} | sort at"
+super -s -c "import spatial values {s:'A', lon:-71.25, lat:46.823}, {s:'B', lon:-71.35, lat:46.851}, {s:'C', lon:-71.30, lat:46.832} | values {station:s, at:round(spatial.linelocatepoint({type:'LineString',coordinates:[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}, spatial.point(lon, lat)) * 1000) / 1000} | sort at"
 ```
 ```mdtest-output
 {station:"B",at:0.145}
@@ -57,13 +57,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 {station:"A",at:0.809}
 ```
 
-Multipliez cette fraction par le `st_length` de la rivière pour obtenir la distance en mètres depuis son extrémité
+Multipliez cette fraction par le `spatial.length` de la rivière pour obtenir la distance en mètres depuis son extrémité
 amont.
 
-## st_segmentize {#st_segmentize}
+## spatial.segmentize {#spatialsegmentize}
 
 ```
-st_segmentize(g geometry, max float64) -> geometry
+spatial.segmentize(g geometry, max float64) -> geometry
 ```
 
 PostGIS : `ST_Segmentize(geography, max_segment_length)`.
@@ -73,7 +73,7 @@ positions se trouvent sur la géodésique qui relie les extrémités : une arê
 le nord, comme la géodésique. Les points sont renvoyés tels quels.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_segmentize(st_geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8)'), 3000.0))"
+super -s -c "import spatial values spatial.astext(spatial.segmentize(spatial.geomfromtext('LINESTRING(-71.3 46.8,-71.2 46.8)'), 3000.0))"
 ```
 ```mdtest-output
 "LINESTRING(-71.3 46.8,-71.2666666686651 46.80000970770316,-71.2333333313349 46.80000970770316,-71.2 46.8)"
@@ -88,16 +88,16 @@ n'est ici tracé que par ses deux extrémités. L'ajout d'une position tous les 
 fidèlement le parallèle :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_segmentize({type:'LineString',coordinates:[[-73.35,45.0],[-71.5,45.0]]}, 10000.0) | values {positions:len(this.coordinates)}"
+super -s -c "import spatial values spatial.segmentize({type:'LineString',coordinates:[[-73.35,45.0],[-71.5,45.0]]}, 10000.0) | values {positions:len(this.coordinates)}"
 ```
 ```mdtest-output
 {positions:16}
 ```
 
-## st_node {#st_node}
+## spatial.node {#spatialnode}
 
 ```
-st_node(lines geometry) -> MultiLineString
+spatial.node(lines geometry) -> MultiLineString
 ```
 
 PostGIS : `ST_Node(geom)`.
@@ -111,7 +111,7 @@ aléatoires de lignes, dont la moitié sur une grille d'entiers (afin de multipl
 elle produit les mêmes morceaux que GEOS (`geosop node`).
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_node(st_geomfromtext('MULTILINESTRING((0 0,10 10),(0 10,10 0),(0 5,10 5))'))), st_astext(st_node(st_geomfromtext('LINESTRING(0 0,10 10,10 0,0 10)')))"
+super -s -c "import spatial values spatial.astext(spatial.node(spatial.geomfromtext('MULTILINESTRING((0 0,10 10),(0 10,10 0),(0 5,10 5))'))), spatial.astext(spatial.node(spatial.geomfromtext('LINESTRING(0 0,10 10,10 0,0 10)')))"
 ```
 ```mdtest-output
 "MULTILINESTRING((0 0,5 5),(5 5,10 10),(0 10,5 5),(5 5,10 0),(0 5,5 5),(5 5,10 5))"
@@ -125,16 +125,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 **Couper deux routes à leur croisement**, pour construire un réseau dont les segments se rejoignent aux intersections :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_node({type:'MultiLineString',coordinates:[[[-71.30,46.80],[-71.20,46.85]],[[-71.30,46.85],[-71.20,46.80]]]}))"
+super -s -c "import spatial values spatial.astext(spatial.node({type:'MultiLineString',coordinates:[[[-71.30,46.80],[-71.20,46.85]],[[-71.30,46.85],[-71.20,46.80]]]}))"
 ```
 ```mdtest-output
 "MULTILINESTRING((-71.3 46.8,-71.25 46.825),(-71.25 46.825,-71.2 46.85),(-71.3 46.85,-71.25 46.825),(-71.25 46.825,-71.2 46.8))"
 ```
 
-## st_split {#st_split}
+## spatial.split_geom {#spatialsplit_geom}
 
 ```
-st_split(input geometry, blade geometry) -> GeometryCollection
+spatial.split_geom(input geometry, blade geometry) -> GeometryCollection
 ```
 
 PostGIS : `ST_Split(input, blade)`, pour une entrée linéaire.
@@ -148,15 +148,15 @@ elles produisent une erreur. Sur 60 lignes et lames aléatoires, les coupes coï
 (`geosop intersection`), et les morceaux mis bout à bout reconstituent la ligne.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_split(st_geomfromtext('LINESTRING(0 0,10 0,10 10)'), st_geomfromtext('MULTIPOINT((5 0),(10 5),(3 3))'))), st_astext(st_split(st_geomfromtext('LINESTRING(0 0,10 0)'), st_geomfromtext('POLYGON((2 -1,4 -1,4 1,2 1,2 -1))'))), st_split(st_geomfromtext('LINESTRING(0 0,10 0)'), st_geomfromtext('LINESTRING(2 0,4 0)'))"
+super -s -c "import spatial values spatial.astext(spatial.split_geom(spatial.geomfromtext('LINESTRING(0 0,10 0,10 10)'), spatial.geomfromtext('MULTIPOINT((5 0),(10 5),(3 3))'))), spatial.astext(spatial.split_geom(spatial.geomfromtext('LINESTRING(0 0,10 0)'), spatial.geomfromtext('POLYGON((2 -1,4 -1,4 1,2 1,2 -1))'))), spatial.split_geom(spatial.geomfromtext('LINESTRING(0 0,10 0)'), spatial.geomfromtext('LINESTRING(2 0,4 0)'))"
 ```
 ```mdtest-output
 "GEOMETRYCOLLECTION(LINESTRING(0 0,5 0),LINESTRING(5 0,10 0,10 5),LINESTRING(10 5,10 10))"
 "GEOMETRYCOLLECTION(LINESTRING(0 0,2 0),LINESTRING(2 0,4 0),LINESTRING(4 0,10 0))"
-type Position=[float64]
-type BBox=[float64]
-type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
-error({message:"st_split: the blade runs along the input (a linear intersection)",on:{coordinates:[[2.,0.],[4.,0.]]}::LineString})
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.LineString"={coordinates:["spatial.Position"],bbox?:"spatial.BBox",foreign?:super(all)}
+error({message:"spatial.split_geom: the blade runs along the input (a linear intersection)",on:{coordinates:[[2.,0.],[4.,0.]]}::spatial.LineString})
 ```
 
 ### Usages courants {#common-uses-3}
@@ -166,17 +166,17 @@ error({message:"st_split: the blade runs along the input (a linear intersection)
 **Couper une rivière à la hauteur d'un pont**, pour mesurer les tronçons en amont et en aval :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_split({type:'LineString',coordinates:[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}, st_point(-71.29, 46.83)) | unnest this.geometries | values round(st_length(this))"
+super -s -c "import spatial values spatial.split_geom({type:'LineString',coordinates:[[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82],[-71.22,46.82]]}, spatial.point(-71.29, 46.83)) | unnest this.geometries | values round(spatial.length(this))"
 ```
 ```mdtest-output
 7023.
 5538.
 ```
 
-## st_linemerge {#st_linemerge}
+## spatial.linemerge {#spatiallinemerge}
 
 ```
-st_linemerge(lines geometry) -> LineString | MultiLineString
+spatial.linemerge(lines geometry) -> LineString | MultiLineString
 ```
 
 PostGIS : `ST_LineMerge(geom)` (le LineMerger de GEOS).
@@ -196,7 +196,7 @@ le même départ dans 77 cas. Les 3 autres sont des boucles rattachées à un n�
 autant de lignes.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_linemerge(st_geomfromtext('MULTILINESTRING((0 0,1 1),(2 2,1 1),(2 2,3 0))'))), st_astext(st_linemerge(st_geomfromtext('MULTILINESTRING((0 0,5 0),(5 0,10 0),(10 0,10 5),(10 5,5 0))')))"
+super -s -c "import spatial values spatial.astext(spatial.linemerge(spatial.geomfromtext('MULTILINESTRING((0 0,1 1),(2 2,1 1),(2 2,3 0))'))), spatial.astext(spatial.linemerge(spatial.geomfromtext('MULTILINESTRING((0 0,5 0),(5 0,10 0),(10 0,10 5),(10 5,5 0))')))"
 ```
 ```mdtest-output
 "LINESTRING(0 0,1 1,2 2,3 0)"
@@ -211,13 +211,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 à bout) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-lines.spq -s -c "values st_astext(st_linemerge({type:'MultiLineString',coordinates:[[[-71.37,46.86],[-71.33,46.84]],[[-71.29,46.83],[-71.33,46.84]],[[-71.29,46.83],[-71.22,46.82]]]}))"
+super -s -c "import spatial values spatial.astext(spatial.linemerge({type:'MultiLineString',coordinates:[[[-71.37,46.86],[-71.33,46.84]],[[-71.29,46.83],[-71.33,46.84]],[[-71.29,46.83],[-71.22,46.82]]]}))"
 ```
 ```mdtest-output
 "LINESTRING(-71.37 46.86,-71.33 46.84,-71.29 46.83,-71.22 46.82)"
 ```
 
-Le morceau du milieu était tracé dans l'autre sens : `st_linemerge` l'a inversé.
+Le morceau du milieu était tracé dans l'autre sens : `spatial.linemerge` l'a inversé.
 
 ## geo-subdivide.sh {#geo-subdividesh}
 
@@ -234,7 +234,7 @@ PostGIS : `ST_Subdivide(geom, max_vertices)`.
 Comme PostGIS, le script coupe en deux toute géométrie de plus de `M` positions (`M` ≥ 5), au milieu de son rectangle
 englobant et perpendiculairement à son plus long côté. Il répète l'opération sur chaque moitié, jusqu'à ce qu'aucun
 morceau ne dépasse `M` positions. Les deux moitiés du rectangle découpent les lignes
-([st_clipbybox2d](st_affine.md#st_clipbybox2d)) ; pour les polygones, la [superposition
+([spatial.clipbybox2d](st_affine.md#spatialclipbybox2d)) ; pour les polygones, la [superposition
 spatiale](../multi-step/geo_overlay.md) calcule leur intersection avec ces moitiés, si bien que les morceaux sont des
 polygones valides sur la grille de 1e-7 degré. Un morceau formé de plusieurs parties donne un morceau par partie.
 PostGIS choisit ses coupes de façon légèrement différente : les morceaux diffèrent, mais leur union reste la même. Sur
@@ -244,7 +244,7 @@ plus 64 positions, dont la superficie totale égale celle de chaque polygone à 
 ```mdtest-command dir=lib
 echo '{fid:1,geometry:{type:"LineString",coordinates:[[0,0],[1,1],[2,0],[3,1],[4,0],[5,1],[6,0],[7,1],[8,0],[9,1],[10,0]]}}' > ~/zigzag.sup
 sh ../scripts/geo-subdivide.sh 5 ~/zigzag.sup ~/pieces.bsup
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext(geometry)" ~/pieces.bsup
+super -s -c "import spatial values spatial.astext(geometry)" ~/pieces.bsup
 ```
 ```mdtest-output
 "LINESTRING(0 0,1 1,2 0,2.5 0.5)"
@@ -267,7 +267,7 @@ englobant, et un test « à moins de 100 m » lit peu d'arêtes :
 ```mdtest-command dir=lib
 echo '{fid:1,geometry:{type:"LineString",coordinates:[[-71.37,46.86],[-71.35,46.852],[-71.33,46.84],[-71.31,46.836],[-71.29,46.83],[-71.27,46.823],[-71.25,46.82],[-71.22,46.82]]}}' > ~/riviere.sup
 sh ../scripts/geo-subdivide.sh 5 ~/riviere.sup ~/morceaux.bsup
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {n:len(geometry.coordinates), m:round(st_length(geometry))}" ~/morceaux.bsup
+super -s -c "import spatial values {n:len(geometry.coordinates), m:round(spatial.length(geometry))}" ~/morceaux.bsup
 ```
 ```mdtest-output
 {n:5,m:6630.}
@@ -276,7 +276,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {n:len(
 
 ## Voir aussi {#see-also}
 
-- [Référencement linéaire](st_linear_referencing.md) : `st_lineinterpolatepoint`, `st_linesubstring`
+- [Référencement linéaire](st_linear_referencing.md) : `spatial.lineinterpolatepoint`, `spatial.linesubstring`
 - PostGIS : [ST_LineLocatePoint](https://postgis.net/docs/ST_LineLocatePoint.html),
   [ST_Segmentize](https://postgis.net/docs/ST_Segmentize.html), [ST_Node](https://postgis.net/docs/ST_Node.html),
   [ST_Split](https://postgis.net/docs/ST_Split.html), [ST_LineMerge](https://postgis.net/docs/ST_LineMerge.html),

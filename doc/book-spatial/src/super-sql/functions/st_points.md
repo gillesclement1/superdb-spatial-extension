@@ -8,20 +8,20 @@ PostGIS
 Library: `geo-points.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` and
 `geo-stats.spq`).  The examples run in the `lib/` directory.  All are planar, on the coordinates as they are (in
 degrees for longitude and latitude), as PostGIS on `geometry`: project first with
-[st_transform](st_transform.md) for a median in metres.
+[spatial.transform](st_transform.md) for a median in metres.
 
 | Name | Kind | Returns | PostGIS |
 |---|---|---|---|
-| [`st_geometricmedian`](#st_geometricmedian-geo_geometric_median) | function | Point | `ST_GeometricMedian` |
-| [`geo_geometric_median`](#st_geometricmedian-geo_geometric_median) | function | Point | `ST_GeometricMedian` with M weights |
-| [`geo_square_grid`](#geo_square_grid) | operator | `{...row, i, j, cell: Polygon}` | `ST_SquareGrid` |
-| [`st_generatepoints`](#st_generatepoints) | function | MultiPoint | `ST_GeneratePoints` with a seed |
+| [`spatial.geometricmedian`](#spatialgeometricmedian-spatialgeometric_median) | function | Point | `ST_GeometricMedian` |
+| [`spatial.geometric_median`](#spatialgeometricmedian-spatialgeometric_median) | function | Point | `ST_GeometricMedian` with M weights |
+| [`spatial.square_grid`](#spatialsquare_grid) | operator | `{...row, i, j, cell: Polygon}` | `ST_SquareGrid` |
+| [`spatial.generatepoints`](#spatialgeneratepoints) | function | MultiPoint | `ST_GeneratePoints` with a seed |
 
-## st_geometricmedian, geo_geometric_median
+## spatial.geometricmedian, spatial.geometric_median
 
 ```
-st_geometricmedian(g MultiPoint, tolerance float64, max_iter int64, fail_if_not_converged bool) -> Point
-geo_geometric_median(g MultiPoint, weights [float64], tolerance float64, max_iter int64, fail bool) -> Point
+spatial.geometricmedian(g MultiPoint, tolerance float64, max_iter int64, fail_if_not_converged bool) -> Point
+spatial.geometric_median(g MultiPoint, weights [float64], tolerance float64, max_iter int64, fail bool) -> Point
 ```
 
 PostGIS: `ST_GeometricMedian(geom, tolerance, max_iter, fail_if_not_converged)`; the weights are the M values in
@@ -37,7 +37,7 @@ recursive call; PostGIS's default is 10,000).  Points of weight 0 are left out, 
 Point gives itself, an empty MultiPoint an empty Point.  In 2D only (PostGIS also does 3D).
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_geometricmedian({type:'MultiPoint',coordinates:[[10,10],[10,40],[40,10],[190,190]]}, null, 1000, false)"
+super -s -c "import spatial values spatial.geometricmedian({type:'MultiPoint',coordinates:[[10,10],[10,40],[40,10],[190,190]]}, null, 1000, false)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[25.01778421249728,25.01778421249728]}
@@ -53,7 +53,7 @@ PostGIS's documentation gives `POINT(25.01778421249728 25.01778421249728)` for t
 **Where to put a service for four schools?**  The geometric median is the point with the smallest total distance to them (planar, in degrees, close enough over a few km):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_geometricmedian({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
+super -s -c "import spatial values spatial.geometricmedian({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {lon:-71.2642,lat:46.8395}
@@ -65,16 +65,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 900 weighs more than the three others together (750), and the median is at that school.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values geo_geometric_median({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, [300.0, 200.0, 250.0, 900.0], 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
+super -s -c "import spatial values spatial.geometric_median({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, [300.0, 200.0, 250.0, 900.0], 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {lon:-71.22,lat:46.81}
 ```
 
-## geo_square_grid
+## spatial.square_grid
 
 ```
-geo_square_grid <size>
+spatial.square_grid <size>
 input:   {geometry: any geometry, ...}
 output:  {...row, i: int64, j: int64, cell: Polygon}     (one row per square)
 ```
@@ -90,18 +90,18 @@ with a test of your own.  Sorted by `i`, `j`.  `<size>` 0 or less, or an empty g
 grid line within that rounding can give PostGIS one more column or row.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {name:'trait', geometry:{type:'LineString',coordinates:[[-71.25,46.81],[-71.21,46.83]]}} | geo_square_grid 0.02 | values {name, i, j, cell}"
+super -s -c "import spatial values {name:'trait', geometry:{type:'LineString',coordinates:[[-71.25,46.81],[-71.21,46.83]]}} | spatial.square_grid 0.02 | values {name, i, j, cell}"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
-{name:"trait",i:-3563,j:2340,cell:{coordinates:[[[-71.26,46.800000000000004],[-71.26,46.82],[-71.24,46.82],[-71.24,46.800000000000004],[-71.26,46.800000000000004]]]}::Polygon}
-{name:"trait",i:-3563,j:2341,cell:{coordinates:[[[-71.26,46.82],[-71.26,46.84],[-71.24,46.84],[-71.24,46.82],[-71.26,46.82]]]}::Polygon}
-{name:"trait",i:-3562,j:2340,cell:{coordinates:[[[-71.24,46.800000000000004],[-71.24,46.82],[-71.22,46.82],[-71.22,46.800000000000004],[-71.24,46.800000000000004]]]}::Polygon}
-{name:"trait",i:-3562,j:2341,cell:{coordinates:[[[-71.24,46.82],[-71.24,46.84],[-71.22,46.84],[-71.22,46.82],[-71.24,46.82]]]}::Polygon}
-{name:"trait",i:-3561,j:2340,cell:{coordinates:[[[-71.22,46.800000000000004],[-71.22,46.82],[-71.2,46.82],[-71.2,46.800000000000004],[-71.22,46.800000000000004]]]}::Polygon}
-{name:"trait",i:-3561,j:2341,cell:{coordinates:[[[-71.22,46.82],[-71.22,46.84],[-71.2,46.84],[-71.2,46.82],[-71.22,46.82]]]}::Polygon}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Polygon"={coordinates:[["spatial.Position"]],bbox?:"spatial.BBox",foreign?:super(all)}
+{name:"trait",i:-3563,j:2340,cell:{coordinates:[[[-71.26,46.800000000000004],[-71.26,46.82],[-71.24,46.82],[-71.24,46.800000000000004],[-71.26,46.800000000000004]]]}::spatial.Polygon}
+{name:"trait",i:-3563,j:2341,cell:{coordinates:[[[-71.26,46.82],[-71.26,46.84],[-71.24,46.84],[-71.24,46.82],[-71.26,46.82]]]}::spatial.Polygon}
+{name:"trait",i:-3562,j:2340,cell:{coordinates:[[[-71.24,46.800000000000004],[-71.24,46.82],[-71.22,46.82],[-71.22,46.800000000000004],[-71.24,46.800000000000004]]]}::spatial.Polygon}
+{name:"trait",i:-3562,j:2341,cell:{coordinates:[[[-71.24,46.82],[-71.24,46.84],[-71.22,46.84],[-71.22,46.82],[-71.24,46.82]]]}::spatial.Polygon}
+{name:"trait",i:-3561,j:2340,cell:{coordinates:[[[-71.22,46.800000000000004],[-71.22,46.82],[-71.2,46.82],[-71.2,46.800000000000004],[-71.22,46.800000000000004]]]}::spatial.Polygon}
+{name:"trait",i:-3561,j:2341,cell:{coordinates:[[[-71.22,46.82],[-71.22,46.84],[-71.2,46.84],[-71.2,46.82],[-71.22,46.82]]]}::spatial.Polygon}
 ```
 
 The corners are `i × size` and `j × size` as computed in floating point, as in PostGIS: 2340 × 0.02 is
@@ -114,10 +114,10 @@ The corners are `i × size` and `j × size` as computed in floating point, as in
 **Count contaminated sites in a grid of squares** of 0.05° over a municipality, for a map of counts: the squares, then the sites in each by their indices.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+super -s -c "import spatial
   values {name:'Lévis', geometry:{type:'Polygon',coordinates:[[[-71.29,46.71],[-71.11,46.71],[-71.11,46.79],[-71.29,46.79],[-71.29,46.71]]]}}
-  | geo_square_grid 0.05 | count()"
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  | spatial.square_grid 0.05 | count()"
+super -s -c "import spatial
   values [-71.27, 46.72], [-71.26, 46.73], [-71.18, 46.78], [-71.12, 46.71], [-71.265, 46.725]
   | values {i:floor(this[0] / 0.05)::int64, j:floor(this[1] / 0.05)::int64} | aggregate sites:=count() by i, j | sort -r sites"
 ```
@@ -131,10 +131,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 8 squares of 0.05° (4 by 2) cover the municipality.  A site falls in the square `(floor(lon / size), floor(lat /
 size))`: the count needs no geometric test, and joins the squares on `i` and `j`.
 
-## st_generatepoints
+## spatial.generatepoints
 
 ```
-st_generatepoints(g Polygon | MultiPolygon, npoints int64, seed int64) -> MultiPoint
+spatial.generatepoints(g Polygon | MultiPolygon, npoints int64, seed int64) -> MultiPoint
 ```
 
 PostGIS: `ST_GeneratePoints(g, npoints, seed)`.
@@ -142,7 +142,7 @@ PostGIS: `ST_GeneratePoints(g, npoints, seed)`.
 `npoints` points drawn at random, uniformly in the plane of the coordinates, inside the polygon or on its boundary
 (holes excluded).  Uniform in the coordinates: in degrees, a square degree near the pole is smaller on the ground
 than at the equator, so points in longitude and latitude are denser on the ground toward the pole; project the
-polygon first ([st_transform](st_transform.md)) for points uniform in area, then project the points back.
+polygon first ([spatial.transform](st_transform.md)) for points uniform in area, then project the points back.
 
 Each candidate `k` takes three draws: draw `3k` chooses a polygon of a MultiPolygon with a probability
 proportional to its area, draws `3k + 1` and `3k + 2` give x and y in the bounding box of that polygon, and the
@@ -164,7 +164,7 @@ gives an empty MultiPoint; a seed or `npoints` that is not an integer, a seed be
 polygon, or a polygon without area, an error.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_generatepoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}, 3, 42)"
+super -s -c "import spatial values spatial.generatepoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}, 3, 42)"
 ```
 ```mdtest-output
 {type:"MultiPoint",coordinates:[[-71.22457817354666,46.85140042820434],[-71.23694294436842,46.80277741171237],[-71.22501453972713,46.85360995454567]]}
@@ -177,7 +177,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 **Random points in a park**, for a field sample or to compare a pattern with chance (the seed makes them repeatable):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_generatepoints({type:'Polygon',coordinates:[[[-71.55,47.05],[-71.25,47.05],[-71.25,47.45],[-71.55,47.45],[-71.55,47.05]]]}, 5, 42) | unnest this.coordinates | values {lon:round(this[0] * 1e4) / 1e4, lat:round(this[1] * 1e4) / 1e4}"
+super -s -c "import spatial values spatial.generatepoints({type:'Polygon',coordinates:[[[-71.55,47.05],[-71.25,47.05],[-71.25,47.45],[-71.55,47.45],[-71.55,47.05]]]}, 5, 42) | unnest this.coordinates | values {lon:round(this[0] * 1e4) / 1e4, lat:round(this[1] * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {lon:-71.4635,lat:47.4112}

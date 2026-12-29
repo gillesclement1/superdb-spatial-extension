@@ -21,8 +21,8 @@ for d in 10 50 100 250 500; do
 done
 run -o "$T/bands.bsup" -c "values {d:10, geometry}" "$T/b10.bsup"
 for d in 50 100 250 500; do run -c "values {d:$d, geometry}" "$T/b$d.bsup" >> "$T/bands.bsup"; done
-run -s -c "values {d, km2:round(st_area(geometry) / 1e4) / 1e2} | sort d
-  | aggregate b:=collect(this) | unnest i:=_st_range(len(b)) with b
+run -s -c "values {d, km2:round(spatial.area(geometry) / 1e4) / 1e2} | sort d
+  | aggregate b:=collect(this) | unnest i:=spatial._st_range(len(b)) with b
   | values {buffer_m:b[i].d, km2:b[i].km2, band_km2:round((b[i].km2 - (i == 0 ? 0.0 : b[i - 1].km2)) * 100.0) / 100.0}" "$T/bands.bsup" >&2
 
 run -f line -o "$OUT" -c "

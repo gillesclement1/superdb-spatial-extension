@@ -66,7 +66,7 @@ fn _wb_dims(wdg): ( len([unnest _gt_pts(wdg) | where len(this) >= 3 | head 1]) >
 fn _wb_code(wct): (
   wct == "Point" ? 1 : wct == "LineString" ? 2 : wct == "Polygon" ? 3 : wct == "MultiPoint" ? 4
     : wct == "MultiLineString" ? 5 : wct == "MultiPolygon" ? 6 : wct == "GeometryCollection" ? 7
-    : error({message:"st_asbinary: unsupported geometry type", on:wct})
+    : error({message:"spatial.asbinary: unsupported geometry type", on:wct})
 )
 -- the positions of a sequence as float64s, d (2 or 3) values each (a missing altitude is 0)
 fn _wb_f64s(wsq, wsd): (
@@ -78,8 +78,8 @@ fn _wb_seq(wsq, wsd): ( pack({n:len(wsq)::uint32, p:_wb_f64s(wsq, wsd)}) )
 fn _wb_rings(wrr, wrd): ( pack({n:len(wrr)::uint32, r:[unnest [{a:wrr, d:wrd}] | unnest r:=a with d | values _wb_seq(r, d)]}) )
 -- the WKB of typed g with dims d (2 or 3); kind: "iso", or "ewkb" (flags), srid only on the outer geometry
 fn _wb_geom(wgg, wgd, wgk, wgsrid): (
-  pack(wgsrid ? {o:1::uint8, t:_wb_type(nameof(wgg), wgd, wgk, wgsrid)::uint32, s:4326::uint32, b:_wb_body(wgg, wgd, wgk)}
-              : {o:1::uint8, t:_wb_type(nameof(wgg), wgd, wgk, wgsrid)::uint32, b:_wb_body(wgg, wgd, wgk)})
+  pack(wgsrid ? {o:1::uint8, t:_wb_type(_kname(wgg), wgd, wgk, wgsrid)::uint32, s:4326::uint32, b:_wb_body(wgg, wgd, wgk)}
+              : {o:1::uint8, t:_wb_type(_kname(wgg), wgd, wgk, wgsrid)::uint32, b:_wb_body(wgg, wgd, wgk)})
 )
 -- a part of a Multi geometry, from its kind and its coordinates
 fn _wb_part(wpn, wpc, wpd2, wpk): (
@@ -111,11 +111,11 @@ fn _wb_out(wo0, wot, wok, wosrid): (
 fn _wb_bytes(wbx): ( wbx )
 fn _wb_upper(wux): ( wux is null or is_error(wux) ? wux : upper(hex(wux)) )
 -- PostGIS: ST_AsBinary(geom): ISO WKB, little-endian
-fn st_asbinary(gab): ( _wb_bytes(_wb_out(gab, _gt_in(gab), "iso", false)) )
+fn asbinary(gab): ( _wb_bytes(_wb_out(gab, _gt_in(gab), "iso", false)) )
 -- PostGIS: ST_AsEWKB(geom): EWKB with the SRID 4326
-fn st_asewkb(gae): ( _wb_bytes(_wb_out(gae, _gt_in(gae), "ewkb", true)) )
+fn asewkb(gae): ( _wb_bytes(_wb_out(gae, _gt_in(gae), "ewkb", true)) )
 -- PostGIS: ST_AsHEXEWKB(geom): the EWKB in upper-case hex digits
-fn st_ashexewkb(ghx): ( _wb_upper(_wb_out(ghx, _gt_in(ghx), "ewkb", true)) )
+fn ashexewkb(ghx): ( _wb_upper(_wb_out(ghx, _gt_in(ghx), "ewkb", true)) )
 
 -- ---------------------------------------------------------------- WKB input
 --
@@ -158,7 +158,7 @@ fn _wr_part2(wqs, wqh, wqo, wqn): (
   wqh.t == 1 ? _wr_put(wqs, wqh, wqo + 8 * wqh.d, {g:wqs.g + 1, k:1, o:wqo, n:1, d:wqh.d, le:wqh.le}, 0)
     : wqh.t == 2 ? _wr_put(wqs, wqh, wqo + 4 + 8 * wqh.d * wqn, {g:wqs.g + 1, k:2, o:wqo + 4, n:wqn, d:wqh.d, le:wqh.le}, 0)
     : wqh.t == 3 ? _wr_put(wqs, wqh, wqo + 4, {g:wqs.g + 1, k:0, o:wqo + 4, n:0, d:wqh.d, le:wqh.le}, wqn)
-    : error({message:"st_geomfromwkb: nested collections are not supported", on:wqh.t})
+    : error({message:"spatial.geomfromwkb: nested collections are not supported", on:wqh.t})
 )
 fn _wr_put(wus, wuh, wuo, wui, wur): (
   {h:wus.h, o:wuo, parts:wus.parts - 1, rings:wur, g:wus.g + 1, le:wuh.le, d:wuh.d, items:[...wus.items, wui], done:false}
@@ -193,8 +193,8 @@ op _wr_walk1024: ( _wr_walk | _wr_walk | _wr_walk | _wr_walk )
 fn _wr_hex(wxh): ( typeof(wxh) == <bytes> ? wxh : hex(lower(wxh)) )
 -- PostGIS: ST_GeomFromWKB(bytes), ST_GeomFromEWKB(bytes) (or a string of hex digits)
 -- (a ring that is not closed, or of fewer than 4 positions, is an error, as in PostGIS: _st_rings_chk, st.spq)
-fn st_geomfromwkb(gwb): ( gwb is null ? null : _wr_out(_st_rings_chk("st_geomfromwkb", gwb, _wr_top(_wr_hex(gwb)))) )
-fn st_geomfromewkb(gew): ( gew is null ? null : _wr_out(_st_rings_chk("st_geomfromewkb", gew, _wr_top(_wr_hex(gew)))) )
+fn geomfromwkb(gwb): ( gwb is null ? null : _wr_out(_st_rings_chk("spatial.geomfromwkb", gwb, _wr_top(_wr_hex(gwb)))) )
+fn geomfromewkb(gew): ( gew is null ? null : _wr_out(_st_rings_chk("spatial.geomfromewkb", gew, _wr_top(_wr_hex(gew)))) )
 fn _wr_out(wog): ( _gt_emit(wog) )
 fn _wr_top(wth): ( _wr_top2(wth, _wr_head(wth, 0)) )
 -- a simple geometry is one part; a Multi type or a collection, n parts
@@ -205,7 +205,7 @@ fn _wr_top2(wt2h, wt2t): (
 )
 -- phase 2: the positions of every item, then the parts
 fn _wr_end(weh, wet, wes): (
-  not wes.done ? error({message:"st_geomfromwkb: more than 1024 parts and rings", on:wes.o})
+  not wes.done ? error({message:"spatial.geomfromwkb: more than 1024 parts and rings", on:wes.o})
     : _wr_build(wet, [unnest [{h:weh, its:wes.items}] | unnest it:=its with h
                       | values {g:it.g, k:it.k, p:it.k == 0 ? [] : _wr_pos(h, it.o, it.n, it.d, it.le)}
                       | aggregate k:=max(k), rs:=collect(p) filter (k == 3), p0:=any(p) filter (k != 3) by g
@@ -213,7 +213,7 @@ fn _wr_end(weh, wet, wes): (
                       | values k == 1 ? cast({coordinates:p0[0]}, <Point>) : k == 2 ? cast({coordinates:p0}, <LineString>)
                              : cast({coordinates:coalesce(rs, [])}, <Polygon>)])
 )
--- the geometry, typed (types-geo pilot); st_geomfromwkb gives it in the GeoJSON form during the transition
+-- the geometry, typed (types-geo pilot); geomfromwkb gives it in the GeoJSON form during the transition
 fn _wr_build(wbt, wbg): (
   wbt <= 3 ? wbg[0]
     : wbt == 4 ? cast({coordinates:[unnest wbg | values this.coordinates]}, <MultiPoint>)
@@ -239,13 +239,13 @@ fn _pl_val2(pvz): (
         | values {i, b:(z / _PL_P32[i]) % 32, last:i == 7 or z < _PL_P32[i + 1]}
         | values _PL_CH[(last ? b : b + 32):(last ? b : b + 32) + 1]], "")
 )
-fn st_asencodedpolyline(gep): ( st_asencodedpolyline_p(gep, 5) )
+fn asencodedpolyline(gep): ( asencodedpolyline_p(gep, 5) )
 -- (either form)
-fn st_asencodedpolyline_p(gpp, epp): ( _pl_enc_t(gpp, _gt_in(gpp), epp) )
+fn asencodedpolyline_p(gpp, epp): ( _pl_enc_t(gpp, _gt_in(gpp), epp) )
 fn _pl_enc_t(gpt0, gpt, gptp): (
   gpt0 is null ? error({message:"st: null geometry", on:gpt0})
     : is_error(gpt) ? gpt
-    : not (is(gpt, <LineString>) or is(gpt, <MultiPoint>)) ? error({message:"st_asencodedpolyline: a LineString expected", on:gpt0})
+    : not (is(gpt, <LineString>) or is(gpt, <MultiPoint>)) ? error({message:"spatial.asencodedpolyline: a LineString expected", on:gpt0})
     : _pl_enc([unnest [{c:gpt.coordinates, p:gptp}] | unnest q:=c with p | values [_pl_round(q[1], p), _pl_round(q[0], p)]])
 )
 fn _pl_enc(pea): (
@@ -258,8 +258,8 @@ fn _pl_sums(psa): (
   _pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(_pl_pass(
     psa, 1), 2), 4), 8), 16), 32), 64), 128), 256), 512), 1024), 2048), 4096)
 )
-fn st_linefromencodedpolyline(tep): ( st_linefromencodedpolyline_p(tep, 5) )
-fn st_linefromencodedpolyline_p(tlp, elp): ( tlp is null ? null : _pl_dec(split(tlp, ""), elp) )
+fn linefromencodedpolyline(tep): ( linefromencodedpolyline_p(tep, 5) )
+fn linefromencodedpolyline_p(tlp, elp): ( tlp is null ? null : _pl_dec(split(tlp, ""), elp) )
 -- characters -> codes; a value ends at a code below 32; its blocks, lowest first
 fn _pl_dec(pdc, pdp): ( _pl_dec2([unnest pdc | values position(this in _PL_CH) - 1], pdp) )
 fn _pl_dec2(pd2c, pd2p): ( _pl_dec3(pd2c, [unnest [{c:pd2c}] | unnest i:=_st_range(len(c)) with c | where c[i] < 32 | values i], pd2p) )
@@ -271,7 +271,7 @@ fn _pl_dec3(pd3c, pd3e, pd3p): (
             | values this % 2 == 1 ? 0 - (this + 1) / 2 : this / 2], pd3p)
 )
 fn _pl_dec4(pd4v, pd4p): (
-  len(pd4v) % 2 == 1 ? error({message:"st_linefromencodedpolyline: an odd number of values", on:len(pd4v)})
+  len(pd4v) % 2 == 1 ? error({message:"spatial.linefromencodedpolyline: an odd number of values", on:len(pd4v)})
     : _pl_dec5(_pl_sums([unnest [{v:pd4v}] | unnest k:=_st_range(len(v) / 2) with v | values v[2 * k]]),
                _pl_sums([unnest [{v:pd4v}] | unnest k:=_st_range(len(v) / 2) with v | values v[2 * k + 1]]), pd4p)
 )
@@ -282,28 +282,28 @@ fn _pl_dec5(pd5y, pd5x, pd5p): (
 
 -- ---------------------------------------------------------------- Mapbox Vector Tiles
 --
--- st_tileenvelope(z, x, y): the box of a tile in Web Mercator metres (EPSG:3857), as PostGIS ST_TileEnvelope.
--- st_asmvtgeom(g, box, extent, buffer): g (longitude/latitude) in the integer coordinates of the tile, as PostGIS
+-- tileenvelope(z, x, y): the box of a tile in Web Mercator metres (EPSG:3857), as PostGIS ST_TileEnvelope.
+-- asmvtgeom(g, box, extent, buffer): g (longitude/latitude) in the integer coordinates of the tile, as PostGIS
 -- ST_AsMVTGeom(ST_Transform(g, 3857), box, extent, buffer, true): clipped to the box widened by buffer, y downwards,
 -- positions rounded, repeated positions dropped, pieces that vanish dropped, exterior rings with a positive area in
 -- tile coordinates (the specification's winding) and holes negative.  null when nothing is left.
--- geo_asmvt NAME, EXTENT, GEOM: rows {GEOM (from st_asmvtgeom; GEOM is the field name, a string), other fields} -> one row {mvt: bytes}, a tile of one
+-- asmvt NAME, EXTENT, GEOM: rows {GEOM (from asmvtgeom; GEOM is the field name, a string), other fields} -> one row {mvt: bytes}, a tile of one
 -- layer, as the aggregate ST_AsMVT(row, name, extent, geom_name): every other field is a property (string, float64,
 -- int64 or bool; null fields are left out).  Tiles of several layers are the concatenation of their bytes.
 const _MVT_HALF = 20037508.342789244
-fn st_tileenvelope(tez, tex, tey): ( _mvt_env(pow(2.0, tez * 1.0), tex * 1.0, tey * 1.0) )
+fn tileenvelope(tez, tex, tey): ( _mvt_env(pow(2.0, tez * 1.0), tex * 1.0, tey * 1.0) )
 fn _mvt_env(mvn, mvx, mvy): (
   {xmin:-_MVT_HALF + 2.0 * _MVT_HALF * mvx / mvn, xmax:-_MVT_HALF + 2.0 * _MVT_HALF * (mvx + 1.0) / mvn,
    ymin:_MVT_HALF - 2.0 * _MVT_HALF * (mvy + 1.0) / mvn, ymax:_MVT_HALF - 2.0 * _MVT_HALF * mvy / mvn}
 )
 -- (either form: the tile geometry has the form of g; typed, its integer coordinates are float64, as every Position)
-fn st_asmvtgeom(gmv, bmv, emv, bfmv): (
-  _mvt_form(gmv, _mvt_geom(st_transform(_gt_in(gmv), 4326, 3857), _st_cbox(bmv), emv * 1.0, bfmv * 1.0))
+fn asmvtgeom(gmv, bmv, emv, bfmv): (
+  _mvt_form(gmv, _mvt_geom(transform(_gt_in(gmv), 4326, 3857), _st_cbox(bmv), emv * 1.0, bfmv * 1.0))
 )
 fn _mvt_form(mfo0, mfor): ( mfor is null or is_error(mfor) or not is(mfo0, <Geometry>) ? mfor : _gt_in(mfor) )
 fn _mvt_geom(mgg, mgb, mge, mgf): (
   mgg is null or is_error(mgg) ? mgg
-    : _mvt_tile(st_clipbybox2d(mgg, {xmin:mgb.xmin - mgf * (mgb.xmax - mgb.xmin) / mge, xmax:mgb.xmax + mgf * (mgb.xmax - mgb.xmin) / mge,
+    : _mvt_tile(clipbybox2d(mgg, {xmin:mgb.xmin - mgf * (mgb.xmax - mgb.xmin) / mge, xmax:mgb.xmax + mgf * (mgb.xmax - mgb.xmin) / mge,
                                  ymin:mgb.ymin - mgf * (mgb.ymax - mgb.ymin) / mge, ymax:mgb.ymax + mgf * (mgb.ymax - mgb.ymin) / mge}),
             {x0:mgb.xmin, y1:mgb.ymax, sx:mge / (mgb.xmax - mgb.xmin), sy:mge / (mgb.ymax - mgb.ymin)})
 )
@@ -325,7 +325,7 @@ fn _mvt_poly(mpo, mpt): (
               | values {k, r:_mvt_orient(r, k == 0)}])
 )
 fn _mvt_poly2(mp2): ( len(mp2) == 0 or mp2[0].k != 0 ? null : [unnest mp2 | values this.r] )
--- typed g in tile coordinates: GeoJSON with int64 coordinates (st_asmvtgeom types it for a typed argument)
+-- typed g in tile coordinates: GeoJSON with int64 coordinates (asmvtgeom types it for a typed argument)
 fn _mvt_tile(mtg, mtt): (
   is_error(mtg) ? mtg
     : is(mtg, <Point>) ? (len(mtg.coordinates) == 0 ? null : {type:"Point", coordinates:_mvt_p(mtg.coordinates, mtt)})
@@ -334,7 +334,7 @@ fn _mvt_tile(mtg, mtt): (
     : is(mtg, <MultiLineString>) ? _mvt_or_null("MultiLineString", [unnest [{c:mtg.coordinates, t:mtt}] | unnest l:=c with t | values _mvt_seq(l, t) | where len(this) >= 2])
     : is(mtg, <Polygon>) ? _mvt_or_null("MultiPolygon", [unnest [_mvt_poly(mtg.coordinates, mtt)] | where this is not null])
     : is(mtg, <MultiPolygon>) ? _mvt_or_null("MultiPolygon", [unnest [{c:mtg.coordinates, t:mtt}] | unnest q:=c with t | values _mvt_poly(q, t) | where this is not null])
-    : error({message:"st_asmvtgeom: unsupported geometry type", on:mtg})
+    : error({message:"spatial.asmvtgeom: unsupported geometry type", on:mtg})
 )
 fn _mvt_or_null(mnt, mnc): (
   len(mnc) == 0 ? null : mnt == "MultiPolygon" and len(mnc) == 1 ? {type:"Polygon", coordinates:mnc[0]}
@@ -393,7 +393,7 @@ fn _mvt_value(mvv): (
     : typeof(mvv) == <float64> or typeof(mvv) == <float32> ? f"19{_wb_hf64(mvv::float64)}"
     : _pb_int(6, _pb_zz(mvv::int64))
 )
-op geo_asmvt NAME, EXTENT, GEOM: (
+op asmvt NAME, EXTENT, GEOM: (
   where not is_error(this[GEOM]) and this[GEOM] is not null
   | values {...this, _mvt_g:_gt_in(this[GEOM])}
   | aggregate fs:=collect(this)
@@ -409,14 +409,14 @@ fn _mvt_features(mff, mfk, mfv, mfg): (
                      tags:[unnest [{f, ks, vs, g}] | unnest e:=flatten(f) with ks, vs, g
                            | where e.path[0] != g and e.path[0] != "_mvt_g" and e.value is not null
                            | values [_mvt_index(ks, e.path[0]), _mvt_vindex(vs, e.value)] | unnest this]}
-           | values is_error(gm) ? gm : _pb_len(2, f"{_pb_packed(2, tags)}{_pb_int(3, _mvt_gtype(nameof(gm)))}{_pb_packed(4, _mvt_geomcmds(gm))}")])
+           | values is_error(gm) ? gm : _pb_len(2, f"{_pb_packed(2, tags)}{_pb_int(3, _mvt_gtype(_kname(gm)))}{_pb_packed(4, _mvt_geomcmds(gm))}")])
 )
 fn _mvt_index(mia, mix): ( [unnest [{a:mia, x:mix}] | unnest k:=_st_range(len(a)) with a, x | where a[k] == x | values k][0] )
 fn _mvt_vindex(mva, mvx): ( [unnest [{a:mva, x:mvx}] | unnest k:=_st_range(len(a)) with a, x | where typeof(a[k]) == typeof(x) and a[k] == x | values k][0] )
 
 -- ---------------------------------------------------------------- FlatGeobuf
 --
--- geo_asflatgeobuf NAME, GEOM: rows {GEOM (geometry), other fields} -> one row {fgb: bytes}, a FlatGeobuf file
+-- asflatgeobuf NAME, GEOM: rows {GEOM (geometry), other fields} -> one row {fgb: bytes}, a FlatGeobuf file
 -- (version 3) without spatial index, as the aggregate ST_AsFlatGeobuf(row, false, geom_name).  Every top-level field
 -- other than GEOM whose values are scalars is a column: int64 (Long), float64 (Double; Double too when int64 and
 -- float64 mix), bool, string, anything else written as its text; nested records and arrays are left out.  The CRS
@@ -472,7 +472,7 @@ fn _fb_xy(fxc): ( _fb_vf64([unnest fxc | values [this[0], this[1]] | unnest this
 fn _fb_gt(fgt): (
   fgt == "Point" ? 1 : fgt == "LineString" ? 2 : fgt == "Polygon" ? 3 : fgt == "MultiPoint" ? 4
     : fgt == "MultiLineString" ? 5 : fgt == "MultiPolygon" ? 6 : fgt == "GeometryCollection" ? 7
-    : error({message:"geo_asflatgeobuf: unsupported geometry type", on:fgt})
+    : error({message:"spatial.asflatgeobuf: unsupported geometry type", on:fgt})
 )
 fn _fb_gtab(fge, fgx, fgk, fgp): (
   _fb_table([fge is null ? null : {k:"c", b:_fb_vu32(fge)}, fgx is null ? null : {k:"c", b:fgx}, null, null, null, null,
@@ -481,11 +481,11 @@ fn _fb_gtab(fge, fgx, fgk, fgp): (
 -- (typed geometries)
 fn _fb_gsimple(fgs): (
   is(fgs, <Point>) ? _fb_gtab(null, _fb_xy(len(fgs.coordinates) == 0 ? [] : [fgs.coordinates]), 1, null)
-    : is(fgs, <LineString>) or is(fgs, <MultiPoint>) ? _fb_gtab(null, _fb_xy(fgs.coordinates), _fb_gt(nameof(fgs)), null)
+    : is(fgs, <LineString>) or is(fgs, <MultiPoint>) ? _fb_gtab(null, _fb_xy(fgs.coordinates), _fb_gt(_kname(fgs)), null)
     : is(fgs, <Polygon>) or is(fgs, <MultiLineString>)
-      ? _fb_gtab(_pl_sums([unnest fgs.coordinates | values len(this)]), _fb_xy([unnest fgs.coordinates | unnest this]), _fb_gt(nameof(fgs)), null)
+      ? _fb_gtab(_pl_sums([unnest fgs.coordinates | values len(this)]), _fb_xy([unnest fgs.coordinates | unnest this]), _fb_gt(_kname(fgs)), null)
     : is(fgs, <MultiPolygon>) ? _fb_gtab(null, null, 6, [unnest fgs.coordinates | values _fb_gsimple(cast({coordinates:this}, <Polygon>))])
-    : error({message:"geo_asflatgeobuf: a GeometryCollection inside a GeometryCollection", on:"GeometryCollection"})
+    : error({message:"spatial.asflatgeobuf: a GeometryCollection inside a GeometryCollection", on:"GeometryCollection"})
 )
 fn _fb_geom(fgg): (
   is_error(fgg) ? fgg
@@ -520,17 +520,17 @@ fn _fb_header(fhn, fhc, fhk, fht): (
                       {k:"s", h:_fb_i64(fhk)}, {k:"s", h:"0000"},
                       {k:"c", b:_fb_table([{k:"c", b:_fb_str("EPSG")}, {k:"s", h:_wb_hu32(4326)}])}]))
 )
-op geo_asflatgeobuf NAME, GEOM: (
+op asflatgeobuf NAME, GEOM: (
   where not is_error(this[GEOM]) and this[GEOM] is not null
   | values {g:_gt_in(this[GEOM]), p:[unnest flatten(this) | where len(path) == 1 and path[0] != GEOM and value is not null | values {k:path[0], v:value}]}
   | aggregate fs:=collect(this)
   | values {fs, cols:[unnest fs | unnest p | values {k, t:typeof(v)} | aggregate ts:=union(t) by k | sort k | values {k, t:_fb_ctype(ts)}],
-            gts:[unnest fs | values is_error(g) ? "" : nameof(g) | sort this | uniq]}
+            gts:[unnest fs | values is_error(g) ? "" : _kname(g) | sort this | uniq]}
   | values {fs, cols, gt:len(gts) == 1 ? _fb_gt(gts[0]) : 0}
   | values {fgb:hex(f"6667620366676200{_fb_header(NAME, cols, len(fs), gt)}{_pb_cat([unnest [{fs, cols}] | unnest f:=fs with cols | values _fb_feature(f, cols)])}")}
 )
 
--- geo_fromflatgeobuf FIELD: rows with a FlatGeobuf file in FIELD (bytes) -> one row per feature, {its properties,
+-- fromflatgeobuf FIELD: rows with a FlatGeobuf file in FIELD (bytes) -> one row per feature, {its properties,
 -- geometry}, as ST_FromFlatGeobuf.  Either with or without spatial index (the index is skipped); every column type;
 -- positions in two dimensions, or three when the file has Z.  The positions are read as written: no reprojection
 -- (the CRS of the file is not checked).  Up to 1024 features a file, and 64 properties a feature: the features follow
@@ -580,7 +580,7 @@ fn _fr_gs2(fg2h, fg2g, fg2t, fg2z): (
     : fg2t == 5 ? _gt_build("MultiLineString", _fr_cut(_fr_pos(fg2h, fg2g, fg2z), _fr_vu32(fg2h, _fr_get(fg2h, fg2g, 0))))
     : fg2t == 6 ? _gt_build("MultiPolygon", [unnest [{h:fg2h, z:fg2z, ps:_fr_vref(fg2h, _fr_get(fg2h, fg2g, 7))}] | unnest q:=ps with h, z
                                              | values _fr_cut(_fr_pos(h, q, z), _fr_vu32(h, _fr_get(h, q, 0)))])
-    : error({message:"geo_fromflatgeobuf: unsupported geometry type", on:fg2t})
+    : error({message:"spatial.fromflatgeobuf: unsupported geometry type", on:fg2t})
 )
 fn _fr_geom(fgh, fgg, fgt, fgz): (
   fgg < 0 ? null
@@ -664,23 +664,23 @@ fn _fr_cols(fch, fct): (
   [unnest [{h:fch, cs:_fr_vref(fch, _fr_get(fch, fct, 7))}] | unnest c:=cs with h
    | values {k:_fr_str(h, _fr_get(h, c, 0)), t:_fr_scalar(h, c, 1, 0)}]
 )
-op geo_fromflatgeobuf FIELD: (
+op fromflatgeobuf FIELD: (
   values {h:hex(this[FIELD])}
   | where h[0:12] == "666762036667" or h[0:12] == "666762026667" or h[0:12] == "666762016667"
-    or error({message:"geo_fromflatgeobuf: not a FlatGeobuf file", on:h[0:16]})
+    or error({message:"spatial.fromflatgeobuf: not a FlatGeobuf file", on:h[0:16]})
   | values {h, ht:12 + _fr_u32(h, 12)}
   | values {h, ht, n:_fr_field(h, ht, 8) < 0 ? 0 : _fr_u32(h, _fr_field(h, ht, 8)),
             ns:_fr_field(h, ht, 9) < 0 ? 16 : _fr_u16(h, _fr_field(h, ht, 9))}
   | values {h, o:12 + _fr_u32(h, 8) + _fr_index(n, ns), end:len(h) / 2, fs:[], done:false,
             gt:_fr_scalar(h, ht, 2, 0), z:_fr_scalar(h, ht, 3, 0) != 0, cols:_fr_cols(h, ht)}
   | _fr_fwalk | _fr_fwalk | _fr_fwalk | _fr_fwalk
-  | where done or error({message:"geo_fromflatgeobuf: more than 1024 features", on:len(fs)})
+  | where done or error({message:"spatial.fromflatgeobuf: more than 1024 features", on:len(fs)})
   | unnest f:=fs with h, gt, z, cols
   | values {h, gt, z, cols, t:f + _fr_u32(h, f)}
   | values {h, gt, z, cols, g:_fr_get(h, t, 0), pv:_fr_get(h, t, 1)}
   | values {h, g:_fr_geom(h, g, gt, z), o:pv < 0 ? 0 : pv + 4, end:pv < 0 ? 0 : pv + 4 + _fr_u32(h, pv),
             ts:[unnest cols | values t], ks:[unnest cols | values k], ps:[], done:false}
   | _fr_pblock | _fr_pblock | _fr_pblock | _fr_pblock
-  | where done or error({message:"geo_fromflatgeobuf: more than 64 properties in a feature", on:ps})
+  | where done or error({message:"spatial.fromflatgeobuf: more than 64 properties in a feature", on:ps})
   | values {...unflatten([unnest [{ps, ks}] | unnest p:=ps with ks | values {path:[ks[p.i]], value:p.v}]), geometry:g}
 )

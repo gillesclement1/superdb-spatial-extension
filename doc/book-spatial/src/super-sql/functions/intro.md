@@ -7,11 +7,11 @@ function handles one value at a time, so it fits anywhere an expression
 does: `values`, `where`, `SELECT`, a join condition.  Work across whole
 layers is better done with the [operators](../operators/intro.md).
 
-The `st_*` functions of `st.spq` need `geo.spq`, `geo-rel.spq` and
-`st.spq`; those of `st-extra.spq` need it too; a few others are in
-`geo-formats.spq`, `geo-hull.spq`, `geo-lines.spq` and `geo-compare.spq`
-(each page names its files, and `lib/DEPENDS` what each file needs).  The
-order of the `-I` options does not matter.  On longitude and latitude,
+The functions named after PostGIS are in `st.spq` and `st-extra.spq`; a few
+others are in `geo-formats.spq`, `geo-hull.spq`, `geo-lines.spq` and
+`geo-compare.spq` (each page names its file).  With `import spatial`, all
+of them are available; the `postgis` package also gives them their PostGIS
+names (`postgis.st_area`, …).  On longitude and latitude,
 areas are in square metres, lengths and distances in metres, on the WGS 84
 ellipsoid; on projected coordinates, in the plane, in the units of the
 projection (see [Understanding Distances, Areas and Units](../../geospatial/units.md)).
@@ -41,26 +41,26 @@ In `st.spq`:
 
 | Category | Functions |
 |---|---|
-| [Constructors](st_constructors.md) | `st_geomfromgeojson`, `st_point`, `st_makepoint`, `st_makeenvelope`, `st_makeline`, `st_makepolygon`, `st_multi`, `st_setsrid`, `st_srid` |
-| [Accessors](st_accessors.md) | `st_x`, `st_y`, `st_geometrytype`, `st_dimension`, `st_isempty`, `st_npoints`, `st_numgeometries`, `st_geometryn`, `st_exteriorring`, `st_numinteriorrings`, `st_interiorringn`, `st_pointn`, `st_startpoint`, `st_endpoint`, `st_isclosed` |
-| [Editors](st_editors.md) | `st_force2d`, `st_flipcoordinates`, `st_reverse` |
-| [Bounding Box](st_bbox.md) | `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` |
-| [Measures](st_measures.md) | `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin` |
-| [Azimuth and Projection](st_azimuth.md) | `st_azimuth`, `st_project` |
-| [Centroid](st_centroid.md) | `st_centroid` |
-| [Predicates](st_predicates.md) | `st_intersects`, `st_disjoint`, `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_containsproperly`, `st_relatematch` |
-| [Output as Text](st_output.md) | `st_astext`, `st_asgeojson`, `st_asgeojson_digits` |
+| [Constructors](st_constructors.md) | `spatial.geomfromgeojson`, `spatial.point`, `spatial.makepoint`, `spatial.makeenvelope`, `spatial.makeline`, `spatial.makepolygon`, `spatial.multi`, `spatial.setsrid`, `spatial.srid` |
+| [Accessors](st_accessors.md) | `spatial.x`, `spatial.y`, `spatial.geometrytype`, `spatial.dimension`, `spatial.isempty`, `spatial.npoints`, `spatial.numgeometries`, `spatial.geometryn`, `spatial.exteriorring`, `spatial.numinteriorrings`, `spatial.interiorringn`, `spatial.pointn`, `spatial.startpoint`, `spatial.endpoint`, `spatial.isclosed` |
+| [Editors](st_editors.md) | `spatial.force2d`, `spatial.flipcoordinates`, `spatial.reverse_geom` |
+| [Bounding Box](st_bbox.md) | `spatial.xmin`, `spatial.ymin`, `spatial.xmax`, `spatial.ymax`, `spatial.envelope`, `spatial.expand` |
+| [Measures](st_measures.md) | `spatial.area`, `spatial.length`, `spatial.perimeter`, `spatial.distance`, `spatial.distancespheroid`, `spatial.dwithin` |
+| [Azimuth and Projection](st_azimuth.md) | `spatial.azimuth`, `spatial.project` |
+| [Centroid](st_centroid.md) | `spatial.centroid` |
+| [Predicates](st_predicates.md) | `spatial.intersects`, `spatial.disjoint`, `spatial.contains`, `spatial.within`, `spatial.covers`, `spatial.coveredby`, `spatial.containsproperly`, `spatial.relatematch` |
+| [Output as Text](st_output.md) | `spatial.astext`, `spatial.asgeojson`, `spatial.asgeojson_digits` |
 
 In `st-extra.spq` (with `st.spq`):
 
 | Category | Functions |
 |---|---|
-| [Projections](st_transform.md) | `st_transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones; others to come, see [Supported Projections](st_transform.md#supported-projections)) |
-| [Collections and Extent](st_collections.md) | `st_polygon`, `st_collect`, `st_collect_array`, `st_extent`, `st_numpoints` |
-| [Sphere Distance and Closest Point](st_closest.md) | `st_distancesphere`, `st_closestpoint`, `st_shortestline` |
-| [Linear Referencing](st_linear_referencing.md) | `st_lineinterpolatepoint`, `st_linesubstring` |
-| [Affine, Grid and Clip](st_affine.md) | `st_snaptogrid`, `st_snaptogrid_xy`, `st_snaptogrid_origin`, `st_translate`, `st_scale`, `st_rotate`, `st_rotate_origin`, `st_affine`, `st_clipbybox2d` |
-| [WKT, SVG, KML, GML, Geohash](st_formats.md) | `st_geomfromtext`, `st_geomfromewkt`, `st_asewkt`, `st_assvg`, `st_assvg_opts`, `st_askml`, `st_askml_digits`, `st_asgml`, `st_asgml_digits`, `st_geohash`, `st_geohash_n`, `st_pointfromgeohash`, `st_pointfromgeohash_n` |
+| [Projections](st_transform.md) | `spatial.transform` (WGS 84, NAD83, Web Mercator, Québec Lambert, MTM zones 3–10, UTM zones; others to come, see [Supported Projections](st_transform.md#supported-projections)) |
+| [Collections and Extent](st_collections.md) | `spatial.polygon`, `spatial.collect_geom`, `spatial.collect_geom_array`, `spatial.extent`, `spatial.numpoints` |
+| [Sphere Distance and Closest Point](st_closest.md) | `spatial.distancesphere`, `spatial.closestpoint`, `spatial.shortestline` |
+| [Linear Referencing](st_linear_referencing.md) | `spatial.lineinterpolatepoint`, `spatial.linesubstring` |
+| [Affine, Grid and Clip](st_affine.md) | `spatial.snaptogrid`, `spatial.snaptogrid_xy`, `spatial.snaptogrid_origin`, `spatial.translate`, `spatial.scale`, `spatial.rotate`, `spatial.rotate_origin`, `spatial.affine`, `spatial.clipbybox2d` |
+| [WKT, SVG, KML, GML, Geohash](st_formats.md) | `spatial.geomfromtext`, `spatial.geomfromewkt`, `spatial.asewkt`, `spatial.assvg`, `spatial.assvg_opts`, `spatial.askml`, `spatial.askml_digits`, `spatial.asgml`, `spatial.asgml_digits`, `spatial.geohash`, `spatial.geohash_n`, `spatial.pointfromgeohash`, `spatial.pointfromgeohash_n` |
 
 ## geo_* Functions
 
@@ -68,18 +68,18 @@ Scalar helpers of the library, used on their own or with the [operators](../oper
 
 | Category | Functions | Library |
 |---|---|---|
-| [Typed and GeoJSON Forms](geo_types.md) | `geo_typed`, `geo_untyped`, `geo_typed_as`, `geo_typed_feature`, `geo_untyped_feature`, `geo_typed_collection`, `geo_untyped_collection`, `geo_kind`, `geo_coords`, `geo_parts`, `geo_foreign` | `geo-types.spq` |
-| [Geodesy](geo_geodesy.md) | `geo_geodesic`, `geo_edge_area`, `geo_edge_area_short` | `geo.spq` |
-| [Polygon Helpers](geo_geometry.md) | `geo_to_multipolygon`, `geo_bbox` | `geo.spq` |
-| [DE-9IM Predicates](geo9_predicates.md) | `geo9_intersects`, `geo9_disjoint`, `geo9_touches`, `geo9_overlaps`, `geo9_equals`, `geo9_within`, `geo9_contains`, `geo9_covers`, `geo9_coveredby`, `geo9_containsproperly` | `geo-de9im.spq` |
-| [geo_from_geoarrow](geo_from_geoarrow.md) | `geo_from_geoarrow` | `geoarrow.spq` |
-| [The Normal Distribution](geo_norm.md) | `geo_norm_cdf`, `geo_norm_sf`, `geo_norm_p2` | `geo-stats.spq` |
-| [Median, Square Grid, Random Points](st_points.md) | `st_geometricmedian`, `geo_geometric_median`, `st_generatepoints` | `geo-points.spq` |
+| [Typed and GeoJSON Forms](geo_types.md) | `spatial.typed`, `spatial.untyped`, `spatial.typed_as`, `spatial.typed_feature`, `spatial.untyped_feature`, `spatial.typed_collection`, `spatial.untyped_collection`, `spatial.kindof`, `spatial.coords`, `spatial.parts`, `spatial.foreign` | `geo-types.spq` |
+| [Geodesy](geo_geodesy.md) | `spatial.geodesic`, `spatial.edge_area`, `spatial.edge_area_short` | `geo.spq` |
+| [Polygon Helpers](geo_geometry.md) | `spatial.to_multipolygon`, `spatial.bbox` | `geo.spq` |
+| [DE-9IM Predicates](geo9_predicates.md) | `spatial.im_intersects`, `spatial.im_disjoint`, `spatial.im_touches`, `spatial.im_overlaps`, `spatial.im_equals`, `spatial.im_within`, `spatial.im_contains`, `spatial.im_covers`, `spatial.im_coveredby`, `spatial.im_containsproperly` | `geo-de9im.spq` |
+| [spatial.from_geoarrow](geo_from_geoarrow.md) | `spatial.from_geoarrow` | `geoarrow.spq` |
+| [The Normal Distribution](geo_norm.md) | `spatial.norm_cdf`, `spatial.norm_sf`, `spatial.norm_p2` | `geo-stats.spq` |
+| [Median, Square Grid, Random Points](st_points.md) | `spatial.geometricmedian`, `spatial.geometric_median`, `spatial.generatepoints` | `geo-points.spq` |
 
 ## Aggregate Functions
 
 None yet: SuperSQL has no declaration for user aggregates.  Use SuperSQL's
 own [aggregate functions](https://superdb.org/super-sql/aggregates/intro.html)
 over the values the functions return, for instance the extent of a layer as
-`min` and `max` of its boxes from `geo_bbox`, or collect the geometries of a
-group into an array for [st_collect_array and st_extent](st_collections.md).
+`min` and `max` of its boxes from `spatial.bbox`, or collect the geometries of a
+group into an array for [spatial.collect_geom_array and spatial.extent](st_collections.md).

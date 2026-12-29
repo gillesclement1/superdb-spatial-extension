@@ -8,5 +8,5 @@ of an analysis.  A p-value is the probability, under the null hypothesis, of a r
 
 | Entry | Kind | What it answers | R |
 |---|---|---|---|
-| [geo_norm_sf, geo_norm_cdf, geo_norm_p2, geo_chisq_sf, geo_chisq_cdf](../functions/geo_norm.md) | functions | the normal and chi-squared distributions, for p-values | `pnorm`, `pchisq` |
-| [st_geometricmedian, geo_square_grid, st_generatepoints](../functions/st_points.md) | functions, operator | median point, square grid, random points | (PostGIS: `ST_GeometricMedian`, `ST_SquareGrid`, `ST_GeneratePoints`) |
+| [spatial.norm_sf, spatial.norm_cdf, spatial.norm_p2, spatial.chisq_sf, spatial.chisq_cdf](../functions/geo_norm.md) | functions | the normal and chi-squared distributions, for p-values | `pnorm`, `pchisq` |
+| [spatial.geometricmedian, spatial.square_grid, spatial.generatepoints](../functions/st_points.md) | functions, operator | median point, square grid, random points | (PostGIS: `ST_GeometricMedian`, `ST_SquareGrid`, `ST_GeneratePoints`) |

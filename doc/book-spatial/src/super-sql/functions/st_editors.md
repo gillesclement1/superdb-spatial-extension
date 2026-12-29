@@ -7,20 +7,20 @@ change the positions of a geometry
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
-lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
+lower case only (`spatial.area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
 These functions return a new geometry of the same type.
 
 | Function | Returns |
 |---|---|
-| [`st_force2d`](#st_force2d) | geometry |
-| [`st_flipcoordinates`](#st_flipcoordinates) | geometry |
-| [`st_reverse`](#st_reverse) | geometry |
+| [`spatial.force2d`](#spatialforce2d) | geometry |
+| [`spatial.flipcoordinates`](#spatialflipcoordinates) | geometry |
+| [`spatial.reverse_geom`](#spatialreverse_geom) | geometry |
 
-## st_force2d
+## spatial.force2d
 
 ```
-st_force2d(g geometry) -> geometry
+spatial.force2d(g geometry) -> geometry
 ```
 
 PostGIS: `ST_Force2D(geom)`.
@@ -30,40 +30,40 @@ Drops any third value (altitude) of every position; a GeometryCollection member 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_force2d({type:'LineString',coordinates:[[-71.3,46.8,120.],[-71.2,46.9,80.]]})"
+super -s -c "import spatial values spatial.force2d({type:'LineString',coordinates:[[-71.3,46.8,120.],[-71.2,46.9,80.]]})"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.9]]}
 ```
 
-## st_flipcoordinates
+## spatial.flipcoordinates
 
 ```
-st_flipcoordinates(g geometry) -> geometry
+spatial.flipcoordinates(g geometry) -> geometry
 ```
 
 PostGIS: `ST_FlipCoordinates(geom)`.
 
 Swaps x and y in every position (latitude, longitude to longitude, latitude); a GeometryCollection member by member.
 Use it to repair data written in the other order.  It is not a change of reference system: the numbers trade
-places, nothing is projected (for that, see [st_transform](st_transform.md)).
+places, nothing is projected (for that, see [spatial.transform](st_transform.md)).
 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_flipcoordinates(st_point(46.8, -71.2))"
+super -s -c "import spatial values spatial.flipcoordinates(spatial.point(46.8, -71.2))"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
-{coordinates:[-71.2,46.8]}::Point
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Point"={coordinates:"spatial.Position",bbox?:"spatial.BBox",foreign?:super(all)}
+{coordinates:[-71.2,46.8]}::spatial.Point
 ```
 
-## st_reverse
+## spatial.reverse_geom
 
 ```
-st_reverse(g geometry) -> geometry
+spatial.reverse_geom(g geometry) -> geometry
 ```
 
 PostGIS: `ST_Reverse(geom)`.
@@ -73,7 +73,7 @@ Reverses the order of the positions of each line or ring; points are returned as
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_reverse({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.reverse_geom({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.2,46.8],[-71.25,46.85],[-71.3,46.8]]}
@@ -90,8 +90,8 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_reverse(g).coordinates AS reversed FROM '$HOME/places.json' WHERE id = 2"
+super -static -s -c "import spatial
+  SELECT id, spatial.reverse_geom(g).coordinates AS reversed FROM '$HOME/places.json' WHERE id = 2"
 ```
 ```mdtest-output
 {id:2,reversed:[[-71.2,46.8],[-71.25,46.85],[-71.3,46.8]]}

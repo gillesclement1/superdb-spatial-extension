@@ -1,4 +1,4 @@
-# geo_intersection_area {#geo_intersection_area}
+# spatial.intersection_area {#spatialintersection_area}
 
 *Opérateur*
 
@@ -8,18 +8,18 @@ polygones
 ## Synopsis {#synopsis}
 
 ```
-geo_prepare_area
-geo_prepare_lines
-geo_crossings <la>, <lb>
-geo_intersection_area <la>, <lb>
-geo_area_shares <la>, <lb>
-geo_length_in <la>, <lb>
+spatial.prepare_area
+spatial.prepare_lines
+spatial.crossings <la>, <lb>
+spatial.intersection_area <la>, <lb>
+spatial.area_shares <la>, <lb>
+spatial.length_in <la>, <lb>
 ```
 ```
-geo_crossings          sortie: lignes à charger dans geo_across
-geo_intersection_area  sortie: {a: int64, b: int64, m2: float64}
-geo_area_shares        sortie: {a: int64, b: int64, m2: float64, pa: float64, pb: float64}
-geo_length_in          sortie: {a: int64, b: int64, m: float64}
+spatial.crossings          sortie: lignes à charger dans geo_across
+spatial.intersection_area  sortie: {a: int64, b: int64, m2: float64}
+spatial.area_shares        sortie: {a: int64, b: int64, m2: float64, pa: float64, pb: float64}
+spatial.length_in          sortie: {a: int64, b: int64, m: float64}
 ```
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`. Équivalents PostGIS :
@@ -33,33 +33,33 @@ Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`. Équ
 | Hypothèse sur les coordonnées | longitude et latitude |
 | Cas limites | paires dont les frontières se touchent seulement : 0 ; paires disjointes : aucune ligne ; polygone qui traverse l'antiméridien ou dont les parties se chevauchent : une erreur à la place de la ligne |
 | Limites | s'exécute sous `super db`, sur des couches préparées une fois pour toutes ; si des polygones d'une même couche se chevauchent, les parts comptent deux fois le même terrain |
-| Voir aussi | [geo_area](geo_area.md) pour la superficie de chaque polygone, [geo_overlay](../multi-step/geo_overlay.md) pour construire les intersections comme polygones |
+| Voir aussi | [spatial.areas](geo_area.md) pour la superficie de chaque polygone, [geo_overlay](../multi-step/geo_overlay.md) pour construire les intersections comme polygones |
 
 ## Description {#description}
 
 Pour chaque polygone `a` de la couche `<la>` et chaque polygone `b` de la couche `<lb>` dont les rectangles englobants
-s'intersectent, `geo_intersection_area <la>, <lb>` renvoie la superficie géodésique de a ∩ b en m² (WGS 84). Les paires
+s'intersectent, `spatial.intersection_area <la>, <lb>` renvoie la superficie géodésique de a ∩ b en m² (WGS 84). Les paires
 dont les frontières se touchent seulement reçoivent 0 ; les paires disjointes ne produisent aucune ligne.
 
 L'opérateur ne construit jamais l'intersection. Si chaque anneau est orienté de sorte que l'intérieur se trouve à
 gauche, la frontière de a ∩ b se compose de la partie de la frontière de a située dans b et de la partie de la frontière
 de b située dans a. Sa superficie est la somme des trapèzes géodésiques de ces portions (le S12 de Karney, comme dans
-[geo_area](geo_area.md)). Une perturbation symbolique résout les cas dégénérés des sommets et des arêtes partagés :
+[spatial.areas](geo_area.md)). Une perturbation symbolique résout les cas dégénérés des sommets et des arêtes partagés :
 chaque test reste ainsi exact en `int64`, et aucun point d'intersection n'est arrondi.
 
-`geo_area_shares` ajoute la part de chaque polygone couverte par l'intersection : `pa = m2 / area(a)`,
+`spatial.area_shares` ajoute la part de chaque polygone couverte par l'intersection : `pa = m2 / area(a)`,
 `pb = m2 / area(b)`. L'interpolation pondérée par la superficie exige précisément ces parts : une valeur associée à a
 est attribuée à b dans la proportion `pa`.
 
-Pour chaque ligne `a` de la couche `<la>` (préparée avec `geo_prepare_lines`) et chaque polygone `b` de la couche
-`<lb>`, `geo_length_in <la>, <lb>` renvoie la longueur géodésique, en mètres, de la partie de a située dans b, si
+Pour chaque ligne `a` de la couche `<la>` (préparée avec `spatial.prepare_lines`) et chaque polygone `b` de la couche
+`<lb>`, `spatial.length_in <la>, <lb>` renvoie la longueur géodésique, en mètres, de la partie de a située dans b, si
 elle n'est pas nulle.
 
 Le calcul s'effectue en trois étapes, chacune constituée d'une requête :
-1. préparez chaque couche de polygones avec `geo_prepare_area`, ou une couche de lignes avec `geo_prepare_lines` (voir
-   [geo_prepare](geo_prepare.md)) ;
-2. chargez `geo_crossings <la>, <lb>` dans la table `geo_across` ;
-3. lancez `geo_intersection_area`, `geo_area_shares` ou `geo_length_in`.
+1. préparez chaque couche de polygones avec `spatial.prepare_area`, ou une couche de lignes avec `spatial.prepare_lines` (voir
+   [spatial.prepare](geo_prepare.md)) ;
+2. chargez `spatial.crossings <la>, <lb>` dans la table `geo_across` ;
+3. lancez `spatial.intersection_area`, `spatial.area_shares` ou `spatial.length_in`.
 
 Différences avec PostGIS :
 - l'opérateur traite des couches entières en une seule opération, à partir d'une jointure sur les rectangles englobants,
@@ -67,10 +67,10 @@ Différences avec PostGIS :
 - un segment de ligne situé sur la frontière d'un polygone n'est attribué qu'à un seul côté. Les longueurs d'une ligne
   dans des polygones qui pavent le plan s'additionnent donc pour redonner sa longueur, alors que `ST_Intersection`
   conserve ce segment dans les deux polygones ;
-- les coordonnées doivent être en longitude et en latitude : `geo_prepare_area` et `geo_prepare_lines` refusent un
-  polygone ou une ligne en coordonnées projetées, avec une erreur qui le nomme (voir [geo_prepare](geo_prepare.md)) ;
+- les coordonnées doivent être en longitude et en latitude : `spatial.prepare_area` et `spatial.prepare_lines` refusent un
+  polygone ou une ligne en coordonnées projetées, avec une erreur qui le nomme (voir [spatial.prepare](geo_prepare.md)) ;
 - l'opérateur découpe les portions selon des arêtes rectilignes en longitude et en latitude (comme le type `geometry`),
-  puis mesure leur superficie comme [geo_area](geo_area.md), en traitant chaque arête comme une géodésique. Sur des
+  puis mesure leur superficie comme [spatial.areas](geo_area.md), en traitant chaque arête comme une géodésique. Sur des
   couches de polygones réelles, les superficies concordent à quelques mètres carrés près avec une implémentation native
   (intersection de GEOS, superficie de GeographicLib), et les longueurs des lignes, à quelques millimètres près ;
 - les polygones doivent être valides. L'opérateur écarte par paires une arête et son inverse exacte dans un même
@@ -81,14 +81,14 @@ Différences avec PostGIS :
   partagées coupent celles de l'autre polygone, dont les segments suivent alors d'autres géodésiques : 28 600 m² sur
   2 548 km² dans les tests.) Les vérifications suivantes renvoient une valeur d'erreur à la place d'une ligne :
   - l'antiméridien : l'opérateur refuse un polygone qui atteint à la fois -180 et 180 degrés de longitude (et y est
-    donc découpé en parties), avec l'erreur `geo_intersection_area: polygon b reaches both -180 and 180 degrees of longitude (cut at the
+    donc découpé en parties), avec l'erreur `spatial.intersection_area: polygon b reaches both -180 and 180 degrees of longitude (cut at the
     antimeridian): not supported`. Dans le plan de la longitude et de la latitude, ses deux côtés restent séparés, et
-    la superficie serait fausse (`geo_length_in` ne fait pas cette vérification) ;
+    la superficie serait fausse (`spatial.length_in` ne fait pas cette vérification) ;
   - la profondeur : le long de la frontière de a, les croisements de la frontière de b alternent entre entrée et
-    sortie, à partir de la profondeur que `_geo_plocate` trouve à l'une des extrémités de ses arêtes (et de même pour
+    sortie, à partir de la profondeur que `spatial._geo_plocate` trouve à l'une des extrémités de ses arêtes (et de même pour
     b par rapport à a). Des parties qui se chevauchent, ou une partie donnée deux fois, rompent cette alternance :
-    `geo_intersection_area: depth 2 or -1 in polygon b (crossings that do not alternate between entering
-    and leaving)` (la paire, la couche et le fid figurent dans son `on`) ; `geo_length_in` fait la même vérification ;
+    `spatial.intersection_area: depth 2 or -1 in polygon b (crossings that do not alternate between entering
+    and leaving)` (la paire, la couche et le fid figurent dans son `on`) ; `spatial.length_in` fait la même vérification ;
   - l'excédent : une superficie de a ∩ b qui dépasse celle du plus petit polygone de plus de 1 % et de plus de 1 m²
     (`a`, `b`, `m2`, `area_a` et `area_b` figurent dans son `on`). Le seuil de 1 % offre une tolérance pour les longues
     arêtes : un croisement se trouve sur la droite en longitude et en latitude, alors que la superficie de l'arête est
@@ -100,12 +100,12 @@ Différences avec PostGIS :
   croise, quand toutes deux se trouvent à l'intérieur de l'autre polygone. Sa superficie compte alors deux fois, dans m2
   et dans la superficie du polygone lui-même ; l'excédent ne la révèle donc pas non plus. Situer un point de chacune de
   ces chaînes dans son propre polygone permettrait de la détecter, mais doublait l'occupation mémoire lors des essais
-  sur les municipalités du Québec. Lancez plutôt [geo_validate](geo_validate.md) sur les couches susceptibles de
-  contenir de telles parties. `geo_area_shares` fait les mêmes vérifications.
+  sur les municipalités du Québec. Lancez plutôt [spatial.validate](geo_validate.md) sur les couches susceptibles de
+  contenir de telles parties. `spatial.area_shares` fait les mêmes vérifications.
 
   Occupation mémoire : les vérifications ajoutent de 0 % à 30 % au pic de la requête de mesure. Ce surcoût provient
   principalement du calcul de la profondeur à une extrémité d'arête de chaque chaîne sécante (une seconde passe de
-  `_geo_plocate`). Le pic passe de 2,47 à 2,91 Go sur les sections de vote du Québec de 2025 croisées avec les sections
+  `spatial._geo_plocate`). Le pic passe de 2,47 à 2,91 Go sur les sections de vote du Québec de 2025 croisées avec les sections
   de vote fédérales, de 1,93 à 2,51 Go sur celles de 2015, et de 986 Mo à 1,03 Go sur les municipalités croisées avec
   les régions.
 
@@ -130,19 +130,18 @@ deux carrés.
 ```
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq"
 super db init -q ~/lake
 for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo_across" "fid regions" "fid zones" "fid rd"; do
   super db -attach ~/lake create -q -orderby $t
 done
 for l in regions zones rd; do super db -attach ~/lake load -q -use $l ~/$l.json; done
 for l in regions zones; do
-  super db -attach ~/lake $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+  super db -attach ~/lake -o /dev/null -c "import spatial from $l | values {layer:'$l', fid, geometry} | spatial.prepare_area"
 done
-super db -attach ~/lake $I -o /dev/null -c "from rd | values {layer:'rd', fid, geometry} | geo_prepare_lines"
-super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'zones', 'regions' | load geo_across"
-super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'rd', 'regions' | load geo_across"
-super db -attach ~/lake $I -s -c "geo_intersection_area 'zones', 'regions' | values {a, b, ha:round(m2 / 100.0) / 100.0} | sort a, b"
+super db -attach ~/lake -o /dev/null -c "import spatial from rd | values {layer:'rd', fid, geometry} | spatial.prepare_lines"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.crossings 'zones', 'regions' | load geo_across"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.crossings 'rd', 'regions' | load geo_across"
+super db -attach ~/lake -s -c "import spatial spatial.intersection_area 'zones', 'regions' | values {a, b, ha:round(m2 / 100.0) / 100.0} | sort a, b"
 ```
 ```mdtest-output
 {a:1,b:1,ha:2543.59}
@@ -157,8 +156,8 @@ Le côté commun divise la zone 1 en deux moitiés ; la zone 2 se trouve enti�
 <a id="geo_area_shares"></a>Calculons les parts utiles à une interpolation pondérée par la superficie (syntaxe de pipeline) :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
-  geo_area_shares 'zones', 'regions'
+super db -attach ~/lake -s -c "import spatial
+  spatial.area_shares 'zones', 'regions'
   | values {a, b, pa:round(pa * 1000.0) / 1000.0, pb:round(pb * 1000.0) / 1000.0}
   | sort a, b"
 ```
@@ -177,9 +176,9 @@ région ne produit aucune ligne : sa part serait donc perdue lors d'une interpo
 <a id="geo_length_in"></a>Mesurons en SQL la longueur de la route dans chaque région :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT b AS region, round(m) AS metres
-  FROM (geo_length_in 'rd', 'regions')
+  FROM (spatial.length_in 'rd', 'regions')
   ORDER BY region"
 ```
 ```mdtest-output
@@ -223,15 +222,14 @@ Ajoutons deux rivières, représentées par des lignes :
 Chargez et préparez ces couches dans la base de données des exemples :
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq"
 for t in "fid mrc" "fid aires" "fid rivieres"; do super db -attach ~/lake create -q -orderby $t; done
 for l in mrc aires rivieres; do super db -attach ~/lake load -q -use $l ~/$l.json; done
 for l in mrc aires; do
-  super db -attach ~/lake $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+  super db -attach ~/lake -o /dev/null -c "import spatial from $l | values {layer:'$l', fid, geometry} | spatial.prepare_area"
 done
-super db -attach ~/lake $I -o /dev/null -c "from rivieres | values {layer:'rivieres', fid, geometry} | geo_prepare_lines"
-super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'aires', 'mrc' | load geo_across"
-super db -attach ~/lake $I -o /dev/null -c "geo_crossings 'rivieres', 'mrc' | load geo_across"
+super db -attach ~/lake -o /dev/null -c "import spatial from rivieres | values {layer:'rivieres', fid, geometry} | spatial.prepare_lines"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.crossings 'aires', 'mrc' | load geo_across"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.crossings 'rivieres', 'mrc' | load geo_across"
 super db -attach ~/lake -s -c "from geo_across | count()"
 ```
 ```mdtest-output
@@ -243,8 +241,8 @@ super db -attach ~/lake -s -c "from geo_across | count()"
 **Combien de km² du parc national se trouvent dans chaque MRC ?**
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
-  geo_intersection_area 'aires', 'mrc' | where a == 1 | values {mrc:b, km2:round(m2 / 1e4) / 100} | sort mrc"
+super db -attach ~/lake -s -c "import spatial
+  spatial.intersection_area 'aires', 'mrc' | where a == 1 | values {mrc:b, km2:round(m2 / 1e4) / 100} | sort mrc"
 ```
 ```mdtest-output
 {mrc:10,km2:505.9}
@@ -257,8 +255,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.s
 parts par MRC :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
-  geo_area_shares 'aires', 'mrc'
+super db -attach ~/lake -s -c "import spatial
+  spatial.area_shares 'aires', 'mrc'
   | aggregate km2:=sum(m2) / 1e6, share:=sum(pb) by b
   | values {mrc:b, km2:round(km2), pct:round(share * 1000) / 10} | sort mrc"
 ```
@@ -276,8 +274,8 @@ compteraient deux fois le même terrain.
 **Combien de kilomètres de chaque rivière traversent chaque MRC ?**
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -s -c "
-  geo_length_in 'rivieres', 'mrc' | values {river:a, mrc:b, km:round(m / 100) / 10} | sort river, mrc"
+super db -attach ~/lake -s -c "import spatial
+  spatial.length_in 'rivieres', 'mrc' | values {river:a, mrc:b, km:round(m / 100) / 10} | sort river, mrc"
 ```
 ```mdtest-output
 {river:21,mrc:10,km:52.5}
@@ -290,4 +288,4 @@ nord de 47,3°, et son cours inférieur, au sud-ouest de La Jacques-Cartier, n'a
 ## Voir aussi {#see-also}
 
 - PostGIS [ST_Intersection](https://postgis.net/docs/ST_Intersection.html), [ST_Area](https://postgis.net/docs/ST_Area.html)
-- [geo_prepare](geo_prepare.md), [geo_area](geo_area.md), [geo_de9im_staged](geo_de9im.md)
+- [spatial.prepare](geo_prepare.md), [spatial.areas](geo_area.md), [spatial.de9im_staged](geo_de9im.md)

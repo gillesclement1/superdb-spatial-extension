@@ -25,16 +25,16 @@ de flux, jeux de données préparés, opérations en plusieurs étapes et script
 **Limite actuelle.** L'extension n'offre pas encore de fonctions d'agrégation, car SuperSQL ne permet pas de déclarer
 des agrégats définis par l'utilisateur. Pour agréger des géométries (union de polygones, emprise d'une couche), on
 applique pour l'instant les agrégats de SuperSQL aux valeurs que l'extension calcule, par exemple `min` et `max` aux
-rectangles englobants que renvoie [geo_bbox](functions/geo_geometry.md#geo_bbox).
+rectangles englobants que renvoie [spatial.bbox](functions/geo_geometry.md#geo_bbox).
 
 ## Noms {#naming}
 
 | Préfixe | Genre | Exemple |
 |---|---|---|
-| `st_` | fonction scalaire portant le nom de son équivalent PostGIS, en minuscules | `st_area(g)` |
-| `geo_` | opérateur de flux, ou fonction scalaire auxiliaire | `geo_area`, `geo_bbox(g)` |
-| `geo9_` | prédicat évalué sur une matrice DE-9IM | `geo9_touches(im)` |
+| `st_` | fonction scalaire portant le nom de son équivalent PostGIS, en minuscules | `spatial.area(g)` |
+| `geo_` | opérateur de flux, ou fonction scalaire auxiliaire | `spatial.areas`, `spatial.bbox(g)` |
+| `geo9_` | prédicat évalué sur une matrice DE-9IM | `spatial.im_touches(im)` |
 | `_geo`, `_st` | élément interne, à ne pas appeler directement | |
 
 Les noms s'écrivent uniquement en minuscules : en SuperSQL, les noms des fonctions définies par l'utilisateur sont
-sensibles à la casse, et `ST_Area` ne désigne pas `st_area`.
+sensibles à la casse, et `ST_Area` ne désigne pas `spatial.area`.

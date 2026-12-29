@@ -1,4 +1,4 @@
-# geo_kest {#geo_kest}
+# spatial.kest {#spatialkest}
 
 *Opérateur*
 
@@ -8,7 +8,7 @@ regroupement ou une régularité, avec ou sans correction des effets de bord
 ## Synopsis {#synopsis}
 
 ```
-geo_kest <epsg>, <window>, <rmax>, <nr>
+spatial.kest <epsg>, <window>, <rmax>, <nr>
 ```
 ```
 entrée:  {lon: number, lat: number}
@@ -28,7 +28,7 @@ et `geo-points.spq`). Équivalents R : `spatstat::Kest(X, r, correction = c("no
 | Cas limites | points hors de la fenêtre : écartés et renvoyés comme erreurs ; `border` null si aucun point n'est à r ou plus du bord ; `trans` et `iso` null pour une fenêtre polygonale et pour r égal ou supérieur à la moitié de la diagonale du rectangle |
 | Limites | `<rmax>` strictement positif, `<nr>` de 1 à 1 000 ; au-delà de 20 000 000 de paires à examiner, la requête est refusée : réduisez `<rmax>` |
 | Lire le résultat | K au-dessus de `theo` (L au-dessus de r) : points regroupés à cette distance ; au-dessous : points réguliers. La fenêtre détermine la densité et masque les voisins situés au-delà de son bord : le résultat en dépend |
-| Voir aussi | [geo_quadrat_test](geo_quadrat_test.md), [geo_clark_evans](geo_clark_evans.md), [Semis de points](../statistiques/points.md) |
+| Voir aussi | [spatial.quadrat_test](geo_quadrat_test.md), [spatial.clark_evans](geo_clark_evans.md), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
@@ -39,13 +39,13 @@ indique un regroupement à cette distance ; une valeur inférieure, une répar
 variance dépend peu de r.
 
 Comme dans spatstat, le calcul est planaire. L'opérateur projette les points dans `<epsg>`, une projection en mètres :
-conique conforme de Lambert du Québec (32198), MTM ou UTM (voir [st_transform](../functions/st_transform.md)). Il refuse
+conique conforme de Lambert du Québec (32198), MTM ou UTM (voir [spatial.transform](../functions/st_transform.md)). Il refuse
 les degrés (4326, 4269 ou 4617) avec une seule erreur, tout comme Web Mercator (3857), qui surestime les superficies
 d'un facteur 2,1 au Québec. `r` s'exprime donc en mètres, et `area` en m².
 
 La fenêtre est la région où des points auraient pu se trouver. Elle prend l'une de deux formes : un rectangle en
 coordonnées projetées, `{xmin, ymin, xmax, ymax}`, ou un `Polygon` ou un `MultiPolygon` en lon/lat, sous forme GeoJSON
-ou typée (comme celle de `st_makeenvelope`). L'opérateur projette alors le polygone sommet par sommet, et les trous sont
+ou typée (comme celle de `spatial.makeenvelope`). L'opérateur projette alors le polygone sommet par sommet, et les trous sont
 conservés. Le choix de la fenêtre est déterminant : sa superficie détermine la densité, et son bord masque les voisins
 situés au-delà. Les points situés hors de la fenêtre sont écartés et renvoyés comme erreurs, de la même façon que
 `ppp()` les écarte.
@@ -131,7 +131,7 @@ Prenons quarante points dans un rectangle de 2 km × 1 km, près de Québec, e
 (EPSG:32198) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1500.0, 15 | where r in [300.0, 500.0, 1000.0, 1200.0] | values {r, theo:round(theo), un:round(un), border:round(border), trans:round(trans), iso:round(iso)}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1500.0, 15 | where r in [300.0, 500.0, 1000.0, 1200.0] | values {r, theo:round(theo), un:round(un), border:round(border), trans:round(trans), iso:round(iso)}" ~/points.json
 ```
 ```mdtest-output
 {r:300.,theo:282743.,un:269231.,border:158333.,trans:323672.,iso:351339.}
@@ -153,7 +153,7 @@ Passons à L, la même information exprimée en mètres : un `l_iso` proche de 
 cette distance.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -f line -c "values {lon, lat} | geo_kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1000.0, 4 | values f'r {r}: L iso {round(l_iso)}, L un {round(l_un)}'" ~/points.json
+super -f line -c "import spatial values {lon, lat} | spatial.kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1000.0, 4 | values f'r {r}: L iso {round(l_iso)}, L un {round(l_un)}'" ~/points.json
 ```
 ```mdtest-output
 r 0: L iso 0, L un 0
@@ -169,8 +169,8 @@ La fenêtre peut aussi être un polygone en lon/lat. Les points situés à l'ext
 renvoyé comme erreur :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where not is_error(this) | values {r, n, area:round(area), un:round(un), border:round(border), iso}" ~/points.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where is_error(this) | count()" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where not is_error(this) | values {r, n, area:round(area), un:round(un), border:round(border), iso}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where is_error(this) | count()" ~/points.json
 ```
 ```mdtest-output
 {r:0.,n:18,area:1142121.,un:0.,border:0.,iso:null}
@@ -182,7 +182,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 
 *Performances à grande échelle : [Statistique spatiale](../../benchmarks.md#statistics) dans les Bancs d'essai.*
 
-**Une carte commentée.** La page de [geo_clark_evans](geo_clark_evans.md#common-uses) présente les arbres publics d'un
+**Une carte commentée.** La page de [spatial.clark_evans](geo_clark_evans.md#common-uses) présente les arbres publics d'un
 kilomètre carré du Plateau-Mont-Royal, accompagnés de leur courbe L(r) − r jusqu'à 150 m. En deçà de 6 m, les arbres
 sont un peu plus proches que s'ils étaient placés au hasard ; au-delà, ils sont de plus en plus regroupés.
 
@@ -240,7 +240,7 @@ est supérieure, les points ont plus de voisins à moins de r que sous une répa
 correction `border` :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 2000.0, 4 | where r > 0.0 | values {r, l_theo, l_border:round(l_border)}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {lon, lat} | spatial.kest 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 2000.0, 4 | where r > 0.0 | values {r, l_theo, l_border:round(l_border)}" ~/sites.json
 ```
 ```mdtest-output
 {r:500.,l_theo:500.,l_border:2733.}

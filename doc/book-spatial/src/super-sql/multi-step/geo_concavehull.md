@@ -57,7 +57,7 @@ The most concave hull follows the notches; the line stays a line:
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-concavehull.sh 0 ~/places.json ~/h.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {fid, wkt:st_astext(geometry)}" ~/h.bsup
+super -s -c "import spatial values {fid, wkt:spatial.astext(geometry)}" ~/h.bsup
 ```
 ```mdtest-output
 {fid:1,wkt:"MULTIPOLYGON(((-71.3 46.8,-71.26 46.8,-71.22 46.8,-71.18 46.8,-71.22 46.84,-71.18 46.88,-71.24 46.87,-71.26 46.84,-71.3 46.88,-71.29 46.83,-71.3 46.8)))"}
@@ -74,18 +74,18 @@ With `R = 1`, the convex hull:
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-concavehull.sh 1 ~/places.json ~/h.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "where fid == 1 | values {points:len(geometry.coordinates[0][0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/h.bsup
+super -s -c "import spatial where fid == 1 | values {points:len(geometry.coordinates[0][0]), km2:round(spatial.area(geometry) / 1000.0) / 1000.0}" ~/h.bsup
 ```
 ```mdtest-output
 {points:7,km2:81.419}
 ```
 
 The 7 positions are the 4 corners of the 0.12 by 0.08 degree rectangle, the closing one, and the two places on its
-bottom side, (-71.26, 46.80) and (-71.22, 46.80): unlike [st_convexhull](../functions/st_hulls.md#st_convexhull),
+bottom side, (-71.26, 46.80) and (-71.22, 46.80): unlike [spatial.convexhull](../functions/st_hulls.md#spatialconvexhull),
 which drops aligned positions, the hull keeps them, as GEOS does.
 
 ## See also
 
-- [st_convexhull](../functions/st_hulls.md), the convex hull of one geometry
-- [geo_voronoi, geo_delaunay](../operators/geo_voronoi.md), for the points of a layer
+- [spatial.convexhull](../functions/st_hulls.md), the convex hull of one geometry
+- [spatial.voronoi, spatial.delaunay](../operators/geo_voronoi.md), for the points of a layer
 - PostGIS [ST_ConcaveHull](https://postgis.net/docs/ST_ConcaveHull.html)

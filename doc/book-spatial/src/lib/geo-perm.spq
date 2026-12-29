@@ -2,24 +2,24 @@
 -- the generator): Moran's I against NSIM random permutations of the values (spdep::moran.mc), local Moran against
 -- conditional permutations (spdep::localmoran_perm).
 --
--- The permutations come from the generator of st_generatepoints (L'Ecuyer 1988, one stream per seed, by jumping
+-- The permutations come from the generator of generatepoints (L'Ecuyer 1988, one stream per seed, by jumping
 -- ahead), not from SuperDB's random(): the same SEED gives the same permutations and the same p-values, on every
 -- build; another seed, other permutations.  R draws with its own generator: its p-values and ours differ by the
 -- Monte Carlo error (about sqrt(p (1 - p) / NSIM)), not more.
---   op geo_moran_mc W, NSIM, SEED     rows {id, v} -> one row {n, nsim, seed, I, rank, p_greater, p_less,
+--   op moran_mc W, NSIM, SEED     rows {id, v} -> one row {n, nsim, seed, I, rank, p_greater, p_less,
 --                                     p_two_sided, mean, var}: I among NSIM permuted values, R's rank (ties
 --                                     averaged) and p-values (moran.mc, the three alternatives)
---   op geo_lisa_perm W, NSIM, SEED    rows {id, v} -> {id, v, ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness,
+--   op lisa_perm W, NSIM, SEED    rows {id, v} -> {id, v, ii, e_ii, var_ii, z, p, p_sim, p_folded, skewness,
 --                                     kurtosis, quadrant}: local Moran with its moments from NSIM conditional
 --                                     permutations (localmoran_perm, its defaults: draws with replacement)
 -- Draw d of the stream of SEED is u_d = _gn_u(_gn_stream(SEED), d).  The units are numbered k = 0 .. n - 1 in the
 -- order of id.
---   geo_moran_mc: permutation p (0 .. NSIM - 1) sorts the units by u_(p n + k), then by k; the unit in place r
+--   moran_mc: permutation p (0 .. NSIM - 1) sorts the units by u_(p n + k), then by k; the unit in place r
 --   takes the value of the r-th of that order.
---   geo_lisa_perm: simulation p of unit k draws its C_k neighbour values (C_k its number of neighbours, in the order
+--   lisa_perm: simulation p of unit k draws its C_k neighbour values (C_k its number of neighbours, in the order
 --   of j) from the n - 1 other units, with replacement: slot s takes the other unit floor(u_d (n - 1)) (counting
 --   past k), d = (k NSIM + p) Cmax + s, Cmax the largest C_k.
--- NSIM is at most 9,999; the work grows as n × NSIM (geo_moran_mc) and n × NSIM × Cmax (geo_lisa_perm).
+-- NSIM is at most 9,999; the work grows as n × NSIM (moran_mc) and n × NSIM × Cmax (lisa_perm).
 
 -- ---------------------------------------------------------------- draws in bulk
 --
@@ -40,8 +40,8 @@ fn _gp_tie(tx, ti): ( abs(tx - ti) <= 1e-12 * greatest(abs(tx), abs(ti)) )
 
 -- ---------------------------------------------------------------- Moran's I by permutation
 
-op geo_moran_mc W, NSIM, SEED: (
-  _gs_values "geo_moran_mc"
+op moran_mc W, NSIM, SEED: (
+  _gs_values "moran_mc"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -73,20 +73,20 @@ op geo_moran_mc W, NSIM, SEED: (
 )
 fn _gp_mc0(mc0r, mc0nsim, mc0seed): (
   not _gp_int(mc0nsim) or mc0nsim < 1 or mc0nsim > 9999
-    ? error({message:"geo_moran_mc: NSIM must be an integer between 1 and 9999", on:mc0nsim})
-    : not _gp_int(mc0seed) or mc0seed < 1 ? error({message:"geo_moran_mc: the seed must be an integer >= 1", on:mc0seed})
-    : mc0r.n is null ? error({message:"geo_moran_mc: no value", on:null})
-    : mc0r.zz <= 1e-20 * mc0r.v2 ? error({message:"geo_moran_mc: all the values are equal (variance 0)", on:mc0r.n})
-    : mc0r.nnb < 1 ? error({message:f"geo_moran_mc: no pair of the weights {mc0r.w} joins two units with a value (unknown weights, or weights on other ids)", on:mc0r.n})
+    ? error({message:"spatial.moran_mc: NSIM must be an integer between 1 and 9999", on:mc0nsim})
+    : not _gp_int(mc0seed) or mc0seed < 1 ? error({message:"spatial.moran_mc: the seed must be an integer >= 1", on:mc0seed})
+    : mc0r.n is null ? error({message:"spatial.moran_mc: no value", on:null})
+    : mc0r.zz <= 1e-20 * mc0r.v2 ? error({message:"spatial.moran_mc: all the values are equal (variance 0)", on:mc0r.n})
+    : mc0r.nnb < 1 ? error({message:f"spatial.moran_mc: no pair of the weights {mc0r.w} joins two units with a value (unknown weights, or weights on other ids)", on:mc0r.n})
     : not (mc0r.s0 > 0.0) or _gs_nan(mc0r.s0)
-      ? error({message:"geo_moran_mc: the weights sum to S0 <= 0 (I divides by S0: not defined)", on:mc0r.s0})
+      ? error({message:"spatial.moran_mc: the weights sum to S0 <= 0 (I divides by S0: not defined)", on:mc0r.s0})
     : _gp_mc0b({...mc0r, nsim:mc0nsim, seed:mc0seed, st:_gn_stream(mc0seed), pw:_gp_pows(mc0r.n),
                 i:mc0r.nnb / mc0r.s0 * _gp_mc_sum(mc0r.zs, mc0r.ps) / mc0r.zz})
 )
 -- a statistic that is not a finite number gives an error, never a rank
 fn _gp_mc0b(mc0br): (
   _gs_nan(mc0br.i) or not (abs(mc0br.i) <= 1.7976931348623157e308)
-    ? error({message:"geo_moran_mc: I is not a finite number (sums that overflow, or degenerate weights)", on:mc0br.i})
+    ? error({message:"spatial.moran_mc: I is not a finite number (sums that overflow, or degenerate weights)", on:mc0br.i})
     : mc0br
 )
 -- the values in the order of the keys of a permutation (ties by k)
@@ -124,14 +124,14 @@ fn _gp_var(gvx, gvm): (
 
 -- ---------------------------------------------------------------- local Moran by conditional permutation
 
-op geo_lisa_perm W, NSIM, SEED: (
-  _gs_values "geo_lisa_perm"
+op lisa_perm W, NSIM, SEED: (
+  _gs_values "lisa_perm"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
       | _gs_moments
       | fork
-        ( where zz <= 1e-20 * v2 | head 1 | values error({message:"geo_lisa_perm: all the values are equal (variance 0)", on:n}) )
+        ( where zz <= 1e-20 * v2 | head 1 | values error({message:"spatial.lisa_perm: all the values are equal (variance 0)", on:n}) )
         ( where zz > 1e-20 * v2 )
       | fork
         ( where is_error(this) )
@@ -139,10 +139,10 @@ op geo_lisa_perm W, NSIM, SEED: (
       | sort id
       | count {r:this, k}
       | values {...r, k:k - 1}
-      -- the observed local Moran and the quadrants, as geo_lisa
+      -- the observed local Moran and the quadrants, as lisa
       | fork
         ( pass )
-        -- (a unit refused by geo_lisa is refused below too, by the same rule on its weights)
+        -- (a unit refused by lisa is refused below too, by the same rule on its weights)
         ( _gs_lisa_raw W | where not is_error(this) | values {id, ii, quadrant} )
       | left join as {X, L} on X.id = L.id
       | values {...X, ii:L.ii, quadrant:L.quadrant}
@@ -168,7 +168,7 @@ op geo_lisa_perm W, NSIM, SEED: (
         ( where not is_error(this) and len(ws) == 0 | values _gp_lp_island(this) )
         -- the NSIM simulations of a unit inside a function: n × NSIM rows in one stream held 3.8 GB at NSIM 9,999
         ( where not is_error(this) and len(ws) > 0 and sub
-          | values error({message:"geo_lisa_perm: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:id}) )
+          | values error({message:"spatial.lisa_perm: weights so small that their squares are subnormal (the sum of the squares is below 2.2e-308): the variance has no digits left", on:id}) )
         ( where not is_error(this) and len(ws) > 0 and not sub
           | values _gp_lp1(this, _gp_lp_sims(z / m2, sk, g, ws, k)) ) ) )
   -- one output, in order (a join may follow: after a fork, only a blocking operator such as sort lets it)
@@ -182,12 +182,12 @@ fn _gp_lp_sims(lsf, lssk, lsg, lsws, lsk): (
 -- the shared part: the values, Cmax, the powers a^(s + 1) (s < Cmax) and B^p = a^(p Cmax) (p < NSIM)
 fn _gp_lp_g(lgzs, lgcmax, lgn, lgnsim, lgseed, lgself): (
   {c:0, g:not _gp_int(lgnsim) or lgnsim < 1 or lgnsim > 9999
-            ? error({message:"geo_lisa_perm: NSIM must be an integer between 1 and 9999", on:lgnsim})
-          : not _gp_int(lgseed) or lgseed < 1 ? error({message:"geo_lisa_perm: the seed must be an integer >= 1", on:lgseed})
-          : lgn < 3 ? error({message:"geo_lisa_perm: fewer than 3 units", on:lgn})
+            ? error({message:"spatial.lisa_perm: NSIM must be an integer between 1 and 9999", on:lgnsim})
+          : not _gp_int(lgseed) or lgseed < 1 ? error({message:"spatial.lisa_perm: the seed must be an integer >= 1", on:lgseed})
+          : lgn < 3 ? error({message:"spatial.lisa_perm: fewer than 3 units", on:lgn})
           : lgn * lgnsim * greatest(lgcmax, 1) > 500000000
-            ? error({message:"geo_lisa_perm: more than 500,000,000 draws (units × NSIM × the largest number of neighbours; about 7 million a second): lower NSIM", on:{n:lgn, nsim:lgnsim, cmax:lgcmax}})
-          : lgself > 0 ? error({message:"geo_lisa_perm: a unit is its own neighbour (the permutations draw among the others: weights without the units themselves)", on:lgself})
+            ? error({message:"spatial.lisa_perm: more than 500,000,000 draws (units × NSIM × the largest number of neighbours; about 7 million a second): lower NSIM", on:{n:lgn, nsim:lgnsim, cmax:lgcmax}})
+          : lgself > 0 ? error({message:"spatial.lisa_perm: a unit is its own neighbour (the permutations draw among the others: weights without the units themselves)", on:lgself})
           : {zs:lgzs, n:lgn, cmax:greatest(lgcmax, 1), nsim:lgnsim, seed:lgseed, st:_gn_stream(lgseed),
              pw:_gp_pows(greatest(lgcmax, 1)), bp:_gp_bpows(greatest(lgcmax, 1), lgnsim)}}
 )
@@ -227,7 +227,7 @@ fn _gp_lp3(lp3r, lp3a, lp3b): (
 fn _gp_lp4(lp4r, lp4a, lp4b, lp4n, lp4v, lp4rank): (
   {id:lp4r.id, v:lp4r.v, ii:lp4r.ii, e_ii:lp4a.m, var_ii:lp4v,
    z:_gs_pos(lp4v) ? (lp4r.ii - lp4a.m) / sqrt(lp4v) : null,
-   p:_gs_pos(lp4v) ? geo_norm_p2((lp4r.ii - lp4a.m) / sqrt(lp4v)) : null,
+   p:_gs_pos(lp4v) ? norm_p2((lp4r.ii - lp4a.m) / sqrt(lp4v)) : null,
    p_sim:2.0 * least(1.0 - lp4rank / (lp4n + 1.0), (lp4rank - 1.0) / (lp4n + 1.0)),
    p_folded:(least(lp4b.ge, lp4r.g.nsim - lp4b.ge) + 1.0) / (lp4n + 1.0),
    skewness:_gs_pos(lp4b.m2) ? sqrt(lp4n) * lp4b.m3 / pow(lp4b.m2, 1.5) * pow(1.0 - 1.0 / lp4n, 1.5) : null,

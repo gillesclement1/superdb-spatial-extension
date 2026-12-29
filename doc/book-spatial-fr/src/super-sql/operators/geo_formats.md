@@ -1,4 +1,4 @@
-# geo_asmvt, geo_asflatgeobuf, geo_fromflatgeobuf {#geo_asmvt-geo_asflatgeobuf-geo_fromflatgeobuf}
+# spatial.asmvt, spatial.asflatgeobuf, spatial.fromflatgeobuf {#spatialasmvt-spatialasflatgeobuf-spatialfromflatgeobuf}
 
 *Opérateurs*
 
@@ -7,9 +7,9 @@
 ## Synopsis {#synopsis}
 
 ```
-geo_asmvt NAME, EXTENT, GEOM          entrée: lignes {GEOM, autres champs}     sortie: {mvt: bytes}
-geo_asflatgeobuf NAME, GEOM           entrée: lignes {GEOM, autres champs}     sortie: {fgb: bytes}
-geo_fromflatgeobuf FIELD              entrée: lignes {FIELD: bytes}            sortie: une ligne par entité {champs, geometry}
+spatial.asmvt NAME, EXTENT, GEOM          entrée: lignes {GEOM, autres champs}     sortie: {mvt: bytes}
+spatial.asflatgeobuf NAME, GEOM           entrée: lignes {GEOM, autres champs}     sortie: {fgb: bytes}
+spatial.fromflatgeobuf FIELD              entrée: lignes {FIELD: bytes}            sortie: une ligne par entité {champs, geometry}
 ```
 
 Bibliothèque : `geo-formats.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`).
@@ -17,18 +17,18 @@ Bibliothèque : `geo-formats.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.sp
 `ST_AsMVT(row, name, extent, geom_name)` et `ST_AsFlatGeobuf(row, false, geom_name)`, ainsi que `ST_FromFlatGeobuf`.
 Pour écrire les octets dans un fichier, `values hex(mvt)` donne leurs chiffres hexadécimaux.
 
-## geo_asmvt {#geo_asmvt}
+## spatial.asmvt {#spatialasmvt}
 
 *Opérateur*
 
 Réunit toutes les lignes dans une seule couche `NAME` d'une tuile vectorielle Mapbox (spécification 2.1). La
-géométrie, dans `GEOM`, provient de [st_asmvtgeom](../functions/st_binary.md#st_asmvtgeom) ; l'opérateur écarte les
+géométrie, dans `GEOM`, provient de [spatial.asmvtgeom](../functions/st_binary.md#spatialasmvtgeom) ; l'opérateur écarte les
 lignes où elle vaut `null`. Chaque autre champ de premier niveau devient une propriété de type string, float64, int64
 ou bool, sans les valeurs `null`. Pour obtenir une tuile de plusieurs couches, concaténez les octets de chaque
 couche. Les tuiles ne sont pas compressées. Relue par GDAL, la tuile donne les mêmes entités, propriétés et positions.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', geom:st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256)} | geo_asmvt 'places', 4096, 'geom'"
+super -s -c "import spatial values {name:'Québec', geom:spatial.asmvtgeom(spatial.point(-71.2, 46.8), spatial.tileenvelope(10, 309, 361), 4096, 256)} | spatial.asmvt 'places', 4096, 'geom'"
 ```
 ```mdtest-output
 {mvt:0x1a2c78020a06706c61636573120c120200001801220409b81e021a046e616d6522090a075175c3a9626563288020}
@@ -39,7 +39,7 @@ sur la grille de 4096 ; GDAL la relit à environ (-71,19999 ; 46,80000). Les
 au niveau de zoom 10, une unité vaut environ 9,6 mètres Web Mercator. La tuile conserve donc la position à ce pas
 près, et non à la précision de l'entrée.
 
-## geo_asflatgeobuf {#geo_asflatgeobuf}
+## spatial.asflatgeobuf {#spatialasflatgeobuf}
 
 *Opérateur*
 
@@ -54,7 +54,7 @@ Les FlatBuffers s'écrivent habituellement à partir de la fin du tampon. L'opé
 dans l'ordre croissant des adresses : d'abord sa vtable, puis un emplacement de 8 octets par champ, puis ses objets
 enfants, chaque bloc étant aligné sur 8 octets.
 
-## geo_fromflatgeobuf {#geo_fromflatgeobuf}
+## spatial.fromflatgeobuf {#spatialfromflatgeobuf}
 
 *Opérateur*
 
@@ -69,14 +69,14 @@ résultat. Nous l'avons comparé à GDAL sur un fichier écrit par GDAL avec un 
 colonnes), et sur un fichier 3D : les entités sont identiques.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', pop:549459, geometry:st_point(-71.2, 46.8)}, {name:'Lévis', pop:149683, geometry:st_point(-71.18, 46.75)} | geo_asflatgeobuf 'places', 'geometry' | geo_fromflatgeobuf 'fgb'"
+super -s -c "import spatial values {name:'Québec', pop:549459, geometry:spatial.point(-71.2, 46.8)}, {name:'Lévis', pop:149683, geometry:spatial.point(-71.18, 46.75)} | spatial.asflatgeobuf 'places', 'geometry' | spatial.fromflatgeobuf 'fgb'"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
-{name:"Québec",pop:549459,geometry:{coordinates:[-71.2,46.8]}::Point}
-{name:"Lévis",pop:149683,geometry:{coordinates:[-71.18,46.75]}::Point}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Point"={coordinates:"spatial.Position",bbox?:"spatial.BBox",foreign?:super(all)}
+{name:"Québec",pop:549459,geometry:{coordinates:[-71.2,46.8]}::spatial.Point}
+{name:"Lévis",pop:149683,geometry:{coordinates:[-71.18,46.75]}::spatial.Point}
 ```
 
 L'aller-retour redonne les lignes avec les mêmes valeurs et les mêmes types (`pop` reste int64, les accents sont

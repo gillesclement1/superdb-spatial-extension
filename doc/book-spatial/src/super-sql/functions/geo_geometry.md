@@ -7,23 +7,23 @@ normalising a polygon to a multipolygon, and its bounding box
 ## Synopsis
 
 ```
-geo_to_multipolygon(g geometry) -> MultiPolygon
-geo_bbox(g Polygon | MultiPolygon) -> {xmin, ymin, xmax, ymax: float64}
+spatial.to_multipolygon(g geometry) -> MultiPolygon
+spatial.bbox(g Polygon | MultiPolygon) -> {xmin, ymin, xmax, ymax: float64}
 ```
 
 Library: `geo.spq` (with `geo-types.spq`).  PostGIS equivalents: `ST_Multi(geom)`, `Box2D(geom)` / `ST_XMin` …
 
 ## Description
 
-<a id="geo_to_multipolygon"></a>`geo_to_multipolygon` turns a `Polygon` into a `MultiPolygon` of one part, keeps
+<a id="geo_to_multipolygon"></a>`spatial.to_multipolygon` turns a `Polygon` into a `MultiPolygon` of one part, keeps
 a `MultiPolygon` as it is and null as null; anything else is an error.  One geometry type per table avoids mixed
 types (`Polygon | MultiPolygon`) in the operators.
 
-<a id="geo_bbox"></a>`geo_bbox` is the bounding box of a polygon or multipolygon, as a record (null for null; an error for another type or an empty polygon).
-Put its fields next to the geometry (`{...this, ...geo_bbox(geometry)}`) and a test on boxes becomes four
+<a id="geo_bbox"></a>`spatial.bbox` is the bounding box of a polygon or multipolygon, as a record (null for null; an error for another type or an empty polygon).
+Put its fields next to the geometry (`{...this, ...spatial.bbox(geometry)}`) and a test on boxes becomes four
 comparisons, which a `join` can use before an exact test.
 
-For a whole file of polygons, the operator [geo_polygons](../operators/geo_utilities.md#geo_polygons) applies both
+For a whole file of polygons, the operator [spatial.polygons](../operators/geo_utilities.md#geo_polygons) applies both
 and adds a unique `fid`.
 
 Differences from PostGIS: the box is a record in degrees, not a `box2d` type.
@@ -40,8 +40,8 @@ Both functions as scalars, in SQL:
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -s -c "
-  SELECT code, geo_to_multipolygon(geometry).type AS type, geo_bbox(geometry).xmax AS xmax
+super -s -c "import spatial
+  SELECT code, spatial.to_multipolygon(geometry).type AS type, spatial.bbox(geometry).xmax AS xmax
   FROM '$HOME/polys.json' ORDER BY code"
 ```
 ```mdtest-output
@@ -54,8 +54,8 @@ super -I geo-types.spq -I geo.spq -s -c "
 The extent of a layer, from the boxes and SuperSQL's own aggregates:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -s -c "
-  values geo_bbox(geometry)
+super -s -c "import spatial
+  values spatial.bbox(geometry)
   | aggregate xmin:=min(xmin), ymin:=min(ymin), xmax:=max(xmax), ymax:=max(ymax)" ~/polys.json
 ```
 ```mdtest-output
@@ -68,4 +68,4 @@ minimum and maximum of the longitudes: a polygon that crosses the antimeridian (
 
 ## See also
 
-- [geo_polygons, geo_box_cells, geo_point_cells](../operators/geo_utilities.md), [st_xmin, st_envelope](st_bbox.md), [st_multi](st_constructors.md#st_multi)
+- [spatial.polygons, spatial.box_cells, spatial.point_cells](../operators/geo_utilities.md), [spatial.xmin, spatial.envelope](st_bbox.md), [spatial.multi](st_constructors.md#spatialmulti)

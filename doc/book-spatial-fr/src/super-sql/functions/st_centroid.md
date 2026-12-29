@@ -1,4 +1,4 @@
-# st_centroid {#st_centroid}
+# spatial.centroid {#spatialcentroid}
 
 *Fonction*
 
@@ -7,25 +7,25 @@ Le centre de masse d'une géométrie
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
 et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
-(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
+(`spatial.area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
 Le centroïde est le point d'équilibre d'une géométrie. Il ne se trouve pas nécessairement sur la géométrie : le
 centroïde d'un croissant, d'une bande de terre autour d'un lac ou d'un polygone percé d'un grand trou peut se
 trouver à l'extérieur (voir l'exemple ci-dessous). Pour obtenir un point situé avec certitude à l'intérieur d'un
 polygone, afin d'y placer une
-étiquette ou de le situer, employez [geo_point_on_surface](../operators/geo_point_on_surface.md).
+étiquette ou de le situer, employez [spatial.point_on_surface](../operators/geo_point_on_surface.md).
 
 La fonction calcule le centroïde dans le plan de la longitude et de la latitude, comme PostGIS sur le type
 `geometry` (GEOS). Sur des polygones réels, elle concorde avec GEOS à 1e-11 degré près.
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_centroid`](#st_centroid) | Point |
+| [`spatial.centroid`](#spatialcentroid) | Point |
 
-## st_centroid {#st_centroid-1}
+## spatial.centroid {#spatialcentroid-1}
 
 ```
-st_centroid(g geometry) -> Point
+spatial.centroid(g geometry) -> Point
 ```
 
 PostGIS : `ST_Centroid(geom)`.
@@ -44,7 +44,7 @@ se replie sur les éléments de dimension inférieure.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_centroid({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}), st_centroid({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})]"
+super -s -c "import spatial values [spatial.centroid({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}), spatial.centroid({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})]"
 ```
 ```mdtest-output
 [{type:"Point",coordinates:[-71.24999999999999,46.849999999999994]},{type:"Point",coordinates:[-71.25000000000001,46.825]}]
@@ -66,8 +66,8 @@ La même fonction, employée dans une requête SQL sur ce fichier :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_centroid(g).coordinates AS c FROM '$HOME/places.json' ORDER BY id"
+super -static -s -c "import spatial
+  SELECT id, spatial.centroid(g).coordinates AS c FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output
 {id:1,c:[-71.25,46.849999999999994]}
@@ -80,5 +80,5 @@ chiffre dépend des sommes effectuées. Comparez donc les centroïdes avec une t
 
 ## Voir aussi {#see-also}
 
-- [geo_point_on_surface](../operators/geo_point_on_surface.md), un point situé avec certitude à l'intérieur de chaque polygone
+- [spatial.point_on_surface](../operators/geo_point_on_surface.md), un point situé avec certitude à l'intérieur de chaque polygone
 - [ST_Centroid](https://postgis.net/docs/ST_Centroid.html) dans la documentation de PostGIS

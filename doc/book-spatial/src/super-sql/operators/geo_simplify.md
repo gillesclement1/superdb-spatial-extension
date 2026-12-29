@@ -7,23 +7,23 @@ Douglas-Peucker simplification of lines, and of polygon layers whose shared boun
 ## Synopsis
 
 ```
-geo_dp_start
-geo_dp_round <tol>, <metres>
-geo_dp_vertices
-geo_dp_degrees
-geo_dp_chains
-geo_dp_kept_points
-geo_dp_rebuild
-geo_dp_segments
-geo_dp_cells <offs>
-geo_dp_conflicts
-geo_dp_loops
-geo_dp_swallow <offs>
+spatial.dp_start
+spatial.dp_round <tol>, <metres>
+spatial.dp_vertices
+spatial.dp_degrees
+spatial.dp_chains
+spatial.dp_kept_points
+spatial.dp_rebuild
+spatial.dp_segments
+spatial.dp_cells <offs>
+spatial.dp_conflicts
+spatial.dp_loops
+spatial.dp_swallow <offs>
 ```
 ```
-geo_dp_start   input:  {c: int64, fr: int64, coordinates: [[float64, float64]]}   (a chain)
+spatial.dp_start   input:  {c: int64, fr: int64, coordinates: [[float64, float64]]}   (a chain)
                output: state rows {c, k, u, v, s, e, su, sv, eu, ev, fr, keep, drop}
-geo_dp_round   input:  state rows with keep and drop false
+spatial.dp_round   input:  state rows with keep and drop false
                output: the next state rows, the newly kept vertices (keep), the dropped ones (drop)
 ```
 
@@ -39,9 +39,9 @@ Douglas-Peucker keeps the two ends of a line, then the vertex farthest from the 
 farther than the tolerance, and starts again on each half.  SuperSQL functions may be recursive, but only over
 values: a whole layer would have to sit in one array, which is slow at this scale.  So each level of the
 recursion is a *round*, one query on a state table:
-- `geo_dp_start` turns each chain `{c, fr, coordinates}` into one row per vertex, with the segment `[s, e]` it lies
+- `spatial.dp_start` turns each chain `{c, fr, coordinates}` into one row per vertex, with the segment `[s, e]` it lies
   inside (the whole chain at first); the two ends come out with `keep` true;
-- `geo_dp_round <tol>, <metres>` measures each vertex's distance to its segment (the formula and order of GEOS
+- `spatial.dp_round <tol>, <metres>` measures each vertex's distance to its segment (the formula and order of GEOS
   `Distance::pointToSegment`), takes for each segment the farthest vertex (the first one on ties, as GEOS), and
   splits the segment there when the distance exceeds `<tol>` (or when `fr`, the number of forced splits left, is
   positive).  Otherwise it drops the segment's vertices (`drop` true, with the segment that replaces them).
@@ -55,25 +55,25 @@ vertex).  The kept vertices are those of GDAL's `ST_Simplify` (GEOS).
 
 Simplifying each polygon on its own opens gaps and overlaps between neighbours.  Here the layer is cut into
 *chains*, simplified once each:
-- `geo_dp_vertices` lists the vertices of every ring on the 1e-7 degree grid (repeated vertices dropped; a null or
+- `spatial.dp_vertices` lists the vertices of every ring on the 1e-7 degree grid (repeated vertices dropped; a null or
   empty geometry gives none, a value that is not a valid geometry, or another kind, an error row `{message, on}`:
-  `geo_dp_degrees` and `geo_dp_chains` leave it out, as the join of the chains below does
-  (`where not is_error(this)`), and `geo_dp_rebuild` gives it back as it is, after the polygons);
-- `geo_dp_degrees` counts the distinct neighbours of each point over the whole layer: a point with other than 2
+  `spatial.dp_degrees` and `spatial.dp_chains` leave it out, as the join of the chains below does
+  (`where not is_error(this)`), and `spatial.dp_rebuild` gives it back as it is, after the polygons);
+- `spatial.dp_degrees` counts the distinct neighbours of each point over the whole layer: a point with other than 2
   neighbours is a *node* (where three polygons meet, or where a shared boundary ends);
-- `geo_dp_chains` cuts the rings at the nodes, and keeps each chain once, in a canonical direction; a ring without
+- `spatial.dp_chains` cuts the rings at the nodes, and keeps each chain once, in a canonical direction; a ring without
   nodes is one closed chain.  Forced splits (`fr`) keep small rings from collapsing;
 - the chains go through the rounds;
-- `geo_dp_kept_points` gives the points kept by their chain (the nodes always are), and `geo_dp_rebuild` filters
+- `spatial.dp_kept_points` gives the points kept by their chain (the nodes always are), and `spatial.dp_rebuild` filters
   the vertices of every polygon to those points, so two neighbours keep exactly the same vertices on their shared
   boundary.  It builds its MultiPolygons from these numbers, so it gives the typed form, as the constructors (see
   [What the constructors return](../../migration-2.0.md#what-the-constructors-return)).
 
 Simplified segments can still cross one another, or swallow a small ring.  The repair operators find them:
-- `geo_dp_segments` and `geo_dp_cells <offs>` put every simplified segment in square cells, and
-  `geo_dp_conflicts` gives the segments that cross or touch another one elsewhere than at a shared end (exact
+- `spatial.dp_segments` and `spatial.dp_cells <offs>` put every simplified segment in square cells, and
+  `spatial.dp_conflicts` gives the segments that cross or touch another one elsewhere than at a shared end (exact
   `int64` orientation tests, a self join of the table `geo_dp_cel`);
-- `geo_dp_loops` and `geo_dp_swallow <offs>` give the segments whose dropped part, closed by the segment, encloses
+- `spatial.dp_loops` and `spatial.dp_swallow <offs>` give the segments whose dropped part, closed by the segment, encloses
   the start of another chain.
 
 The vertices dropped by those segments go back to the rounds with one forced split and the tolerance divided by 4,
@@ -89,7 +89,7 @@ Differences from PostGIS:
 - the polygon version is closest to `ST_CoverageSimplify` (shared boundaries simplified once), with the
   Douglas-Peucker criterion.  Shared boundaries are simplified once, so neighbours keep no gap and no overlap; the
   repair loop removes the crossings it finds, and a chain still in conflict after five passes is kept whole.  This
-  is not a proof of validity: check the result with [geo_validate](geo_validate.md).
+  is not a proof of validity: check the result with [spatial.validate](geo_validate.md).
 
 ## Examples
 
@@ -104,14 +104,14 @@ A line of ten vertices, simplified with a tolerance of 0.5:
 ```mdtest-command dir=lib
 super db init -q ~/lake
 super db -attach ~/lake create -q -orderby c st0
-super -I geo-simplify.spq -o ~/st0.bsup -c "geo_dp_start" ~/line.json
+super -o ~/st0.bsup -c "import spatial spatial.dp_start" ~/line.json
 super db -attach ~/lake load -q -use st0 ~/st0.bsup
 r=0
 while :; do
   n=$((r + 1))
   super db -attach ~/lake create -q -orderby c st$n
-  super db -attach ~/lake -I geo-simplify.spq -o /dev/null -c "
-    from st$r | where not keep and not drop | geo_dp_round 0.5, false | load st$n" 2>/dev/null || break
+  super db -attach ~/lake -o /dev/null -c "import spatial
+    from st$r | where not keep and not drop | spatial.dp_round 0.5, false | load st$n" 2>/dev/null || break
   r=$n
 done
 echo "rounds: $r"
@@ -141,20 +141,19 @@ Two polygons sharing a wavy boundary, simplified with a tolerance of 0.1:
 The chains: the shared boundary (from node (0, 0) to node (4, 0)), and the rest of each ring.
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 super db init -q ~/lakep
 for t in "fid geo_dp_v" "fid geo_dp_deg" "fid geo_dp_ch" "c geo_dp_keep" "fid geo_dp_pts" "c geo_dp_drop" \
          "c geo_dp_lp" "key geo_dp_cel" "c st0"; do
   super db -attach ~/lakep create -q -orderby $t
 done
-super $I -o ~/v.bsup -c "values {fid, geometry} | geo_dp_vertices" ~/two.json
+super -o ~/v.bsup -c "import spatial values {fid, geometry} | spatial.dp_vertices" ~/two.json
 super db -attach ~/lakep load -q -use geo_dp_v ~/v.bsup
-super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_v | geo_dp_degrees | load geo_dp_deg"
-super db -attach ~/lakep $I -o /dev/null -c "
+super db -attach ~/lakep -o /dev/null -c "import spatial from geo_dp_v | spatial.dp_degrees | load geo_dp_deg"
+super db -attach ~/lakep -o /dev/null -c "import spatial
   fork (from geo_dp_v | where not is_error(this)) (from geo_dp_deg)
   | join as {V, D} on V.X = D.X and V.Y = D.Y
   | values {...V, node:D.deg != 2}
-  | geo_dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
+  | spatial.dp_chains | count {...this, c} | values {c, fr, ch} | load geo_dp_ch"
 super db -attach ~/lakep -s -c "from geo_dp_ch | values {fr, chain:[unnest ch | values [x, y]]} | sort chain"
 ```
 ```mdtest-output
@@ -169,27 +168,26 @@ direction makes the two walks one.
 The rounds on the chains, then the rebuilt polygons:
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
-super db -attach ~/lakep $I -o /dev/null -c "from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | geo_dp_start | load st0"
+super db -attach ~/lakep -o /dev/null -c "import spatial from geo_dp_ch | values {c, fr, coordinates:[unnest ch | values [x, y]]} | spatial.dp_start | load st0"
 r=0
 while :; do
   n=$((r + 1))
   super db -attach ~/lakep create -q -orderby c st$n
-  super db -attach ~/lakep $I -o /dev/null -c "from st$r | where not keep and not drop | geo_dp_round 0.1, false | load st$n" 2>/dev/null || break
+  super db -attach ~/lakep -o /dev/null -c "import spatial from st$r | where not keep and not drop | spatial.dp_round 0.1, false | load st$n" 2>/dev/null || break
   r=$n
 done
 super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 0 $r); do printf '(from st%d | where keep) ' $i; done) | values {c, k} | load geo_dp_keep"
 super db -attach ~/lakep -o /dev/null -c "fork $(for i in $(seq 1 $r); do printf '(from st%d | where drop) ' $i; done)
   | values {c, s, e, k, u, v, su, sv, eu, ev} | load geo_dp_drop"
-super db -attach ~/lakep $I -o /dev/null -c "geo_dp_kept_points | load geo_dp_pts"
-super db -attach ~/lakep $I -s -c "geo_dp_rebuild"
+super db -attach ~/lakep -o /dev/null -c "import spatial spatial.dp_kept_points | load geo_dp_pts"
+super db -attach ~/lakep -s -c "import spatial spatial.dp_rebuild"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
-{fid:1,geometry:{coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}::MultiPolygon}
-{fid:2,geometry:{coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}::MultiPolygon}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.MultiPolygon"={coordinates:[[["spatial.Position"]]],bbox?:"spatial.BBox",foreign?:super(all)}
+{fid:1,geometry:{coordinates:[[[[0.,0.],[1.,0.02],[4.,0.],[4.,4.],[2.,4.05],[0.,4.],[0.,0.]]]]}::spatial.MultiPolygon}
+{fid:2,geometry:{coordinates:[[[[0.,0.],[0.,-4.],[4.,-4.],[4.,0.],[1.,0.02],[0.,0.]]]]}::spatial.MultiPolygon}
 ```
 
 Both polygons keep the same vertex (1, 0.02) on their shared boundary: no gap, no overlap.  It is kept by a
@@ -200,12 +198,11 @@ forced split (`fr` 1: the boundary is a chain between two nodes), as is (2, 4.05
 The repair checks on the result: no segment crosses another, none swallows a ring.
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-simplify.spq"
 OFFS="[$(seq -s, -f %.0f 0 4095 | sed 's/,$//')]"
-super db -attach ~/lakep $I -o /dev/null -c "geo_dp_segments | geo_dp_cells $OFFS | load geo_dp_cel"
-super db -attach ~/lakep $I -o /dev/null -c "geo_dp_loops | load geo_dp_lp"
-echo "crossings: $(super db -attach ~/lakep $I -f line -c 'geo_dp_conflicts | aggregate count()')"
-echo "swallowed: $(super db -attach ~/lakep $I -f line -c "geo_dp_swallow $OFFS | aggregate count()")"
+super db -attach ~/lakep -o /dev/null -c "import spatial spatial.dp_segments | spatial.dp_cells $OFFS | load geo_dp_cel"
+super db -attach ~/lakep -o /dev/null -c "import spatial spatial.dp_loops | load geo_dp_lp"
+echo "crossings: $(super db -attach ~/lakep -f line -c 'import spatial spatial.dp_conflicts | aggregate count()')"
+echo "swallowed: $(super db -attach ~/lakep -f line -c "import spatial spatial.dp_swallow $OFFS | aggregate count()")"
 ```
 ```mdtest-output
 crossings: 0
@@ -237,13 +234,13 @@ sh ../scripts/maps/simplify-richelieu.sh ../../../../data /dev/null 2>&1 >/dev/n
 How to read it:
 - `broken`: the simplified segments that run along a boundary shared in the input and that the neighbour does not
   have; each opens a gap or an overlap.  The naive way moves the grid coordinates of each polygon apart before
-  `geo_dp_degrees`, so that every ring is simplified alone, as `ST_Simplify` does;
-- `overlaps_ha`: the area covered by two municipalities ([geo_intersection_area](geo_intersection_area.md) of the
+  `spatial.dp_degrees`, so that every ring is simplified alone, as `ST_Simplify` does;
+- `overlaps_ha`: the area covered by two municipalities ([spatial.intersection_area](geo_intersection_area.md) of the
   result against itself).  The input already overlaps, in 121 pairs, where the map service generalised neighbours
   separately; those boundaries are not shared vertex for vertex, so the recipe simplifies each side on its own
   there too;
 - `crossings` and `swallowed`: the repair checks of the recipe.  At 1 m, where nearly nothing is simplified,
-  `geo_dp_conflicts` already finds 575 segments that cross or touch another: they come from the overlaps of the
+  `spatial.dp_conflicts` already finds 575 segments that cross or touch another: they come from the overlaps of the
   input, not from the simplification.  The map shows the rounds and the rebuild, without the repair loop; the
   segments that swallow a ring (12 and 13) are what that loop simplifies again.  For the naive way the checks see
   each polygon alone.
@@ -251,7 +248,7 @@ How to read it:
 The map is drawn by [`scripts/maps/simplify-richelieu.sh`](../../scripts/maps/simplify-richelieu.sh) (`sh
 doc/book-spatial/src/scripts/maps/simplify-richelieu.sh data map.svg` at the root of the repository), from the
 extract that [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) writes to `data/`.  For the
-worst distance, see [st_hausdorffdistance](../functions/st_compare.md#st_hausdorffdistance).
+worst distance, see [spatial.hausdorffdistance](../functions/st_compare.md#spatialhausdorffdistance).
 
 ## See also
 

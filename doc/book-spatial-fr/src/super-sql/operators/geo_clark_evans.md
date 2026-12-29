@@ -1,4 +1,4 @@
-# geo_clark_evans {#geo_clark_evans}
+# spatial.clark_evans {#spatialclark_evans}
 
 *Opérateur*
 
@@ -8,7 +8,7 @@ répartition aléatoire
 ## Synopsis {#synopsis}
 
 ```
-geo_clark_evans <area>, <perimeter>
+spatial.clark_evans <area>, <perimeter>
 ```
 ```
 entrée:  {d: float64}     (pour chaque point, la distance en mètres à son plus proche voisin)
@@ -25,11 +25,11 @@ et `geo-stats.spq`). Équivalent R :
 | | |
 |---|---|
 | Unités | `d`, `d_obs`, `d_exp`, `<perimeter>` : mètres ; `<area>` : m² ; `r` : sans unité ; `z` : une cote z ; `p` : bilatéral |
-| Hypothèse sur les coordonnées | les distances sont prises telles quelles : géodésiques avec [geo_knn_others](geo_knn.md), ou issues de toute autre source ; les distances planaires de spatstat s'en écartent selon l'échelle de la projection |
+| Hypothèse sur les coordonnées | les distances sont prises telles quelles : géodésiques avec [spatial.knn_others](geo_knn.md), ou issues de toute autre source ; les distances planaires de spatstat s'en écartent selon l'échelle de la projection |
 | Cas limites | des points en double produisent des distances nulles, qui font baisser `r` ; moins de 2 distances, ou une superficie nulle ou négative : une erreur ; une distance null, négative ou non numérique : une ligne d'erreur, écartée du calcul ; `<perimeter>` null : les colonnes de Donnelly valent null |
 | Limites | la correction de Donnelly a été ajustée sur des carrés et des rectangles : pour une région allongée ou découpée, elle reste approximative |
 | Lire le résultat | `r` sous 1 : points groupés ; près de 1 : aléatoires ; au-dessus de 1 : réguliers (jusqu'à 2,15 pour un réseau hexagonal). La superficie de la zone d'étude influe autant que les points eux-mêmes : les mêmes points paraissent plus groupés dans une région plus grande |
-| Voir aussi | [geo_kest](geo_kest.md) pour toutes les distances, [geo_quadrat_test](geo_quadrat_test.md), [Semis de points](../statistiques/points.md) |
+| Voir aussi | [spatial.kest](geo_kest.md) pour toutes les distances, [spatial.quadrat_test](geo_quadrat_test.md), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
@@ -45,7 +45,7 @@ correction de Donnelly (1978) ajoute `(0.0514 + 0.0412 / sqrt(n)) P / n` à `d_e
 spatstat n'offre cette correction que pour des rectangles. La formule a d'ailleurs été ajustée sur des carrés et des
 rectangles : pour une région allongée ou découpée, elle reste approximative.
 
-Les distances proviennent de [geo_knn_others](geo_knn.md) `<layer>, 1` (distances géodésiques) ou de toute autre source.
+Les distances proviennent de [spatial.knn_others](geo_knn.md) `<layer>, 1` (distances géodésiques) ou de toute autre source.
 spatstat les mesure dans le plan d'une projection. Sur les 3 617 écoles du Québec, dans la conique conforme de Lambert
 du Québec, les distances planaires s'écartent des distances géodésiques de -0,7 % à +0,8 % (0,2 % en moyenne) : c'est
 l'effet du facteur d'échelle de la projection. Des points en double produisent des distances nulles, qui font baisser
@@ -79,8 +79,8 @@ Reprenons les douze lieux de Québec, dans les 485 km² de la ville :
 super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {d} | geo_clark_evans 485.0e6, null | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -o /dev/null -c "import spatial from lieux | values {layer:'lieux', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/lake -s -c "import spatial from lieux | values {pid:tid, lon, lat} | spatial.knn_others 'lieux', 1 | values {d} | spatial.clark_evans 485.0e6, null | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {n:12,d_obs:2867.,d_exp:3179.,r:0.902,z:-0.65,p:0.5161}
@@ -101,7 +101,7 @@ aléatoire.
 Les 3 695 arbres publics d'un kilomètre carré du Plateau-Mont-Royal sont plus rapprochés que des arbres répartis au
 hasard. Avec la correction de Donnelly pour le bord, le R de Clark-Evans vaut 0,92 : 7,6 m en moyenne jusqu'à l'arbre le
 plus proche, contre 8,3 m attendus au hasard (p < 0,001). R indique un léger regroupement, sans préciser l'échelle à
-laquelle il se produit ; la fonction L de Ripley ([geo_kest](geo_kest.md)) apporte cette information. L(r) − r reste
+laquelle il se produit ; la fonction L de Ripley ([spatial.kest](geo_kest.md)) apporte cette information. L(r) − r reste
 juste sous 0 en deçà de 6 m, l'espacement des arbres de rue : deux arbres sont rarement plantés plus près l'un de
 l'autre. Au-delà, la courbe devient positive et continue de monter jusqu'à 150 m : les arbres bordent les rues et
 remplissent le parc La Fontaine, mais laissent vides les îlots entre les rues.
@@ -112,7 +112,7 @@ du plus proche voisin exige un inventaire complet, car un inventaire partiel par
 coordonnées des arbres, dans un carré de 1 km² de la conique conforme de Lambert du Québec situé à l'intérieur de
 l'arrondissement
 ([data/montreal/trees-plateau.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/montreal)).
-Les distances à l'arbre le plus proche proviennent de [geo_knn_others](geo_knn.md). Le carré sert de fenêtre, de 1 km²
+Les distances à l'arbre le plus proche proviennent de [spatial.knn_others](geo_knn.md). Le carré sert de fenêtre, de 1 km²
 de superficie et de 4 km de périmètre, à la fois pour Clark-Evans et pour K ; la courbe tracée est celle de la
 correction isotrope de K (`l_iso`). Le script [trees-ce.sh](../../scripts/maps/trees-ce.sh) trace la carte à partir des
 données, en SuperSQL seulement (`sh doc/book-spatial/src/scripts/maps/trees-ce.sh data map.svg` à la racine du dépôt) ;
@@ -125,12 +125,12 @@ Calculons le même indice dans un carré de rues de 300 m de côté, au coin su
 ```mdtest-command dir=lib
 super db init -q ~/lake5
 for t in "key geo_knn_points" "key geo_knn_counts" "tid trees"; do super db -attach ~/lake5 create -q -orderby $t; done
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -c "from '../../../../data/montreal/trees-plateau.jsonl'
-  | values {tid:f'{lon} {lat}', lon, lat, p:st_transform(st_point(lon, lat), 4326, 32198).coordinates}
+super -c "import spatial from '../../../../data/montreal/trees-plateau.jsonl'
+  | values {tid:f'{lon} {lat}', lon, lat, p:spatial.transform(spatial.point(lon, lat), 4326, 32198).coordinates}
   | where p[0] >= -396900.0 and p[0] < -396600.0 and p[1] >= 183600.0 and p[1] < 183900.0 | values {tid, lon, lat}" | super db -attach ~/lake5 load -q -use trees -
-super db -attach ~/lake5 -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from trees | values {layer:'trees', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/lake5 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
-  from trees | values {pid:tid, lon, lat} | geo_knn_others 'trees', 1 | values {d} | geo_clark_evans 90000.0, 1200.0
+super db -attach ~/lake5 -o /dev/null -c "import spatial from trees | values {layer:'trees', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/lake5 -s -c "import spatial
+  from trees | values {pid:tid, lon, lat} | spatial.knn_others 'trees', 1 | values {d} | spatial.clark_evans 90000.0, 1200.0
   | values {n, d_obs:round(d_obs * 10) / 10, r_donnelly:round(r_donnelly * 100) / 100, p_donnelly:p_donnelly < 0.001}"
 ```
 ```mdtest-output
@@ -198,7 +198,7 @@ autres bâtiments répartis au hasard :
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby tid sites
 super db -attach ~/lake load -q -use sites ~/sites.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | spatial.prepare_knn"
 super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 ```
 ```mdtest-output
@@ -211,9 +211,9 @@ super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 puis rapportons-la à la superficie de la fenêtre (environ 127 km²) :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
-  from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_knn_others 'sites', 1
-  | values {d} | geo_clark_evans 126.9e6, null
+super db -attach ~/lake -s -c "import spatial
+  from sites | where kind == 'site' | values {pid:tid, lon, lat} | spatial.knn_others 'sites', 1
+  | values {d} | spatial.clark_evans 126.9e6, null
   | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 100) / 100, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output

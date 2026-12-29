@@ -1,12 +1,12 @@
 #!/bin/sh
 # usage: sh gwr-housing.sh DATA OUTPUT.svg
-# The map of geo_gwr: how the monthly shelter cost of owners follows the household income, dissemination area by
+# The map of spatial.gwr: how the monthly shelter cost of owners follows the household income, dissemination area by
 # dissemination area, in the census metropolitan area of Québec (2021 census).
 #   DATA  the repository's data/ (statcan/quebec-da.jsonl, grhq/quebec-cma-water.jsonl)
 # y: the median monthly shelter cost of owned dwellings ($), x1: the median total income of households ($1,000).
 # The areas are those with both values and at least 25 others within 4 km (the urban areas: a fixed bisquare kernel
 # needs enough neighbours everywhere); distances between centroids in Québec Lambert, bandwidth 4 km (the smallest
-# cv and AICc of geo_gwr_bw among 2.5 to 8 km).  The summary goes to stderr.
+# cv and AICc of spatial.gwr_bw among 2.5 to 8 km).  The summary goes to stderr.
 set -eu
 [ $# -eq 2 ] || { echo "usage: gwr-housing.sh DATA OUTPUT.svg" >&2; exit 2; }
 GEO_LIB=${GEO_LIB:-$(cd "$(dirname "$0")/../../lib" && pwd)}
@@ -18,7 +18,7 @@ D=$1 OUT=$2
 
 # 1. the areas with both values, their centroids in metres; the pairs within 8 km; the urban areas
 run -o "$T/pts.bsup" -c "from '$D/statcan/quebec-da.jsonl' | where income is not null and owner_cost is not null
-  | values {id:dauid, xy:st_transform(st_centroid(geometry), 4326, 32198).coordinates, y:owner_cost, x1:income / 1000.0}"
+  | values {id:dauid, xy:spatial.transform(spatial.centroid(geometry), 4326, 32198).coordinates, y:owner_cost, x1:income / 1000.0}"
 run -o "$T/pairs.bsup" -c "from '$T/pts.bsup' | join (from '$T/pts.bsup') as {a, b} on true
   | values {cid:a.id, tid:b.id, d:sqrt((a.xy[0] - b.xy[0]) * (a.xy[0] - b.xy[0]) + (a.xy[1] - b.xy[1]) * (a.xy[1] - b.xy[1])),
             y:b.y, x1:b.x1}
@@ -27,8 +27,8 @@ run -o "$T/keep.bsup" -c "from '$T/pairs.bsup' | where d <= 4000.0 | count() by 
 run -o "$T/urban.bsup" -c "from '$T/pairs.bsup' | join (from '$T/keep.bsup') as {p, k} on p.cid == k.id | values p
   | join (from '$T/keep.bsup') as {p, k} on p.tid == k.id | values p"
 # 2. the bandwidths, then the local regressions
-run -s -c "geo_gwr_bw 'bisquare', [2500.0, 3000.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv, aicc}" "$T/urban.bsup" >&2
-run -o "$T/gwr.bsup" -c "geo_gwr 'bisquare', 4000.0
+run -s -c "spatial.gwr_bw 'bisquare', [2500.0, 3000.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv, aicc}" "$T/urban.bsup" >&2
+run -o "$T/gwr.bsup" -c "spatial.gwr 'bisquare', 4000.0
   | values {id:cid, b:beta[1], t:t[1], r2:local_r2,
             k:t[1] <= -1.96 ? 0 : t[1] < 1.96 ? 1 : beta[1] < 3.0 ? 2 : beta[1] < 6.0 ? 3 : 4}" "$T/urban.bsup"
 run -s -c "aggregate areas:=count(), b_min:=min(b), b_max:=max(b), negative:=count() filter (k == 0),
@@ -72,7 +72,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(frame().top + frame().h + 102.0)::int64,
               'Household income and the cost of owning a home, Québec',
-              'Geographically weighted regression (geo_gwr) by dissemination area, 2021 census',
+              'Geographically weighted regression (spatial.gwr) by dissemination area, 2021 census',
               '.water{fill:#e6e6e1}.lake{fill:#dce8f2;stroke:none}.da{stroke:#ffffff;stroke-width:.3;vector-effect:non-scaling-stroke}.b{font-weight:600}',
               '.water{fill:#202020}.lake{fill:#1f3140}.da{stroke:#191919}'),
       cs_open(frame(), 'mg'), join([unnest s | sort o | values s], ''))"

@@ -1,4 +1,4 @@
-# geo_quadrat_test {#geo_quadrat_test}
+# spatial.quadrat_test {#spatialquadrat_test}
 
 *Opérateur*
 
@@ -8,7 +8,7 @@ ces effectifs à ceux d'une répartition uniforme
 ## Synopsis {#synopsis}
 
 ```
-geo_quadrat_test <epsg>, <window>, <nx>, <ny>
+spatial.quadrat_test <epsg>, <window>, <nx>, <ny>
 ```
 ```
 entrée:  {lon: number, lat: number}
@@ -25,11 +25,11 @@ Bibliothèque : `geo-pattern.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.sp
 | | |
 |---|---|
 | Unités | `observed`, `expected` : nombres de points ; `area` : m² ; `X2`, `residual` : sans unité ; `df` : degrés de liberté ; `p` : bilatérale, `p_clustered` et `p_regular` : unilatérales |
-| Hypothèse sur les coordonnées | comme pour [geo_kest](geo_kest.md) : points en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés (4326, 4269, 4617) et Web Mercator (3857) sont refusés |
+| Hypothèse sur les coordonnées | comme pour [spatial.kest](geo_kest.md) : points en longitude et en latitude, projetés en mètres dans `<epsg>` ; les codes en degrés (4326, 4269, 4617) et Web Mercator (3857) sont refusés |
 | Cas limites | points hors de la fenêtre : erreurs, écartés ; quadrats qui ne rencontrent pas la fenêtre : écartés ; moins de 2 quadrats qui la rencontrent : erreur |
 | Limites | `<nx>` et `<ny>` entiers à partir de 1, au plus 10 000 quadrats ; l'approximation par la loi du khi-deux exige des effectifs attendus d'environ 5 ou plus : sinon, choisissez moins de quadrats |
 | Lire le résultat | `p_clustered` faible : les effectifs des quadrats varient davantage que sous une répartition aléatoire, les points forment des grappes ; `p_regular` faible : la répartition est plus régulière que sous une répartition aléatoire |
-| Voir aussi | [geo_kest](geo_kest.md), [La loi du khi-deux](../functions/geo_norm.md#the-chi-squared-distribution), [Semis de points](../statistiques/points.md) |
+| Voir aussi | [spatial.kest](geo_kest.md), [La loi du khi-deux](../functions/geo_norm.md#the-chi-squared-distribution), [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
@@ -39,7 +39,7 @@ pas. Sous
 l'hypothèse d'une répartition uniforme et aléatoire (le hasard spatial complet), un quadrat contiendrait en moyenne
 `expected = n × area / A` points, où A désigne l'aire de la fenêtre. La statistique de Pearson
 `X2 = Σ (observed - expected)² / expected` suit une loi du khi-deux à `df = quadrats - 1` degrés de liberté
-([geo_chisq_sf](../functions/geo_norm.md#the-chi-squared-distribution)). Trois valeurs p en découlent :
+([spatial.chisq_sf](../functions/geo_norm.md#the-chi-squared-distribution)). Trois valeurs p en découlent :
 - `p`, bilatérale : deux fois la plus petite queue, comme le fait R par défaut ;
 - `p_clustered`, la queue supérieure : les effectifs varient davantage que sous une répartition aléatoire, ce qui
   indique des grappes ;
@@ -48,7 +48,7 @@ l'hypothèse d'une répartition uniforme et aléatoire (le hasard spatial comple
 `residual` est le résidu de Pearson, `(observed - expected) / sqrt(expected)`. `i` numérote les colonnes à partir de
 l'ouest et `j`, les lignes à partir du sud (spatstat numérote ses lignes à partir du nord).
 
-La projection, la fenêtre et les points hors de la fenêtre se traitent comme dans [geo_kest](geo_kest.md) : un code EPSG
+La projection, la fenêtre et les points hors de la fenêtre se traitent comme dans [spatial.kest](geo_kest.md) : un code EPSG
 en degrés (4326, 4269, 4617) ou Web Mercator (3857, 900913) est refusé et produit une seule erreur. L'approximation par
 la loi du khi-deux exige des effectifs attendus d'environ 5 ou plus (spatstat émet un avertissement en deçà) ; sinon,
 choisissez moins de quadrats.
@@ -111,11 +111,11 @@ un rectangle, en 50 × 50, prend 0,1 s.
 {"lon":-71.1951965,"lat":46.7977334}
 ```
 
-Reprenons les quarante points aléatoires de [geo_kest](geo_kest.md), dans leur rectangle de 2 km × 1 km découpé en
+Reprenons les quarante points aléatoires de [spatial.kest](geo_kest.md), dans leur rectangle de 2 km × 1 km découpé en
 4 × 2 quadrats :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 4, 2 | values {n, tiles, X2, df, p:round(p * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.quadrat_test 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 4, 2 | values {n, tiles, X2, df, p:round(p * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/points.json
 ```
 ```mdtest-output
 {n:40,tiles:8,X2:8.4,df:7,p:0.5973,counts:[4,9,4,3,8,4,6,2]}
@@ -130,7 +130,7 @@ Plaçons maintenant les mêmes points dans un polygone en longitude et en latitu
 découpé en 2 × 2. L'opérateur écarte les points hors du polygone :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.19,46.796],[-71.19,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 2, 2 | where not is_error(this) | unnest quadrats | values {i, j, observed, expected:round(expected * 100) / 100, area:round(area)}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.19,46.796],[-71.19,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 2, 2 | where not is_error(this) | unnest quadrats | values {i, j, observed, expected:round(expected * 100) / 100, area:round(area)}" ~/points.json
 ```
 ```mdtest-output
 {i:0,j:0,observed:7,expected:8.52,area:463423.}
@@ -196,7 +196,7 @@ la proportion attendue.
 **Les terrains contaminés se répartissent-ils uniformément sur la ville ?** Découpons la fenêtre en 3 × 2 tuiles :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | values {n, X2:round(X2 * 10) / 10, df, p_clustered:round(p_clustered * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {lon, lat} | spatial.quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | values {n, X2:round(X2 * 10) / 10, df, p_clustered:round(p_clustered * 1e4) / 1e4, counts:[unnest quadrats | values observed]}" ~/sites.json
 ```
 ```mdtest-output
 {n:20,X2:27.1,df:5,p_clustered:0.0001,counts:[2,3,2,12,1,0]}
@@ -211,7 +211,7 @@ uniformément.
 l'effectif attendu :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | unnest quadrats | where residual > 1.0 | values {i, j, observed, residual:round(residual * 100) / 100}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {lon, lat} | spatial.quadrat_test 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 3, 2 | unnest quadrats | where residual > 1.0 | values {i, j, observed, residual:round(residual * 100) / 100}" ~/sites.json
 ```
 ```mdtest-output
 {i:1,j:1,observed:12,residual:4.59}

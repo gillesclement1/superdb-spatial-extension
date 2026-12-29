@@ -1,4 +1,4 @@
-# geo_kest
+# spatial.kest
 
 *Operator*
 
@@ -7,7 +7,7 @@ Ripley's K and L functions: are points clustered or regular at each distance r, 
 ## Synopsis
 
 ```
-geo_kest <epsg>, <window>, <rmax>, <nr>
+spatial.kest <epsg>, <window>, <rmax>, <nr>
 ```
 ```
 input:   {lon: number, lat: number}
@@ -27,7 +27,7 @@ and `geo-points.spq`).  Equivalents in R: `spatstat::Kest(X, r, correction = c("
 | Edge cases | points outside the window: errors, left out; `border` null when no point is at least r from the edge; `trans` and `iso` null for a polygon window and for r at or beyond half the diagonal of the rectangle |
 | Limitations | `<rmax>` above 0, `<nr>` from 1 to 1,000; more than 20,000,000 pairs to examine is refused: lower `<rmax>` |
 | How to read the result | K above `theo` (L above r): clustered at that distance; below: regular.  The window gives the density and hides the neighbours beyond its edge: the answer depends on it |
-| Related | [geo_quadrat_test](geo_quadrat_test.md), [geo_clark_evans](geo_clark_evans.md), [Point Patterns](../statistiques/points.md) |
+| Related | [spatial.quadrat_test](geo_quadrat_test.md), [spatial.clark_evans](geo_clark_evans.md), [Point Patterns](../statistiques/points.md) |
 
 ## Description
 
@@ -37,9 +37,9 @@ clustered at that distance; below it, they are regular.  `L(r) = sqrt(K(r) / π)
 to read: `L(r) = r` at random (`l_theo`), and its variance hardly depends on r.
 
 As spatstat, the computation is planar: the points are projected to `<epsg>` (a projection in metres: Quebec
-Lambert 32198, MTM, UTM, see [st_transform](../functions/st_transform.md); degrees, 4326, 4269 or 4617, are refused, with one error, and so is Web Mercator, 3857, whose areas are 2.1 times too large in Quebec), and `r` and `area` are in metres and
+Lambert 32198, MTM, UTM, see [spatial.transform](../functions/st_transform.md); degrees, 4326, 4269 or 4617, are refused, with one error, and so is Web Mercator, 3857, whose areas are 2.1 times too large in Quebec), and `r` and `area` are in metres and
 m².  The window, the region where points could have been, is either a rectangle in the projected coordinates,
-`{xmin, ymin, xmax, ymax}`, or a `Polygon` or `MultiPolygon` in lon/lat, GeoJSON or typed (such as `st_makeenvelope`'s), projected
+`{xmin, ymin, xmax, ymax}`, or a `Polygon` or `MultiPolygon` in lon/lat, GeoJSON or typed (such as `spatial.makeenvelope`'s), projected
 vertex by vertex (holes are holes).  The window matters: the area gives the density, and its edge hides the neighbours that lie beyond it.
 Points outside the window are given back as errors and left out, as `ppp()` leaves them out.
 
@@ -119,7 +119,7 @@ polygon (371 vertices), `rmax` 3 km: 0.15 s.
 Forty points in a rectangle of 2 km × 1 km in Quebec Lambert (EPSG:32198), near Québec City:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1500.0, 15 | where r in [300.0, 500.0, 1000.0, 1200.0] | values {r, theo:round(theo), un:round(un), border:round(border), trans:round(trans), iso:round(iso)}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1500.0, 15 | where r in [300.0, 500.0, 1000.0, 1200.0] | values {r, theo:round(theo), un:round(un), border:round(border), trans:round(trans), iso:round(iso)}" ~/points.json
 ```
 ```mdtest-output
 {r:300.,theo:282743.,un:269231.,border:158333.,trans:323672.,iso:351339.}
@@ -139,7 +139,7 @@ null; from 500 m, no point is that far from the edge, so `border` is null too.
 L, the same in metres: `l_iso` near `r` means no clustering at that distance.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -f line -c "values {lon, lat} | geo_kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1000.0, 4 | values f'r {r}: L iso {round(l_iso)}, L un {round(l_un)}'" ~/points.json
+super -f line -c "import spatial values {lon, lat} | spatial.kest 32198, {xmin:-206749.0, ymin:314995.0, xmax:-204749.0, ymax:315995.0}, 1000.0, 4 | values f'r {r}: L iso {round(l_iso)}, L un {round(l_un)}'" ~/points.json
 ```
 ```mdtest-output
 r 0: L iso 0, L un 0
@@ -154,8 +154,8 @@ r 1000: L iso 975, L un 646
 The window may be a polygon in lon/lat; the points outside it are left out, each given back as an error:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where not is_error(this) | values {r, n, area:round(area), un:round(un), border:round(border), iso}" ~/points.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "values {lon, lat} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where is_error(this) | count()" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where not is_error(this) | values {r, n, area:round(area), un:round(un), border:round(border), iso}" ~/points.json
+super -s -c "import spatial values {lon, lat} | spatial.kest 32198, {type:'Polygon',coordinates:[[[-71.215,46.796],[-71.2,46.796],[-71.2,46.805],[-71.215,46.805],[-71.215,46.796]]]}, 200.0, 1 | where is_error(this) | count()" ~/points.json
 ```
 ```mdtest-output
 {r:0.,n:18,area:1142121.,un:0.,border:0.,iso:null}
@@ -168,7 +168,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 *Speed at scale: [Spatial statistics](../../benchmarks.md#statistics) in Benchmarks.*
 
 **A worked map.**  The public trees of a square kilometre of the Plateau-Mont-Royal, with their L(r) − r up to 150
-m beside them, are on the page of [geo_clark_evans](geo_clark_evans.md#common-uses): the trees are a little closer
+m beside them, are on the page of [spatial.clark_evans](geo_clark_evans.md#common-uses): the trees are a little closer
 than random ones below 6 m, and more and more clustered above.
 
 Use Ripley's K (or its L form) to see at which distances points cluster: Clark-Evans looks at the nearest
@@ -223,7 +223,7 @@ within r than at random (clustering at that scale); below, fewer (regular spacin
 **At which distances do contaminated sites cluster?**  L every 500 m up to 2 km, with the border correction:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -s -c "where kind == 'site' | values {lon, lat} | geo_kest 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 2000.0, 4 | where r > 0.0 | values {r, l_theo, l_border:round(l_border)}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {lon, lat} | spatial.kest 32198, {type:'Polygon',coordinates:[[[-71.30,46.76],[-71.15,46.76],[-71.15,46.86],[-71.30,46.86],[-71.30,46.76]]]}, 2000.0, 4 | where r > 0.0 | values {r, l_theo, l_border:round(l_border)}" ~/sites.json
 ```
 ```mdtest-output
 {r:500.,l_theo:500.,l_border:2733.}

@@ -6,10 +6,10 @@ de la bibliothèque (voir [Installation](install.md)).
 
 ## Un point, un polygone {#one-point-one-polygon}
 
-La fonction `st_point(lon, lat)` construit un point ; le polygone, lui, s'écrit directement dans la requête
+La fonction `spatial.point(lon, lat)` construit un point ; le polygone, lui, s'écrit directement dans la requête
 sous forme de valeur GeoJSON. Le point se trouve-t-il à l'intérieur ?
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_within(st_point(-71.207, 46.812), {type:'Polygon',coordinates:[[[-71.215,46.808],[-71.200,46.808],[-71.200,46.818],[-71.215,46.818],[-71.215,46.808]]]})"
+super -s -c "import spatial values spatial.within(spatial.point(-71.207, 46.812), {type:'Polygon',coordinates:[[[-71.215,46.808],[-71.200,46.808],[-71.200,46.818],[-71.215,46.818],[-71.215,46.808]]]})"
 ```
 ```mdtest-output
 true
@@ -32,7 +32,7 @@ géométrie, côte à côte. (Un fichier GeoJSON enveloppe cette même ligne dan
 Le point est nommé une seule fois au moyen d'une [constante](https://superdb.org/super-sql/declarations/constants.html),
 puis la requête détermine sa position par rapport à chaque zone :
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "( const here = st_point(-71.207, 46.812) values {name, where: st_contains(geometry, here) ? 'inside' : st_intersects(geometry, here) ? 'on the boundary' : 'outside'} )" ~/areas.json
+super -s -c "import spatial ( const here = spatial.point(-71.207, 46.812) values {name, where: spatial.contains(geometry, here) ? 'inside' : spatial.intersects(geometry, here) ? 'on the boundary' : 'outside'} )" ~/areas.json
 ```
 ```mdtest-output
 {name:"Old Town",where:"inside"}
@@ -40,15 +40,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "( const here =
 {name:"Plains",where:"outside"}
 ```
 Le point se trouve à l'ouest de Harbour, qui commence au méridien -71,2, et au nord de Plains, qui s'arrête à
-la latitude 46,808. L'ordre des tests a son importance : `st_intersects` est vrai à l'intérieur comme sur la
-frontière. On évalue donc `st_contains` en premier.
+la latitude 46,808. L'ordre des tests a son importance : `spatial.intersects` est vrai à l'intérieur comme sur la
+frontière. On évalue donc `spatial.contains` en premier.
 
 ## Sur la frontière {#on-the-boundary}
 
 Old Town et Harbour ont en commun le méridien -71,2. Un point situé exactement sur ce méridien n'appartient à
 l'intérieur d'aucune des deux zones, mais il touche les deux :
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "( const here = st_point(-71.2, 46.812) where st_intersects(geometry, here) | values {name, inside: st_contains(geometry, here)} )" ~/areas.json
+super -s -c "import spatial ( const here = spatial.point(-71.2, 46.812) where spatial.intersects(geometry, here) | values {name, inside: spatial.contains(geometry, here)} )" ~/areas.json
 ```
 ```mdtest-output
 {name:"Old Town",inside:false}
@@ -64,7 +64,7 @@ l'exactitude des données.
 Les distances sont géodésiques : elles s'expriment en mètres, sur l'ellipsoïde WGS 84. Elles valent 0 pour une
 zone qui contient le point :
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "( const here = st_point(-71.207, 46.812) values {name, m: round(st_distance(here, geometry))::int64} | sort m )" ~/areas.json
+super -s -c "import spatial ( const here = spatial.point(-71.207, 46.812) values {name, m: round(spatial.distance(here, geometry))::int64} | sort m )" ~/areas.json
 ```
 ```mdtest-output
 {name:"Old Town",m:0}
@@ -73,32 +73,32 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "( const here =
 ```
 Une distance se mesure jusqu'au point le plus proche de la frontière, et non jusqu'au centre. Les 534 m
 séparent le point du côté de Harbour situé à l'est, sur le méridien -71,2 ; les 755 m le séparent du coin de
-Plains, en (-71,215 ; 46,808). `st_distance` met en relation un point avec un point, une ligne ou un
+Plains, en (-71,215 ; 46,808). `spatial.distance` met en relation un point avec un point, une ligne ou un
 polygone ; avec deux polygones, elle renvoie une erreur.
 
 ## Les paires de géométries acceptées par les prédicats {#which-pairs-the-predicates-take}
 
-Les tests ci-dessus, `st_contains`, `st_within`, `st_intersects` et leurs semblables, s'appellent des
+Les tests ci-dessus, `spatial.contains`, `spatial.within`, `spatial.intersects` et leurs semblables, s'appellent des
 *prédicats spatiaux* : des fonctions qui renvoient vrai ou faux selon la relation entre deux formes.
 Ils portent les noms de PostGIS, sans en reprendre tous les comportements : ils acceptent un point et un
 point, ou un point et un polygone. Avec deux polygones, ou avec une ligne, ils renvoient une erreur plutôt
 qu'une réponse :
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_intersects(st_makeenvelope(-71.3, 46.8, -71.2, 46.9), st_makeenvelope(-71.25, 46.85, -71.1, 47.0))"
+super -s -c "import spatial values spatial.intersects(spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9), spatial.makeenvelope(-71.25, 46.85, -71.1, 47.0))"
 ```
 ```mdtest-output
-error({message:"st: only point x point and point x polygon here; for polygon x polygon use geo_de9im_staged"})
+error({message:"st: only point x point and point x polygon here; for polygon x polygon use spatial.de9im_staged"})
 ```
 
 Pour mettre en relation deux couches de polygones (les bâtiments situés en zone inondable, les municipalités
 qui se touchent), employez les opérateurs conçus pour les couches entières :
-[geo_relate](../super-sql/operators/geo_relate.md) (se rencontrent-ils ? l'un est-il dans l'autre ?) et
-[geo_de9im_staged](../super-sql/operators/geo_de9im.md) (toutes les relations, tirées de la matrice DE-9IM).
+[spatial.relate](../super-sql/operators/geo_relate.md) (se rencontrent-ils ? l'un est-il dans l'autre ?) et
+[spatial.de9im_staged](../super-sql/operators/geo_de9im.md) (toutes les relations, tirées de la matrice DE-9IM).
 
 ## De nombreux points, de nombreuses zones {#many-points-many-areas}
 
 Les fonctions scalaires comparent un point à une géométrie. Pour confronter toute une couche de points à
-toute une couche de polygones, l'opérateur [geo_locate](../super-sql/operators/geo_locate.md) prépare d'abord
+toute une couche de polygones, l'opérateur [spatial.locate](../super-sql/operators/geo_locate.md) prépare d'abord
 les polygones, une seule fois, dans une base de données SuperDB. Il situe ensuite chaque point par des
 jointures sur des clés de grille. Les jeux de données préparés tiennent ainsi lieu d'index spatial, c'est-à-dire
 d'une structure qui permet de trouver les quelques polygones voisins d'un point sans les tester tous.

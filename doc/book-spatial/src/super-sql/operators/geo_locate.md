@@ -1,4 +1,4 @@
-# geo_locate
+# spatial.locate
 
 *Operator*
 
@@ -7,13 +7,13 @@ the polygons of a layer that hold each point
 ## Synopsis
 
 ```
-geo_prepare_locate
-geo_locate <layer>
+spatial.prepare_locate
+spatial.locate <layer>
 ```
 ```
-geo_prepare_locate  input:  {layer: string, fid: int64, geometry: MultiPolygon}
+spatial.prepare_locate  input:  {layer: string, fid: int64, geometry: MultiPolygon}
                     loads:  tables geo_bands, geo_boxes
-geo_locate          input:  {pid: any, lon: float64, lat: float64}
+spatial.locate          input:  {pid: any, lon: float64, lat: float64}
                     output: {pid: any, fid: int64, loc: int64}
 ```
 
@@ -25,14 +25,14 @@ Library: `geo-rel.spq`.  PostGIS equivalents: `ST_Intersects(point, polygon)`,
 | | |
 |---|---|
 | Units | none: `loc` is 1 inside, 2 on the boundary |
-| Coordinate assumption | longitude and latitude, rounded to 1e-7 degree (about 1 cm); edges straight in longitude and latitude.  Transform a projected layer with [st_transform](../functions/st_transform.md) first |
+| Coordinate assumption | longitude and latitude, rounded to 1e-7 degree (about 1 cm); edges straight in longitude and latitude.  Transform a projected layer with [spatial.transform](../functions/st_transform.md) first |
 | Edge cases | a point in no polygon: no row; a point on a boundary shared by two polygons: a row for each |
 | Limitations | runs under `super db`, on a layer prepared once; the polygons should be valid |
-| Related | [st_contains, st_covers](../functions/st_predicates.md) for one point, [Joining on a Spatial Predicate](../../joins.md), [Boxes, Indexes and Spatial Joins](../../geospatial/boxes.md) |
+| Related | [spatial.contains, spatial.covers](../functions/st_predicates.md) for one point, [Joining on a Spatial Predicate](../../joins.md), [Boxes, Indexes and Spatial Joins](../../geospatial/boxes.md) |
 
 ## Description
 
-The `geo_locate` operator finds, for each point `{pid, lon, lat}`, the
+The `spatial.locate` operator finds, for each point `{pid, lon, lat}`, the
 polygons of layer `<layer>` that hold it.  It outputs one row
 `{pid, fid, loc}` per polygon `fid` holding point `pid`:
 - `loc` is 1 when the point is in the interior of the polygon;
@@ -44,12 +44,12 @@ two polygons gives a row for each.
 In PostGIS terms, `loc` 1 or 2 is `ST_Intersects` (and `ST_Covers`), and
 `loc` 1 alone is `ST_Contains`, which is false for a point on the boundary.
 PostGIS finds the candidate polygons with a GiST index on their bounding
-boxes, then tests each.  `geo_locate` does the same with joins:
+boxes, then tests each.  `spatial.locate` does the same with joins:
 - each point meets the boxes of the polygons near it in a multilevel grid;
 - it is then tested against the edges of those polygons that cross its
   latitude, found by a join on horizontal bands.
 
-The polygons must first be prepared, once, with `geo_prepare_locate`.  It
+The polygons must first be prepared, once, with `spatial.prepare_locate`.  It
 loads tables `geo_bands` and `geo_boxes` of the current database, which are
 shared by all layers (each row carries its `layer`).  A layer may be
 prepared in several queries, by ranges of `fid`, to bound memory.
@@ -61,8 +61,8 @@ Differences from PostGIS:
   guarantee;
 - it is planar in longitude and latitude, as PostGIS `geometry` (not
   `geography`): an edge is the straight segment between its ends in degrees.
-  `geo_prepare_locate` refuses a polygon in projected coordinates with an
-  error that names it (see [geo_prepare](geo_prepare.md)); a point in
+  `spatial.prepare_locate` refuses a polygon in projected coordinates with an
+  error that names it (see [spatial.prepare](geo_prepare.md)); a point in
   projected coordinates lies outside every polygon and gets no row;
 - the polygons should be valid (rings closed, not self-intersecting).
 
@@ -91,7 +91,7 @@ super db init -q ~/lake
 for t in "key geo_bands" "fid geo_boxes" "fid regions" "pid pts"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use regions ~/regions.json
 super db -attach ~/lake load -q -use pts ~/pts.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+super db -attach ~/lake -o /dev/null -c "import spatial from regions | values {layer:'regions', fid, geometry} | spatial.prepare_locate"
 super db -attach ~/lake -s -c "from geo_boxes"
 ```
 ```mdtest-output
@@ -100,7 +100,7 @@ super db -attach ~/lake -s -c "from geo_boxes"
 ```
 
 The boxes are in units of 1e-7 degree (-713000000 is -71.3°), and the two boxes share the side x = -712000000.  A box only
-selects candidate polygons: a point inside a box can still be outside its polygon, which the exact test of `geo_locate`
+selects candidate polygons: a point inside a box can still be outside its polygon, which the exact test of `spatial.locate`
 settles.
 
 ---
@@ -109,7 +109,7 @@ Pipe syntax: point 2 is on the boundary of both squares, point 3 is in
 neither.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-rel.spq -s -c "from pts | geo_locate 'regions' | sort pid, fid"
+super db -attach ~/lake -s -c "import spatial from pts | spatial.locate 'regions' | sort pid, fid"
 ```
 ```mdtest-output
 {pid:1,fid:1,loc:1}
@@ -127,9 +127,9 @@ SQL: the name of the region of each point, interior only (as
 `ST_Contains`):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-rel.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   SELECT p.pid AS pid, m.name AS name
-  FROM (FROM pts | geo_locate 'regions') AS p
+  FROM (FROM pts | spatial.locate 'regions') AS p
   JOIN regions AS m ON p.fid = m.fid
   WHERE p.loc = 1
   ORDER BY pid"
@@ -165,10 +165,10 @@ rectangles, and four schools given by their coordinates:
 for t in "fid mrc" "pid ecoles"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use mrc ~/mrc.json
 super db -attach ~/lake load -q -use ecoles ~/ecoles.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from mrc | values {layer:'mrc', fid, geometry} | geo_prepare_locate"
-super db -attach ~/lake -I geo-rel.spq -s -c "
+super db -attach ~/lake -o /dev/null -c "import spatial from mrc | values {layer:'mrc', fid, geometry} | spatial.prepare_locate"
+super db -attach ~/lake -s -c "import spatial
   SELECT e.pid AS school, m.name AS mrc
-  FROM (FROM ecoles | geo_locate 'mrc') AS e
+  FROM (FROM ecoles | spatial.locate 'mrc') AS e
   JOIN mrc AS m ON e.fid = m.fid
   ORDER BY school"
 ```
@@ -182,7 +182,7 @@ School 4 is in Québec City, outside both MRC: it has no row.  A `LEFT JOIN` fro
 
 ---
 
-**How many contaminated sites does each MRC hold?**  Count the rows of `geo_locate` by polygon:
+**How many contaminated sites does each MRC hold?**  Count the rows of `spatial.locate` by polygon:
 
 ```mdtest-input terrains.json
 {"pid":101,"lon":-71.45,"lat":46.9}
@@ -194,8 +194,8 @@ School 4 is in Québec City, outside both MRC: it has no row.  A `LEFT JOIN` fro
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby pid terrains
 super db -attach ~/lake load -q -use terrains ~/terrains.json
-super db -attach ~/lake -I geo-rel.spq -s -c "
-  from terrains | geo_locate 'mrc'
+super db -attach ~/lake -s -c "import spatial
+  from terrains | spatial.locate 'mrc'
   | aggregate sites:=count() by fid | sort fid"
 ```
 ```mdtest-output
@@ -210,4 +210,4 @@ A layer is prepared once: the same tables `geo_bands` and `geo_boxes` answer for
 - PostGIS [ST_Intersects](https://postgis.net/docs/ST_Intersects.html),
   [ST_Contains](https://postgis.net/docs/ST_Contains.html),
   [ST_Covers](https://postgis.net/docs/ST_Covers.html)
-- [geo_de9im_staged](geo_de9im.md), for polygon pairs
+- [spatial.de9im_staged](geo_de9im.md), for polygon pairs

@@ -1,10 +1,10 @@
 #!/bin/sh
 # usage: sh ellipse-schools.sh DATA OUTPUT.svg
-# The map of geo_mean_center and geo_std_ellipse: the public French-language schools of the Capitale-Nationale
+# The map of spatial.mean_center and spatial.std_ellipse: the public French-language schools of the Capitale-Nationale
 # (preschool, elementary and secondary), the mean centre and the standard deviational ellipse of those of each of
 # its five centres de services scolaires.
 #   DATA  the repository's data/ (meq/capitale-nationale.jsonl, meq/css-capitale-nationale.jsonl)
-# A school belongs to the centre whose territory contains it (st_contains); the centres and ellipses are computed in
+# A school belongs to the centre whose territory contains it (spatial.contains); the centres and ellipses are computed in
 # Québec Lambert (EPSG:32198), each school with weight 1.  The summary goes to stderr: n, the centre and the axes of
 # each ellipse.
 set -eu
@@ -20,9 +20,9 @@ D=$1 OUT=$2
 run -o "$T/schools.bsup" -c "
   from '$D/meq/capitale-nationale.jsonl' | values {...this, side:'s'}
   | join (from '$D/meq/css-capitale-nationale.jsonl') as {s, c} on true
-  | where st_contains(c.geometry, st_point(s.lon, s.lat))
+  | where spatial.contains(c.geometry, spatial.point(s.lon, s.lat))
   | values {css:c.code, lon:s.lon, lat:s.lat, secondary:grep('Secondaire', s.level)}"
-run -o "$T/ellipses.bsup" -c "values {g:css, lon, lat, w:1.0} | geo_std_ellipse 32198" "$T/schools.bsup"
+run -o "$T/ellipses.bsup" -c "values {g:css, lon, lat, w:1.0} | spatial.std_ellipse 32198" "$T/schools.bsup"
 run -s -c "values {css:g, n, lon:round(lon * 1000) / 1000, lat:round(lat * 1000) / 1000, sx_km:round(sigma_x / 100) / 10,
                    sy_km:round(sigma_y / 100) / 10, theta:round(theta)} | sort css" "$T/ellipses.bsup" >&2
 
@@ -33,7 +33,7 @@ run -f line -o "$OUT" -c "
   fn inset(): ( cs_frame(IBOX, 330.0, 28.0, 70.0) )
   const CODES = ['731000', '732000', '733000', '734000', '735000']
   const KX = [16.0, 150.0, 284.0, 418.0, 594.0]
-  fn k(code): ( [unnest [{a:CODES, c:code}] | unnest i:=_st_range(len(a)) with a, c | where a[i] == c | values i][0] )
+  fn k(code): ( [unnest [{a:CODES, c:code}] | unnest i:=spatial._st_range(len(a)) with a, c | where a[i] == c | values i][0] )
   fn short(n): ( replace(replace(replace(replace(n, 'CSS de la ', ''), 'CSS des ', ''), 'CSS de ', ''), 'CSS ', '') )
   fork
     ( from '$D/meq/css-capitale-nationale.jsonl' | aggregate d:=collect(cs_path(f'land t{k(code)}', '', cs_d(geometry)))
@@ -70,7 +70,7 @@ run -f line -o "$OUT" -c "
           cs_text(KX[i] + 20.0, frame().top + frame().h + 39.0, 'f',
                   f'{n} schools, {round(2.0 * sx)} × {round(2.0 * sy)} km'))} )
     ( values {o:21, s:concat(
-          cs_keydot(16.0, frame().top + frame().h + 64.0, 'ctr', 'Mean centre (geo_mean_center)'),
+          cs_keydot(16.0, frame().top + frame().h + 64.0, 'ctr', 'Mean centre (spatial.mean_center)'),
           cs_key(226.0, frame().top + frame().h + 64.0, 'ell', '', 'Standard deviational ellipse'),
           cs_dot('p pg', [433.0, frame().top + frame().h + 60.0], 2.2),
           cs_text(442.0, frame().top + frame().h + 64.0, '', 'Elementary'),
@@ -85,7 +85,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(frame().top + frame().h + 128.0)::int64,
               'Where the schools of each school service centre are, Capitale-Nationale',
-              'Mean centre and standard deviational ellipse of the schools of each centre (geo_std_ellipse)',
+              'Mean centre and standard deviational ellipse of the schools of each centre (spatial.std_ellipse)',
               '.water{fill:#ecebe6}.t0,.p0,.e0{fill:#7c4dcc;stroke:#7c4dcc}.t1,.p1,.e1{fill:#d9480f;stroke:#d9480f}.t2,.p2,.e2{fill:#1c7ed6;stroke:#1c7ed6}.t3,.p3,.e3{fill:#2b8a3e;stroke:#2b8a3e}.t4,.p4,.e4{fill:#c2255c;stroke:#c2255c}.land{fill-opacity:.10;stroke:none}.p{stroke:#ffffff;stroke-width:.8}.pg{fill:#8c8c8c}.ell{fill:none !important;stroke-width:2.2;vector-effect:non-scaling-stroke}.key.ell{stroke:#59606a;stroke-width:1.5}.ctr{fill:#191919;stroke:#ffffff;stroke-width:1.5}.ibox{fill:none;stroke:#59606a;stroke-width:1;stroke-dasharray:3 2}',
               '.water{fill:#222220}.land{fill-opacity:.16}.p{stroke:#191919}.ctr{fill:#ffffff;stroke:#191919}.key.ell{stroke:#b4bac1}.ibox{stroke:#b4bac1}.t0,.p0,.e0{fill:#9d7ee6;stroke:#9d7ee6}.t1,.p1,.e1{fill:#f0743d;stroke:#f0743d}.t2,.p2,.e2{fill:#4dabf7;stroke:#4dabf7}.t3,.p3,.e3{fill:#51b867;stroke:#51b867}.t4,.p4,.e4{fill:#e64980;stroke:#e64980}'),
       cs_open(frame(), 'm6'), join([unnest s | sort o | values s], ''))"

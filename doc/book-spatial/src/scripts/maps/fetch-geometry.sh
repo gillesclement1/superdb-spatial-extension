@@ -1,7 +1,7 @@
 #!/bin/sh
 # usage: sh fetch-geometry.sh RAW DATA
-# Downloads the sources of the five maps of the pages st_* predicates, geo_overlay, geo_buffer, geo_voronoi and
-# geo_hex_bin into RAW (one folder per source, never in the repository), then writes to DATA (the repository's
+# Downloads the sources of the five maps of the pages st_* predicates, geo_overlay, geo_buffer, spatial.voronoi and
+# spatial.hex_bin into RAW (one folder per source, never in the repository), then writes to DATA (the repository's
 # data/) the small extracts the maps are drawn from, in longitude and latitude (EPSG:4326):
 #   data/bdzi/maniwaki.jsonl            flood zones around Maniwaki: {fid, zone, geometry}
 #   data/meq/maniwaki.jsonl             schools around Maniwaki: {lon, lat, level}
@@ -64,7 +64,7 @@ if [ -z "${MAP_OFFLINE:-}" ]; then
 fi
 
 geo_libs st-extra geo-hex
-G="st_snaptogrid(st_force2d(geometry), 0.00001)"
+G="spatial.snaptogrid(spatial.force2d(geometry), 0.00001)"
 run -j -o "$D/bdzi/maniwaki.jsonl" -i json -c "unnest features | values {fid:properties.OBJECTID, zone:properties.Description == 'Zone de grand courant' ? '0-20 years' : '20-100 years', geometry:$G}" "$R/bdzi/mw.geojson"
 run -j -o "$D/meq/maniwaki.jsonl" -i json -c "
   unnest features | values {lon:round(geometry.coordinates[0] * 1e5) / 1e5, lat:round(geometry.coordinates[1] * 1e5) / 1e5,
@@ -75,11 +75,11 @@ run -j -o "$D/aires-protegees/estrie.jsonl" -i json -c "unnest features | values
 run -j -o "$D/sda/estrie.jsonl" -i json -c "unnest features | values {fid:properties.OBJECTID, code:properties.MUS_CO_GEO, name:properties.MUS_NM_MUN, geometry:$G}" "$R/sda/mun-estrie.geojson"
 run -j -o "$D/grhq/saint-charles.jsonl" -i json -c "unnest features | values {fid:properties.OBJECTID, geometry:$G}" "$R/grhq/stcharles-lines.geojson"
 run -j -o "$D/sda/quebec-city.jsonl" -i json -c "unnest features | values {fid:properties.OBJECTID, code:properties.MUS_CO_GEO, name:properties.MUS_NM_MUN, geometry:$G}" "$R/sda/mun-quebec.geojson"
-run -j -o "$D/sda/bas-saint-laurent.jsonl" -i json -c "unnest features | values {fid:properties.OBJECTID, region:properties.MUS_CO_REG, name:properties.MUS_NM_MUN, water:grep('aquatique', properties.MUS_NM_MUN), geometry:st_snaptogrid(geometry, 0.0001)}" "$R/sda/mun-bsl.geojson"
-run -j -o "$D/sda/bas-saint-laurent-region.jsonl" -i json -c "unnest features | values {code:properties.RES_CO_REG, geometry:st_snaptogrid(geometry, 0.0001)}" "$R/sda/reg-bsl.geojson"
+run -j -o "$D/sda/bas-saint-laurent.jsonl" -i json -c "unnest features | values {fid:properties.OBJECTID, region:properties.MUS_CO_REG, name:properties.MUS_NM_MUN, water:grep('aquatique', properties.MUS_NM_MUN), geometry:spatial.snaptogrid(geometry, 0.0001)}" "$R/sda/mun-bsl.geojson"
+run -j -o "$D/sda/bas-saint-laurent-region.jsonl" -i json -c "unnest features | values {code:properties.RES_CO_REG, geometry:spatial.snaptogrid(geometry, 0.0001)}" "$R/sda/reg-bsl.geojson"
 run -j -o "$D/sda/montreal.jsonl" -i json -c "unnest features | values {fid:properties.OBJECTID, code:properties.MUS_CO_GEO, name:properties.MUS_NM_MUN, geometry:$G}" "$R/sda/mun-montreal.geojson"
 for w in mw:maniwaki stcharles:quebec-city estrie:estrie mtl:montreal; do
-  run -j -o "$D/grhq/${w#*:}-water.jsonl" -i json -c "unnest features | values {geometry:st_snaptogrid(geometry, 0.0001)}" "$R/grhq/${w%%:*}-eau.geojson"
+  run -j -o "$D/grhq/${w#*:}-water.jsonl" -i json -c "unnest features | values {geometry:spatial.snaptogrid(geometry, 0.0001)}" "$R/grhq/${w%%:*}-eau.geojson"
 done
 # public general hospitals of the region 01: CHSGS on the permit, status 2 (a private establishment) left out, and
 # the CLSC, CHSLD and clinics that also hold a CHSGS permit left out by their name; installations at the same place once
@@ -93,8 +93,8 @@ run -j -o "$D/msss/bas-saint-laurent.jsonl" -i csv -c "
 run -o "$R/osm-hex/pts.bsup" -i csv -c "values {lon:this['@lon'], lat:this['@lat']}" "$R/osm-hex/shops.csv"
 run -j -o "$D/osm/montreal-shops-hex.jsonl" -c "
   from '$R/osm-hex/pts.bsup' | values {...this, side:'p'}
-  | join (from '$D/sda/montreal.jsonl' | values {box:st_extent([geometry]), geometry}) as {p, m}
+  | join (from '$D/sda/montreal.jsonl' | values {box:spatial.extent([geometry]), geometry}) as {p, m}
       on true
   | where p.lon >= m.box.xmin and p.lon <= m.box.xmax and p.lat >= m.box.ymin and p.lat <= m.box.ymax
-      and st_contains(m.geometry, st_point(p.lon, p.lat))
-  | values p | geo_hex_bin 0.25 | values {c, r, n} | sort c, r"
+      and spatial.contains(m.geometry, spatial.point(p.lon, p.lat))
+  | values p | spatial.hex_bin 0.25 | values {c, r, n} | sort c, r"

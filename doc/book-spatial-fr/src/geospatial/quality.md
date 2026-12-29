@@ -10,21 +10,21 @@ pour une géométrie, et présente les outils propres à chacun.
 
 | Niveau | La question | Outil |
 |---|---|---|
-| **structure** | s'agit-il bien d'une géométrie : un type connu, des coordonnées imbriquées à la bonne profondeur ? | `geo_typed`, quand on type une couche |
-| **validité** | décrit-elle une forme conforme aux règles : anneaux fermés, aucune arête qui en croise une autre, trous à l'intérieur de leur anneau extérieur ? | [geo_validate](../super-sql/operators/geo_validate.md), qui en donne la raison |
+| **structure** | s'agit-il bien d'une géométrie : un type connu, des coordonnées imbriquées à la bonne profondeur ? | `spatial.typed`, quand on type une couche |
+| **validité** | décrit-elle une forme conforme aux règles : anneaux fermés, aucune arête qui en croise une autre, trous à l'intérieur de leur anneau extérieur ? | [spatial.validate](../super-sql/operators/geo_validate.md), qui en donne la raison |
 | **fidélité** | correspond-elle au terrain : au bon endroit, au bon niveau de détail ? | aucune fonction : la documentation de la source, et l'examen visuel d'une carte |
 
-Le premier niveau relève des types, comme pour toute donnée. `geo_typed` refuse ce qui n'est pas une géométrie, mais
+Le premier niveau relève des types, comme pour toute donnée. `spatial.typed` refuse ce qui n'est pas une géométrie, mais
 accepte une géométrie non valide :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   values {name:'closed square', g:{type:'Polygon', coordinates:[[[0.,0.],[1.,0.],[1.,1.],[0.,1.],[0.,0.]]]}},
          {name:'ring not closed', g:{type:'Polygon', coordinates:[[[0.,0.],[1.,0.],[1.,1.],[0.,1.]]]}},
          {name:'bow tie', g:{type:'Polygon', coordinates:[[[0.,0.],[1.,1.],[1.,0.],[0.,1.],[0.,0.]]]}},
          {name:'brackets missing', g:{type:'Polygon', coordinates:[[0.,0.],[1.,0.],[1.,1.],[0.,1.],[0.,0.]]}},
          {name:'unknown kind', g:{type:'Circle', coordinates:[0.,0.]}}
-  | values {name, structure:is_error(geo_typed(g)) ? 'refused' : 'accepted'}"
+  | values {name, structure:is_error(spatial.typed(g)) ? 'refused' : 'accepted'}"
 ```
 ```mdtest-output
 {name:"closed square",structure:"accepted"}
@@ -35,8 +35,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 ```
 
 L'anneau non fermé et le nœud papillon passent la vérification de types : ils relèvent du niveau suivant. Comme
-dans PostGIS, les lecteurs de WKT et de WKB se montrent plus stricts que le GeoJSON sur une règle : `st_geomfromtext`
-et `st_geomfromwkb` refusent un anneau non fermé ou de moins de quatre positions, par une erreur qui nomme la
+dans PostGIS, les lecteurs de WKT et de WKB se montrent plus stricts que le GeoJSON sur une règle : `spatial.geomfromtext`
+et `spatial.geomfromwkb` refusent un anneau non fermé ou de moins de quatre positions, par une erreur qui nomme la
 fonction.
 
 ## Validité {#validity}
@@ -44,11 +44,11 @@ fonction.
 Les [pages précédentes](adm-values.md#what-makes-a-polygon-valid) énoncent les règles d'un polygone valide : chaque
 anneau est fermé et compte au moins quatre positions, aucune arête n'en croise une autre, et chaque trou se trouve à
 l'intérieur de son anneau extérieur. Pour des raisons de performance, les mesures et les tests ne vérifient pas ces
-règles : sur un nœud papillon, `st_area` renvoie 0 sans erreur, et sur un anneau non fermé, le résultat n'est pas
-fiable. Les constructeurs vérifient l'anneau qu'ils construisent (`st_polygon` et `st_makepolygon` refusent une ligne
+règles : sur un nœud papillon, `spatial.area` renvoie 0 sans erreur, et sur un anneau non fermé, le résultat n'est pas
+fiable. Les constructeurs vérifient l'anneau qu'ils construisent (`spatial.polygon` et `spatial.makepolygon` refusent une ligne
 non fermée), tout comme les lecteurs de WKT et de WKB ; un polygone lu en GeoJSON est en revanche accepté tel quel. Il
 convient donc de valider chaque couche une fois, à son chargement, plutôt qu'à chaque requête :
-- [geo_validate](../super-sql/operators/geo_validate.md) vérifie chaque polygone d'une couche et donne la raison de la
+- [spatial.validate](../super-sql/operators/geo_validate.md) vérifie chaque polygone d'une couche et donne la raison de la
   première règle enfreinte (`Ring is not closed`, `Self-intersection`, `Hole lies outside shell`…), comme
   `ST_IsValidReason` dans PostGIS ;
 - [geo_makevalid](../super-sql/multi-step/geo_makevalid.md) répare les polygones non valides, comme `ST_MakeValid`
@@ -86,9 +86,9 @@ Les tests exacts de l'extension calculent sur des entiers, après avoir arrondi 
 1e-7 degré, soit environ 1 cm. Deux positions plus proches que cela se confondent, et un point situé à moins d'un
 centimètre d'une frontière est considéré comme situé sur elle. Cette précision dépasse largement l'exactitude de la
 plupart des données ouvertes, dont les frontières sont souvent tracées au mètre près, voire plus grossièrement. La
-grille s'exprime en degrés : les opérateurs qui préparent une couche (`geo_prepare` et ses semblables) refusent donc un
+grille s'exprime en degrés : les opérateurs qui préparent une couche (`spatial.prepare` et ses semblables) refusent donc un
 polygone ou une ligne en coordonnées projetées, par une erreur qui l'identifie, plutôt que de donner une réponse fausse.
-Convertissez d'abord ces géométries avec [st_transform](../super-sql/functions/st_transform.md). La page
+Convertissez d'abord ces géométries avec [spatial.transform](../super-sql/functions/st_transform.md). La page
 [Précision](../super-sql/types.md#precision) compare la précision des coordonnées, l'exactitude des tests et celle des
 mesures.
 

@@ -1,15 +1,15 @@
--- The cards of the maps of the pages st_* predicates, geo_overlay, geo_buffer, geo_voronoi and geo_hex_bin: SVG
+-- The cards of the maps of the pages st_* predicates, geo_overlay, geo_buffer, spatial.voronoi and spatial.hex_bin: SVG
 -- pieces, in SuperSQL.  Read after st.spq and st-extra.spq.  A card has a title, a subtitle, the map, a legend and
 -- its sources; it draws itself on its own background, light or dark (prefers-color-scheme).  Geometries are in
--- longitude and latitude; they are drawn in Québec Lambert (EPSG:32198), where st_assvg writes y down, and one
+-- longitude and latitude; they are drawn in Québec Lambert (EPSG:32198), where spatial.assvg writes y down, and one
 -- transform per map puts the metres in the card.
 
 fn cs_n(csn): ( f'{round(csn * 100.0) / 100.0}' )
 fn cs_esc(cse): ( replace(replace(replace(cse, '&', '&amp;'), '<', '&lt;'), '>', '&gt;') )
 -- a geometry as path data, in Lambert metres (relative moves, whole metres: short)
-fn cs_d(csg): ( st_assvg_opts(st_transform(csg, 4326, 32198), 1, 0) )
+fn cs_d(csg): ( spatial.assvg_opts(spatial.transform(csg, 4326, 32198), 1, 0) )
 -- a point of longitude and latitude in Lambert metres
-fn cs_xy(csx, csy): ( st_transform(st_point(csx, csy), 4326, 32198).coordinates )
+fn cs_xy(csx, csy): ( spatial.transform(spatial.point(csx, csy), 4326, 32198).coordinates )
 -- the frame of a map: the box [lon_min, lat_min, lon_max, lat_max] drawn mw pixels wide at (left, top); its
 -- Lambert extent is that of the box's four corners and four mid-sides
 fn cs_frame(csb, csw, csl, cst): (
@@ -66,7 +66,7 @@ fn cs_scale(csf, csx, csy, cslen, cslab): (
 )
 -- the lines of the sources, from y down, 13 pixels apart
 fn cs_foot(cfx, cfy, cfl): (
-  join([unnest [{a:cfl, x:cfx, y:cfy}] | unnest i:=_st_range(len(a)) with a, x, y
+  join([unnest [{a:cfl, x:cfx, y:cfy}] | unnest i:=spatial._st_range(len(a)) with a, x, y
         | values cs_text(x, y + 13.0 * i, 'f', a[i])], '')
 )
 -- the opening of the card: its size, title, subtitle, and the classes of the map (a string of CSS), then those of

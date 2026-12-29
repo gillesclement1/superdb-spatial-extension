@@ -18,10 +18,10 @@ lignes d'une base de données.
 
 > [!NOTE]
 > **Sous `super db` seulement.** Les voisins d'une couche sont préparés une seule fois, sous forme de table,
-> puis lus par chaque statistique. Les opérateurs qui reçoivent un jeu de pondérations (geo_spatial_lag, geo_moran,
-> geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate,
-> geo_emerging_hotspots), [geo_weights_knn et geo_weights_dist](../operators/geo_weights.md) et
-> [geo_kde](../operators/geo_kde.md) lisent des tables de la base de données (geo_weights, geo_knn_points,
+> puis lus par chaque statistique. Les opérateurs qui reçoivent un jeu de pondérations (spatial.spatial_lag, spatial.moran,
+> spatial.lisa, spatial.moran_mc, spatial.lisa_perm, spatial.geary, spatial.joincount, spatial.lee, spatial.gi, spatial.gi_star, spatial.eb_rate,
+> spatial.emerging_hotspots), [spatial.weights_knn et spatial.weights_dist](../operators/geo_weights.md) et
+> [spatial.kde](../operators/geo_kde.md) lisent des tables de la base de données (geo_weights, geo_knn_points,
 > geo_knn_counts). Ils s'exécutent donc sous `super db` ; sous `super -c`, la requête s'interrompt sur une erreur (voir
 > [Requêtes sur des fichiers, requêtes sur une base de données](../queries.md#queries-on-files-queries-on-a-database)).
 
@@ -77,8 +77,8 @@ super db init -q ~/lake
 super db -attach ~/lake create -q -orderby wid geo_weights
 super db -attach ~/lake create -q -orderby id quartiers
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'reine' and i == 5 | values j"
 ```
 ```mdtest-output
@@ -99,7 +99,7 @@ Le quartier central a pour voisins les huit autres.
 Le I de Moran de la grille se calcule comme suit :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
 ```
 ```mdtest-output
 {n:9,I:0.316,z:3.14,p:0.002}
@@ -116,7 +116,7 @@ La statistique locale indique où se trouve le motif. Elle compare chaque quarti
 quadrant, selon que sa valeur et la moyenne de ses voisins sont chacune élevées ou basses par rapport aux moyennes :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_lisa 'reine_w' | values {id, ii:round(ii * 100) / 100, p:round(p * 1000) / 1000, quadrant}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.lisa 'reine_w' | values {id, ii:round(ii * 100) / 100, p:round(p * 1000) / 1000, quadrant}"
 ```
 ```mdtest-output
 {id:1,ii:0.65,p:0.128,quadrant:"LL"}
@@ -140,7 +140,7 @@ La recherche des points chauds selon le G*i de Getis et Ord emploie ici les pond
 lui-même est pris en compte, avec un poids de 1) :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | values {id, z:round(z * 100) / 100}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.gi_star 'reine' | values {id, z:round(z * 100) / 100}"
 ```
 ```mdtest-output
 {id:1,z:-1.81}
@@ -159,7 +159,7 @@ concentration de valeurs basses.
 
 ## Exemple : points {#example-points}
 
-[geo_mean_center](../operators/geo_centrography.md), [geo_std_ellipse](../operators/geo_centrography.md),
-[geo_kde](../operators/geo_kde.md) et [geo_clark_evans](../operators/geo_clark_evans.md) décrivent un ensemble de
+[spatial.mean_center](../operators/geo_centrography.md), [spatial.std_ellipse](../operators/geo_centrography.md),
+[spatial.kde](../operators/geo_kde.md) et [spatial.clark_evans](../operators/geo_clark_evans.md) décrivent un ensemble de
 points : où il se trouve, quelle est sa dispersion et dans quelle direction, où il est dense, et si ses points sont plus
 rapprochés que ne l'expliquerait le seul hasard. Chacune de leurs pages en donne un exemple.

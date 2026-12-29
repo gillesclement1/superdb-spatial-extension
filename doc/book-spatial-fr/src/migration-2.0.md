@@ -1,5 +1,9 @@
 # Migrer vers la 2.0 {#migrating-to-20}
 
+>[!NOTE]
+> Cette page porte sur la version 2.0 et garde les noms de la 2.x (`st_area`, `geo_typed`, `-I geo-types.spq`). Leurs
+> noms en 3.0 figurent à la page [Les deux packages](getting-started/packages.md#from-2x-names-to-30-names).
+
 La version 2.0.0 de l'extension spatiale pour SuperDB (2026-12-23) attribue à chaque genre de géométrie son
 propre type nommé (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`,
 `GeometryCollection`, déclarés dans `geo-types.spq`). Une géométrie prend désormais l'une de deux formes : la forme
@@ -31,7 +35,7 @@ Un test, en revanche, peut échouer à cause des sorties attendues en SUP, des m
 
 ## Un fichier de plus : `-I geo-types.spq` {#one-more-file--i-geo-typesspq}
 
-Presque tous les fichiers exigent désormais `geo-types.spq` : `geo.spq`, `st.spq`, et donc presque tout ce qui les
+Presque tous les fichiers exigent désormais `geo-types.spq` : `geo.spq`, `st.spq`, et donc presque tout ce qui les
 emploie, `geo-stats.spq` et `geo-points.spq` compris (voir `lib/DEPENDS`). Une commande qui énumère ses fichiers
 explicitement doit ajouter une option, à n'importe quelle place parmi les autres :
 
@@ -59,15 +63,15 @@ fn st_area(garea2): ( _st_area_t(garea2, _gt_in(garea2)) )
 `geo_typed` convertit une géométrie GeoJSON en forme typée, et `geo_untyped` fait la conversion inverse.
 L'aller-retour restitue l'entrée telle quelle, membres étrangers (`crs`, …) et bbox compris :
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -j -c "values geo_untyped(geo_typed({type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]],bbox:[0,0,1,1],crs:'EPSG:4326'}))"
 ```
-```mdtest-output
+```
 {"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]],"bbox":[0,0,1,1],"crs":"EPSG:4326"}
 ```
 
 Vous pouvez enregistrer une couche sous forme typée, ce qui réduit de moitié l'espace mémoire qu'occupent les
-polygones, puis l'écrire en GeoJSON avec `geo_untyped` :
+polygones, puis l'écrire en GeoJSON avec `geo_untyped` :
 
 ```text
 super -I geo-types.spq -o layer.bsup -c "values {...this, geometry:geo_typed(geometry)}" layer.json
@@ -137,10 +141,10 @@ values len(geo_coords(geometry))                  # 2.0, l'une ou l'autre forme
 ```
 
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -s -c "values geo_typed({type:'LineString',coordinates:[[0,0],[1,1]]}), {type:'Point',coordinates:[2,3]} | values {kind:geo_kind(this), n:len(geo_coords(this))}"
 ```
-```mdtest-output
+```
 {kind:"LineString",n:2}
 {kind:"Point",n:2}
 ```
@@ -156,10 +160,10 @@ dont elle pourrait reprendre la forme. Dans la 2.0, les constructeurs et les lec
 sommets conservés, …), renvoient la forme typée ; la 1.x renvoyait la forme GeoJSON. Les coordonnées ne changent
 pas : seul le genre de géométrie passe d'un champ au type de la valeur :
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
 ```
-```mdtest-output
+```
 type Position=[float64]
 type BBox=[float64]
 type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
@@ -167,12 +171,12 @@ type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
 ```
 
 Toutes les fonctions acceptent ce résultat tel quel. Quand le GeoJSON doit quitter SuperDB (pour une carte, une page
-Web, un fichier `.geojson`), appelez `geo_untyped` à cette frontière, ou écrivez-le avec `st_asgeojson` :
+Web, un fichier `.geojson`), appelez `geo_untyped` à cette frontière, ou écrivez-le avec `st_asgeojson` :
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -j -c "values geo_untyped(st_point(-71.2, 46.8))"
 ```
-```mdtest-output
+```
 {"type":"Point","coordinates":[-71.2,46.8]}
 ```
 

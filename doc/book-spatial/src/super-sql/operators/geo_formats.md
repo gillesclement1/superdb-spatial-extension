@@ -1,4 +1,4 @@
-# geo_asmvt, geo_asflatgeobuf, geo_fromflatgeobuf
+# spatial.asmvt, spatial.asflatgeobuf, spatial.fromflatgeobuf
 
 *Operators*
 
@@ -7,9 +7,9 @@ vector tiles and FlatGeobuf files
 ## Synopsis
 
 ```
-geo_asmvt NAME, EXTENT, GEOM          input rows {GEOM, other fields}     output {mvt: bytes}
-geo_asflatgeobuf NAME, GEOM           input rows {GEOM, other fields}     output {fgb: bytes}
-geo_fromflatgeobuf FIELD              input rows {FIELD: bytes}           output a row per feature {fields, geometry}
+spatial.asmvt NAME, EXTENT, GEOM          input rows {GEOM, other fields}     output {mvt: bytes}
+spatial.asflatgeobuf NAME, GEOM           input rows {GEOM, other fields}     output {fgb: bytes}
+spatial.fromflatgeobuf FIELD              input rows {FIELD: bytes}           output a row per feature {fields, geometry}
 ```
 
 Library: `geo-formats.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` and `st-extra.spq`).  `GEOM` and
@@ -17,18 +17,18 @@ Library: `geo-formats.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.
 `ST_AsFlatGeobuf(row, false, geom_name)`, and `ST_FromFlatGeobuf`.  To write the bytes to a file: `values hex(mvt)`
 gives the hex digits.
 
-## geo_asmvt
+## spatial.asmvt
 
 *Operator*
 
 All the rows in one layer `NAME` of a Mapbox vector tile (specification 2.1): the geometry in `GEOM`, from
-[st_asmvtgeom](../functions/st_binary.md#st_asmvtgeom) (rows where it is `null` are left out); every other
+[spatial.asmvtgeom](../functions/st_binary.md#spatialasmvtgeom) (rows where it is `null` are left out); every other
 top-level field is a property, string, float64, int64 or bool, `null` values left out.  A tile of several layers is
 the concatenation of the bytes of each.  The tiles are not compressed.  Read back by GDAL: the same features,
 properties and positions.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', geom:st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256)} | geo_asmvt 'places', 4096, 'geom'"
+super -s -c "import spatial values {name:'Québec', geom:spatial.asmvtgeom(spatial.point(-71.2, 46.8), spatial.tileenvelope(10, 309, 361), 4096, 256)} | spatial.asmvt 'places', 4096, 'geom'"
 ```
 ```mdtest-output
 {mvt:0x1a2c78020a06706c61636573120c120200001801220409b81e021a046e616d6522090a075175c3a9626563288020}
@@ -38,7 +38,7 @@ Decoded, the tile holds one point feature with the property `name` « Québec »
 GDAL reads it back at about -71.19999, 46.80000.  Positions are snapped to that grid: at zoom 10 a unit is about
 9.6 Web Mercator metres, so the tile keeps the position to that step, not to the precision of the input.
 
-## geo_asflatgeobuf
+## spatial.asflatgeobuf
 
 *Operator*
 
@@ -51,7 +51,7 @@ columns of the four kinds: the same geometries and values.
 FlatBuffers are usually written from the end; here each table is written forward, its vtable first, then one
 8-byte slot a field, then its children, every piece on 8 bytes.
 
-## geo_fromflatgeobuf
+## spatial.fromflatgeobuf
 
 *Operator*
 
@@ -64,14 +64,14 @@ the result).  Against GDAL on a file it wrote with a spatial index (120 features
 the same features.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values {name:'Québec', pop:549459, geometry:st_point(-71.2, 46.8)}, {name:'Lévis', pop:149683, geometry:st_point(-71.18, 46.75)} | geo_asflatgeobuf 'places', 'geometry' | geo_fromflatgeobuf 'fgb'"
+super -s -c "import spatial values {name:'Québec', pop:549459, geometry:spatial.point(-71.2, 46.8)}, {name:'Lévis', pop:149683, geometry:spatial.point(-71.18, 46.75)} | spatial.asflatgeobuf 'places', 'geometry' | spatial.fromflatgeobuf 'fgb'"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
-{name:"Québec",pop:549459,geometry:{coordinates:[-71.2,46.8]}::Point}
-{name:"Lévis",pop:149683,geometry:{coordinates:[-71.18,46.75]}::Point}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Point"={coordinates:"spatial.Position",bbox?:"spatial.BBox",foreign?:super(all)}
+{name:"Québec",pop:549459,geometry:{coordinates:[-71.2,46.8]}::spatial.Point}
+{name:"Lévis",pop:149683,geometry:{coordinates:[-71.18,46.75]}::spatial.Point}
 ```
 
 The round trip gives the rows back with the same values and types (`pop` stays int64, the accents survive): the

@@ -15,5 +15,5 @@ correspondantes expliquent la pondération géographique.
 
 | Entrée | Genre | Questions traitées | R |
 |---|---|---|---|
-| [geo_gwss](../operators/geo_gwss.md) | opérateur | les moyennes, les dispersions et les corrélations locales | `GWmodel::gwss` |
-| [geo_gwr, geo_gwr_bw](../operators/geo_gwr.md) | opérateurs | une régression dont les pentes varient dans l'espace, et sa largeur de bande | `GWmodel::gwr.basic`, `bw.gwr` |
+| [spatial.gwss](../operators/geo_gwss.md) | opérateur | les moyennes, les dispersions et les corrélations locales | `GWmodel::gwss` |
+| [spatial.gwr, spatial.gwr_bw](../operators/geo_gwr.md) | opérateurs | une régression dont les pentes varient dans l'espace, et sa largeur de bande | `GWmodel::gwr.basic`, `bw.gwr` |

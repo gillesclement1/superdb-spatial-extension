@@ -1,5 +1,9 @@
 # Migrating to 2.0
 
+>[!NOTE]
+> This page is about version 2.0 and keeps the names of 2.x (`st_area`, `geo_typed`, `-I geo-types.spq`).  Their
+> names in 3.0 are in [The Two Packages](getting-started/packages.md#from-2x-names-to-30-names).
+
 Version 2.0.0 of the extension (2026-12-23) gives the kinds of geometry their own named
 types (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`,
 `MultiPolygon`, `GeometryCollection`, in `geo-types.spq`).  A geometry has
@@ -62,10 +66,10 @@ no change.
 turns it back.  The round trip gives the input back, foreign members
 (`crs`, …) and the bbox included:
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -j -c "values geo_untyped(geo_typed({type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,0]]],bbox:[0,0,1,1],crs:'EPSG:4326'}))"
 ```
-```mdtest-output
+```
 {"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]],"bbox":[0,0,1,1],"crs":"EPSG:4326"}
 ```
 
@@ -155,10 +159,10 @@ values len(geo_coords(geometry))                  # 2.0, either form
 ```
 
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -s -c "values geo_typed({type:'LineString',coordinates:[[0,0],[1,1]]}), {type:'Point',coordinates:[2,3]} | values {kind:geo_kind(this), n:len(geo_coords(this))}"
 ```
-```mdtest-output
+```
 {kind:"LineString",n:2}
 {kind:"Point",n:2}
 ```
@@ -178,10 +182,10 @@ vertices, …),
 return the typed form; 1.x returned the GeoJSON form.  The coordinates
 are the same; the kind is in the type instead of the field:
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_point(-71.2, 46.8)"
 ```
-```mdtest-output
+```
 type Position=[float64]
 type BBox=[float64]
 type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
@@ -192,10 +196,10 @@ Every function takes this result as it is.  Where GeoJSON must leave
 SuperDB (a map, a web page, a `.geojson` file), call `geo_untyped` at
 that boundary, or write it with `st_asgeojson`:
 
-```mdtest-command dir=lib
+```sh
 super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -j -c "values geo_untyped(st_point(-71.2, 46.8))"
 ```
-```mdtest-output
+```
 {"type":"Point","coordinates":[-71.2,46.8]}
 ```
 

@@ -41,16 +41,16 @@ With the library, the same load can type the geometries (see [Queries on Typed G
 and store their bounding boxes (see [The Stored Bounding Box](../functions/st_bbox.md#the-stored-bounding-box)):
 
 ```sh
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -i json -o layer.bsup \
-  -c "values {...properties, geometry:st_addbbox(geo_typed(geometry))}" layer.geojsonl
+super -i json -o layer.bsup \
+  -c "import spatial values {...properties, geometry:spatial.addbbox(spatial.typed(geometry))}" layer.geojsonl
 ```
 
 Write a layer back as GeoJSONSeq with `-j` (line-oriented JSON).  A typed geometry has no `type` member, so turn it
-back into GeoJSON first with [geo_untyped](../functions/geo_types.md):
+back into GeoJSON first with [spatial.untyped](../functions/geo_types.md):
 
 ```sh
-super -I geo-types.spq -j \
-  -c "from layer.bsup | values {type:'Feature', properties:{name, n}, geometry:geo_untyped(geometry)}" > out.geojsonl
+super -j \
+  -c "import spatial from layer.bsup | values {type:'Feature', properties:{name, n}, geometry:spatial.untyped(geometry)}" > out.geojsonl
 ```
 
 Write it without a record separator: GDAL's default (`-lco RS=NO`) gives one JSON value per line, which SuperDB
@@ -92,7 +92,7 @@ Out of GeoJSONSeq:
 | A projected system | add `-t_srs EPSG:32198` (or the code wanted) to any of these |
 
 A Shapefile holds one kind of geometry: a layer that mixes points and lines must be split first (`-where`, or one
-query per kind with [geo_kind](../functions/geo_types.md)).  `-nlt PROMOTE_TO_MULTI` lets polygons and
+query per kind with [spatial.kindof](../functions/geo_types.md)).  `-nlt PROMOTE_TO_MULTI` lets polygons and
 multipolygons share one file.
 
 ## WKT and WKB
@@ -102,8 +102,8 @@ column.
 
 | Format | In | Out |
 |---|---|---|
-| WKT, EWKT | [st_geomfromtext, st_geomfromewkt](../functions/st_formats.md#st_geomfromtext) | [st_astext](../functions/st_output.md#st_astext), [st_asewkt](../functions/st_formats.md#st_asewkt) |
-| WKB, EWKB | [st_geomfromwkb, st_geomfromewkb](../functions/st_binary.md#st_geomfromwkb-st_geomfromewkb) | [st_asbinary, st_asewkb, st_ashexewkb](../functions/st_binary.md#st_asbinary-st_asewkb-st_ashexewkb) |
+| WKT, EWKT | [spatial.geomfromtext, spatial.geomfromewkt](../functions/st_formats.md#spatialgeomfromtext) | [spatial.astext](../functions/st_output.md#spatialastext), [spatial.asewkt](../functions/st_formats.md#spatialasewkt) |
+| WKB, EWKB | [spatial.geomfromwkb, spatial.geomfromewkb](../functions/st_binary.md#spatialgeomfromwkb-spatialgeomfromewkb) | [spatial.asbinary, spatial.asewkb, spatial.ashexewkb](../functions/st_binary.md#spatialasbinary-spatialasewkb-spatialashexewkb) |
 
 For a whole layer, prefer GeoJSONSeq: the WKT and WKB readers parse in SuperSQL, row by row, and are not optimised
 for speed.  Read a layer once and store it in BSUP; the later queries never parse the text again.
@@ -115,17 +115,17 @@ for them, not to store or move a layer.
 
 | Format | Functions | Note |
 |---|---|---|
-| KML | [st_askml](../functions/st_formats.md#st_askml) | output only; read KML with `ogr2ogr` |
-| GML | [st_asgml](../functions/st_formats.md#st_asgml) | output only; read GML with `ogr2ogr` |
-| Mapbox vector tiles (MVT) | [st_tileenvelope, st_asmvtgeom](../functions/st_binary.md#st_tileenvelope), [geo_asmvt](../operators/geo_formats.md#geo_asmvt) | tiles not compressed |
-| Encoded polylines | [st_asencodedpolyline, st_linefromencodedpolyline](../functions/st_binary.md#st_asencodedpolyline-st_linefromencodedpolyline) | |
-| Geohash | [st_geohash, st_pointfromgeohash](../functions/st_formats.md#st_geohash) | also a sort key (see [Spatial Indexing the ADM Way](../../spatial-indexing.md#a-layer-sorted-by-a-spatial-key)) |
+| KML | [spatial.askml](../functions/st_formats.md#spatialaskml) | output only; read KML with `ogr2ogr` |
+| GML | [spatial.asgml](../functions/st_formats.md#spatialasgml) | output only; read GML with `ogr2ogr` |
+| Mapbox vector tiles (MVT) | [spatial.tileenvelope, spatial.asmvtgeom](../functions/st_binary.md#spatialtileenvelope), [spatial.asmvt](../operators/geo_formats.md#spatialasmvt) | tiles not compressed |
+| Encoded polylines | [spatial.asencodedpolyline, spatial.linefromencodedpolyline](../functions/st_binary.md#spatialasencodedpolyline-spatiallinefromencodedpolyline) | |
+| Geohash | [spatial.geohash, spatial.pointfromgeohash](../functions/st_formats.md#spatialgeohash) | also a sort key (see [Spatial Indexing the ADM Way](../../spatial-indexing.md#a-layer-sorted-by-a-spatial-key)) |
 
 ## The Other Readers and Writers
 
-Nothing is removed.  [st_assvg](../functions/st_formats.md#st_assvg) draws a geometry as an SVG path;
-[geo_asflatgeobuf and geo_fromflatgeobuf](../operators/geo_formats.md) write and read FlatGeobuf in SuperSQL; and
-[geo_geoarrow_rows](../operators/geo_geoarrow.md) reads GeoParquet written by GDAL with GeoArrow geometries, through
+Nothing is removed.  [spatial.assvg](../functions/st_formats.md#spatialassvg) draws a geometry as an SVG path;
+[spatial.asflatgeobuf and spatial.fromflatgeobuf](../operators/geo_formats.md) write and read FlatGeobuf in SuperSQL; and
+[spatial.geoarrow_rows](../operators/geo_geoarrow.md) reads GeoParquet written by GDAL with GeoArrow geometries, through
 SuperDB's own Parquet reader.  For FlatGeobuf files, the `ogr2ogr` recipes above are the simpler road.
 
 ## Speed of the Formats

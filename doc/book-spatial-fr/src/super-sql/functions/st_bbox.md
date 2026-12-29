@@ -7,7 +7,7 @@ Les bornes d'une géométrie, en degrés
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
 et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
-(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
+(`spatial.area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
 Le rectangle englobant est le plus petit rectangle, en longitude et en latitude, qui contient toutes les positions
 de la géométrie (de tous ses membres, pour une GeometryCollection). Une géométrie vide n'a pas de rectangle
@@ -15,15 +15,15 @@ englobant : ces fonctions renvoient alors l'erreur `"st: empty geometry"`.
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_xmin`](#st_xmin) | float64 |
-| [`st_ymin`](#st_ymin) | float64 |
-| [`st_xmax`](#st_xmax) | float64 |
-| [`st_ymax`](#st_ymax) | float64 |
-| [`st_envelope`](#st_envelope) | Polygon \| Point |
-| [`st_expand`](#st_expand) | Polygon |
-| [`st_addbbox`](#st_addbbox) | geometry |
-| [`st_dropbbox`](#st_dropbbox) | geometry |
-| [`st_hasbbox`](#st_hasbbox) | bool |
+| [`spatial.xmin`](#spatialxmin) | float64 |
+| [`spatial.ymin`](#spatialymin) | float64 |
+| [`spatial.xmax`](#spatialxmax) | float64 |
+| [`spatial.ymax`](#spatialymax) | float64 |
+| [`spatial.envelope`](#spatialenvelope) | Polygon \| Point |
+| [`spatial.expand`](#spatialexpand) | Polygon |
+| [`spatial.addbbox`](#spatialaddbbox) | geometry |
+| [`spatial.dropbbox`](#spatialdropbbox) | geometry |
+| [`spatial.hasbbox`](#spatialhasbbox) | bool |
 
 Les usages courants ci-dessous s'appuient sur un petit fichier de géométries tracées à main levée : un lac et son
 île (un trou), une municipalité formée de deux îles, une rivière et une station météo.
@@ -35,10 +35,10 @@ Les usages courants ci-dessous s'appuient sur un petit fichier de géométries t
 {"name":"Québec/Jean-Lesage station","g":{"type":"Point","coordinates":[-71.38,46.79]}}
 ```
 
-## st_xmin {#st_xmin}
+## spatial.xmin {#spatialxmin}
 
 ```
-st_xmin(g geometry) -> float64
+spatial.xmin(g geometry) -> float64
 ```
 
 PostGIS : `ST_XMin(box3d)`.
@@ -48,7 +48,7 @@ La plus petite longitude.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmin({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.xmin({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 -71.3
@@ -61,7 +61,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmin
 **La borne ouest de chaque géométrie**, pour trier une couche d'ouest en est :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, west:st_xmin(g)} | sort west"
+super -s -c "import spatial from '$HOME/formes.json' | values {name, west:spatial.xmin(g)} | sort west"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",west:-71.39}
@@ -70,10 +70,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 {name:"Saint-François-de-l'Île-d'Orléans",west:-70.85}
 ```
 
-## st_ymin {#st_ymin}
+## spatial.ymin {#spatialymin}
 
 ```
-st_ymin(g geometry) -> float64
+spatial.ymin(g geometry) -> float64
 ```
 
 PostGIS : `ST_YMin(box3d)`.
@@ -83,7 +83,7 @@ La plus petite latitude.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymin({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.ymin({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 46.8
@@ -97,7 +97,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymin
 exact :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, south:st_ymin(g) < 46.85}"
+super -s -c "import spatial from '$HOME/formes.json' | values {name, south:spatial.ymin(g) < 46.85}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",south:false}
@@ -106,10 +106,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 {name:"Québec/Jean-Lesage station",south:true}
 ```
 
-## st_xmax {#st_xmax}
+## spatial.xmax {#spatialxmax}
 
 ```
-st_xmax(g geometry) -> float64
+spatial.xmax(g geometry) -> float64
 ```
 
 PostGIS : `ST_XMax(box3d)`.
@@ -119,7 +119,7 @@ La plus grande longitude.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmax({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.xmax({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 -71.2
@@ -132,17 +132,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_xmax
 **La largeur de chaque surface**, en degrés de longitude :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where st_dimension(g) == 2 | values {name, deg:round((st_xmax(g) - st_xmin(g)) * 1000) / 1000}"
+super -s -c "import spatial from '$HOME/formes.json' | where spatial.dimension(g) == 2 | values {name, deg:round((spatial.xmax(g) - spatial.xmin(g)) * 1000) / 1000}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",deg:0.03}
 {name:"Saint-François-de-l'Île-d'Orléans",deg:0.08}
 ```
 
-## st_ymax {#st_ymax}
+## spatial.ymax {#spatialymax}
 
 ```
-st_ymax(g geometry) -> float64
+spatial.ymax(g geometry) -> float64
 ```
 
 PostGIS : `ST_YMax(box3d)`.
@@ -152,7 +152,7 @@ La plus grande latitude.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymax({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.ymax({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 46.85
@@ -165,16 +165,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_ymax
 **L'emprise de toute la couche**, du sud au nord, pour cadrer une carte :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | aggregate s:=min(st_ymin(g)), n:=max(st_ymax(g))"
+super -s -c "import spatial from '$HOME/formes.json' | aggregate s:=min(spatial.ymin(g)), n:=max(spatial.ymax(g))"
 ```
 ```mdtest-output
 {s:46.79,n:47.03}
 ```
 
-## st_envelope {#st_envelope}
+## spatial.envelope {#spatialenvelope}
 
 ```
-st_envelope(g geometry) -> Polygon | Point
+spatial.envelope(g geometry) -> Polygon | Point
 ```
 
 PostGIS : `ST_Envelope(geom)`.
@@ -188,7 +188,7 @@ une ligne ; l'extension renvoie toujours un polygone.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_envelope({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.envelope({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.3,46.85],[-71.2,46.85],[-71.2,46.8],[-71.3,46.8]]]}
@@ -201,16 +201,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_enve
 **Le rectangle englobant du lac**, sous forme de polygone, pour le dessiner ou pour découper une image matricielle :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values st_astext(st_envelope(g))"
+super -s -c "import spatial from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values spatial.astext(spatial.envelope(g))"
 ```
 ```mdtest-output
 "POLYGON((-71.39 46.9,-71.39 46.94,-71.36 46.94,-71.36 46.9,-71.39 46.9))"
 ```
 
-## st_expand {#st_expand}
+## spatial.expand {#spatialexpand}
 
 ```
-st_expand(g geometry, d number) -> Polygon
+spatial.expand(g geometry, d number) -> Polygon
 ```
 
 PostGIS : `ST_Expand(geom, d)`.
@@ -222,13 +222,13 @@ Différence avec PostGIS : `d` s'exprime en degrés, comme avec le type `geomet
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_expand(st_point(-71.2, 46.8), 0.01)"
+super -s -c "import spatial values spatial.expand(spatial.point(-71.2, 46.8), 0.01)"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
-{coordinates:[[[-71.21000000000001,46.79],[-71.21000000000001,46.809999999999995],[-71.19,46.809999999999995],[-71.19,46.79],[-71.21000000000001,46.79]]]}::Polygon
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Polygon"={coordinates:[["spatial.Position"]],bbox?:"spatial.BBox",foreign?:super(all)}
+{coordinates:[[[-71.21000000000001,46.79],[-71.21000000000001,46.809999999999995],[-71.19,46.809999999999995],[-71.19,46.79],[-71.21000000000001,46.79]]]}::spatial.Polygon
 ```
 
 ### Usages courants {#common-uses-5}
@@ -239,19 +239,19 @@ type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
 ouest), pour présélectionner les géométries voisines :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values st_astext(st_expand(g, 0.01))"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Point' | values spatial.astext(spatial.expand(g, 0.01))"
 ```
 ```mdtest-output
 "POLYGON((-71.39 46.78,-71.39 46.8,-71.36999999999999 46.8,-71.36999999999999 46.78,-71.39 46.78))"
 ```
 
 Le rectangle s'exprime en degrés : pour une distance en mètres, affinez ensuite le résultat avec
-[st_dwithin](st_measures.md#st_dwithin).
+[spatial.dwithin](st_measures.md#spatialdwithin).
 
-## st_addbbox {#st_addbbox}
+## spatial.addbbox {#spatialaddbbox}
 
 ```
-st_addbbox(g geometry) -> geometry
+spatial.addbbox(g geometry) -> geometry
 ```
 
 PostGIS : `ST_AddBBox(geometry)`.
@@ -265,16 +265,16 @@ englobant. Ajoutez la `bbox` une seule fois, au chargement de la couche (voir
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_addbbox({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]]})"
+super -s -c "import spatial values spatial.addbbox({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]],bbox:[-71.3,46.8,-71.2,46.9]}
 ```
 
-## st_dropbbox {#st_dropbbox}
+## spatial.dropbbox {#spatialdropbbox}
 
 ```
-st_dropbbox(g geometry) -> geometry
+spatial.dropbbox(g geometry) -> geometry
 ```
 
 PostGIS : `ST_DropBBox(geometry)`.
@@ -284,16 +284,16 @@ Renvoie `g` sans sa `bbox`.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dropbbox({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]],bbox:[-71.3,46.8,-71.2,46.9]})"
+super -s -c "import spatial values spatial.dropbbox({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]],bbox:[-71.3,46.8,-71.2,46.9]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9],[-71.3,46.8]]]}
 ```
 
-## st_hasbbox {#st_hasbbox}
+## spatial.hasbbox {#spatialhasbbox}
 
 ```
-st_hasbbox(g geometry) -> bool
+spatial.hasbbox(g geometry) -> bool
 ```
 
 PostGIS : `ST_HasBBox(geometry)`.
@@ -303,7 +303,7 @@ Indique si `g` porte une `bbox`.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_hasbbox(st_addbbox(st_point(-71.2, 46.8))), st_hasbbox(st_addbbox(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+super -s -c "import spatial values spatial.hasbbox(spatial.addbbox(spatial.point(-71.2, 46.8))), spatial.hasbbox(spatial.addbbox(spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
 ```
 ```mdtest-output
 false
@@ -318,12 +318,12 @@ Voici la première étape d'un filtrage par rectangles englobants : parmi les m
 englobant et présente la carte de cet exemple.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values {ring:[unnest _st_range(73) | values st_project(st_point(-71.89, 45.40), 15000.0, (this % 72) * 5.0 * pi() / 180.0).coordinates]}
+super -s -c "import spatial
+  values {ring:[unnest spatial._st_range(73) | values spatial.project(spatial.point(-71.89, 45.40), 15000.0, (this % 72) * 5.0 * pi() / 180.0).coordinates]}
   | values {w:{type:'Polygon', coordinates:[ring]}, side:'w'}
   | join (from '../../../../data/sda/estrie.jsonl') as {q, m} on true
-  | values {box_meets:st_xmin(m.geometry) <= st_xmax(q.w) and st_xmax(m.geometry) >= st_xmin(q.w)
-                      and st_ymin(m.geometry) <= st_ymax(q.w) and st_ymax(m.geometry) >= st_ymin(q.w)}
+  | values {box_meets:spatial.xmin(m.geometry) <= spatial.xmax(q.w) and spatial.xmax(m.geometry) >= spatial.xmin(q.w)
+                      and spatial.ymin(m.geometry) <= spatial.ymax(q.w) and spatial.ymax(m.geometry) >= spatial.ymin(q.w)}
   | aggregate municipalities:=count() by box_meets | sort box_meets"
 ```
 ```mdtest-output
@@ -331,11 +331,11 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 {box_meets:true,municipalities:18}
 ```
 
-Ici, le test exact entre deux polygones n'est pas une fonction scalaire (`st_intersects` accepte un point et un
+Ici, le test exact entre deux polygones n'est pas une fonction scalaire (`spatial.intersects` accepte un point et un
 polygone). La carte l'effectue sur les candidats à l'aide de la matrice DE-9IM de chaque paire
-([geo_de9im_staged](../operators/geo_de9im.md), lue par `geo9_intersects`). Pour une question du type « à moins de telle
-distance », `st_expand` agrandit d'abord le rectangle englobant (en degrés : un degré de latitude vaut environ 111 km,
-un degré de longitude 78 km à 45,4° N), puis [st_dwithin](st_measures.md#st_dwithin) affine le résultat. Les jeux de
+([spatial.de9im_staged](../operators/geo_de9im.md), lue par `spatial.im_intersects`). Pour une question du type « à moins de telle
+distance », `spatial.expand` agrandit d'abord le rectangle englobant (en degrés : un degré de latitude vaut environ 111 km,
+un degré de longitude 78 km à 45,4° N), puis [spatial.dwithin](st_measures.md#spatialdwithin) affine le résultat. Les jeux de
 données préparés des opérateurs suivent la même démarche à l'échelle d'une couche : d'abord les rectangles englobants et
 les cellules, ensuite les tests exacts (voir [L'indexation spatiale à la manière de l'ADM](../../spatial-indexing.md) et
 [Joindre sur un prédicat spatial](../../joins.md)). Le script
@@ -345,21 +345,21 @@ les cellules, ensuite les tests exacts (voir [L'indexation spatiale à la maniè
 ## Le rectangle englobant enregistré {#the-stored-bounding-box}
 
 Une géométrie peut porter son rectangle englobant dans le membre `bbox` défini par GeoJSON (RFC 7946, section 5), qui
-correspond au champ `bbox?:BBox` des types nommés (`type BBox = [float64]`, dans `geo-types.spq`). `st_addbbox` le
+correspond au champ `bbox?:BBox` des types nommés (`type BBox = [float64]`, dans `geo-types.spq`). `spatial.addbbox` le
 calcule ; aucune autre fonction de la bibliothèque ne l'écrit. Une fois la couche chargée avec ses rectangles
 englobants, les fonctions suivantes les exploitent :
 
 | Fonctions | Paires | Calcul évité grâce au rectangle englobant |
 |---|---|---|
-| `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` | un point et un polygone | un point situé hors du rectangle est hors du polygone : aucun anneau n'est lu |
-| `st_dwithin` | un point et une ligne ou un polygone | un point plus éloigné du rectangle que la distance l'est aussi de la géométrie : aucune distance n'est calculée |
-| `st_xmin`, `st_ymin`, `st_xmax`, `st_ymax`, `st_envelope`, `st_expand` | une géométrie | les bornes sont lues dans le rectangle, et non dans les positions |
+| `spatial.contains`, `spatial.within`, `spatial.covers`, `spatial.coveredby`, `spatial.intersects`, `spatial.disjoint` | un point et un polygone | un point situé hors du rectangle est hors du polygone : aucun anneau n'est lu |
+| `spatial.dwithin` | un point et une ligne ou un polygone | un point plus éloigné du rectangle que la distance l'est aussi de la géométrie : aucune distance n'est calculée |
+| `spatial.xmin`, `spatial.ymin`, `spatial.xmax`, `spatial.ymax`, `spatial.envelope`, `spatial.expand` | une géométrie | les bornes sont lues dans le rectangle, et non dans les positions |
 
-Pour `st_dwithin`, le rectangle englobant est agrandi de la distance, avec des marges prudentes. Un degré de latitude
+Pour `spatial.dwithin`, le rectangle englobant est agrandi de la distance, avec des marges prudentes. Un degré de latitude
 compte pour 110 000 m (il ne fait jamais moins de 110 574 m). La marge en longitude se calcule sur une sphère 1 % plus
 petite que le rayon moyen, à la latitude du rectangle la plus éloignée de l'équateur ; au-delà de 89° de latitude, la
 longitude n'est pas testée. Ces marges s'expriment en degrés : sur des coordonnées projetées (une coordonnée au-delà de
-360 ; voir [Mesures](st_measures.md)), `st_dwithin` ignore le rectangle et calcule chaque distance. Un rectangle
+360 ; voir [Mesures](st_measures.md)), `spatial.dwithin` ignore le rectangle et calcule chaque distance. Un rectangle
 englobant dont la borne ouest est supérieure à la borne est traverse l'antiméridien (RFC 7946, section 5.2), et les
 fonctions l'interprètent comme tel.
 
@@ -383,12 +383,12 @@ englobants, puis recherche les écoles de chacune :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -o $HOME/municipalities.bsup -c "
-  from '$HOME/municipalities.json' | values {code, name, g:st_addbbox(g)}" &&
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -o $HOME/municipalities.bsup -c "import spatial
+  from '$HOME/municipalities.json' | values {code, name, g:spatial.addbbox(g)}" &&
+super -s -c "import spatial
   from '$HOME/schools.json' | values {...this, k:0}
   | join (from '$HOME/municipalities.bsup' | values {...this, k:0}) as {S, M} on S.k = M.k
-  | where st_contains(M.g, S.p)
+  | where spatial.contains(M.g, S.p)
   | values {sid:S.sid, code:M.code}
   | sort sid"
 ```
@@ -410,7 +410,7 @@ l'exemple suivant, le rectangle place le polygone près de Montréal, et le poin
 hors du polygone :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_contains({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]}, st_point(-71.25, 46.85)), st_xmin({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]})"
+super -s -c "import spatial values spatial.contains({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]}, spatial.point(-71.25, 46.85)), spatial.xmin({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]],bbox:[-74,45.4,-73.5,45.7]})"
 ```
 ```mdtest-output
 false
@@ -419,13 +419,13 @@ false
 
 Un rectangle englobant devient erroné dans trois cas : il a été écrit manuellement ; il provient d'un fichier dont la
 `bbox` ne concorde pas avec les coordonnées ; une requête a modifié les coordonnées d'une géométrie en conservant le
-reste (`{...g, coordinates:…}`). Après une telle modification, recalculez le rectangle avec `st_addbbox`, ou retirez-le
-avec `st_dropbbox`. Les fonctions de la bibliothèque qui construisent une géométrie (`st_translate`, `st_affine`,
-`st_snaptogrid`, `st_multi`, …) la renvoient sans rectangle englobant : leurs résultats sont exacts, mais les prédicats
-relisent chaque anneau tant que `st_addbbox` n'a pas été appliquée.
+reste (`{...g, coordinates:…}`). Après une telle modification, recalculez le rectangle avec `spatial.addbbox`, ou retirez-le
+avec `spatial.dropbbox`. Les fonctions de la bibliothèque qui construisent une géométrie (`spatial.translate`, `spatial.affine`,
+`spatial.snaptogrid`, `spatial.multi`, …) la renvoient sans rectangle englobant : leurs résultats sont exacts, mais les prédicats
+relisent chaque anneau tant que `spatial.addbbox` n'a pas été appliquée.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {g:st_translate(st_addbbox(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)), 0.5, 0.0)} | values [st_hasbbox(g), st_hasbbox(st_addbbox(g))], st_xmin(st_addbbox(g))"
+super -s -c "import spatial values {g:spatial.translate(spatial.addbbox(spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)), 0.5, 0.0)} | values [spatial.hasbbox(g), spatial.hasbbox(spatial.addbbox(g))], spatial.xmin(spatial.addbbox(g))"
 ```
 ```mdtest-output
 [false,true]
@@ -443,8 +443,8 @@ Les mêmes fonctions s'emploient dans une requête SQL. Sur ce fichier :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_xmin(g) AS xmin, st_xmax(g) AS xmax FROM '$HOME/places.json' ORDER BY id"
+super -static -s -c "import spatial
+  SELECT id, spatial.xmin(g) AS xmin, spatial.xmax(g) AS xmax FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output
 {id:1,xmin:-71.3,xmax:-71.2}
@@ -454,9 +454,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 
 Le rectangle englobant du point n'a pas de largeur (`xmin` = `xmax`), et la route a les mêmes longitudes que le carré :
 deux rectangles englobants égaux n'impliquent pas deux géométries égales. Une géométrie vide produit l'erreur
-`st: empty geometry` dans sa ligne, et non un null ; écartez-la d'abord avec [st_isempty](st_accessors.md#st_isempty).
+`st: empty geometry` dans sa ligne, et non un null ; écartez-la d'abord avec [spatial.isempty](st_accessors.md#spatialisempty).
 
 ## Voir aussi {#see-also}
 
-- [geo_bbox](../functions/geo_geometry.md#geo_bbox) : le même rectangle englobant pour les polygones, en un seul enregistrement
+- [spatial.bbox](../functions/geo_geometry.md#geo_bbox) : le même rectangle englobant pour les polygones, en un seul enregistrement
 - PostGIS : [Bounding Box Functions](https://postgis.net/docs/reference.html#Bounding_Box_Functions)

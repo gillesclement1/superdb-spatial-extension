@@ -1,4 +1,4 @@
-# geo_hex_bin {#geo_hex_bin}
+# spatial.hex_bin {#spatialhex_bin}
 
 *Opérateur et fonctions*
 
@@ -8,7 +8,7 @@ Québec, et dénombre les points contenus dans chacun d'eux
 ## Synopsis {#synopsis}
 
 ```
-geo_hex_bin <s>
+spatial.hex_bin <s>
 ```
 ```
 entrée: {lon: float64, lat: float64, ...}                       (points WGS 84)
@@ -18,9 +18,9 @@ sortie: {s: float64, id: string, c: int64, r: int64, n: int64,
 
 | Fonction | Renvoie |
 |---|---|
-| `geo_hex_cell(lon, lat, s)` | `{s, id, c, r}` : l'hexagone d'un point |
-| `geo_hex_center(c, r, s)` | `[lon, lat]` : le centre d'un hexagone |
-| `geo_hex_polygon(c, r, s)` | le contour d'un hexagone, un Polygon (typé) en longitude et en latitude |
+| `spatial.hex_cell(lon, lat, s)` | `{s, id, c, r}` : l'hexagone d'un point |
+| `spatial.hex_center(c, r, s)` | `[lon, lat]` : le centre d'un hexagone |
+| `spatial.hex_polygon(c, r, s)` | le contour d'un hexagone, un Polygon (typé) en longitude et en latitude |
 
 Bibliothèque : `geo-hex.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` et `st-extra.spq`). Équivalents
 PostGIS : `ST_HexagonGrid` et `ST_Hexagon`, suivies d'une jointure et d'un dénombrement des points ; pour une grille
@@ -30,7 +30,7 @@ mondiale, `latLngToCell` de H3.
 
 Les hexagones sont orientés pointe vers le haut et ont une superficie de `<s>` km². Leur grille est définie dans la
 projection conique conforme de Lambert du Québec (EPSG:32198, voir [Projections](../functions/st_transform.md)).
-D'autres projections seront ajoutées progressivement à `st_transform` (voir [Projections prises en
+D'autres projections seront ajoutées progressivement à `spatial.transform` (voir [Projections prises en
 charge](../functions/st_transform.md#supported-projections)).
 
 Cette projection est conforme, et non équivalente : la superficie au sol d'un hexagone varie donc avec la latitude.
@@ -44,15 +44,15 @@ impaires sont décalées d'une demi-colonne. L'hexagone de la colonne `c` et de 
 impaire ? a√3/2 : 0) ; 1,5 a r), en mètres de la projection, et pour `id` la chaîne `"c_r"`. Chaque point est attribué à
 l'hexagone dont le centre est le plus proche, c'est-à-dire celui qui le contient.
 
-`geo_hex_bin` dénombre les points de chaque hexagone. Pour compter par catégorie ou additionner une valeur, appelez
-plutôt `geo_hex_cell`, puis agrégez :
+`spatial.hex_bin` dénombre les points de chaque hexagone. Pour compter par catégorie ou additionner une valeur, appelez
+plutôt `spatial.hex_cell`, puis agrégez :
 
 ```
-values {h:geo_hex_cell(lon, lat, 1), categorie} | aggregate n:=count() by c:=h.c, r:=h.r, categorie
+values {h:spatial.hex_cell(lon, lat, 1), categorie} | aggregate n:=count() by c:=h.c, r:=h.r, categorie
 ```
 
-Les hexagones ne sont qu'un pavage parmi d'autres. [geo_scan](geo_scan.md) renvoie les cellules d'une grille carrée
-ou hexagonale situées dans des polygones (conversion en mode matriciel), et [geo_voronoi](geo_voronoi.md) construit
+Les hexagones ne sont qu'un pavage parmi d'autres. [spatial.scan](geo_scan.md) renvoie les cellules d'une grille carrée
+ou hexagonale situées dans des polygones (conversion en mode matriciel), et [spatial.voronoi](geo_voronoi.md) construit
 les cellules de Voronoï et les triangles de Delaunay d'un ensemble de points.
 
 ## Exemples {#examples}
@@ -70,7 +70,7 @@ les cellules de Voronoï et les triangles de Delaunay d'un ensemble de points.
 Trouvons l'hexagone de 1 km² qui contient un point :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "values geo_hex_cell(-71.2056, 46.8118, 1)"
+super -s -c "import spatial values spatial.hex_cell(-71.2056, 46.8118, 1)"
 ```
 ```mdtest-output
 {s:1.,id:"-192_340",c:-192,r:340}
@@ -81,8 +81,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 Regroupons cinq lieux de la ville de Québec en hexagones de 1 km², puis de 25 km² :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
-  geo_hex_bin 1 | values {id, n} | sort -r n, id" ~/pts.json
+super -s -c "import spatial
+  spatial.hex_bin 1 | values {id, n} | sort -r n, id" ~/pts.json
 ```
 ```mdtest-output
 {id:"-192_340",n:2}
@@ -92,8 +92,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
-  geo_hex_bin 25 | values {id, n} | sort -r n, id" ~/pts.json
+super -s -c "import spatial
+  spatial.hex_bin 25 | values {id, n} | sort -r n, id" ~/pts.json
 ```
 ```mdtest-output
 {id:"-38_68",n:3}
@@ -111,16 +111,16 @@ dénombrements d'une taille pour obtenir ceux de l'autre.
 Calculons le centre d'un hexagone, puis la superficie de son contour sur l'ellipsoïde, en km² :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
-  values geo_hex_center(-192, 340, 1) | values [round(this[0] * 10000) / 10000, round(this[1] * 10000) / 10000]"
+super -s -c "import spatial
+  values spatial.hex_center(-192, 340, 1) | values [round(this[0] * 10000) / 10000, round(this[1] * 10000) / 10000]"
 ```
 ```mdtest-output
 [-71.2079,46.808]
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
-  values round(st_area(geo_hex_polygon(-192, 340, 1)) / 1000) / 1000"
+super -s -c "import spatial
+  values round(spatial.area(spatial.hex_polygon(-192, 340, 1)) / 1000) / 1000"
 ```
 ```mdtest-output
 1.003
@@ -140,17 +140,17 @@ On obtient 1,003, et non 1 : à 46,8° N, entre les parallèles standards, le fa
 Les 7 670 commerces d'OpenStreetMap de la région de Montréal se répartissent dans 803 hexagones de 0,25 km². Les 80
 hexagones qui comptent 25 commerces ou plus en regroupent la moitié. L'hexagone le plus dense se trouve au centre-ville,
 autour de la rue Sainte-Catherine (190 commerces). Suivent Jean-Talon et la Plaza Saint-Hubert (137), puis un centre
-commercial de Pointe-Claire (129). Les dénombrements du répertoire `data/osm/` ont été produits avec `geo_hex_bin 0.25`,
-à partir des commerces situés dans une municipalité de la région (`st_contains`). Le fichier ne conserve que les
+commercial de Pointe-Claire (129). Les dénombrements du répertoire `data/osm/` ont été produits avec `spatial.hex_bin 0.25`,
+à partir des commerces situés dans une municipalité de la région (`spatial.contains`). Le fichier ne conserve que les
 dénombrements, et aucun commerce individuel. Une densité par noyau des mêmes commerces place la Plaza Saint-Hubert
 devant le centre-ville : les deux méthodes opèrent à des échelles différentes (voir [Dénombrement par hexagones ou
 densité par noyau ?](geo_kde.md#counts-in-hexagons-or-a-kernel-density)). Affichons les trois hexagones les plus denses
 et leurs centres :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -s -c "
+super -s -c "import spatial
   sort -r n, c, r | head 3
-  | values {c, r, n, centre:[unnest geo_hex_center(c, r, 0.25) | values round(this * 1000) / 1000]}" ../../../../data/osm/montreal-shops-hex.jsonl
+  | values {c, r, n, centre:[unnest spatial.hex_center(c, r, 0.25) | values round(this * 1000) / 1000]}" ../../../../data/osm/montreal-shops-hex.jsonl
 ```
 ```mdtest-output
 {c:-738,r:390,n:190,centre:[-73.572,45.502]}
@@ -160,5 +160,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 
 Le script [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) recalcule les dénombrements à partir
 de la requête Overpass de `data/osm/montreal-shops.overpassql`. Le script
-[`scripts/maps/hex-shops.sh`](../../scripts/maps/hex-shops.sh) produit la carte, et `geo_hex_polygon` fournit le contour
+[`scripts/maps/hex-shops.sh`](../../scripts/maps/hex-shops.sh) produit la carte, et `spatial.hex_polygon` fournit le contour
 de chaque hexagone ; lancez `sh doc/book-spatial/src/scripts/maps/hex-shops.sh data map.svg` à la racine du dépôt.

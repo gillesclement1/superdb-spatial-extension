@@ -3,6 +3,37 @@
 The details of each version of the extension: what changed, how it was measured and checked, and the limits.
 The [Changes](https://gillesclement1.github.io/superdb-spatial-extension/changes.html) page of the book gives the summary.
 
+## Version 3.0.0 (prototype), 2026-12-29: two SuperSQL packages, `spatial` and `postgis`
+
+A prototype on the branch `package`, for SuperDB with packages and imports
+([superdb/super#7807](https://github.com/superdb/super/pull/7807), not merged yet); `main` stays on 2.x.
+
+- **The library is a package.**  `package.sup` at the root lists the 37 scripts of `lib/`; `super get` installs it
+  and `import spatial` loads it, in place of a list of `-I` files.  All its scripts form one scope.
+- **Short names.**  The prefixes `st_`, `geo_`, `geo9_` and `GEO_` are gone: `st_area` is `spatial.area`, `geo_knn`
+  is `spatial.knn`, `GEO_SEQ` is `spatial.SEQ`.  330 public names, 24 exceptions where the short name was taken or
+  would hide a built-in function or a field: `geo_area` (operator) is `spatial.areas` (functions and operators share
+  one namespace); `st_split`, `st_collect`, `st_collect_array`, `st_reverse` and `geo_kind` are `spatial.split_geom`,
+  `spatial.collect_geom`, `spatial.collect_geom_array`, `spatial.reverse_geom` and `spatial.kindof`; the DE-9IM
+  predicates `geo9_*` are `spatial.im_*`, the DE-9IM operators `spatial.de9im_*`; `GEO_A`, `GEO_B`, `GEO_F` are
+  `spatial.WGS84_A`, `spatial.WGS84_B`, `spatial.WGS84_F`; `GEO_SCALE` is `spatial.COORD_SCALE`.  The full table is
+  in the book ("The Two Packages").  Private names (`_…`) do not change.
+- **Types named by the package.**  A typed geometry is a `spatial.Point`, …; the library reads the kind without the
+  prefix for GeoJSON, WKT and WKB.  Typed layers stored by 2.x (types without a prefix) are not recognized.
+- **Tables.**  `geo_contacts` and `geo9_contacts` are now `contacts` and `de9im_contacts`; the other tables keep
+  their names.
+- **The `postgis` package** (`postgis/`): the 114 `st_*` names of 2.x, one line each over `spatial`
+  (`fn st_area(a0): ( spatial.area(a0) )`), generated from the renaming table.  No measurable cost on the Rust
+  engine.
+- **Checks.**  The validations `errors`, `determinism`, `knn`, `bbox`, `types` and `fixes` pass through `import` on
+  the Rust engine, with an emulator of `import` (the Rust engine has none yet; in `fixes`, 6 of 144 cases differ only
+  by where a message is cut at 40 characters); `buffer`, `concave`, `overlay`,
+  `geostat` and `join` are not adapted yet.  The examples of the book run the same way.
+- **Limits.**  The Go engine of the pull request stops on the named geometry types and lacks the functions of the
+  experimental Rust engine that the library needs: through `import`, only the package mechanics and a few functions
+  run there today.  `super get` copies the whole repository (about 19 MB).  The figures of the book still show the
+  names of 2.x.
+
 ## Version 2.0.0, 2026-12-23: named types for the kinds of geometry
 
 The kinds of geometry have their own named types, in a new file, `geo-types.spq`, which almost every file now needs:

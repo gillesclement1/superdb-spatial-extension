@@ -1,10 +1,10 @@
 #!/bin/sh
 # usage: sh hex-shops.sh DATA OUTPUT.svg
-# The map of geo_hex_bin: the shops of OpenStreetMap (shop=*) in the region of Montréal, counted per hexagon of
+# The map of spatial.hex_bin: the shops of OpenStreetMap (shop=*) in the region of Montréal, counted per hexagon of
 # 0.25 km².
 #   DATA  the repository's data/ (osm/montreal-shops-hex.jsonl, sda/montreal.jsonl, grhq/montreal-water.jsonl)
-# The counts were made by fetch-geometry.sh (geo_hex_bin 0.25 on the shops inside the municipalities of the region);
-# each hexagon is drawn by geo_hex_polygon.  The summary goes to stderr.
+# The counts were made by fetch-geometry.sh (spatial.hex_bin 0.25 on the shops inside the municipalities of the region);
+# each hexagon is drawn by spatial.hex_polygon.  The summary goes to stderr.
 set -eu
 [ $# -eq 2 ] || { echo "usage: hex-shops.sh DATA OUTPUT.svg" >&2; exit 2; }
 GEO_LIB=${GEO_LIB:-$(cd "$(dirname "$0")/../../lib" && pwd)}
@@ -25,7 +25,7 @@ run -f line -o "$OUT" -c "
       | values {o:1, s:cs_path('land', '', join(d, ' '))} )
     ( from '$D/grhq/montreal-water.jsonl' | aggregate d:=collect(cs_d(geometry))
       | values {o:2, s:cs_path('lake', '', join(d, ' '))} )
-    ( from '$D/osm/montreal-shops-hex.jsonl' | values {k:cls(n), d:cs_d(geo_hex_polygon(c, r, 0.25))}
+    ( from '$D/osm/montreal-shops-hex.jsonl' | values {k:cls(n), d:cs_d(spatial.hex_polygon(c, r, 0.25))}
       | aggregate d:=collect(d) by k
       | values {o:3 + k, s:cs_path('hex', COL[k], join(d, ' '))} )
     ( from '$D/sda/montreal.jsonl' | aggregate d:=collect(cs_d(geometry))
@@ -43,7 +43,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(frame().top + frame().h + 112.0)::int64,
               'Shops of OpenStreetMap per hexagon, Montréal',
-              'Shops (shop=*) counted in hexagons of 0.25 km² (geo_hex_bin), the region of Montréal',
+              'Shops (shop=*) counted in hexagons of 0.25 km² (spatial.hex_bin), the region of Montréal',
               '.water{fill:#e6e6e1}.lake{fill:#dce8f2}.hex{stroke:#ffffff;stroke-width:.3;vector-effect:non-scaling-stroke}',
               '.water{fill:#202020}.lake{fill:#1f3140}.hex{stroke:#191919}'),
       cs_open(frame(), 'm5'), join([unnest s | sort o | values s], ''))"

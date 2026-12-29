@@ -1,4 +1,4 @@
-# geo_variogram, geo_variogram_fit {#geo_variogram-geo_variogram_fit}
+# spatial.variogram, spatial.variogram_fit {#spatialvariogram-spatialvariogram_fit}
 
 *Opérateurs*
 
@@ -8,12 +8,12 @@ exponentiel ou gaussien
 ## Synopsis {#synopsis}
 
 ```
-geo_variogram <epsg>, <cutoff>, <width>
-geo_variogram_fit <model>
+spatial.variogram <epsg>, <cutoff>, <width>
+spatial.variogram_fit <model>
 ```
 ```
-geo_variogram      entrée: {lon: number, lat: number, v: number}   sortie: {bin, np, dist, gamma}   (une ligne par classe)
-geo_variogram_fit  entrée: {np, dist, gamma}                        sortie: {model, nugget, psill, range, sse, at_limit}
+spatial.variogram      entrée: {lon: number, lat: number, v: number}   sortie: {bin, np, dist, gamma}   (une ligne par classe)
+spatial.variogram_fit  entrée: {np, dist, gamma}                        sortie: {model, nugget, psill, range, sse, at_limit}
 ```
 
 Bibliothèque : `geo-interp.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
@@ -30,7 +30,7 @@ PostGIS n'a pas d'équivalent.
 | Cas limites | classes vides : omises ; coordonnée ou valeur nulle, NaN ou non numérique : omise et renvoyée comme une erreur ; pour l'ajustement, moins de 3 classes, ou une classe dont `np` vaut 0, dont `dist` vaut 0 ou dont `gamma` est négatif : erreur |
 | Limites | au-delà de 20 000 000 de paires à examiner, ou de 10 000 classes : erreur ; `at_limit` vrai : la meilleure portée se situe à une extrémité de l'intervalle de recherche, et le modèle ne convient pas à ces classes |
 | Lire le résultat | la portée est la distance jusqu'à laquelle une mesure apporte de l'information sur son voisinage ; l'effet de pépite est la variabilité résiduelle entre des points très proches, erreur de mesure comprise |
-| Voir aussi | [geo_krige_points](geo_krige.md), [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+| Voir aussi | [spatial.krige_points](geo_krige.md), [spatial.idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description {#description}
 
@@ -61,7 +61,7 @@ Le semi-variogramme donne l'écart moyen entre deux mesures en fonction de la di
 les mesures ne sont plus corrélées. Le variogramme sert d'entrée au krigeage, mais il s'interprète aussi de façon
 autonome : il indique jusqu'à quelle distance une mesure apporte de l'information sur son voisinage.
 
-**geo_variogram** projette les points dans `<epsg>`, une projection en mètres comme la conique conforme de Lambert du
+**spatial.variogram** projette les points dans `<epsg>`, une projection en mètres comme la conique conforme de Lambert du
 Québec (32198). Comme les autres opérateurs planaires, il refuse les codes en degrés et Web Mercator. Il retient
 chaque paire distante de moins de `<cutoff>` mètres et l'affecte, comme gstat, à des classes de largeur `<width>` :
 la classe 0 contient les distances de 0 à `<width>` (bornes incluses), et la classe k, les distances au-delà de
@@ -70,7 +70,7 @@ omises. Une grille de cellules de `<cutoff>` de côté permet de repérer les pa
 examiner, ou de 10 000 classes, l'opérateur renvoie une erreur. Une coordonnée ou une valeur nulle, NaN ou non
 numérique est omise et renvoyée comme une erreur.
 
-**geo_variogram_fit** ajuste aux classes le modèle `gamma(h) = nugget + psill × f(h / range)`, avec les modèles de
+**spatial.variogram_fit** ajuste aux classes le modèle `gamma(h) = nugget + psill × f(h / range)`, avec les modèles de
 gstat (`vgm`) :
 - `"Sph"` : f(t) = 1,5 t - 0,5 t³ jusqu'à t = 1, puis 1 ;
 - `"Exp"` : f(t) = 1 - exp(-t) ;
@@ -85,7 +85,7 @@ l'affine par la méthode du nombre d'or. gstat procède au contraire par itérat
 atteint le minimum, et son `sse` ne dépasse donc jamais celui de gstat. `at_limit` est vrai lorsque la meilleure portée
 se situe à une extrémité de la grille : le modèle ne convient pas à ces classes (aucun palier dans les distances, ou
 aucune structure). Moins de 3 classes, ou une classe dont `np` vaut 0, dont `dist` vaut 0 ou dont `gamma` est négatif,
-produisent une erreur. L'entrée peut être la sortie de geo_variogram, ou des classes choisies autrement (seulement les
+produisent une erreur. L'entrée peut être la sortie de spatial.variogram, ou des classes choisies autrement (seulement les
 premières, par exemple).
 
 Mesures effectuées sur les 1 281 municipalités (logarithme de la densité, en un point intérieur à chacune), avec une
@@ -144,7 +144,7 @@ l'ajustement gaussien obtient un sse plus petit que celui de gstat, qui s'était
 Calculons le variogramme des quarante stations, jusqu'à 20 km, en classes de 2 km :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1e4) / 1e4}" ~/stations.json
+super -s -c "import spatial values {lon, lat, v:z} | spatial.variogram 32198, 20000.0, 2000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1e4) / 1e4}" ~/stations.json
 ```
 ```mdtest-output
 {bin:0,np:3,dist:1171.,gamma:7.57}
@@ -167,7 +167,7 @@ Le résultat est identique à celui de `variogram(z ~ 1, s, cutoff = 20000, widt
 Ajustons un modèle sphérique sur les cinq premières classes (jusqu'à 10 km), puis un modèle gaussien :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
+super -s -c "import spatial values {lon, lat, v:z} | spatial.variogram 32198, 20000.0, 2000.0 | where bin < 5 | fork (spatial.variogram_fit 'Sph') (spatial.variogram_fit 'Gau') | values {model, nugget:round(nugget * 1e3) / 1e3, psill:round(psill * 1e3) / 1e3, range:round(range), sse:round(sse * 1e7) / 1e7, at_limit} | sort model" ~/stations.json
 ```
 ```mdtest-output
 {model:"Gau",nugget:0.,psill:321.423,range:2904.,sse:0.0071014,at_limit:false}
@@ -221,7 +221,7 @@ estimée en trois lieux :
 **Comment l'écart de température augmente-t-il avec la distance ?** Formons des classes de 5 km, jusqu'à 30 km :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1000) / 1000}" ~/meteo.json
+super -s -c "import spatial values {lon, lat, v:t} | spatial.variogram 32198, 30000.0, 5000.0 | values {bin, np, dist:round(dist), gamma:round(gamma * 1000) / 1000}" ~/meteo.json
 ```
 ```mdtest-output
 {bin:0,np:2,dist:4696.,gamma:0.073}
@@ -241,11 +241,11 @@ nord plus froid que le sud) plutôt que d'une portée fixe.
 (`at_limit`) ; un modèle gaussien convient :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:t} | geo_variogram 32198, 30000.0, 5000.0 | fork (geo_variogram_fit 'Sph') (geo_variogram_fit 'Gau') | values {model, nugget:round(nugget * 1000) / 1000, psill:round(psill * 1000) / 1000, range:round(range), at_limit} | sort model" ~/meteo.json
+super -s -c "import spatial values {lon, lat, v:t} | spatial.variogram 32198, 30000.0, 5000.0 | fork (spatial.variogram_fit 'Sph') (spatial.variogram_fit 'Gau') | values {model, nugget:round(nugget * 1000) / 1000, psill:round(psill * 1000) / 1000, range:round(range), at_limit} | sort model" ~/meteo.json
 ```
 ```mdtest-output
 {model:"Gau",nugget:0.044,psill:4.097,range:122694.,at_limit:false}
 {model:"Sph",nugget:0.002,psill:14.05,range:2716122.,at_limit:true}
 ```
 
-C'est ce modèle gaussien, avec sa portée de 123 km, que reçoit [geo_krige_points](geo_krige.md#common-uses).
+C'est ce modèle gaussien, avec sa portée de 123 km, que reçoit [spatial.krige_points](geo_krige.md#common-uses).

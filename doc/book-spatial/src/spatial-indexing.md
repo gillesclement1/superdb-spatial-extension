@@ -24,7 +24,7 @@ page says what each piece gives now, and what is left to do.
 ## The Stored Bounding Box
 
 RFC 7946 (section 5) lets a GeoJSON geometry carry its box, `[west, south, east, north]`; the named types of the
-extension have the same field (`bbox?:BBox`, with `type BBox = [float64]`).  [st_addbbox](super-sql/functions/st_bbox.md#st_addbbox)
+extension have the same field (`bbox?:BBox`, with `type BBox = [float64]`).  [spatial.addbbox](super-sql/functions/st_bbox.md#spatialaddbbox)
 computes it once, when a layer is loaded, and the predicates read it: a point outside the box of a polygon is
 answered without walking the rings (see [The Stored Bounding Box](super-sql/functions/st_bbox.md#the-stored-bounding-box)
 for the list of functions).  A point gets no box: it is its own box.
@@ -39,8 +39,8 @@ layer (simplified lines, for the example) whose box meets a box around Québec C
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -o $HOME/rivers.bsup -c "
-  from '$HOME/rivers.json' | values {rid, name, g:st_addbbox(g)}" &&
+super -o $HOME/rivers.bsup -c "import spatial
+  from '$HOME/rivers.json' | values {rid, name, g:spatial.addbbox(g)}" &&
 super -s -c "
   from '$HOME/rivers.bsup'
   | where g.bbox[0] <= -71.1 and g.bbox[2] >= -71.3 and g.bbox[1] <= 46.9 and g.bbox[3] >= 46.7
@@ -62,7 +62,7 @@ numbers near each other.  The Z-order curve (Morton's key) interleaves the bits 
 the Hilbert curve does the same with fewer jumps, at a higher cost to compute.  Sorted by such a key, a layer is
 stored region by region instead of in the order of its source.
 
-A geohash is a Z-order key written in base 32, and [st_geohash](super-sql/functions/st_formats.md#st_geohash) computes it.  The
+A geohash is a Z-order key written in base 32, and [spatial.geohash](super-sql/functions/st_formats.md#spatialgeohash) computes it.  The
 schools of a layer (names and positions made up for the example), sorted by it, come out grouped by city:
 
 ```mdtest-input schools.json
@@ -75,8 +75,8 @@ schools of a layer (names and positions made up for the example), sorted by it, 
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  from '$HOME/schools.json' | sort st_geohash(st_point(lon, lat)) | values {sid, lon, lat}"
+super -s -c "import spatial
+  from '$HOME/schools.json' | sort spatial.geohash(spatial.point(lon, lat)) | values {sid, lon, lat}"
 ```
 ```mdtest-output
 {sid:6,lon:-73.601,lat:45.515}
@@ -117,9 +117,9 @@ keep in step with the table.
   and the pruning), is the next step.
 - **Layers are not sorted at load.**  The extension has no operator that computes a Morton or Hilbert key, or that
   sorts a layer by one; a layer stays in the order it was written, unless the query that writes it sorts it (with
-  `st_geohash`, as above).
+  `spatial.geohash`, as above).
 - **A coarse index, not a join.**  The zone maps help a query that filters one layer by a fixed box.  To relate two
-  layers (every point against every polygon), the prepared datasets of [geo_prepare](super-sql/operators/geo_prepare.md)
+  layers (every point against every polygon), the prepared datasets of [spatial.prepare](super-sql/operators/geo_prepare.md)
   and the joins on equal keys remain the way (see [Joining on a Spatial Predicate](joins.md)).
 - **The box is trusted.**  A box that does not hold its geometry gives wrong answers, in the predicates as in a
   filter on the box (see [The Box Is Trusted](super-sql/functions/st_bbox.md#the-box-is-trusted)).

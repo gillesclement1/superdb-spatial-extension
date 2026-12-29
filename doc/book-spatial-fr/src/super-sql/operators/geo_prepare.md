@@ -1,4 +1,4 @@
-# geo_prepare {#geo_prepare}
+# spatial.prepare {#spatialprepare}
 
 *Opérateur*
 
@@ -7,26 +7,26 @@ Prépare une couche de polygones sous forme de tables, qui tiennent lieu d'index
 ## Synopsis {#synopsis}
 
 ```
-geo_prepare
-geo_prepare_locate
-geo_prepare_area
-geo_prepare_lines
-geo_prepare_valid
+spatial.prepare
+spatial.prepare_locate
+spatial.prepare_area
+spatial.prepare_lines
+spatial.prepare_valid
 ```
 ```
-entrée: {layer: string, fid: int64, geometry: MultiPolygon}   (MultiLineString pour geo_prepare_lines)
+entrée: {layer: string, fid: int64, geometry: MultiPolygon}   (MultiLineString pour spatial.prepare_lines)
 sortie: aucune (lignes chargées dans des tables de la base de données courante)
 ```
 
-Bibliothèque : `geo-rel.spq` (`geo_prepare`, `geo_prepare_locate`), `geo-area.spq` (`geo_prepare_area`,
-`geo_prepare_lines`, qui exigent aussi `geo-types.spq`, `geo.spq` et `geo-rel.spq`), `geo-valid.spq`
-(`geo_prepare_valid`, voir [geo_validate](geo_validate.md)). Équivalent PostGIS : `CREATE INDEX … USING GIST (geom)`.
+Bibliothèque : `geo-rel.spq` (`spatial.prepare`, `spatial.prepare_locate`), `geo-area.spq` (`spatial.prepare_area`,
+`spatial.prepare_lines`, qui exigent aussi `geo-types.spq`, `geo.spq` et `geo-rel.spq`), `geo-valid.spq`
+(`spatial.prepare_valid`, voir [spatial.validate](geo_validate.md)). Équivalent PostGIS : `CREATE INDEX … USING GIST (geom)`.
 
 ## Description {#description}
 
 Exécutez ces opérateurs une fois par couche, avant tout opérateur qui met des couches en relation
-([geo_locate](geo_locate.md), [geo_relate](geo_relate.md), [geo_de9im_staged](geo_de9im.md),
-[geo_intersection_area](geo_intersection_area.md), [geo_validate](geo_validate.md)). Ces derniers lisent les
+([spatial.locate](geo_locate.md), [spatial.relate](geo_relate.md), [spatial.de9im_staged](geo_de9im.md),
+[spatial.intersection_area](geo_intersection_area.md), [spatial.validate](geo_validate.md)). Ces derniers lisent les
 tables préparées, et non les géométries.
 
 Préparées une fois pour chaque couche, ces tables contiennent chaque polygone déjà décomposé en éléments exploités par
@@ -40,23 +40,23 @@ Les opérateurs arrondissent les coordonnées à 1e-7 degré et les enregistren
 longitudes et de latitudes. Un polygone ou une ligne dont une position a une longitude hors de [-180, 180] ou une
 latitude hors de [-90, 90] (des coordonnées projetées, en mètres, par exemple) produit une erreur dans la sortie de
 l'opérateur, `{message, on: {layer, fid}}`, et n'est pas chargé dans les tables. Convertissez d'abord une couche
-projetée avec [st_transform](../functions/st_transform.md).
+projetée avec [spatial.transform](../functions/st_transform.md).
 
 L'entrée doit comporter :
-- un MultiPolygon dans `geometry` (un MultiLineString pour `geo_prepare_lines`). Un Polygon provoque l'erreur
-  « indexed entity is not indexable » ; [geo_to_multipolygon](../functions/geo_geometry.md) et
-  [geo_polygons](geo_utilities.md) convertissent une couche ;
+- un MultiPolygon dans `geometry` (un MultiLineString pour `spatial.prepare_lines`). Un Polygon provoque l'erreur
+  « indexed entity is not indexable » ; [spatial.to_multipolygon](../functions/geo_geometry.md) et
+  [spatial.polygons](geo_utilities.md) convertissent une couche ;
 - un `fid` entier, unique dans la couche ;
 - au plus 2^24 (16,7 millions) sommets par requête, car le numéro d'une arête vaut `fid` × 2^24 plus le rang du
   sommet dans l'entrée de la requête. Préparez une couche plus grande par lots de `fid` (voir plus bas).
 
 | Opérateur | Tables chargées | Employées par |
 |---|---|---|
-| `geo_prepare` | `geo_rings`, `geo_edges`, `geo_cells`, `geo_bands`, `geo_boxes` | [geo_relate](geo_relate.md), [geo_locate](geo_locate.md) |
-| `geo_prepare_locate` | `geo_bands`, `geo_boxes` (plus légère) | [geo_locate](geo_locate.md) |
-| `geo_prepare_area` | `geo_aedges`, `geo_acells`, `geo_bands`, `geo_boxes` | [geo_intersection_area](geo_intersection_area.md), [geo_de9im_staged](geo_de9im.md) |
-| `geo_prepare_lines` | `geo_aedges` (avec la longueur géodésique `s12` de chaque arête), `geo_acells` | [geo_length_in](geo_intersection_area.md#geo_length_in) |
-| `geo_prepare_valid` | `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands`, `geo_vpairs` | [geo_validate](geo_validate.md) |
+| `spatial.prepare` | `geo_rings`, `geo_edges`, `geo_cells`, `geo_bands`, `geo_boxes` | [spatial.relate](geo_relate.md), [spatial.locate](geo_locate.md) |
+| `spatial.prepare_locate` | `geo_bands`, `geo_boxes` (plus légère) | [spatial.locate](geo_locate.md) |
+| `spatial.prepare_area` | `geo_aedges`, `geo_acells`, `geo_bands`, `geo_boxes` | [spatial.intersection_area](geo_intersection_area.md), [spatial.de9im_staged](geo_de9im.md) |
+| `spatial.prepare_lines` | `geo_aedges` (avec la longueur géodésique `s12` de chaque arête), `geo_acells` | [spatial.length_in](geo_intersection_area.md#geo_length_in) |
+| `spatial.prepare_valid` | `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands`, `geo_vpairs` | [spatial.validate](geo_validate.md) |
 
 ![Un polygone troué, dessiné trois fois : ses arêtes et le premier sommet de chaque anneau ; son rectangle englobant sur la grille où un point fait sa jointure ; ses bandes horizontales, avec la bande d'un point et les trois croisements à l'est qui le placent à l'intérieur](../../images/geo-prepare-tables.svg)
 
@@ -99,7 +99,7 @@ for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid ge
   super db -attach ~/lake create -q -orderby $t
 done
 super db -attach ~/lake load -q -use regions ~/regions.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare"
+super db -attach ~/lake -o /dev/null -c "import spatial from regions | values {layer:'regions', fid, geometry} | spatial.prepare"
 for t in geo_rings geo_edges geo_cells geo_bands geo_boxes; do
   echo "$t $(super db -attach ~/lake -f line -c "from $t | aggregate count()")"
 done
@@ -125,8 +125,8 @@ pas consécutifs d'un polygone à l'autre.
 
 ---
 
-Préparons la même couche en deux lots de `fid`, une requête par lot. Nous employons ici `geo_prepare_locate`, qui
-fournit tout ce qu'exige [geo_locate](geo_locate.md) :
+Préparons la même couche en deux lots de `fid`, une requête par lot. Nous employons ici `spatial.prepare_locate`, qui
+fournit tout ce qu'exige [spatial.locate](geo_locate.md) :
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
@@ -134,7 +134,7 @@ for t in "key geo_bands" "fid geo_boxes" "fid regions"; do super db -attach ~/la
 super db -attach ~/lake2 load -q -use regions ~/regions.json
 for r in "0 2" "2 3"; do
   set -- $r
-  super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "from regions | where fid >= $1 and fid < $2 | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+  super db -attach ~/lake2 -o /dev/null -c "import spatial from regions | where fid >= $1 and fid < $2 | values {layer:'regions', fid, geometry} | spatial.prepare_locate"
 done
 super db -attach ~/lake2 -s -c "from geo_boxes | sort fid"
 ```
@@ -144,12 +144,12 @@ super db -attach ~/lake2 -s -c "from geo_boxes | sort fid"
 ```
 
 Les rectangles englobants sont identiques à ceux d'une requête unique, puisque chaque lot prépare ses polygones en
-entier. Les lignes d'un `fid` préparé deux fois figurent en double dans les tables. geo_locate et les étapes « point
+entier. Les lignes d'un `fid` préparé deux fois figurent en double dans les tables. spatial.locate et les étapes « point
 dans un polygone » des opérateurs de superficie ne retiennent qu'une fois chaque rectangle englobant et chaque bande,
 mais les autres opérateurs ne sont pas tous conçus pour ce cas : les lots ne doivent donc pas se chevaucher.
 
 ## Voir aussi {#see-also}
 
 - [CREATE INDEX … USING GIST](https://postgis.net/workshops/postgis-intro/indexing.html) de PostGIS
-- [geo_locate](geo_locate.md), [geo_relate](geo_relate.md), [geo_intersection_area](geo_intersection_area.md),
-  [geo_de9im_staged](geo_de9im.md), [geo_validate](geo_validate.md)
+- [spatial.locate](geo_locate.md), [spatial.relate](geo_relate.md), [spatial.intersection_area](geo_intersection_area.md),
+  [spatial.de9im_staged](geo_de9im.md), [spatial.validate](geo_validate.md)

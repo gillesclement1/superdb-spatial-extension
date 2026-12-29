@@ -1,4 +1,4 @@
-# geo_gi, geo_gi_star
+# spatial.gi, spatial.gi_star
 
 *Operators*
 
@@ -7,8 +7,8 @@ Getis and Ord's local G: hot spots and cold spots
 ## Synopsis
 
 ```
-geo_gi <wid>
-geo_gi_star <wid>
+spatial.gi <wid>
+spatial.gi_star <wid>
 ```
 ```
 input:   {id: any, v: number}
@@ -16,7 +16,7 @@ output:  {id, v, g, e_g, var_g, z, p}     (one row per id)
 ```
 
 Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  Equivalent in R: `spdep::localG(x, listw,
-zero.policy = TRUE)`, its `internals` attribute for `g`, `e_g` and `var_g`; `geo_gi_star` is `localG` on
+zero.policy = TRUE)`, its `internals` attribute for `g`, `e_g` and `var_g`; `spatial.gi_star` is `localG` on
 `include.self(nb)`.  No equivalent in PostGIS.
 
 ## At a Glance
@@ -24,18 +24,18 @@ zero.policy = TRUE)`, its `internals` attribute for `g`, `e_g` and `var_g`; `geo
 | | |
 |---|---|
 | Units | `g`: a share of the total of the values, no unit; `z`: a z-score; `p`: two-sided p-value |
-| Edge cases | `z` and `p` null when the variance is 0: an island for `geo_gi`; for `geo_gi_star`, a unit whose neighbours are all the units; values all equal; a null or NaN value: left out, given back as an error, but still counted in its neighbours' row sums |
+| Edge cases | `z` and `p` null when the variance is 0: an island for `spatial.gi`; for `spatial.gi_star`, a unit whose neighbours are all the units; values all equal; a null or NaN value: left out, given back as an error, but still counted in its neighbours' row sums |
 | Limitations | the values should be positive counts or amounts: G is a share of their total |
 | How to read the result | a positive `z` is a hot spot (high values around the unit), a negative one a cold spot |
-| Related | [geo_weights_self](geo_weights.md) for `geo_gi_star` on standardised weights, [geo_emerging_hotspots](geo_emerging_hotspots.md), [Hot Spots and Rates](../statistiques/hotspots.md) |
+| Related | [spatial.weights_self](geo_weights.md) for `spatial.gi_star` on standardised weights, [spatial.emerging_hotspots](geo_emerging_hotspots.md), [Hot Spots and Rates](../statistiques/hotspots.md) |
 
 ## Description
 
-Gi compares the sum of the values around a unit with what the same weights would collect at random.  `geo_gi`
-leaves the unit out (pairs `(i, i)` of the weights are ignored); `geo_gi_star` counts it, with the weight of the
+Gi compares the sum of the values around a unit with what the same weights would collect at random.  `spatial.gi`
+leaves the unit out (pairs `(i, i)` of the weights are ignored); `spatial.gi_star` counts it, with the weight of the
 pair `(i, i)` when the matrix has one and 1 otherwise: with binary weights (spdep's `nb2listw(include.self(nb),
 style = "B")`), nothing to add; for standardised weights that include the unit, load the pairs `(i, i)` with
-[geo_weights_self](geo_weights.md) before `geo_weights_row`.
+[spatial.weights_self](geo_weights.md) before `spatial.weights_row`.
 
 ```
 G*i: x̄, s² over all the values             EG = W_i x̄     VG = s² (n S1_i - W_i²) / (n - 1)
@@ -55,7 +55,7 @@ some units there, and the same z as the extension once 1e9 is subtracted).
 
 **Units without a value.**  Leave them out before standardising the weights: `moran.test(…, na.action = na.omit)`
 and the other functions of spdep standardise the rows again on the units kept, this library uses the weights as
-stored.  Filter the units (`where v is not null`), build or restrict the matrix to them, then `geo_weights_row`;
+stored.  Filter the units (`where v is not null`), build or restrict the matrix to them, then `spatial.weights_row`;
 a null or NaN value given to the statistic is left out and given back as an error row, but the weights of its
 neighbours still count it in their row sums.
 
@@ -79,8 +79,8 @@ neighbours still count it in their row sums.
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -93,8 +93,8 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Gi* on the binary weights, and Gi on the standardised ones:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | where id in [1, 9] | values {id, g:round(g * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi 'reine_w' | where id in [1, 9] | values {id, z:round(z * 1e3) / 1e3}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.gi_star 'reine' | where id in [1, 9] | values {id, g:round(g * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.gi 'reine_w' | where id in [1, 9] | values {id, z:round(z * 1e3) / 1e3}"
 ```
 ```mdtest-output
 {id:1,g:0.2653,z:-1.815,p:0.0696}
@@ -125,16 +125,16 @@ The contaminated sites gather in a band of old industrial districts, from the Su
 the city centre to Rosemont and Hochelaga; the West Island, mostly residential, is a cold spot.
 
 **How the map is made.**  Only the coordinates of the registry are read, and binned into hexagons of 1 km² with
-[geo_hex_cell](geo_hex.md); the counts are in
+[spatial.hex_cell](geo_hex.md); the counts are in
 [data/gtc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc) of the repository.  The
-hexagons are those whose centre is on land ([geo_scan](geo_scan.md) of the land of Montréal on the grid of geo_hex),
+hexagons are those whose centre is on land ([spatial.scan](geo_scan.md) of the land of Montréal on the grid of geo_hex),
 with 0 where no site falls; the weights are the six neighbours of each hexagon
-([geo_weights_contig](geo_weights.md)), and Gi* includes the hexagon.  The script
+([spatial.weights_contig](geo_weights.md)), and Gi* includes the hexagon.  The script
 [gi.sh](../../scripts/maps/gi.sh) draws the map from the data, in SuperSQL only: the geometries go to SVG with
-`st_assvg` ([fetch.sh](../../scripts/maps/fetch.sh) downloads the sources and rebuilds the data).
+`spatial.assvg` ([fetch.sh](../../scripts/maps/fetch.sh) downloads the sources and rebuilds the data).
 
 The same steps on 30 hexagons of the map, around its strongest hot spot (`id` numbers them, `c` and `r` are
-the column and row of geo_hex_cell, `n` the number of sites).  The example also reads `geo-rel.spq`, `st.spq`, `st-extra.spq` and
+the column and row of spatial.hex_cell, `n` the number of sites).  The example also reads `geo-rel.spq`, `st.spq`, `st-extra.spq` and
 `geo-hex.spq`:
 
 ```mdtest-input hexmtl.json
@@ -173,9 +173,9 @@ the column and row of geo_hex_cell, `n` the number of sites).  The example also 
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby c hexmtl
 super db -attach ~/lake load -q -use hexmtl ~/hexmtl.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o /dev/null -c "from hexmtl | values {id, geometry:geo_hex_polygon(c, r, 1.0)} | geo_weights_contig 'hexmtl', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from hexmtl | values {id, v:n} | geo_gi_star 'hexmtl'
+super db -attach ~/lake -o /dev/null -c "import spatial from hexmtl | values {id, geometry:spatial.hex_polygon(c, r, 1.0)} | spatial.weights_contig 'hexmtl', true | load geo_weights"
+super db -attach ~/lake -s -c "import spatial
+  from hexmtl | values {id, v:n} | spatial.gi_star 'hexmtl'
   | values {id, v, z:round(z * 100) / 100, spot:z >= 1.96 ? 'hot' : z <= -1.96 ? 'cold' : 'none'}
   | where spot != 'none' | sort -r z"
 ```
@@ -227,8 +227,8 @@ corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -242,8 +242,8 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 **Hot spots of contaminated sites.**  Gi* of the rate on the binary weights `mq`, the significant units only:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_gi_star 'mq'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.gi_star 'mq'
   | where abs(z) > 1.96
   | join (from munis) as {g, m} on g.id == m.id
   | values {name:m.name, z:round(g.z * 100) / 100, spot:g.z > 0 ? 'hot' : 'cold'} | sort -r z"
@@ -264,8 +264,8 @@ spot: its neighbourhood holds less than its share.
 **Classify every municipality for a map**, with the usual three levels of confidence:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_gi_star 'mq'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.gi_star 'mq'
   | values {id, class:z > 2.58 ? 'hot 99 %' : z > 1.96 ? 'hot 95 %' : z > 1.65 ? 'hot 90 %' : z < -1.96 ? 'cold 95 %' : 'none'}
   | aggregate ids:=collect(id) by class | sort class"
 ```
@@ -282,8 +282,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 Saint-Frédéric (10) and of Saint-Théophile (3) are high, whatever their own rate:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_gi 'mq_w'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.gi 'mq_w'
   | where id in [10, 3] | values {id, z:round(z * 100) / 100}"
 ```
 ```mdtest-output

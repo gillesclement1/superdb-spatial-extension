@@ -101,7 +101,7 @@ Le code ne se traduit pas : les noms de fonctions, d'opérateurs, de types et d
 | directory | dossier | |
 | self-intersecting | qui se recoupe | plutôt que *s'auto-intersecte* |
 | winding number, even-odd rule | nombre d'enroulement, règle pair-impair | |
-| blade (of a split) | lame | `st_split` |
+| blade (of a split) | lame | `spatial.split_geom` |
 | rhumb line | loxodromie | ligne de cap constant |
 | foreign member | membre étranger | RFC 7946 |
 | coverage | couverture | couche de polygones qui partagent leurs frontières |

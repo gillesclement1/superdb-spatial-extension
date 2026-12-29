@@ -2,7 +2,7 @@
 -- geo-points.spq): local summary
 -- statistics (GWmodel::gwss), geographically weighted regression (GWmodel::gwr.basic) and the two criteria of
 -- its bandwidth (bw.gwr: CV and AICc), with a fixed bandwidth.
--- The input is pairs {cid, tid, d, ...}: a place cid, a data point tid, their distance d, as for geo_idw; the
+-- The input is pairs {cid, tid, d, ...}: a place cid, a data point tid, their distance d, as for idw; the
 -- caller chooses the distances (planar in a projection as GWmodel, or geodesic).  Every pair of weight > 0 must
 -- be there: all the pairs for the gaussian and exponential kernels, those within the bandwidth for the others.
 -- Kernels (GWmodel's gw.weight, fixed bandwidth b): "gaussian" exp(-(d/b)²/2), "exponential" exp(-d/b),
@@ -24,14 +24,14 @@ fn _gw_kchk(gkk, gkb, gkname): (
 
 -- ---------------------------------------------------------------- local summary statistics (gwss)
 --
--- geo_gwss KERNEL, BW: rows {cid, tid, d, x, y} (y null or absent: x alone) -> {cid, n, sum_w, mean_x, sd_x, var_x,
+-- gwss KERNEL, BW: rows {cid, tid, d, x, y} (y null or absent: x alone) -> {cid, n, sum_w, mean_x, sd_x, var_x,
 -- skew_x, cv_x, mean_y, sd_y, var_y, skew_y, cv_y, cov, corr, spearman}, as gwss: with the weights divided by their
 -- sum, mean Σ w x, var Σ w (x - mean)² (not corrected), sd its root, skew Σ w (x - mean)³ / sd³, cv sd / mean; cov
 -- R's cov.wt (unbiased: divided by 1 - Σ w²), corr the weighted Pearson correlation, spearman the weighted
 -- correlation of the ranks of x and y among all the data points (ranks of the whole data, as gwss, ties
 -- averaged).  n counts the pairs of weight > 0.
-op geo_gwss KERNEL, BW: (
-  values {r:this, ok:_gw_kchk(KERNEL, BW, "geo_gwss")}
+op gwss KERNEL, BW: (
+  values {r:this, ok:_gw_kchk(KERNEL, BW, "gwss")}
   | values is_error(ok) ? ok : _gw_ss_row(r)
   | fork
     ( where is_error(this) | uniq )
@@ -55,10 +55,10 @@ op geo_gwss KERNEL, BW: (
   | sort cid
 )
 fn _gw_ss_row(gsr): (
-  gsr.cid is null or gsr.tid is null ? error({message:"geo_gwss: null cid or tid", on:gsr})
-    : not _gp_num(gsr.d) or gsr.d < 0.0 ? error({message:"geo_gwss: the distance d must be a number >= 0", on:gsr})
-    : not _gp_num(gsr.x) or not _gs_val(gsr.x) ? error({message:"geo_gwss: x must be a finite number within ±1e150", on:gsr})
-    : has(gsr, "y") and gsr.y is not null and (not _gp_num(gsr.y) or not _gs_val(gsr.y)) ? error({message:"geo_gwss: y must be a finite number within ±1e150, or null", on:gsr})
+  gsr.cid is null or gsr.tid is null ? error({message:"spatial.gwss: null cid or tid", on:gsr})
+    : not _gp_num(gsr.d) or gsr.d < 0.0 ? error({message:"spatial.gwss: the distance d must be a number >= 0", on:gsr})
+    : not _gp_num(gsr.x) or not _gs_val(gsr.x) ? error({message:"spatial.gwss: x must be a finite number within ±1e150", on:gsr})
+    : has(gsr, "y") and gsr.y is not null and (not _gp_num(gsr.y) or not _gs_val(gsr.y)) ? error({message:"spatial.gwss: y must be a finite number within ±1e150, or null", on:gsr})
     : {cid:gsr.cid, tid:gsr.tid, d:gsr.d * 1.0, x:gsr.x * 1.0, y:has(gsr, "y") and gsr.y is not null ? gsr.y * 1.0 : null}
 )
 fn _gw_ss_out(gso): (
@@ -95,7 +95,7 @@ op _gw_ranks: (
 
 -- ---------------------------------------------------------------- geographically weighted regression
 --
--- geo_gwr KERNEL, BW: rows {cid, tid, d, y, x1, x2} (x2 null or absent everywhere: one covariate) -> one row per
+-- gwr KERNEL, BW: rows {cid, tid, d, y, x1, x2} (x2 null or absent everywhere: one covariate) -> one row per
 -- data point {cid, beta, se, t, yhat, residual, stud_residual, local_r2, diag}: the local regression of y on an
 -- intercept, x1 (and x2) at each data point, by weighted least squares, beta [intercept, x1, x2] (x2's entries
 -- null with one covariate).  As gwr.basic (hatmatrix = TRUE): se and t the local standard errors and t values,
@@ -105,8 +105,8 @@ op _gw_ranks: (
 -- (GWmodel's effective number of parameters), trs = tr(S) (the one AIC uses).
 -- The regression points are the data points (gwr.basic without regression.points): each tid is a cid, with its
 -- pair to itself (d 0), and every cid a tid.
-op geo_gwr KERNEL, BW: (
-  _gw_in KERNEL, BW, "geo_gwr"
+op gwr KERNEL, BW: (
+  _gw_in KERNEL, BW, "gwr"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this) | _gw_reg )
@@ -196,11 +196,11 @@ fn _gw_fit(gfs): (
 )
 fn _gw_fit2(gf2s, gf2i, gf2x): (
   gf2i is null
-    ? {cid:gf2s.cid, err:error({message:"geo_gwr: the local regression is singular (too few points of weight > 0 within BW, or collinear covariates); no output but these errors", on:gf2s.cid})}
+    ? {cid:gf2s.cid, err:error({message:"spatial.gwr: the local regression is singular (too few points of weight > 0 within BW, or collinear covariates); no output but these errors", on:gf2s.cid})}
     : {cid:gf2s.cid, inv:gf2i, beta:_gw_mv(gf2i, [gf2s.b0, gf2s.b1, gf2s.b2]), xi:gf2x, yi:gf2s.yi, k2:gf2s.k2,
        ox:[gf2s.ox1, gf2s.ox2]}
 )
--- the valid pairs {cid, tid, w, y, x1, x2, k2} -> the rows of geo_gwr
+-- the valid pairs {cid, tid, w, y, x1, x2, k2} -> the rows of gwr
 op _gw_reg: (
   where w > 0.0
   | _gw_centre
@@ -275,25 +275,25 @@ fn _gw_out2(go2r, go2d, go2se): (
 
 -- ---------------------------------------------------------------- the criteria of the bandwidth (bw.gwr)
 --
--- geo_gwr_bw KERNEL, BWS: the pairs of geo_gwr, BWS an array of bandwidths -> {bw, cv, aicc, trs, singular} for
+-- gwr_bw KERNEL, BWS: the pairs of gwr, BWS an array of bandwidths -> {bw, cv, aicc, trs, singular} for
 -- each: cv the leave-one-out score of GWmodel's gwr.cv, Σ (y_i - yhat_-i)², yhat_-i fitted at i without i; aicc
--- the criterion of gwr.aic (AICc as geo_gwr's, from tr(S) and the RSS); singular the number of data points
+-- the criterion of gwr.aic (AICc as gwr's, from tr(S) and the RSS); singular the number of data points
 -- whose local regression (with or without the point) is singular: cv, aicc and enp are then null (GWmodel's
 -- gwr.cv gives Inf, or a huge score from the rounding errors of an ill-conditioned solve, and gwr.aic a number
 -- from such fits).
 -- bw.gwr then searches the bandwidth by golden section; here the caller gives the candidates (a grid, then a
 -- finer one around the best): the pairs must cover the largest bandwidth.  Uses w_ii = 1 (every kernel at d 0):
 -- without i, X'WX loses x_i x_i' and X'Wy x_i y_i.
-op geo_gwr_bw KERNEL, BWS: (
+op gwr_bw KERNEL, BWS: (
   values {r:this, ok:kind(BWS) != "array" or len(BWS) == 0 or len(BWS) > 200
-                       ? error({message:"geo_gwr_bw: BWS must be an array of 1 to 200 bandwidths", on:BWS})
+                       ? error({message:"spatial.gwr_bw: BWS must be an array of 1 to 200 bandwidths", on:BWS})
                        : len([unnest BWS | where not _gp_num(this) or not (this > 0.0)]) > 0
-                         ? error({message:"geo_gwr_bw: every bandwidth must be a number > 0", on:BWS}) : true}
+                         ? error({message:"spatial.gwr_bw: every bandwidth must be a number > 0", on:BWS}) : true}
   | values is_error(ok) ? ok : r
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
-      | _gw_in "boxcar", 1.0, "geo_gwr_bw"
+      | _gw_in "boxcar", 1.0, "gwr_bw"
       | fork
         ( where is_error(this) )
         ( where not is_error(this)

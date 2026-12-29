@@ -1,4 +1,4 @@
--- Hulls and enclosing shapes (after geo.spq, geo-rel.spq, st.spq): st_convexhull (PostGIS ST_ConvexHull), exact on
+-- Hulls and enclosing shapes (after geo.spq, geo-rel.spq, st.spq): convexhull (PostGIS ST_ConvexHull), exact on
 -- the 1e-7 degree grid, planar in longitude and latitude as PostGIS on geometry 4326.
 --
 -- Without a loop (no stack for Andrew's monotone chain), in two steps:
@@ -75,10 +75,10 @@ fn _hl_ring2(hrv, hrx, hry): (
              | values {q, w:atan2(q[1]::float64 - hry, q[0]::float64 - hrx)} | sort w | values _hl_deg(q)])
 )
 fn _hl_close(hcr): ( [...hcr, hcr[0]] )
-fn _hl_deg(hdq): ( [hdq[0]::float64 / GEO_SCALE, hdq[1]::float64 / GEO_SCALE] )
+fn _hl_deg(hdq): ( [hdq[0]::float64 / COORD_SCALE, hdq[1]::float64 / COORD_SCALE] )
 
 -- the convex hull of a geometry: a Polygon, or a LineString / Point when every point is on one line
-fn st_convexhull(hg): ( _hl_convex_t(hg, _gt_in(hg)) )
+fn convexhull(hg): ( _hl_convex_t(hg, _gt_in(hg)) )
 fn _hl_convex_t(hgt0, hgt): (
   is_error(_hl_bad(hgt0, hgt)) ? _hl_bad(hgt0, hgt)
     : _gt_npts(hgt) == 0 ? null
@@ -99,7 +99,7 @@ fn _hl_hull2(hp2, hv): (
 -- seen from c), and R >= D / 2 (D the diameter of the set).  So, with c the middle of the farthest pair, a vertex
 -- nearer to c than D / 2 - sqrt(M² - D² / 4) cannot touch the circle; the circles through two (as diameter) or
 -- three of the vertices left are tried, and the smallest that holds every vertex is the answer.
-fn _hl_fl(hfp): ( [unnest hfp | values [this[0]::float64 / GEO_SCALE, this[1]::float64 / GEO_SCALE]] )
+fn _hl_fl(hfp): ( [unnest hfp | values [this[0]::float64 / COORD_SCALE, this[1]::float64 / COORD_SCALE]] )
 fn _hl_d2(hda, hdb): ( (hda[0] - hdb[0]) * (hda[0] - hdb[0]) + (hda[1] - hdb[1]) * (hda[1] - hdb[1]) )
 -- the farthest pair
 fn _hl_far(hfv): (
@@ -144,7 +144,7 @@ fn _hl_mbc5(hmall, hmk): (
 )
 
 -- {center: Point, radius: degrees}, as PostGIS ST_MinimumBoundingRadius (the centre in the form of g)
-fn st_minimumboundingradius(hbg): ( _hl_mbr_t(hbg, _gt_in(hbg)) )
+fn minimumboundingradius(hbg): ( _hl_mbr_t(hbg, _gt_in(hbg)) )
 fn _hl_mbr_t(hbt0, hbt): (
   is_error(_hl_bad(hbt0, hbt)) ? _hl_bad(hbt0, hbt)
     : _gt_npts(hbt) == 0 ? null
@@ -159,7 +159,7 @@ fn _hl_mbr(hbp): (
 fn _hl_mbr3(hbp3, hbv): ( _hl_mbr2(_hl_mbc(_hl_fl(len(hbv) >= 2 ? hbv : [hbp3[0], hbp3[len(hbp3) - 1]]))) )
 fn _hl_mbr2(hbc): ( {center:cast({coordinates:hbc.c}, <Point>), radius:sqrt(hbc.r2)} )
 -- the circle as a polygon of 4 q sides (q 48 in PostGIS by default)
-fn st_minimumboundingcircle(hcg, hcq): ( _hl_circle_t(hcg, _gt_in(hcg), hcq) )
+fn minimumboundingcircle(hcg, hcq): ( _hl_circle_t(hcg, _gt_in(hcg), hcq) )
 fn _hl_circle_t(hct0, hct, hctq): (
   is_error(_hl_bad(hct0, hct)) ? _hl_bad(hct0, hct)
     : _gt_npts(hct) == 0 ? null
@@ -177,7 +177,7 @@ fn _hl_circle_ring(hcr3, hcq3): (
 -- The smallest rectangle of any orientation (ST_OrientedEnvelope): one of its sides lies on an edge of the hull
 -- (Freeman and Shapira), so each edge of the hull is tried: the hull's extent along the edge and across it.
 -- O(h²) for h vertices of the hull.  Fewer than 3 vertices: the segment, or the point.
-fn st_orientedenvelope(heg): ( _hl_oe_t(heg, _gt_in(heg)) )
+fn orientedenvelope(heg): ( _hl_oe_t(heg, _gt_in(heg)) )
 fn _hl_oe_t(het0, het): (
   is_error(_hl_bad(het0, het)) ? _hl_bad(het0, het)
     : _gt_npts(het) == 0 ? null
@@ -242,7 +242,7 @@ fn _hl_t2(htl, htd): ( htl == 0.0 ? 0.0 : greatest(0.0, least(1.0, htd / htl)) )
 fn _hl_sd2(hs2x, hs2y, hsa): ( _hl_sd3(hsa.n, [unnest hsa.near | sort d2, px, py | head 1][0]) )
 fn _hl_sd3(hs3n, hs3m): ( {d:(hs3n % 2 == 1 ? 1.0 : -1.0) * sqrt(hs3m.d2), nx:hs3m.px, ny:hs3m.py} )
 
-fn _hl_mic_pt(hmj, hmx, hmy): ( hmj ? geo_untyped(_gt_point(hmx, hmy)) : _gt_point(hmx, hmy) )
+fn _hl_mic_pt(hmj, hmx, hmy): ( hmj ? untyped(_gt_point(hmx, hmy)) : _gt_point(hmx, hmy) )
 -- one round: rows {fid, gj, e, best: {d, x, y, nx, ny}, cells: [{x, y, h}]} (gj: the argument is GeoJSON)
 op _hl_mic_round: (
   unnest c:=cells with fid, gj, e, best
@@ -257,9 +257,9 @@ op _hl_mic_round: (
 
 -- (a null or empty geometry gives no row; a value that is not a valid geometry, or another kind, the row {fid,
 -- center, nearest, radius} with the error {message, on} in each: _gt_area_row)
-op geo_maximum_inscribed_circle: (
+op maximum_inscribed_circle: (
   values {fid, g0:geometry, gt:_gt_in(geometry)}
-  | values {fid, gt, gj:not is(g0, <Geometry>), e:_gt_area_row(g0, gt, "geo_maximum_inscribed_circle")}
+  | values {fid, gt, gj:not is(g0, <Geometry>), e:_gt_area_row(g0, gt, "maximum_inscribed_circle")}
   | fork
     ( where is_error(e) | values {fid, center:e, nearest:e, radius:e} )
     ( where not is_error(e) | _hl_mic_rows )

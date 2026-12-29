@@ -4,16 +4,16 @@
 native geometry type.  A geometry has two forms: a [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946)
 record, whose `type` field names the kind, as it comes from a file; or the same coordinates in a value of a named
 type, `Point` to `GeometryCollection`, that the library declares in SuperSQL (`geo-types.spq`): the typed form.
-`geo_typed` gives the typed form; its type is the kind:
+`spatial.typed` gives the typed form; its type is the kind:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -s -c "values geo_typed({type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}) | values {kind:nameof(this), type:typeof(this)}"
+super -s -c "import spatial values spatial.typed({type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}) | values {kind:nameof(this), type:typeof(this)}"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
-{kind:"Polygon",type:<Polygon>}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Polygon"={coordinates:[["spatial.Position"]],bbox?:"spatial.BBox",foreign?:super(all)}
+{kind:"Polygon",type:<"spatial.Polygon">}
 ```
 
 The kinds, in words first:
@@ -38,9 +38,9 @@ What follows for a SuperDB developer:
   *FeatureCollection*; `values {...properties, geometry}` turns a Feature into a row of a layer (see
   [File Formats](../super-sql/preparer/formats.md));
 - the type checker knows the kinds of a typed column, the union of those it holds, and refuses a field that only
-  some kinds have; `geo_kind`, `geo_coords` and `geo_parts` read any kind in either form;
+  some kinds have; `spatial.kindof`, `spatial.coords` and `spatial.parts` read any kind in either form;
 - every function of the extension takes either form, and gives a geometry it computes from its argument in the
-  form of that argument; `geo_untyped` writes GeoJSON back for output;
+  form of that argument; `spatial.untyped` writes GeoJSON back for output;
 - a typed polygon takes about half the memory of its GeoJSON form, its coordinates `float64` throughout.
 
 ## What Makes a Polygon Valid
@@ -50,9 +50,9 @@ the shell and apart from each other.  A polygon that breaks these rules is not r
 A ring drawn as a bow tie, its two edges crossing in the middle, has an area of 0:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {square_km2:round(st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100,
-          bow_tie_km2:round(st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.9],[-71.2,46.8],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100}"
+super -s -c "import spatial
+  values {square_km2:round(spatial.area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100,
+          bow_tie_km2:round(spatial.area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.9],[-71.2,46.8],[-71.3,46.9],[-71.3,46.8]]]}) / 1e4) / 100}"
 ```
 ```mdtest-output
 {square_km2:84.79,bow_tie_km2:0.}
@@ -63,10 +63,10 @@ and their areas cancel.
 
 > [!IMPORTANT]
 > **Key assumption: geometry validity.**  The measures and the tests do not check validity.  A self-intersecting ring, or a
-> ring that is not closed, gives no error and can give a wrong area, length or answer.  The constructors `st_polygon`
-> and `st_makepolygon` and the readers of WKT and WKB (`st_geomfromtext`, `st_geomfromwkb`) refuse a ring that is not
+> ring that is not closed, gives no error and can give a wrong area, length or answer.  The constructors `spatial.polygon`
+> and `spatial.makepolygon` and the readers of WKT and WKB (`spatial.geomfromtext`, `spatial.geomfromwkb`) refuse a ring that is not
 > closed, as PostGIS does; GeoJSON is read as it is, as PostGIS's `ST_GeomFromGeoJSON` reads it.  Check a layer once, when
-> it comes in, with [geo_validate](../super-sql/operators/geo_validate.md), which names the rule each polygon
+> it comes in, with [spatial.validate](../super-sql/operators/geo_validate.md), which names the rule each polygon
 > breaks; [geo_makevalid](../super-sql/multi-step/geo_makevalid.md) repairs them.
 
 ## Further Reading

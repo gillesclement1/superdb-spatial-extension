@@ -1,4 +1,4 @@
-# geo_weights_*, geo_spatial_lag {#geo_weights_-geo_spatial_lag}
+# spatial.weights_*, spatial.spatial_lag {#spatialweights_-spatialspatial_lag}
 
 *Opérateurs*
 
@@ -8,21 +8,21 @@ et calculent le décalage spatial
 ## Synopsis {#synopsis}
 
 ```
-geo_weights_contig <wid>, <queen>
-geo_weights_knn <wid>, <layer>, <k>
-geo_weights_dist <wid>, <layer>, <d1>, <d2>, <alpha>
-geo_weights_self <wid>
-geo_weights_row
-geo_spatial_lag <wid>
+spatial.weights_contig <wid>, <queen>
+spatial.weights_knn <wid>, <layer>, <k>
+spatial.weights_dist <wid>, <layer>, <d1>, <d2>, <alpha>
+spatial.weights_self <wid>
+spatial.weights_row
+spatial.spatial_lag <wid>
 ```
 ```
-geo_weights_contig   entrée: {id: any, geometry: Polygon | MultiPolygon}
-geo_weights_knn      entrée: {pid: any, lon: float64, lat: float64}     (points de la couche, préparés par geo_prepare_knn)
-geo_weights_dist     entrée: {pid: any, lon: float64, lat: float64}     (les mêmes)
-geo_weights_self     entrée: {id: any}
+spatial.weights_contig   entrée: {id: any, geometry: Polygon | MultiPolygon}
+spatial.weights_knn      entrée: {pid: any, lon: float64, lat: float64}     (points de la couche, préparés par spatial.prepare_knn)
+spatial.weights_dist     entrée: {pid: any, lon: float64, lat: float64}     (les mêmes)
+spatial.weights_self     entrée: {id: any}
                      sortie: {wid: string, i, j, w: float64}            (à charger dans geo_weights)
-geo_weights_row      entrée: {wid, i, j, w}  sortie: {wid, i, j, w}     (w divisé par la somme de sa ligne)
-geo_spatial_lag      entrée: {id: any, v: number}  sortie: {id, v: float64, lag: float64, nn: int64}
+spatial.weights_row      entrée: {wid, i, j, w}  sortie: {wid, i, j, w}     (w divisé par la somme de sa ligne)
+spatial.spatial_lag      entrée: {id: any, v: number}  sortie: {id, v: float64, lag: float64, nn: int64}
 ```
 
 Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`, `geo.spq` et `geo-knn.spq`). Équivalents R : `spdep::poly2nb`,
@@ -35,11 +35,11 @@ uniquement les paires, sans pondérations.
 | | |
 |---|---|
 | Unités | `w` : 1 (binaire), ou `d^-alpha` avec `d` en mètres ; `<d1>`, `<d2>` : mètres ; `lag` : l'unité de `v` ; `nn` : un nombre |
-| Hypothèse sur les coordonnées | longitude et latitude : `geo_weights_contig` compare les sommets sur une grille de 1e-7 degré, `geo_weights_knn` et `geo_weights_dist` mesurent des distances géodésiques sur l'ellipsoïde |
-| Cas limites | une unité sans ligne est une île (`lag` 0, `nn` 0) ; deux points au même endroit avec `<alpha>` positif : une ligne d'erreur (un poids infini) ; une ligne dont les poids totalisent 0 conserve des poids nuls ; une valeur nulle transmise à `geo_spatial_lag` : écartée et renvoyée comme une erreur |
-| Limites | `<k>` de 1 à 100, et la relation des k plus proches n'est pas symétrique ; des polygones qui se touchent le long d'une arête sans en partager les sommets ne sont pas voisins ; les égalités à la k-ième distance se départagent autrement que dans spdep ; avec `geo_weights_dist`, le nombre de paires croît comme le carré de la distance |
+| Hypothèse sur les coordonnées | longitude et latitude : `spatial.weights_contig` compare les sommets sur une grille de 1e-7 degré, `spatial.weights_knn` et `spatial.weights_dist` mesurent des distances géodésiques sur l'ellipsoïde |
+| Cas limites | une unité sans ligne est une île (`lag` 0, `nn` 0) ; deux points au même endroit avec `<alpha>` positif : une ligne d'erreur (un poids infini) ; une ligne dont les poids totalisent 0 conserve des poids nuls ; une valeur nulle transmise à `spatial.spatial_lag` : écartée et renvoyée comme une erreur |
+| Limites | `<k>` de 1 à 100, et la relation des k plus proches n'est pas symétrique ; des polygones qui se touchent le long d'une arête sans en partager les sommets ne sont pas voisins ; les égalités à la k-ième distance se départagent autrement que dans spdep ; avec `spatial.weights_dist`, le nombre de paires croît comme le carré de la distance |
 | Lire le résultat | avec des pondérations standardisées par ligne, `lag` est la moyenne des valeurs des voisins ; les statistiques appliquent les pondérations telles qu'enregistrées : construisez-les et standardisez-les donc sur les unités analysées |
-| Voir aussi | [Pondérations spatiales](../statistiques/weights.md), [geo_knn](geo_knn.md), [geo_moran, geo_lisa](geo_moran.md) |
+| Voir aussi | [Pondérations spatiales](../statistiques/weights.md), [spatial.knn](geo_knn.md), [spatial.moran, spatial.lisa](geo_moran.md) |
 
 ## Description {#description}
 
@@ -55,21 +55,21 @@ Chaque ligne `{wid, i, j, w}` signifie que `j` est un voisin de `i`, avec le poi
 Construisez une matrice une seule fois, puis employez-la dans toutes les statistiques. Une unité sans ligne est une
 île. Pour supprimer une matrice, exécutez `super db delete -where "wid == '…'"`, ou donnez un autre nom à la nouvelle.
 
-**`geo_weights_contig <wid>, <queen>`** relie les polygones qui partagent au moins un sommet (`<queen>` vrai) ou au
+**`spatial.weights_contig <wid>, <queen>`** relie les polygones qui partagent au moins un sommet (`<queen>` vrai) ou au
 moins deux (`<queen>` faux, contiguïté de type tour). L'opérateur compare les sommets sur la grille de 1e-7 degré de
 l'extension. C'est l'équivalent de `poly2nb` de spdep, qui compare lui aussi les sommets (avec une tolérance
 d'alignement de 9e-8 degré pour les coordonnées géographiques) : ni l'un ni l'autre ne considère comme voisins deux
 polygones qui se touchent le long d'une arête sans en partager les sommets. Les couches dont les frontières communes
 suivent les mêmes lignes (municipalités, secteurs de recensement) partagent leurs sommets. Le poids vaut 1.
 
-**`geo_weights_knn <wid>, <layer>, <k>`** retient, pour chaque point, les `<k>` autres points les plus proches de la
-couche (1 ≤ k ≤ 100), issus de [geo_knn_others](geo_knn.md), avec un poids de 1. La relation n'est pas symétrique.
+**`spatial.weights_knn <wid>, <layer>, <k>`** retient, pour chaque point, les `<k>` autres points les plus proches de la
+couche (1 ≤ k ≤ 100), issus de [spatial.knn_others](geo_knn.md), avec un poids de 1. La relation n'est pas symétrique.
 spdep mesure les distances sur des arcs de grand cercle (`longlat = TRUE`), et l'extension, des distances
 géodésiques sur l'ellipsoïde. Deux voisins presque à la même distance (à quelques millimètres près) peuvent donc
 échanger leur rang, et le k-ième voisin diffère alors. Sur une grille régulière, plusieurs voisins se trouvent
 exactement à la même distance : spdep et l'extension départagent différemment cette égalité au k-ième rang.
 
-**`geo_weights_dist <wid>, <layer>, <d1>, <d2>, <alpha>`** retient les autres points de la couche situés à une
+**`spatial.weights_dist <wid>, <layer>, <d1>, <d2>, <alpha>`** retient les autres points de la couche situés à une
 distance géodésique comprise entre `<d1>` et `<d2>` mètres, bornes incluses (comme `dnearneigh(…, d1, d2)` en
 kilomètres, avec `bounds = c("GE", "LE")`). Avec `<alpha>` à 0, les poids valent 1. Avec un `<alpha>` positif, ils
 valent l'inverse de la distance, `d^-alpha`, avec `d` en mètres ; deux points au même endroit produisent alors une
@@ -78,18 +78,18 @@ kilomètres : ses poids valent 1000^alpha fois ceux de l'extension, et redevien
 par ligne. Dans les zones denses, le nombre de paires croît comme le carré de la distance : à 50 km, les 3 617 écoles
 du Québec forment 2,2 millions de paires (5 s, 0,8 Go).
 
-**`geo_weights_self <wid>`** fait de chaque id, à partir de lignes `{id}`, son propre voisin (`include.self`), avec
-un poids de 1. Chargez ces lignes avec une matrice avant d'appliquer [geo_gi_star](geo_gi.md) sur des pondérations
+**`spatial.weights_self <wid>`** fait de chaque id, à partir de lignes `{id}`, son propre voisin (`include.self`), avec
+un poids de 1. Chargez ces lignes avec une matrice avant d'appliquer [spatial.gi_star](geo_gi.md) sur des pondérations
 standardisées.
 
-**`geo_weights_row`** divise chaque poids par la somme des poids de sa ligne (style `"W"`) ; une ligne dont la somme
+**`spatial.weights_row`** divise chaque poids par la somme des poids de sa ligne (style `"W"`) ; une ligne dont la somme
 vaut 0 conserve des poids nuls. Renommez le résultat (`values {...this, wid:'…'}`) avant de le charger. Les statistiques
 appliquent les pondérations telles qu'enregistrées. Lorsqu'une statistique ne porte que sur une partie des unités, elle
 écarte les paires qui aboutissent aux autres unités, et les sommes de ligne ne valent plus 1 ; R, lui, standardiserait
 de nouveau le sous-ensemble. Construisez et standardisez donc la matrice sur les unités analysées, après avoir écarté
 les unités sans valeur.
 
-**`geo_spatial_lag <wid>`** calcule, pour chaque ligne `{id, v}`, `lag`, la somme des `w × v` sur ses voisins parmi
+**`spatial.spatial_lag <wid>`** calcule, pour chaque ligne `{id, v}`, `lag`, la somme des `w × v` sur ses voisins parmi
 les lignes, et `nn`, leur nombre (0 et 0 pour une île, comme `lag.listw(…, zero.policy = TRUE)`). Avec des
 pondérations standardisées par ligne, le décalage est la moyenne des voisins. Une valeur nulle est écartée et
 renvoyée comme une erreur.
@@ -117,8 +117,8 @@ contiguïté de type reine et de type tour :
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers" "key geo_knn_points" "key geo_knn_counts"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'tour', false | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'tour', false | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | aggregate n:=count() by wid, i | aggregate ns:=collect(n) by wid | sort wid"
 ```
 ```mdtest-output
@@ -134,8 +134,8 @@ La requête suivante standardise les pondérations par ligne, puis calcule le d�
 moyenne des valeurs des voisins :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'tour' | geo_weights_row | values {...this, wid:'tour_w'} | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_spatial_lag 'tour_w' | where id <= 3"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'tour' | spatial.weights_row | values {...this, wid:'tour_w'} | load geo_weights"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.spatial_lag 'tour_w' | where id <= 3"
 ```
 ```mdtest-output
 {id:1,v:2.,lag:3.,nn:2}
@@ -152,8 +152,8 @@ Pour des pondérations entre des points, la couche est formée des centres des q
 ceux situés à moins de 1 200 m, pondérés par l'inverse de la distance :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from quartiers | values {layer:'centres', tid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | geo_prepare_knn"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | where id == 1 | values {pid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | geo_weights_dist 'd1200', 'centres', 0.0, 1200.0, 1.0 | values {i, j, w:round(w * 1e6) / 1e6}"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {layer:'centres', tid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | spatial.prepare_knn"
+super db -attach ~/lake -s -c "import spatial from quartiers | where id == 1 | values {pid:id, lon:geometry.coordinates[0][0][0] + 0.005, lat:geometry.coordinates[0][0][1] + 0.005} | spatial.weights_dist 'd1200', 'centres', 0.0, 1200.0, 1.0 | values {i, j, w:round(w * 1e6) / 1e6}"
 ```
 ```mdtest-output
 {i:1,j:2,w:0.00131}
@@ -195,8 +195,8 @@ Chargez ces municipalités et construisez les deux matrices qu'emploient les pag
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -211,7 +211,7 @@ standardisés par ligne.
 **Quelles municipalités bordent Sainte-Marie (13) ?** Il suffit de joindre les lignes de la matrice aux noms :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from geo_weights | where wid == 'mq' and i == 13
   | join (from munis) as {w, m} on w.j == m.id | values m.name | sort this"
 ```
@@ -224,11 +224,11 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 ---
 
 **Une municipalité se situe-t-elle au-dessus ou au-dessous de ses voisines ?** Sur les pondérations standardisées,
-`geo_spatial_lag` donne le taux moyen des voisines, à côté du taux de la municipalité :
+`spatial.spatial_lag` donne le taux moyen des voisines, à côté du taux de la municipalité :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_spatial_lag 'mq_w'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.spatial_lag 'mq_w'
   | where id in [1, 13] | values {id, rate:round(v * 100) / 100, neighbours:round(lag * 100) / 100, nn}"
 ```
 ```mdtest-output
@@ -237,8 +237,8 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 ```
 
 Sainte-Marie (13) et ses voisines ont toutes des taux élevés ; le taux de Saint-Georges (1) demeure proche de celui de
-ses voisines. Le décalage fournit la colonne « voisins » d'un diagramme de dispersion de Moran ([geo_moran,
-geo_lisa](geo_moran.md)).
+ses voisines. Le décalage fournit la colonne « voisins » d'un diagramme de dispersion de Moran ([spatial.moran,
+spatial.lisa](geo_moran.md)).
 
 ---
 
@@ -246,8 +246,8 @@ geo_lisa](geo_moran.md)).
 qu'en un coin ne sont pas voisins : les municipalités du centre ont alors 4 voisines au lieu de 8.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, geometry} | geo_weights_contig 'mr', false
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, geometry} | spatial.weights_contig 'mr', false
   | aggregate nn:=count() by i | aggregate municipalities:=count() by nn | sort nn"
 ```
 ```mdtest-output
@@ -258,15 +258,15 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 
 ---
 
-**Les 3 stations météorologiques les plus proches de chaque station.** Pour des points, employez `geo_weights_knn` sur
-une couche préparée pour [geo_knn](geo_knn.md). Dans cet exemple, une station est placée au centre de chaque
+**Les 3 stations météorologiques les plus proches de chaque station.** Pour des points, employez `spatial.weights_knn` sur
+une couche préparée pour [spatial.knn](geo_knn.md). Dans cet exemple, une station est placée au centre de chaque
 municipalité :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from munis | values {layer:'stations', tid:id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05} | geo_prepare_knn"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {layer:'stations', tid:id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05} | spatial.prepare_knn"
+super db -attach ~/lake -s -c "import spatial
   from munis | where id == 6 | values {pid:id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05}
-  | geo_weights_knn 'k3', 'stations', 3 | values j | sort this"
+  | spatial.weights_knn 'k3', 'stations', 3 | values j | sort this"
 ```
 ```mdtest-output
 2
@@ -284,9 +284,9 @@ donc à égalité, départagée ici en faveur de 2. La relation n'est pas symét
 des valeurs mesurées en des points (précipitations, température).
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from munis | where id == 6 | values {pid:id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05}
-  | geo_weights_dist 'd12', 'stations', 0.0, 12000.0, 1.0 | values {j, w:round(w * 1e7) / 1e7}"
+  | spatial.weights_dist 'd12', 'stations', 0.0, 12000.0, 1.0 | values {j, w:round(w * 1e7) / 1e7}"
 ```
 ```mdtest-output
 {j:2,w:9e-05}
@@ -300,15 +300,15 @@ diagonales, à 13,5 km, dépassent 12 km. Un poids de 1 / d accorde davantage 
 
 ---
 
-**Une matrice qui compte chaque unité avec ses voisines**, pour appliquer [geo_gi_star](geo_gi.md) sur des
-pondérations standardisées : `geo_weights_self` ajoute les paires `(i, i)` avant `geo_weights_row`.
+**Une matrice qui compte chaque unité avec ses voisines**, pour appliquer [spatial.gi_star](geo_gi.md) sur des
+pondérations standardisées : `spatial.weights_self` ajoute les paires `(i, i)` avant `spatial.weights_row`.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "
+super db -attach ~/lake -o /dev/null -c "import spatial
   fork
-    (from munis | values {id} | geo_weights_self 'mq_self')
+    (from munis | values {id} | spatial.weights_self 'mq_self')
     (from geo_weights | where wid == 'mq' | values {...this, wid:'mq_self'})
-  | geo_weights_row | values {...this, wid:'mq_self_w'} | load geo_weights"
+  | spatial.weights_row | values {...this, wid:'mq_self_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_self_w' and i == 1 | values {j, w:round(w * 1000) / 1000} | sort j"
 ```
 ```mdtest-output

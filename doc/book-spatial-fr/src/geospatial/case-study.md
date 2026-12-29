@@ -20,15 +20,15 @@ directement.
 La requête suivante affiche le genre de géométrie et la superficie de chaque zone inondable :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {zone, kind:geo_kind(geometry), km2:round(st_area(geometry) / 1e4) / 100}" ../../../../data/bdzi/maniwaki.jsonl
+super -s -c "import spatial
+  values {zone, kind:spatial.kindof(geometry), km2:round(spatial.area(geometry) / 1e4) / 100}" ../../../../data/bdzi/maniwaki.jsonl
 ```
 ```mdtest-output
 {zone:"0-20 years",kind:"MultiPolygon",km2:5.97}
 {zone:"20-100 years",kind:"MultiPolygon",km2:2.82}
 ```
 
-`st_area` donne des mètres carrés mesurés sur l'ellipsoïde ; la division par 1e6 donne des km²
+`spatial.area` donne des mètres carrés mesurés sur l'ellipsoïde ; la division par 1e6 donne des km²
 ([Comprendre les distances, les superficies et les unités](units.md)). L'extrait est généralisé (voir
 [Qualité des données](quality.md#fidelity-and-level-of-detail)) : il ne s'agit pas de la carte réglementaire
 officielle, et les superficies sont celles du tracé généralisé.
@@ -36,13 +36,13 @@ officielle, et les superficies sont celles du tracé généralisé.
 ## Quelle municipalité contient chaque école ? {#which-municipality-holds-each-school}
 
 Les écoles ne portent aucun code de municipalité : seule leur position permet de les y rattacher. Il faut donc une jointure dont
-la condition est une relation, `st_contains(municipality, school)` ([Rectangles englobants, index et jointures spatiales](boxes.md)) :
+la condition est une relation, `spatial.contains(municipality, school)` ([Rectangles englobants, index et jointures spatiales](boxes.md)) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '../../../../data/meq/maniwaki.jsonl'
   | join (from '../../../../data/sda/maniwaki.jsonl') as {school, m}
-      on st_contains(m.geometry, st_point(school.lon, school.lat))
+      on spatial.contains(m.geometry, spatial.point(school.lon, school.lat))
   | aggregate schools:=count() by municipality:=m.name
   | sort -r schools, municipality"
 ```
@@ -54,21 +54,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 
 Chacune des quinze lignes se trouve dans une municipalité. Avec 15 points et 11 polygones, une boucle imbriquée suffit.
 Pour une couche de milliers de points, préparez plutôt les municipalités et employez
-[geo_locate](../super-sql/operators/geo_locate.md) ([Joindre sur un prédicat spatial](../joins.md)).
+[spatial.locate](../super-sql/operators/geo_locate.md) ([Joindre sur un prédicat spatial](../joins.md)).
 
 ## Quelles écoles se trouvent en zone inondable, ou à proximité ? {#which-schools-lie-in-a-flood-zone-or-near-one}
 
-La requête combine deux relations : dans une zone (`st_contains`), ou à moins de 100 m d'une zone (`st_dwithin`, en
+La requête combine deux relations : dans une zone (`spatial.contains`), ou à moins de 100 m d'une zone (`spatial.dwithin`, en
 mètres sur l'ellipsoïde). Elle teste chaque école par rapport aux deux zones, et ne compte chaque école qu'une fois, d'après
 sa position et son ordre d'enseignement, comme sur la carte ci-dessous (plusieurs programmes d'un même ordre peuvent
 partager un bâtiment) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '../../../../data/meq/maniwaki.jsonl'
   | join (from '../../../../data/bdzi/maniwaki.jsonl') as {school, zone} on true
-  | aggregate inside:=or(st_contains(zone.geometry, st_point(school.lon, school.lat))),
-              near:=or(st_dwithin(zone.geometry, st_point(school.lon, school.lat), 100.0))
+  | aggregate inside:=or(spatial.contains(zone.geometry, spatial.point(school.lon, school.lat))),
+              near:=or(spatial.dwithin(zone.geometry, spatial.point(school.lon, school.lat), 100.0))
       by lon:=school.lon, lat:=school.lat, level:=school.level
   | aggregate schools:=count() by class:=inside ? '1. in a flood zone' : near ? '2. within 100 m of one' : '3. farther'
   | sort class"
@@ -87,7 +87,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 
 La carte montre les 13 écoles de son cadre, alors que la requête compte les 14 de l'extrait. Une école « dans » une
 zone correspond à un point dans un polygone : la position de l'école, et non son bâtiment ni sa cour. Une école située
-exactement sur la limite d'une zone serait *couverte*, mais non *contenue* ([Relations](relations.md)) : `st_covers` la
+exactement sur la limite d'une zone serait *couverte*, mais non *contenue* ([Relations](relations.md)) : `spatial.covers` la
 compterait.
 
 ## Portée et limites de la réponse {#what-the-answer-says-and-what-it-does-not}
@@ -101,7 +101,7 @@ compterait.
 ## Pour aller plus loin {#going-further}
 
 - La superficie de chaque municipalité située en zone inondable :
-  [geo_intersection_area](../super-sql/operators/geo_intersection_area.md).
+  [spatial.intersection_area](../super-sql/operators/geo_intersection_area.md).
 - Une zone tampon de 100 m autour des zones inondables, sous forme de polygone à dessiner ou à mesurer :
   [geo_buffer](../super-sql/multi-step/geo_buffer.md).
 - Le script qui produit la carte à partir des mêmes extraits : `scripts/maps/flood-schools.sh`.

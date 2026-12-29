@@ -54,11 +54,11 @@ filtrer sur un attribut et tester la forme dans la même expression. La requête
 primaires situées dans un petit rectangle, en typant les géométries à l'entrée :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -i json -c "
+super -s -i json -c "import spatial
   unnest features
-  | values {...properties, geometry:geo_typed(geometry)}
+  | values {...properties, geometry:spatial.typed(geometry)}
   | where level == 'primary'
-  | values {name, in_rectangle:st_within(geometry, st_makeenvelope(-71.215, 46.808, -71.2, 46.818))}" ~/schools.geojson
+  | values {name, in_rectangle:spatial.within(geometry, spatial.makeenvelope(-71.215, 46.808, -71.2, 46.818))}" ~/schools.geojson
 ```
 ```mdtest-output
 {name:"School A",in_rectangle:true}
@@ -73,12 +73,12 @@ délimité par des sauts de ligne. Le livre recommande ce format d'échange. L'o
 autres formats, et la page [Formats de fichiers](../super-sql/preparer/formats.md) donne les commandes.
 
 Pour réécrire une couche en GeoJSON, reconstruisez la Feature, et ramenez chaque géométrie typée à sa forme GeoJSON
-avec `geo_untyped` :
+avec `spatial.untyped` :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -i json -c "
+super -s -i json -c "import spatial
   unnest features
-  | values {type:'Feature', properties:{name:properties.name}, geometry:geo_untyped(geo_typed(geometry))}
+  | values {type:'Feature', properties:{name:properties.name}, geometry:spatial.untyped(spatial.typed(geometry))}
   | head 1" ~/schools.geojson
 ```
 ```mdtest-output

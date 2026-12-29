@@ -1,14 +1,14 @@
 -- The N nearest neighbours of points among the points of a layer, exact, and the clusters of density (DBSCAN) built
 -- on them (after geo.spq).
 --
--- geo_prepare_knn turns points {layer, tid, lon, lat} into rows of two tables shared by all layers (each row carries
+-- prepare_knn turns points {layer, tid, lon, lat} into rows of two tables shared by all layers (each row carries
 -- its layer), to create once per database, sorted by key:
 --   geo_knn_points {layer, key, tid, lon, lat}   each point in its cell at each of the 16 levels of geo.spq's grid
 --   geo_knn_counts {layer, key, n}               the number of points of each cell
--- geo_knn L, N turns points {pid, lon, lat} into {pid, tid, rang, d}: the N points of layer L nearest to each point
--- (1 <= N <= 100), rang 1 to N, d the geodesic distance in metres (geo_geodesic), ties broken by tid. A layer of
+-- knn L, N turns points {pid, lon, lat} into {pid, tid, rang, d}: the N points of layer L nearest to each point
+-- (1 <= N <= 100), rang 1 to N, d the geodesic distance in metres (geodesic), ties broken by tid. A layer of
 -- fewer than N points gives them all. The rows are sorted by pid, then rang, whatever the number of threads.
--- geo_knn_others L, N is the same for points of layer L itself (pid the layer's tid): a point is not its own
+-- knn_others L, N is the same for points of layer L itself (pid the layer's tid): a point is not its own
 -- neighbour.
 -- Every operator here takes longitude and latitude: a point whose lon is not within [-180, 180] or whose lat is not
 -- within [-90, 90] (projected coordinates, say) is an error that names its row, and is left out (_knn_check).
@@ -28,7 +28,7 @@ fn _knn_cell(l, lon, lat): ( _geo_cell_key(l, _geo_cell_index(lon, -80.0, l), _g
 -- lon and lat numbers within [-180, 180] and [-90, 90], as the statistics operators (geo-points.spq).  The grid, the
 -- distances and eps are in degrees and geodesic metres: projected coordinates (metres, say EPSG:32198) taken for
 -- degrees gave wrong neighbours and distances without an error; they are now an error that names the row (convert
--- them first: st_transform(g, srid, 4326)).
+-- them first: transform(g, srid, 4326)).
 fn _knn_num(knv): (
   kind(knv) == "primitive"
     and (typeof(knv) == <float64> or typeof(knv) == <int64> or typeof(knv) == <float32> or typeof(knv) == <int32>
@@ -55,8 +55,8 @@ fn _knn_level_raw(r, lat): (
 
 -- points {layer, tid, lon, lat} -> geo_knn_points and geo_knn_counts; a point whose coordinates are not longitude
 -- and latitude is an error in the output, and is left out of the tables
-op geo_prepare_knn: (
-  _knn_check "geo_prepare_knn"
+op prepare_knn: (
+  _knn_check "prepare_knn"
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -74,7 +74,7 @@ op _knn_block L: (
   | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, lv, cx, cy
   | values {pid, lon, lat, key:_geo_cell_key(lv, cx + o[0], cy + o[1])}
   | join (from geo_knn_points@main | where layer == L) as {P, T} on P.key = T.key
-  | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat)}
+  | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geodesic(P.lon, P.lat, T.lon, T.lat)}
 )
 
 -- rows {pid, lon, lat} -> {pid, lon, lat, tid, d}: all the points of layer L, with their distance (when the blocks
@@ -83,14 +83,14 @@ op _knn_all L: (
   values {pid, lon, lat, k:0}
   | join (from geo_knn_points@main | where layer == L and key == _knn_cell(0, lon, lat) | values {tid, lon, lat, k:0})
       as {P, T} on P.k = T.k
-  | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat)}
+  | values {pid:P.pid, lon:P.lon, lat:P.lat, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geodesic(P.lon, P.lat, T.lon, T.lat)}
 )
 
 -- X: leave tid == pid out (the same layer on both sides); pass 1 then looks for N + 1 points, the point among them
 -- (head greatest(N, 1): head 0 is refused when the query is compiled, before the error on N could be given)
 op _geo_knn L, N, X: (
-  values N < 1 or N > 100 ? error({message:"geo_knn: N must be between 1 and 100", on:N}) : this
-  | _knn_check "geo_knn"
+  values N < 1 or N > 100 ? error({message:"spatial.knn: N must be between 1 and 100", on:N}) : this
+  | _knn_check "knn"
   | fork
   ( where is_error(this) )
   ( where not is_error(this)
@@ -133,17 +133,17 @@ op _geo_knn L, N, X: (
 
 -- the neighbours with their position {pid, tid, rang, d, tlon, tlat} (geo-voronoi.spq)
 op _geo_knn_xy L, N, X: ( _geo_knn L, N, X )
-op geo_knn L, N: ( _geo_knn L, N, false | values is_error(this) ? this : {pid, tid, rang, d} )
-op geo_knn_others L, N: ( _geo_knn L, N, true | values is_error(this) ? this : {pid, tid, rang, d} )
+op knn L, N: ( _geo_knn L, N, false | values is_error(this) ? this : {pid, tid, rang, d} )
+op knn_others L, N: ( _geo_knn L, N, true | values is_error(this) ? this : {pid, tid, rang, d} )
 
--- DBSCAN: geo_dbscan L, eps, minpts turns points {pid, lon, lat} of layer L (pid the layer's tid, all of the
+-- DBSCAN: dbscan L, eps, minpts turns points {pid, lon, lat} of layer L (pid the layer's tid, all of the
 -- layer or part of it) into {pid, cluster, core}: the clusters of density of the points given, as PostGIS's
 -- ST_ClusterDBSCAN. Two points are neighbours within eps meters (geodesic); a point is a core if it has at least minpts
 -- points within eps, itself included; the cores linked by neighbours make a cluster; a point that is not a core joins
 -- the cluster of a core neighbour (the smallest cluster number when it has several), and a point near no core is
 -- noise (cluster null). cluster is the smallest pid of the cluster's cores. The rows are sorted by pid. Only the points given count: a point of
 -- the layer left out of the input is not a neighbour.
--- geo_cluster_within L, eps: the groups of points linked by neighbours within eps (DBSCAN with minpts 1, as
+-- cluster_within L, eps: the groups of points linked by neighbours within eps (DBSCAN with minpts 1, as
 -- ST_ClusterWithin): every point has a cluster.
 -- Method, without loops (SuperSQL has none): the neighbours through the cells of geo_knn_points (_knn_block at the
 -- level of eps), then the connected components of the cores in 10 rounds of: a pass of messages (each core sends its
@@ -204,9 +204,9 @@ op _db_saut: (
 
 op _db_tour: ( _db_passe | _db_crochet | _db_saut | _db_saut )
 
-op geo_dbscan L, eps, minpts: (
-  values eps <= 0.0 or minpts < 1 ? error({message:"geo_dbscan: eps must be > 0 and minpts >= 1", on:{eps, minpts}}) : this
-  | _knn_check "geo_dbscan"
+op dbscan L, eps, minpts: (
+  values eps <= 0.0 or minpts < 1 ? error({message:"spatial.dbscan: eps must be > 0 and minpts >= 1", on:{eps, minpts}}) : this
+  | _knn_check "dbscan"
   | fork
   ( where is_error(this) )
   ( where not is_error(this)
@@ -218,9 +218,9 @@ op geo_dbscan L, eps, minpts: (
   -- the check: one more pass changes no core's number
   | _db_passe
   | values core and label != before
-      ? error({message:"geo_dbscan: not converged after 10 rounds", on:pid})
+      ? error({message:"spatial.dbscan: not converged after 10 rounds", on:pid})
       : {pid, cluster:label, core} )
   | sort pid
 )
 
-op geo_cluster_within L, eps: ( geo_dbscan L, eps, 1 )
+op cluster_within L, eps: ( dbscan L, eps, 1 )

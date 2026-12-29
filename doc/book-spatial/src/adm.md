@@ -132,16 +132,16 @@ can test for it with
 (see [Error Functions](https://superdb.org/super-sql/functions/errors/intro.html)):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
+super -s -c "import spatial values spatial.npoints({type:'Circle',coordinates:[-71.2,46.8],radius:100})"
 ```
 ```mdtest-output
-error({message:"geo_typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
+error({message:"spatial.typed: unknown geometry type",on:{type:"Circle",coordinates:[-71.2,46.8],radius:100}})
 ```
 
 The error says why, and its `on` field holds the circle itself.  Every
-function reads its argument through `geo_typed` (see
+function reads its argument through `spatial.typed` (see
 [Queries on Typed Geometries](super-sql/typed-geometries.md)), so a value
-that is not a valid geometry gives the error of `geo_typed`, the same for
+that is not a valid geometry gives the error of `spatial.typed`, the same for
 every function.  A null
 gives `"st: null geometry"` and, where a function has no value to give
 (the bounding box or the distance of an empty geometry), an empty one gives
@@ -151,7 +151,7 @@ value do not look alike.
 ### Exact Coordinates
 
 Coordinates are longitude and latitude in degrees (WGS 84), as GeoJSON
-requires: there is no SRID (`st_transform` converts to and from projected
+requires: there is no SRID (`spatial.transform` converts to and from projected
 systems; see [Which System Is a Geometry In?](geospatial/coordinates.md#which-system-is-a-geometry-in)).  They are ordinary database
 [float64 numbers](https://superdb.org/super-sql/types/numbers.html).  For
 every test of position (which side of an edge a point lies on, whether two
@@ -198,9 +198,9 @@ squares, West and East, and three points, one of them outside both:
 {"pid":3,"lon":-71.12,"lat":46.81}
 ```
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '$HOME/points.json'
-  | left join (from '$HOME/regions.json') on st_contains(right.geometry, st_point(left.lon, left.lat))
+  | left join (from '$HOME/regions.json') on spatial.contains(right.geometry, spatial.point(left.lon, left.lat))
   | values {pid:left.pid, region:right.name.ok() ?? 'outside'}
   | sort pid"
 ```
@@ -211,9 +211,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 ```
 
 Point 2 lies north of both squares (latitude 46.95, above 46.9), so its
-row has no `right` field and the query names it "outside".  `st_contains`
+row has no `right` field and the query names it "outside".  `spatial.contains`
 leaves out the boundary: a point on the shared meridian -71.2 would also be
-"outside", where `st_intersects` would match it to both squares, in two rows.
+"outside", where `spatial.intersects` would match it to both squares, in two rows.
 
 The join's result is a record with a `left` and a `right` field, not one
 wide row: the point and the region keep their own types, and the geometry
@@ -225,7 +225,7 @@ predicate in `on` is a nested loop, fine for small inputs; see
 
 The work the extension derives from geometries is made of values too.
 The tables that play the part of a spatial index (edges, bands, boxes,
-see [geo_prepare](super-sql/operators/geo_prepare.md)) are ordinary database
+see [spatial.prepare](super-sql/operators/geo_prepare.md)) are ordinary database
 [tables](https://superdb.org/database/intro.html) of records with integer
 coordinates, which any query can read, and the predicates are joins on
 their keys ([join](https://superdb.org/super-sql/operators/join.html),

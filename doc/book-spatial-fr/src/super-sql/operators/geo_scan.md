@@ -1,4 +1,4 @@
-# geo_scan {#geo_scan}
+# spatial.scan {#spatialscan}
 
 *Opérateur*
 
@@ -7,7 +7,7 @@ Convertit des polygones en mode matriciel par lignes de balayage : renvoie, pou
 ## Synopsis {#synopsis}
 
 ```
-geo_scan <x0>, <y0>, <w>, <h>, <off>, <nc>, <nr>
+spatial.scan <x0>, <y0>, <w>, <h>, <off>, <nc>, <nr>
 ```
 ```
 entrée:  {id: any, geometry: Polygon | MultiPolygon}   (coordonnées planaires)
@@ -20,7 +20,7 @@ GDAL ; dans PostGIS, `ST_AsRaster` ou `ST_Intersects(raster, geometry)` sur un
 ## Description {#description}
 
 La grille est planaire : employez des coordonnées dans un système de référence projeté (en mètres), et non la
-longitude et la latitude. [st_transform](../functions/st_transform.md#supported-projections) effectue la conversion ;
+longitude et la latitude. [spatial.transform](../functions/st_transform.md#supported-projections) effectue la conversion ;
 d'autres projections seront ajoutées progressivement. La cellule de la colonne `c` et de la ligne `r` a son centre en
 
 - x = `<x0>` + `c` × `<w>` (+ `<off>` quand `r` est impair),
@@ -44,7 +44,7 @@ L'opérateur n'effectue aucun test de point dans un polygone :
 
 Les trous sont exclus sans traitement particulier (règle pair-impair). Le coût du calcul croît avec le nombre d'arêtes
 et de lignes, et non avec le nombre de cellules : il reste donc bien inférieur à celui d'un test de chaque centre avec
-`geo_locate`. Les
+`spatial.locate`. Les
 cellules sont celles de `gdal_rasterize`, sauf dans le rare cas d'un centre situé exactement sur une frontière.
 
 Différences avec GDAL :
@@ -71,8 +71,8 @@ les demi-unités :
 Affichons les suites du triangle. Le centre (3,5 ; 0,5) se trouve sur l'arête : l'opérateur l'écarte.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
-  where id == 1 | geo_scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | sort r" ~/polys.json
+super -s -c "import spatial
+  where id == 1 | spatial.scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | sort r" ~/polys.json
 ```
 ```mdtest-output
 {id:1,r:0,c:0,n:3}
@@ -88,8 +88,8 @@ pourquoi la ligne 3 n'a aucune suite. Un polygone placé de l'autre côté de l'
 Dénombrons les cellules de chaque polygone (pour le carré : 100 − 16) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
-  geo_scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | aggregate cells:=sum(n) by id | sort id" ~/polys.json
+super -s -c "import spatial
+  spatial.scan 0.5, 0.5, 1.0, 1.0, 0.0, 100, 100 | aggregate cells:=sum(n) by id | sort id" ~/polys.json
 ```
 ```mdtest-output
 {id:1,cells:6}
@@ -106,8 +106,8 @@ Employons maintenant des hexagones de 2 unités de largeur (lignes espacées de 
 carré troué, d'aire 84, en contient 24, de 3,46 d'aire chacun.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
-  where id == 2 | geo_scan 0.0, 0.0, 2.0, 1.7320508075688772, 1.0, 100, 100 | aggregate cells:=sum(n)" ~/polys.json
+super -s -c "import spatial
+  where id == 2 | spatial.scan 0.0, 0.0, 2.0, 1.7320508075688772, 1.0, 100, 100 | aggregate cells:=sum(n)" ~/polys.json
 ```
 ```mdtest-output
 {cells:24}
@@ -116,4 +116,4 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-scan.spq -s -c "
 ## Voir aussi {#see-also}
 
 - GDAL [gdal_rasterize](https://gdal.org/programs/gdal_rasterize.html)
-- [geo_locate](geo_locate.md) : le polygone de chaque point, quand les points ne suivent pas une grille
+- [spatial.locate](geo_locate.md) : le polygone de chaque point, quand les points ne suivent pas une grille

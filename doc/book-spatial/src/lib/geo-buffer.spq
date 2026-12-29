@@ -5,7 +5,7 @@
 -- The disk is a regular polygon of 4 q sides (q segments a quarter circle, 8 by default as in PostGIS), its vertices
 -- at fixed angles (j 90 / q degrees, the same around every point).
 --
--- The construction (geo_buffer_segments) follows each ring once, offset by d: its shells and holes (interior on the
+-- The construction (buffer_segments) follows each ring once, offset by d: its shells and holes (interior on the
 -- left), a line there and back, a point alone.  Each edge is moved by the disk vertex that supports its side; where
 -- the boundary turns away from the offset side, the disk vertices between the two supports make a round join; where
 -- it turns towards it (an inside turn, sharper than one step of the disk), the curve goes back through the vertex
@@ -16,7 +16,7 @@
 -- buffer should fill, or a small part that a negative buffer should remove, is offset through itself in both
 -- directions and keeps a winding number of the wrong sign.
 --
--- The reference (geo_buffer_capsules, GEO_BUFFER=capsules in the driver) is the definition itself: the union of the
+-- The reference (buffer_capsules, GEO_BUFFER=capsules in the driver) is the definition itself: the union of the
 -- capsules of the segments (each segment widened by d with a half disk at each end; a point: its disk), with the
 -- polygon for d > 0; the polygon minus its edges' capsules for d < 0.  It is exact by construction but slow, since
 -- neighbouring capsules overlap.  validation/buffer/ compares the two (and GEOS) on random shapes.
@@ -25,7 +25,7 @@
 -- multiplied by the scale of the projection at the latitude of each vertex (within 1 % in Québec).
 
 -- the scale of Québec Lambert at latitude lat (degrees): metres on the map per metre on the ground
-fn geo_lambert_scale(lat): ( _buf_k(lat * pi() / 180.0) )
+fn lambert_scale(lat): ( _buf_k(lat * pi() / 180.0) )
 fn _buf_k(p): (
   _ST_LCC_N * _ST_LCC_AF * exp(0.0 - _ST_LCC_N * _st_psi(p)) * sqrt(1.0 - _ST_E2 * sin(p) * sin(p))
     / (6378137.0 * cos(p))
@@ -69,7 +69,7 @@ fn _buf_lines(g): (
 
 -- rows {fid, geometry (degrees, either form)} -> {fid, geometry: Polygon (degrees)}: the capsules of every segment
 -- (|d| metres), the disks of lone points
-op geo_buffer_capsules d, q: (
+op buffer_capsules d, q: (
   unnest l:=_buf_lines(_gt_in(geometry)) with fid
   | values {fid, p:[unnest l | values {ll:this, xy:_st_lccf(this[0]::float64, this[1]::float64)}]}
   | unnest i:=(len(p) == 1 ? [0] : _st_range(len(p) - 1)) with fid, p
@@ -81,9 +81,9 @@ op geo_buffer_capsules d, q: (
 )
 
 -- rows {fid, geometry} -> the pieces whose union by fid is the buffer of d > 0: the capsules, and the polygons
-op geo_buffer_pieces d, q: (
+op buffer_pieces d, q: (
   fork
-    ( geo_buffer_capsules d, q )
+    ( buffer_capsules d, q )
     ( where _gt_is_area(_gt_in(geometry)) | values {fid, geometry} )
 )
 
@@ -135,7 +135,7 @@ fn _buf_pt2(ll): ( [_geo_int(ll[0]), _geo_int(ll[1])] )
 
 -- rows {fid, geometry (degrees)} -> the segments of the cycles {l: "a", f: fid, x1, y1, x2, y2} (1e-7 degree grid),
 -- for scripts/geo-overlay.sh with GEO_SEGMENTS=1 (difference A -: positive winding, by fid)
-op geo_buffer_segments d, q: (
+op buffer_segments d, q: (
   unnest w:=_buf_paths(_gt_in(geometry)) with fid
   | where d > 0.0 or w.k == "ring"
   | values {fid, v:_buf_vertices(w)}

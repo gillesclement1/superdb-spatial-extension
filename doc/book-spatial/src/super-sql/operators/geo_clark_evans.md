@@ -1,4 +1,4 @@
-# geo_clark_evans
+# spatial.clark_evans
 
 *Operator*
 
@@ -7,7 +7,7 @@ Clark and Evans' nearest-neighbour index: are the points closer to each other th
 ## Synopsis
 
 ```
-geo_clark_evans <area>, <perimeter>
+spatial.clark_evans <area>, <perimeter>
 ```
 ```
 input:   {d: float64}     (for each point, the distance in metres to its nearest neighbour)
@@ -23,11 +23,11 @@ alternative = "two.sided")` (asymptotic test).  No equivalent in PostGIS.
 | | |
 |---|---|
 | Units | `d`, `d_obs`, `d_exp`, `<perimeter>`: metres; `<area>`: m²; `r`: no unit; `z`: a z-score; `p`: two-sided |
-| Coordinate assumption | the distances as given: geodesic from [geo_knn_others](geo_knn.md), or any other source; spatstat's, planar, differ by the scale of the projection |
+| Coordinate assumption | the distances as given: geodesic from [spatial.knn_others](geo_knn.md), or any other source; spatstat's, planar, differ by the scale of the projection |
 | Edge cases | duplicate points give distances of 0, which pull `r` down; fewer than 2 distances, or an area not above 0: an error; a distance null, negative or not a number: an error row, left out; `<perimeter>` null: the Donnelly columns are null |
 | Limitations | Donnelly's correction was fitted on squares and rectangles: for a long or ragged region, it is an approximation |
 | How to read the result | `r` below 1: clustered, near 1: random, above 1: regular (up to 2.15 for a hexagonal lattice).  The study area matters as much as the points: the same points in a larger region look more clustered |
-| Related | [geo_kest](geo_kest.md) for every distance, [geo_quadrat_test](geo_quadrat_test.md), [Point Patterns](../statistiques/points.md) |
+| Related | [spatial.kest](geo_kest.md) for every distance, [spatial.quadrat_test](geo_quadrat_test.md), [Point Patterns](../statistiques/points.md) |
 
 ## Description
 
@@ -42,7 +42,7 @@ metres; `r_donnelly`, `z_donnelly` and `p_donnelly` are null when `<perimeter>` 
 rectangles only; the formula was fitted on squares and rectangles: for a long or ragged region, it is an
 approximation.
 
-The distances come from [geo_knn_others](geo_knn.md) `<layer>, 1` (geodesic), or from any other source.  spatstat
+The distances come from [spatial.knn_others](geo_knn.md) `<layer>, 1` (geodesic), or from any other source.  spatstat
 measures them in the plane of a projection: on the 3,617 schools of Québec in Québec Lambert, the planar distances
 differ from the geodesic ones by -0.7 % to +0.8 % (0.2 % on average), the scale of the projection.  Duplicate
 points give distances of 0, which pull `r` down: they are clusters of one place.  The study area matters as much
@@ -75,8 +75,8 @@ The twelve places of Québec City, in the 485 km² of the city:
 super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {d} | geo_clark_evans 485.0e6, null | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -o /dev/null -c "import spatial from lieux | values {layer:'lieux', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/lake -s -c "import spatial from lieux | values {pid:tid, lon, lat} | spatial.knn_others 'lieux', 1 | values {d} | spatial.clark_evans 485.0e6, null | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {n:12,d_obs:2867.,d_exp:3179.,r:0.902,z:-0.65,p:0.5161}
@@ -96,7 +96,7 @@ difference is well within chance (p 0.52): the test cannot tell this pattern fro
 The 3 695 public trees of a square kilometre of the Plateau-Mont-Royal are closer to each other than random trees
 would be: Clark-Evans R is 0.92 with Donnelly's correction for the edge (7.6 m to the nearest tree on average, 8.3
 m expected at random, p < 0.001).  R says "a little clustered" and nothing about scale; Ripley's L
-([geo_kest](geo_kest.md)) says more.  L(r) − r is just below 0 under 6 m: trees are rarely planted closer than
+([spatial.kest](geo_kest.md)) says more.  L(r) − r is just below 0 under 6 m: trees are rarely planted closer than
 that, the spacing of street trees.  Above, it is positive and keeps rising up to 150 m: the trees line the streets
 and fill Parc La Fontaine, and leave the blocks between them empty.
 
@@ -105,7 +105,7 @@ of the Plateau-Mont-Royal includes the trees of streets and of parks ("État de 
 neighbour index needs: a partial inventory would look clustered.  Only their coordinates are kept, for a square of 1
 km² of Québec Lambert inside the borough
 ([data/montreal/trees-plateau.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/montreal)).
-The distances to the nearest tree come from [geo_knn_others](geo_knn.md); the square is the window, of area 1 km²
+The distances to the nearest tree come from [spatial.knn_others](geo_knn.md); the square is the window, of area 1 km²
 and perimeter 4 km, for both Clark-Evans and K, whose isotropic correction (`l_iso`) is drawn.  The script
 [trees-ce.sh](../../scripts/maps/trees-ce.sh) draws the card from the data, in SuperSQL only (`sh
 doc/book-spatial/src/scripts/maps/trees-ce.sh data map.svg` at the root of the repository);
@@ -117,12 +117,12 @@ in Québec Lambert), area 0.09 km² and perimeter 1.2 km:
 ```mdtest-command dir=lib
 super db init -q ~/lake5
 for t in "key geo_knn_points" "key geo_knn_counts" "tid trees"; do super db -attach ~/lake5 create -q -orderby $t; done
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -c "from '../../../../data/montreal/trees-plateau.jsonl'
-  | values {tid:f'{lon} {lat}', lon, lat, p:st_transform(st_point(lon, lat), 4326, 32198).coordinates}
+super -c "import spatial from '../../../../data/montreal/trees-plateau.jsonl'
+  | values {tid:f'{lon} {lat}', lon, lat, p:spatial.transform(spatial.point(lon, lat), 4326, 32198).coordinates}
   | where p[0] >= -396900.0 and p[0] < -396600.0 and p[1] >= 183600.0 and p[1] < 183900.0 | values {tid, lon, lat}" | super db -attach ~/lake5 load -q -use trees -
-super db -attach ~/lake5 -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from trees | values {layer:'trees', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/lake5 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
-  from trees | values {pid:tid, lon, lat} | geo_knn_others 'trees', 1 | values {d} | geo_clark_evans 90000.0, 1200.0
+super db -attach ~/lake5 -o /dev/null -c "import spatial from trees | values {layer:'trees', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/lake5 -s -c "import spatial
+  from trees | values {pid:tid, lon, lat} | spatial.knn_others 'trees', 1 | values {d} | spatial.clark_evans 90000.0, 1200.0
   | values {n, d_obs:round(d_obs * 10) / 10, r_donnelly:round(r_donnelly * 100) / 100, p_donnelly:p_donnelly < 0.001}"
 ```
 ```mdtest-output
@@ -188,7 +188,7 @@ grouped around the old industrial area of Saint-Roch (near -71.225, 46.815), and
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby tid sites
 super db -attach ~/lake load -q -use sites ~/sites.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | spatial.prepare_knn"
 super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 ```
 ```mdtest-output
@@ -200,9 +200,9 @@ super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 **Are contaminated sites clustered?**  Each site's distance to its nearest site, against the area of the window (about 127 km²):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
-  from sites | where kind == 'site' | values {pid:tid, lon, lat} | geo_knn_others 'sites', 1
-  | values {d} | geo_clark_evans 126.9e6, null
+super db -attach ~/lake -s -c "import spatial
+  from sites | where kind == 'site' | values {pid:tid, lon, lat} | spatial.knn_others 'sites', 1
+  | values {d} | spatial.clark_evans 126.9e6, null
   | values {n, d_obs:round(d_obs), d_exp:round(d_exp), r:round(r * 100) / 100, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output

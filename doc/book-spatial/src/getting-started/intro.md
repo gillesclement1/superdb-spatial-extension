@@ -1,8 +1,9 @@
 # Getting Started
 
-The spatial extension is a library of SuperSQL source files.  There is
-nothing to build: with SuperDB's `super` command installed, a query includes
-the files it needs with `-I` and calls their functions and operators.
+The spatial extension is a library of SuperSQL source files, packaged as
+`spatial` (and `postgis`, for the PostGIS names).  There is nothing to build:
+with a SuperDB `super` command that knows packages, `super get` installs
+them, and a query imports `spatial` and calls its functions and operators.
 
 Short on time?  Just [browse the TL;DR](tldr.md).
 

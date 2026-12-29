@@ -48,16 +48,16 @@ Avec la bibliothèque, le même chargement peut aussi typer les géométries (vo
 [Le rectangle englobant enregistré](../functions/st_bbox.md#the-stored-bounding-box)) :
 
 ```sh
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -i json -o layer.bsup \
-  -c "values {...properties, geometry:st_addbbox(geo_typed(geometry))}" layer.geojsonl
+super -i json -o layer.bsup \
+  -c "import spatial values {...properties, geometry:spatial.addbbox(spatial.typed(geometry))}" layer.geojsonl
 ```
 
 Pour exporter une couche en GeoJSONSeq, employez `-j` (JSON délimité par des sauts de ligne). Une géométrie typée
-n'a pas de membre `type` : reconvertissez-la d'abord en GeoJSON avec [geo_untyped](../functions/geo_types.md) :
+n'a pas de membre `type` : reconvertissez-la d'abord en GeoJSON avec [spatial.untyped](../functions/geo_types.md) :
 
 ```sh
-super -I geo-types.spq -j \
-  -c "from layer.bsup | values {type:'Feature', properties:{name, n}, geometry:geo_untyped(geometry)}" > out.geojsonl
+super -j \
+  -c "import spatial from layer.bsup | values {type:'Feature', properties:{name, n}, geometry:spatial.untyped(geometry)}" > out.geojsonl
 ```
 
 Écrivez le fichier sans séparateur d'enregistrements. Le réglage par défaut de GDAL (`-lco RS=NO`) produit une valeur
@@ -101,7 +101,7 @@ aucune option supplémentaire, car le GeoJSONSeq est toujours écrit en longitud
 | Un système projeté | ajoutez `-t_srs EPSG:32198` (ou le code voulu) à n'importe laquelle de ces commandes |
 
 Un Shapefile ne contient qu'un seul type de géométrie. Une couche qui combine des points et des lignes doit donc
-d'abord être scindée (avec `-where`, ou avec une requête par type fondée sur [geo_kind](../functions/geo_types.md)).
+d'abord être scindée (avec `-where`, ou avec une requête par type fondée sur [spatial.kindof](../functions/geo_types.md)).
 `-nlt PROMOTE_TO_MULTI` permet aux polygones et aux multipolygones de cohabiter dans un même fichier.
 
 ## WKT et WKB {#wkt-and-wkb}
@@ -111,8 +111,8 @@ WKT et WKB demeurent disponibles : ce sont les formats par lesquels les bases d
 
 | Format | Entrée | Sortie |
 |---|---|---|
-| WKT, EWKT | [st_geomfromtext, st_geomfromewkt](../functions/st_formats.md#st_geomfromtext) | [st_astext](../functions/st_output.md#st_astext), [st_asewkt](../functions/st_formats.md#st_asewkt) |
-| WKB, EWKB | [st_geomfromwkb, st_geomfromewkb](../functions/st_binary.md#st_geomfromwkb-st_geomfromewkb) | [st_asbinary, st_asewkb, st_ashexewkb](../functions/st_binary.md#st_asbinary-st_asewkb-st_ashexewkb) |
+| WKT, EWKT | [spatial.geomfromtext, spatial.geomfromewkt](../functions/st_formats.md#spatialgeomfromtext) | [spatial.astext](../functions/st_output.md#spatialastext), [spatial.asewkt](../functions/st_formats.md#spatialasewkt) |
+| WKB, EWKB | [spatial.geomfromwkb, spatial.geomfromewkb](../functions/st_binary.md#spatialgeomfromwkb-spatialgeomfromewkb) | [spatial.asbinary, spatial.asewkb, spatial.ashexewkb](../functions/st_binary.md#spatialasbinary-spatialasewkb-spatialashexewkb) |
 
 Pour une couche entière, préférez GeoJSONSeq : les lecteurs WKT et WKB analysent le texte en SuperSQL, ligne par
 ligne, et ne sont pas optimisés pour la performance. Lisez la couche une seule fois et enregistrez-la au format BSUP ;
@@ -126,17 +126,17 @@ transférer une couche.
 
 | Format | Fonctions | Remarque |
 |---|---|---|
-| KML | [st_askml](../functions/st_formats.md#st_askml) | en sortie seulement ; lisez le KML avec `ogr2ogr` |
-| GML | [st_asgml](../functions/st_formats.md#st_asgml) | en sortie seulement ; lisez le GML avec `ogr2ogr` |
-| Tuiles vectorielles Mapbox (MVT) | [st_tileenvelope, st_asmvtgeom](../functions/st_binary.md#st_tileenvelope), [geo_asmvt](../operators/geo_formats.md#geo_asmvt) | tuiles non compressées |
-| Polylignes encodées | [st_asencodedpolyline, st_linefromencodedpolyline](../functions/st_binary.md#st_asencodedpolyline-st_linefromencodedpolyline) | |
-| Geohash | [st_geohash, st_pointfromgeohash](../functions/st_formats.md#st_geohash) | sert aussi de clé de tri (voir [L'indexation spatiale à la manière de l'ADM](../../spatial-indexing.md#a-layer-sorted-by-a-spatial-key)) |
+| KML | [spatial.askml](../functions/st_formats.md#spatialaskml) | en sortie seulement ; lisez le KML avec `ogr2ogr` |
+| GML | [spatial.asgml](../functions/st_formats.md#spatialasgml) | en sortie seulement ; lisez le GML avec `ogr2ogr` |
+| Tuiles vectorielles Mapbox (MVT) | [spatial.tileenvelope, spatial.asmvtgeom](../functions/st_binary.md#spatialtileenvelope), [spatial.asmvt](../operators/geo_formats.md#spatialasmvt) | tuiles non compressées |
+| Polylignes encodées | [spatial.asencodedpolyline, spatial.linefromencodedpolyline](../functions/st_binary.md#spatialasencodedpolyline-spatiallinefromencodedpolyline) | |
+| Geohash | [spatial.geohash, spatial.pointfromgeohash](../functions/st_formats.md#spatialgeohash) | sert aussi de clé de tri (voir [L'indexation spatiale à la manière de l'ADM](../../spatial-indexing.md#a-layer-sorted-by-a-spatial-key)) |
 
 ## Les autres formats, en lecture et en écriture {#the-other-readers-and-writers}
 
-Aucune fonction n'est retirée. [st_assvg](../functions/st_formats.md#st_assvg) dessine une géométrie sous forme de tracé
-SVG ; [geo_asflatgeobuf et geo_fromflatgeobuf](../operators/geo_formats.md) écrivent et lisent du FlatGeobuf en
-SuperSQL ; [geo_geoarrow_rows](../operators/geo_geoarrow.md) lit, au moyen du lecteur Parquet de SuperDB, le GeoParquet
+Aucune fonction n'est retirée. [spatial.assvg](../functions/st_formats.md#spatialassvg) dessine une géométrie sous forme de tracé
+SVG ; [spatial.asflatgeobuf et spatial.fromflatgeobuf](../operators/geo_formats.md) écrivent et lisent du FlatGeobuf en
+SuperSQL ; [spatial.geoarrow_rows](../operators/geo_geoarrow.md) lit, au moyen du lecteur Parquet de SuperDB, le GeoParquet
 que GDAL écrit avec des géométries GeoArrow. Pour les fichiers FlatGeobuf, les recettes `ogr2ogr` présentées plus haut
 demeurent la méthode la plus simple.
 

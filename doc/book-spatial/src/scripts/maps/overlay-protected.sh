@@ -30,8 +30,8 @@ overlay intersection "$T/ap.bsup" "$T/mun.bsup" "$T/pieces.bsup"
 run -o "$T/share.bsup" -c "
   from '$T/mu.bsup' | values {...this, side:'p'}
   | join (from '$D/sda/estrie.jsonl') as {p, m} on p.a == m.fid
-  | values {fid:m.fid, name:m.name, km2:st_area(p.geometry) / 1e6, total:st_area(m.geometry) / 1e6,
-            c:st_centroid(p.geometry).coordinates}
+  | values {fid:m.fid, name:m.name, km2:spatial.area(p.geometry) / 1e6, total:spatial.area(m.geometry) / 1e6,
+            c:spatial.centroid(p.geometry).coordinates}
   | values {...this, share:km2 / total}"
 run -s -c "aggregate km2:=sum(km2) | values {protected_km2:round(km2)}" "$T/share.bsup" >&2
 run -s -c "sort -r share | head 5 | values {name, km2:round(km2 * 10.0) / 10.0, share:round(share * 1000.0) / 10.0}" "$T/share.bsup" >&2
@@ -60,7 +60,7 @@ run -f line -o "$OUT" -c "
                                     cs_text(p[0] + 5.0, p[1] - 4.0, 'lab halo', f'{name} {round(share * 100.0)}%')))
       | values {o:7, s:concat(cs_close(frame()), join(t, ''))} )
     ( from '$T/share.bsup' | aggregate km2:=sum(km2) | values {...this, side:'p'}
-      | join (from '$D/sda/estrie.jsonl' | aggregate total:=sum(st_area(geometry)) / 1e6 | values {total, side:'p'}) as {p, r}
+      | join (from '$D/sda/estrie.jsonl' | aggregate total:=sum(spatial.area(geometry)) / 1e6 | values {total, side:'p'}) as {p, r}
           on p.side == r.side
       | values {km2:p.km2, total:r.total}
       | values {o:9, s:concat(

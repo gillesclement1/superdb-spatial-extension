@@ -54,7 +54,7 @@ endroit de la diagonale, et les deux diagonales d'une même cellule se croisaien
 calculés :
 - *droite* : le nombre d'enroulement de X à droite du segment. Il s'obtient en déplaçant le milieu du segment d'un
   pas infinitésimal vers la droite (la perturbation symbolique de
-  [geo_intersection_area](../operators/geo_intersection_area.md)), puis en comptant les arêtes de X qui croisent le
+  [spatial.intersection_area](../operators/geo_intersection_area.md)), puis en comptant les arêtes de X qui croisent le
   rayon issu de ce point : +1 pour une arête ascendante, −1 pour une arête descendante ;
 - *gauche* : le nombre de droite, augmenté du compte net des portions de X qui longent le segment (+1 dans le même
   sens, −1 en sens inverse).
@@ -76,15 +76,15 @@ munis de leurs trous.
 
 | Étape | Opérateur | Table |
 |---|---|---|
-| segments des deux couches, intérieur à gauche | `geo_overlay_segments` | `geo_oseg` |
-| leurs cellules sur la grille de `geo-rel.spq` | `geo_overlay_cells` | `geo_ocell` |
-| pixels chauds : les extrémités, et les croisements de segments qui partagent une cellule | `geo_overlay_hot` | `geo_ohot` |
-| chaque segment coupé aux pixels chauds qu'il traverse | `geo_overlay_pieces` | `geo_opiece` |
-| segments distincts, comptes nets | `geo_overlay_distinct`, `geo_overlay_net` | `geo_odseg`, `geo_onet` |
-| les portions de segments comme arêtes, pour situer des points | `geo_overlay_edges \| _geo_bands`, `\| _geo_edge_boxes` | `geo_bands`, `geo_boxes` |
-| le côté de chaque polygone à proximité, par couche | `geo_overlay_sides 'a'`, `'b'` | `geo_oside` |
-| les deux côtés de chaque polygone | `geo_overlay_classify` | `geo_oclass` |
-| la frontière du résultat | `geo_overlay_intersection`, `_difference`, `_union`, `_symdifference` | (sortie) |
+| segments des deux couches, intérieur à gauche | `spatial.overlay_segments` | `geo_oseg` |
+| leurs cellules sur la grille de `geo-rel.spq` | `spatial.overlay_cells` | `geo_ocell` |
+| pixels chauds : les extrémités, et les croisements de segments qui partagent une cellule | `spatial.overlay_hot` | `geo_ohot` |
+| chaque segment coupé aux pixels chauds qu'il traverse | `spatial.overlay_pieces` | `geo_opiece` |
+| segments distincts, comptes nets | `spatial.overlay_distinct`, `spatial.overlay_net` | `geo_odseg`, `geo_onet` |
+| les portions de segments comme arêtes, pour situer des points | `spatial.overlay_edges \| spatial._geo_bands`, `\| spatial._geo_edge_boxes` | `geo_bands`, `geo_boxes` |
+| le côté de chaque polygone à proximité, par couche | `spatial.overlay_sides 'a'`, `'b'` | `geo_oside` |
+| les deux côtés de chaque polygone | `spatial.overlay_classify` | `geo_oclass` |
+| la frontière du résultat | `spatial.overlay_intersection`, `_difference`, `_union`, `_symdifference` | (sortie) |
 
 Les paires proviennent des cellules de la grille (une jointure d'égalité), et jamais d'un produit cartésien, qui
 conserverait en mémoire toutes les paires de polygones simultanément.
@@ -223,11 +223,11 @@ super -o ~/m.bsup -c "where name in ['Kingsbury', 'Orford', 'Stornoway'] | value
 sh ../scripts/geo-overlay.sh union ~/ap.bsup - ~/u.bsup 2> /dev/null
 super -o ~/u1.bsup -c "values {fid:1, geometry}" ~/u.bsup
 sh ../scripts/geo-overlay.sh intersection ~/m.bsup ~/u1.bsup ~/mu.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '$HOME/mu.bsup' | values {...this, side:'p'}
   | join (from '../../../../data/sda/estrie.jsonl') as {p, m} on p.a == m.fid
-  | values {name:m.name, km2:round(st_area(p.geometry) / 1e5) / 10,
-            share:round(st_area(p.geometry) / st_area(m.geometry) * 1000) / 10}
+  | values {name:m.name, km2:round(spatial.area(p.geometry) / 1e5) / 10,
+            share:round(spatial.area(p.geometry) / spatial.area(m.geometry) * 1000) / 10}
   | sort -r share"
 ```
 ```mdtest-output

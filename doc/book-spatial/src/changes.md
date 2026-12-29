@@ -4,6 +4,9 @@ What each version brings, in short.  For each change, the measures, the edge cas
 the [changelog on GitHub](https://github.com/gillesclement1/superdb-spatial-extension/blob/main/CHANGELOG.md).
 Version 2.0.0 is the only numbered release; the other changes are dated by the commit that brought them to `main`.
 
+The entries before 3.0 keep the names of their time (`st_area`, `geo_knn`, …); their names in 3.0 are in
+[The Two Packages](getting-started/packages.md#from-2x-names-to-30-names).
+
 Each entry sorts its items under the same headings, those that apply:
 - **New**: functions, operators and pages;
 - **Changed**: what an existing query may notice (another output, an error where there was a result); a script or
@@ -11,6 +14,35 @@ Each entry sorts its items under the same headings, those that apply:
 - **Improved**: the same results, faster or in less memory;
 - **Fixed**: wrong results corrected; those that came without an error are also in the table below;
 - **Limits**: what is known not to work yet.
+
+## 3.0.0 (prototype), 2026-12-29: two packages, `spatial` and `postgis`
+
+A prototype, on the branch `package`, for SuperDB with packages
+([superdb/super#7807](https://github.com/superdb/super/pull/7807), not merged yet); `main` stays on 2.x.
+
+**Changed**
+- The library is a SuperSQL package, `spatial`: a query loads it with `import spatial`, no longer with a list of
+  `-I` files, and names its members `spatial.area`, `spatial.knn`, `spatial.Point`, … without the prefixes `st_`,
+  `geo_`, `geo9_` and `GEO_`.  Every name of 2.x has a new one, listed in
+  [The Two Packages](getting-started/packages.md#from-2x-names-to-30-names); 24 do not follow the rule
+  (`geo_area` becomes `spatial.areas`, `geo9_intersects` becomes `spatial.im_intersects`, …).
+- Types are named by the package in results: `spatial.Point`, `<"spatial.Point">`.  Typed layers stored by 2.x are
+  not read as such by 3.0.
+- The tables `geo_contacts` and `geo9_contacts` are now `contacts` and `de9im_contacts`.
+- Error messages name the function by its 3.0 name (`spatial.typed: …`).
+
+**New**
+- The package `postgis` (directory `postgis/`): the 114 PostGIS names of 2.x (`st_area`, `st_contains`, …) on top of
+  `spatial`, for PostGIS habits and a migration one step at a time.
+- A package has its own scope: a constant declared by a query no longer hides a field of the library, so the rule
+  "declare your own constants inside parentheses" is not needed with `import`.
+- [Installation](getting-started/install.md) for SuperDB with packages, and [The Two Packages](getting-started/packages.md).
+
+**Limits**
+- The Go engine of the pull request stops on the named geometry types, and the library needs functions of the
+  experimental Rust engine, which has no imports yet: most of the library cannot run through `import` until it does.
+  The examples of this book run on the Rust engine through an emulator of `import`.
+- The figures of the book still show the names of 2.x.
 
 ## Results to Compute Again
 
@@ -22,11 +54,11 @@ second column, should be computed again; other results are not affected.
 | `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` of a point and a polygon | the polygon is in projected coordinates (metres) | [`842c884`](https://github.com/gillesclement1/superdb-spatial-extension/commit/842c884), 2026-12-25 | 2.0.0 and earlier |
 | `st_area`, `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`, `st_dwithin`, `st_distancesphere`, `st_closestpoint`, `st_shortestline` | the geometry is in projected coordinates | [`31a3655`](https://github.com/gillesclement1/superdb-spatial-extension/commit/31a3655), 2026-12-25 | 2.0.0 and earlier |
 | `st_azimuth`, `st_project`, `st_lineinterpolatepoint`, `st_linesubstring`, `st_linelocatepoint`, `st_segmentize`, and the operators `geo_area`, `geo_near_boxes`, `geo_point_distance` | the geometry is in projected coordinates | [`6010b8c`](https://github.com/gillesclement1/superdb-spatial-extension/commit/6010b8c), 2026-12-26 | 2.0.0 and earlier |
-| [st_makepolygon](super-sql/functions/st_constructors.md#st_makepolygon), and the area, length or tests computed from its polygon | the line is not closed, or has fewer than four positions; now an error | [`216a808`](https://github.com/gillesclement1/superdb-spatial-extension/commit/216a808), 2026-12-26 | 2.0.0 and earlier |
+| [st_makepolygon](super-sql/functions/st_constructors.md#spatialmakepolygon), and the area, length or tests computed from its polygon | the line is not closed, or has fewer than four positions; now an error | [`216a808`](https://github.com/gillesclement1/superdb-spatial-extension/commit/216a808), 2026-12-26 | 2.0.0 and earlier |
 | [geo_knn, geo_knn_others](super-sql/operators/geo_knn.md), [geo_dbscan, geo_cluster_within](super-sql/operators/geo_dbscan.md), [geo_voronoi, geo_delaunay](super-sql/operators/geo_voronoi.md), and every statistic computed from their neighbours | the points are in projected coordinates; now an error | [`216a808`](https://github.com/gillesclement1/superdb-spatial-extension/commit/216a808), 2026-12-26 | 2.0.0 and earlier |
 | [geo_locate](super-sql/operators/geo_locate.md), [geo_validate](super-sql/operators/geo_validate.md), [geo_intersection_area, geo_area_shares](super-sql/operators/geo_intersection_area.md), [geo_relate](super-sql/operators/geo_relate.md) and the other operators that read the tables of `geo_prepare`, `geo_prepare_locate`, `geo_prepare_valid`, `geo_prepare_area` or `geo_prepare_lines` | the polygons or lines were prepared in projected coordinates; now an error | [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
 | `geo_intersection_area`, `geo_area_shares` | several layers were prepared by `geo_prepare_area` in one query (a ring could take the orientation of another layer's ring) | [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
-| [st_geomfromtext, st_geomfromewkt](super-sql/functions/st_formats.md#st_geomfromtext), [st_geomfromwkb, st_geomfromewkb](super-sql/functions/st_binary.md#st_geomfromwkb-st_geomfromewkb), and the area, length or tests computed from what they read | a ring is not closed, or has fewer than four positions; now an error | [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
+| [st_geomfromtext, st_geomfromewkt](super-sql/functions/st_formats.md#spatialgeomfromtext), [st_geomfromwkb, st_geomfromewkb](super-sql/functions/st_binary.md#spatialgeomfromwkb-spatialgeomfromewkb), and the area, length or tests computed from what they read | a ring is not closed, or has fewer than four positions; now an error | [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
 | any function of the library | the query declares a constant at its top level with the name of a field the library uses (`const b = …`); declare constants between parentheses ([Installation](getting-started/install.md#the-library)) | remedy documented in [`3842658`](https://github.com/gillesclement1/superdb-spatial-extension/commit/3842658), 2026-12-26 | 2.0.0 and earlier |
 | `st_intersects`, `st_covers`, `st_disjoint` of a point and a polygon | the polygon is in projected coordinates and carries a stored bounding box (`st_addbbox`), and the point lies within a centimetre outside that box | [`6b265b8`](https://github.com/gillesclement1/superdb-spatial-extension/commit/6b265b8), 2026-12-26 | `main` from 2026-12-25 (`842c884`), not 2.0.0 |
 | `geo_intersection_area`, `geo_area_shares` | a MultiPolygon's parts share an edge (areas many times too large), or overlap, or a polygon crosses the antimeridian; now right for shared edges, and an error for the other two | [`c2586ef`](https://github.com/gillesclement1/superdb-spatial-extension/commit/c2586ef), 2026-12-23 | earlier than 2.0.0 |
@@ -36,11 +68,11 @@ second column, should be computed again; other results are not affected.
 ## 2026-12-26: wrong results without an error, now errors
 
 **Fixed**
-- [st_makepolygon](super-sql/functions/st_constructors.md#st_makepolygon) of a line that is not closed, or of fewer
+- [st_makepolygon](super-sql/functions/st_constructors.md#spatialmakepolygon) of a line that is not closed, or of fewer
   than four positions, gave a polygon, and `st_area` a wrong area without an error (a triangle of 42.4 km² with its
   last position left out: 25 745 km²).  It is now the error of `st_polygon`, as in PostGIS.
-- The readers of WKT and WKB, [st_geomfromtext and st_geomfromewkt](super-sql/functions/st_formats.md#st_geomfromtext),
-  [st_geomfromwkb and st_geomfromewkb](super-sql/functions/st_binary.md#st_geomfromwkb-st_geomfromewkb), now refuse a
+- The readers of WKT and WKB, [st_geomfromtext and st_geomfromewkt](super-sql/functions/st_formats.md#spatialgeomfromtext),
+  [st_geomfromwkb and st_geomfromewkb](super-sql/functions/st_binary.md#spatialgeomfromwkb-spatialgeomfromewkb), now refuse a
   ring that is not closed or has fewer than four positions, with an error that names the function, as PostGIS does.
   `st_geomfromgeojson` still reads such a ring as it is, as PostGIS's `ST_GeomFromGeoJSON` does: check a layer with
   [geo_validate](super-sql/operators/geo_validate.md).
@@ -76,7 +108,7 @@ Not a release: the library on `main` needs the experimental engine, `superdb/sup
 of the branch `spatial-engine` (see [Installation](getting-started/install.md)).
 
 **New**
-- [st_addbbox, st_dropbbox and st_hasbbox](super-sql/functions/st_bbox.md#st_addbbox) store, remove and test the
+- [st_addbbox, st_dropbbox and st_hasbbox](super-sql/functions/st_bbox.md#spatialaddbbox) store, remove and test the
   member `bbox` of GeoJSON (RFC 7946, section 5).
 - With a stored bbox, `st_contains`, `st_within`, `st_covers`, `st_coveredby`, `st_intersects`, `st_disjoint` and
   `st_dwithin` rule out a point outside the box without the exact computation, and `st_xmin` to `st_expand` read the

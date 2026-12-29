@@ -15,7 +15,7 @@ A polygon divides the plane into three parts:
 A point is in exactly one of the three.  The municipality of Saint-Aimé has a hole, an enclave that belongs to
 another municipality; a point there is outside Saint-Aimé, though it is surrounded by it:
 
-![The municipality of Saint-Aimé, shaded, with its boundary drawn in a thick line: the outer ring and the ring of a small hole, an enclave. Three points: A inside, where st_contains and st_intersects are true; B on the outer ring, where st_contains is false and st_intersects true; C in the hole, where both are false](../images/maps/relations-saint-aime.svg)
+![The municipality of Saint-Aimé, shaded, with its boundary drawn in a thick line: the outer ring and the ring of a small hole, an enclave. Three points: A inside, where spatial.contains and spatial.intersects are true; B on the outer ring, where spatial.contains is false and spatial.intersects true; C in the hole, where both are false](../images/maps/relations-saint-aime.svg)
 
 <small>Data: Découpages administratifs (SDA), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25. Modified: generalised by the server.</small>
 
@@ -28,22 +28,22 @@ A function that answers true or false about how two shapes relate is a *predicat
 
 | In plain words | Predicate | On the boundary |
 |---|---|---|
-| the point is inside the polygon, not on its boundary | `st_contains(polygon, point)`, or `st_within(point, polygon)` | false |
-| the point is inside or on the boundary | `st_covers(polygon, point)`, or `st_coveredby(point, polygon)` | true |
-| the two share at least one point | `st_intersects(a, b)` | true |
-| the two share no point at all | `st_disjoint(a, b)`, the opposite of `st_intersects` | false |
+| the point is inside the polygon, not on its boundary | `spatial.contains(polygon, point)`, or `spatial.within(point, polygon)` | false |
+| the point is inside or on the boundary | `spatial.covers(polygon, point)`, or `spatial.coveredby(point, polygon)` | true |
+| the two share at least one point | `spatial.intersects(a, b)` | true |
+| the two share no point at all | `spatial.disjoint(a, b)`, the opposite of `spatial.intersects` | false |
 
 These relations, which depend only on what touches what and not on distances, are called *topological
 relationships*.  The same square with a hole, and four points:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
+super -s -c "import spatial (
   const zone = {type:'Polygon', coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],
                                              [[-71.27,46.83],[-71.23,46.83],[-71.23,46.87],[-71.27,46.87],[-71.27,46.83]]]}
-  values {name:'A, inside', p:st_point(-71.29, 46.85)}, {name:'B, on the boundary', p:st_point(-71.2, 46.85)},
-         {name:'C, in the hole', p:st_point(-71.25, 46.85)}, {name:'D, outside', p:st_point(-71.1, 46.85)}
-  | values {name, contains:st_contains(zone, p), covers:st_covers(zone, p), intersects:st_intersects(zone, p),
-            disjoint:st_disjoint(zone, p)} )"
+  values {name:'A, inside', p:spatial.point(-71.29, 46.85)}, {name:'B, on the boundary', p:spatial.point(-71.2, 46.85)},
+         {name:'C, in the hole', p:spatial.point(-71.25, 46.85)}, {name:'D, outside', p:spatial.point(-71.1, 46.85)}
+  | values {name, contains:spatial.contains(zone, p), covers:spatial.covers(zone, p), intersects:spatial.intersects(zone, p),
+            disjoint:spatial.disjoint(zone, p)} )"
 ```
 ```mdtest-output
 {name:"A, inside",contains:true,covers:true,intersects:true,disjoint:false}
@@ -53,7 +53,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
 ```
 
 Which one to use depends on the question: a school on the very edge of a flood zone is *covered* by the zone but
-not *contained* in it.  For most questions about places, `st_intersects` (or `st_covers`) is the safer choice,
+not *contained* in it.  For most questions about places, `spatial.intersects` (or `spatial.covers`) is the safer choice,
 because a point on a shared boundary is then found in both polygons rather than in neither.
 
 These scalar predicates take a point and a point, or a point and a polygon (see
@@ -66,8 +66,8 @@ draw each edge straight in longitude and latitude, and they are exact on a grid 
 Two polygons can relate in more ways than a point and a polygon: they can *overlap* (share some area, each with
 area of its own), one can lie *within* the other, or they can *touch* (meet along their boundaries only, like two
 neighbouring municipalities).  Comparing two whole layers of polygons is the work of the operators on streams of
-rows: [geo_relate](../super-sql/operators/geo_relate.md) answers "do they meet, and is one within the other?", and
-[geo_de9im_staged](../super-sql/operators/geo_de9im.md) gives every relation, through the matrix below.  Both read
+rows: [spatial.relate](../super-sql/operators/geo_relate.md) answers "do they meet, and is one within the other?", and
+[spatial.de9im_staged](../super-sql/operators/geo_de9im.md) gives every relation, through the matrix below.  Both read
 prepared datasets in a SuperDB database (see [Boxes, Indexes and Spatial Joins](boxes.md)).
 
 Saint-Denis-sur-Richelieu against the shapes around it: a rectangle drawn inside it, one drawn across its limit, the
@@ -81,11 +81,11 @@ What to look at: only two of the six neighbours *touch* Saint-Denis.  The four o
 few square metres to under a hectare: their shared limits no longer match exactly once generalised.  The predicate
 is exact; it answers about the drawing, not the ground (see [Data Quality](quality.md)).  To ask "are they
 neighbours?" on such data, accept a small shared area as well
-(measured with [geo_intersection_area](../super-sql/operators/geo_intersection_area.md)), rather than `touches` alone.
+(measured with [spatial.intersection_area](../super-sql/operators/geo_intersection_area.md)), rather than `touches` alone.
 
 ## The DE-9IM Matrix, Step by Step
 
-`st_contains` and `st_intersects` are enough for most work, and they can be used without what follows.  For two
+`spatial.contains` and `spatial.intersects` are enough for most work, and they can be used without what follows.  For two
 polygons, every relation can be read from one small table.
 
 1. Each shape has its three parts: interior, boundary, exterior.
@@ -104,9 +104,9 @@ Two overlapping squares give `212101212`: the interiors share an area (`2`).  Th
 patterns:
 
 ```mdtest-command dir=lib
-super -I geo-de9im.spq -s -c "
-  values {matrix:'FF2F11212', touches:geo9_touches('FF2F11212'), overlaps:geo9_overlaps('FF2F11212'), intersects:geo9_intersects('FF2F11212')},
-         {matrix:'212101212', touches:geo9_touches('212101212'), overlaps:geo9_overlaps('212101212'), intersects:geo9_intersects('212101212')}"
+super -s -c "import spatial
+  values {matrix:'FF2F11212', touches:spatial.im_touches('FF2F11212'), overlaps:spatial.im_overlaps('FF2F11212'), intersects:spatial.im_intersects('FF2F11212')},
+         {matrix:'212101212', touches:spatial.im_touches('212101212'), overlaps:spatial.im_overlaps('212101212'), intersects:spatial.im_intersects('212101212')}"
 ```
 ```mdtest-output
 {matrix:"FF2F11212",touches:true,overlaps:false,intersects:true}
@@ -120,7 +120,7 @@ The matrix of two overlapping squares, row by row:
 The municipalities that the Richelieu overlaps are mapped on the page of the
 [DE-9IM predicates](../super-sql/functions/geo9_predicates.md).
 
-See also: [st_* predicates](../super-sql/functions/st_predicates.md), [geo_locate](../super-sql/operators/geo_locate.md) for a layer of points against a layer of
+See also: [st_* predicates](../super-sql/functions/st_predicates.md), [spatial.locate](../super-sql/operators/geo_locate.md) for a layer of points against a layer of
 polygons, [Locating and Relating](../super-sql/interroger/relations.md).
 
 Next: [Boxes, Indexes and Spatial Joins](boxes.md).

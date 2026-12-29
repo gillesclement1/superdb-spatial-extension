@@ -1,4 +1,4 @@
-# geo_lee {#geo_lee}
+# spatial.lee {#spatiallee}
 
 *Opérateur*
 
@@ -8,7 +8,7 @@ voisinage à l'autre ?
 ## Synopsis {#synopsis}
 
 ```
-geo_lee <wid>
+spatial.lee <wid>
 ```
 ```
 entrée:  {id: any, x: number, y: number}
@@ -25,7 +25,7 @@ Bibliothèque : `geo-autocorr.spq` (avec `geo-types.spq`, `geo.spq`, `geo-knn.s
 | Unités | `L`, `EL` : sans unité ; `z` : une cote z ; `p_greater` : valeur p unilatérale ; `p` : valeur p bilatérale |
 | Cas limites | les unités sans voisin comptent dans `n`, avec un décalage nul ; moins de 4 unités, x ou y constant, ou aucune unité dotée d'un voisin : une erreur ; x ou y null, NaN ou non numérique : unité écartée et renvoyée comme erreur |
 | Lire le résultat | `L` est élevé quand x et y sont élevés dans les mêmes voisinages ; avec x = y, il mesure l'autocorrélation d'une seule valeur |
-| Voir aussi | [geo_moran, geo_lisa](geo_moran.md), [geo_gwss](geo_gwss.md) pour une corrélation locale, [Autocorrélation spatiale](../statistiques/autocorrelation.md) |
+| Voir aussi | [spatial.moran, spatial.lisa](geo_moran.md), [spatial.gwss](geo_gwss.md) pour une corrélation locale, [Autocorrélation spatiale](../statistiques/autocorrelation.md) |
 
 ## Description {#description}
 
@@ -70,8 +70,8 @@ Prenons neuf quartiers et leurs pondérations de contiguïté de type reine :
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -84,7 +84,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Croisons les valeurs avec le nombre d'événements, sur les pondérations standardisées par ligne :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, x:v, y:events} | geo_lee 'reine_w' | values {n, L:round(L * 1e4) / 1e4, EL:round(EL * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, x:v, y:events} | spatial.lee 'reine_w' | values {n, L:round(L * 1e4) / 1e4, EL:round(EL * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {n:9,L:0.0786,EL:0.1222,z:-0.673,p:0.5009}
@@ -125,8 +125,8 @@ habitants est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, S
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -142,9 +142,9 @@ ligne.
 contaminés avec une part fictive de terrains industriels (%) dans chaque municipalité :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from munis | values {id, x:1000.0 * sites / pop, y:[4.0, 2.0, 3.0, 2.5, 5.0, 3.0, 2.0, 1.5, 9.0, 7.0, 3.5, 2.0, 12.0, 8.0, 4.0, 2.0][id - 1]}
-  | geo_lee 'mq_w' | values {n, L:round(L * 1000) / 1000, EL:round(EL * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
+  | spatial.lee 'mq_w' | values {n, L:round(L * 1000) / 1000, EL:round(EL * 1000) / 1000, z:round(z * 100) / 100, p:round(p * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {n:16,L:0.374,EL:0.15,z:3.51,p:0.0005}

@@ -2,7 +2,7 @@
 # usage: sh relations-richelieu.sh DATA OUTPUT.svg
 # The figure of polygon relations on the page Relations of Geospatial for SuperDB Developers: the municipality of
 # Saint-Denis-sur-Richelieu against its neighbours, the river, and two rectangles, one inside it and one across its
-# limit, each coloured by the predicate its DE-9IM matrix gives (geo_de9im, geo9_*).
+# limit, each coloured by the predicate its DE-9IM matrix gives (spatial.de9im, geo9_*).
 #   DATA  the repository's data/ (sda/richelieu.jsonl, grhq/richelieu.jsonl)
 # Layer oth holds the other municipalities whose box meets that of Saint-Denis, the water bodies of the river, and the
 # two rectangles (made from the centroid and from the first vertex of Saint-Denis); layer sd holds Saint-Denis.  The
@@ -19,41 +19,41 @@ D=$1 OUT=$2
 N="Saint-Denis-sur-Richelieu"
 
 # 1. the two layers, as MultiPolygons
-MP="values {fid, kind, name, geometry:geo_kind(geometry) == 'Polygon' ? {type:'MultiPolygon', coordinates:[geo_coords(geometry)]} : geo_untyped(geometry)}"
+MP="values {fid, kind, name, geometry:spatial.kindof(geometry) == 'Polygon' ? {type:'MultiPolygon', coordinates:[spatial.coords(geometry)]} : spatial.untyped(geometry)}"
 run -o "$T/sd.bsup" -c "where name == '$N' | values {fid, kind:'sd', name, geometry} | $MP" "$D/sda/richelieu.jsonl"
 run -o "$T/oth.bsup" -c "
   fork
     ( from '$D/sda/richelieu.jsonl' | where name != '$N' | values {fid, kind:'municipality', name, geometry} )
     ( from '$D/grhq/richelieu.jsonl' | values {fid, kind:'river', name:'the Richelieu', geometry} )
     ( from '$T/sd.bsup'
-      | values {c:st_centroid(geometry).coordinates, v:geometry.coordinates[0][0][0]}
-      | values {fid:1, kind:'box', name:'rectangle A', geometry:st_makeenvelope(c[0] - 0.01, c[1] - 0.006, c[0] + 0.01, c[1] + 0.006)},
-               {fid:2, kind:'box', name:'rectangle B', geometry:st_makeenvelope(v[0] - 0.012, v[1] - 0.008, v[0] + 0.012, v[1] + 0.008)} )
+      | values {c:spatial.centroid(geometry).coordinates, v:geometry.coordinates[0][0][0]}
+      | values {fid:1, kind:'box', name:'rectangle A', geometry:spatial.makeenvelope(c[0] - 0.01, c[1] - 0.006, c[0] + 0.01, c[1] + 0.006)},
+               {fid:2, kind:'box', name:'rectangle B', geometry:spatial.makeenvelope(v[0] - 0.012, v[1] - 0.008, v[0] + 0.012, v[1] + 0.008)} )
   | $MP"
 L=$T/lake
 "$S" db init -q "$L"
-for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" "a geo_across" "fid oth" "fid sd"; do
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a spatial.de9im_contacts" "a geo_across" "fid oth" "fid sd"; do
   "$S" db -attach "$L" create -q -orderby $t
 done
 "$S" db -attach "$L" load -q -use oth "$T/oth.bsup"
 "$S" db -attach "$L" load -q -use sd "$T/sd.bsup"
 for l in oth sd; do
   # shellcheck disable=SC2086
-  "$S" db -attach "$L" $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+  "$S" db -attach "$L" $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | spatial.prepare_area"
 done
 # shellcheck disable=SC2086
-"$S" db -attach "$L" $I -o /dev/null -c "geo9_contacts 'oth', 'sd' | load geo9_contacts"
+"$S" db -attach "$L" $I -o /dev/null -c "spatial.de9im_contacts 'oth', 'sd' | load de9im_contacts"
 # shellcheck disable=SC2086
-"$S" db -attach "$L" $I -o "$T/im.bsup" -c "geo_de9im 'oth', 'sd'"
+"$S" db -attach "$L" $I -o "$T/im.bsup" -c "spatial.de9im 'oth', 'sd'"
 # the area shared with Saint-Denis, to tell a real overlap from a sliver
 # shellcheck disable=SC2086
-"$S" db -attach "$L" $I -o /dev/null -c "geo_crossings 'oth', 'sd' | load geo_across"
+"$S" db -attach "$L" $I -o /dev/null -c "spatial.crossings 'oth', 'sd' | load geo_across"
 # shellcheck disable=SC2086
-"$S" db -attach "$L" $I -o "$T/m2.bsup" -c "geo_intersection_area 'oth', 'sd' | values {a, m2}"
+"$S" db -attach "$L" $I -o "$T/m2.bsup" -c "spatial.intersection_area 'oth', 'sd' | values {a, m2}"
 # 2. the class of each shape whose box meets Saint-Denis
 run -o "$T/class.bsup" -c "
   from '$T/im.bsup'
-  | values {a, im, cls:geo9_within(im) ? 'within' : geo9_overlaps(im) ? 'overlaps' : geo9_touches(im) ? 'touches' : geo9_disjoint(im) ? 'disjoint' : 'other'}
+  | values {a, im, cls:spatial.im_within(im) ? 'within' : spatial.im_overlaps(im) ? 'overlaps' : spatial.im_touches(im) ? 'touches' : spatial.im_disjoint(im) ? 'disjoint' : 'other'}
   | join (from '$T/oth.bsup') as {c, o} on c.a == o.fid
   | values {fid:o.fid, kind:o.kind, name:o.name, im:c.im, cls:c.cls, geometry:o.geometry}"
 run -o "$T/sliver.bsup" -c "
@@ -78,7 +78,7 @@ run -f line -o "$OUT" -c "
     ( from '$T/class.bsup' | where kind == 'box' | sort fid
       | aggregate d:=collect(cs_path(fid == 1 ? 'boxa' : 'boxb', '', cs_d(geometry))) | values {o:6, s:join(d, '')} )
     ( from '$T/class.bsup' | where kind == 'box' | sort fid
-      | values {p:cs_px(frame(), st_xmax(geometry), st_ymax(geometry)), name}
+      | values {p:cs_px(frame(), spatial.xmax(geometry), spatial.ymax(geometry)), name}
       | aggregate t:=collect(cs_text(p[0] + 3.0, p[1] - 3.0, 'lab halo', name == 'rectangle A' ? 'A' : 'B'))
       | values {o:7, s:concat(cs_close(frame()), join(t, ''))} )
     ( from '$T/class.bsup'
@@ -113,7 +113,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(greatest(frame().top + frame().h, 400.0) + 56.0)::int64,
               'Polygons against a polygon: Saint-Denis-sur-Richelieu',
-              'Within, overlaps, touches: read from the DE-9IM matrix of each pair (geo_de9im)',
+              'Within, overlaps, touches: read from the DE-9IM matrix of each pair (spatial.de9im)',
               '.water{fill:#f4f3ee}.land{fill:#f4f3ee;stroke:none}.key.land{stroke:#8c959f}.key.lim{fill:none}.sd{fill:#f4b183;fill-opacity:.7;stroke:#b4451f;stroke-width:1.6;vector-effect:non-scaling-stroke}.tch{fill:#cfe3c4;stroke:none}.slv{fill:#f7e3a1;stroke:none}.riv{fill:#4a90d9;fill-opacity:.85;stroke:#2f6fb5;stroke-width:.6;vector-effect:non-scaling-stroke}.boxa,.boxb{fill:none;stroke-width:2.2;vector-effect:non-scaling-stroke}.boxa{stroke:#6a4ce2}.boxb{stroke:#191919;stroke-dasharray:5 3}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}',
               '.water{fill:#2a2a28}.land{fill:#2a2a28}.sd{fill:#a8572b;stroke:#f0a070}.tch{fill:#2f5a3a}.slv{fill:#6b5a22}.riv{fill:#338ced;stroke:#5aa5f5}.boxa{stroke:#9887ef}.boxb{stroke:#efefef}'),
       cs_open(frame(), 'm9'), join([unnest s | sort o | values s], ''))"

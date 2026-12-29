@@ -19,8 +19,8 @@ as they are.
 The flood zones, their kind of geometry and their area:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {zone, kind:geo_kind(geometry), km2:round(st_area(geometry) / 1e4) / 100}" ../../../../data/bdzi/maniwaki.jsonl
+super -s -c "import spatial
+  values {zone, kind:spatial.kindof(geometry), km2:round(spatial.area(geometry) / 1e4) / 100}" ../../../../data/bdzi/maniwaki.jsonl
 ```
 ```mdtest-output
 {zone:"0-20 years",kind:"MultiPolygon",km2:5.97}
@@ -34,13 +34,13 @@ is not the official regulatory map, and the areas are those of the drawing.
 ## Which Municipality Holds Each School?
 
 The schools carry no municipality code; the link is their position.  A join whose condition is a relation,
-`st_contains(municipality, school)` ([Boxes, Indexes and Spatial Joins](boxes.md)):
+`spatial.contains(municipality, school)` ([Boxes, Indexes and Spatial Joins](boxes.md)):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '../../../../data/meq/maniwaki.jsonl'
   | join (from '../../../../data/sda/maniwaki.jsonl') as {school, m}
-      on st_contains(m.geometry, st_point(school.lon, school.lat))
+      on spatial.contains(m.geometry, spatial.point(school.lon, school.lat))
   | aggregate schools:=count() by municipality:=m.name
   | sort -r schools, municipality"
 ```
@@ -51,21 +51,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 ```
 
 Fifteen rows, each in one municipality.  With 15 points and 11 polygons, a nested loop is fine; for a layer of
-thousands of points, prepare the municipalities and use [geo_locate](../super-sql/operators/geo_locate.md)
+thousands of points, prepare the municipalities and use [spatial.locate](../super-sql/operators/geo_locate.md)
 ([Joining on a Spatial Predicate](../joins.md)).
 
 ## Which Schools Lie in a Flood Zone, or Near One?
 
-Two relations at once: in a zone (`st_contains`), or within 100 m of one (`st_dwithin`, metres on the ellipsoid).
+Two relations at once: in a zone (`spatial.contains`), or within 100 m of one (`spatial.dwithin`, metres on the ellipsoid).
 Every school is tested against both zones, and a school counts once: by its position and level, as on the map
 below (several programmes of one level can share a building):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '../../../../data/meq/maniwaki.jsonl'
   | join (from '../../../../data/bdzi/maniwaki.jsonl') as {school, zone} on true
-  | aggregate inside:=or(st_contains(zone.geometry, st_point(school.lon, school.lat))),
-              near:=or(st_dwithin(zone.geometry, st_point(school.lon, school.lat), 100.0))
+  | aggregate inside:=or(spatial.contains(zone.geometry, spatial.point(school.lon, school.lat))),
+              near:=or(spatial.dwithin(zone.geometry, spatial.point(school.lon, school.lat), 100.0))
       by lon:=school.lon, lat:=school.lat, level:=school.level
   | aggregate schools:=count() by class:=inside ? '1. in a flood zone' : near ? '2. within 100 m of one' : '3. farther'
   | sort class"
@@ -84,7 +84,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 
 What to look at: the map shows the 13 schools of its frame; the query counts the 14 of the extract.  A school "in"
 a zone is a point in a polygon: the position of the school, not its building or its yard.  A school on the very
-edge of a zone would be *covered* but not *contained* ([Relations](relations.md)): `st_covers` would count it in.
+edge of a zone would be *covered* but not *contained* ([Relations](relations.md)): `spatial.covers` would count it in.
 
 ## What the Answer Says, and What It Does Not
 
@@ -95,7 +95,7 @@ edge of a zone would be *covered* but not *contained* ([Relations](relations.md)
 
 ## Going Further
 
-- The area of each municipality in a flood zone: [geo_intersection_area](../super-sql/operators/geo_intersection_area.md).
+- The area of each municipality in a flood zone: [spatial.intersection_area](../super-sql/operators/geo_intersection_area.md).
 - A band of 100 m around the zones, as a polygon to draw or to measure: [geo_buffer](../super-sql/multi-step/geo_buffer.md).
 - The script that draws the map from the same extracts: `scripts/maps/flood-schools.sh`.
 

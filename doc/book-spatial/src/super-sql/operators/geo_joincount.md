@@ -1,4 +1,4 @@
-# geo_joincount
+# spatial.joincount
 
 *Operator*
 
@@ -7,7 +7,7 @@ Join counts: do units of the same category touch each other more than chance wou
 ## Synopsis
 
 ```
-geo_joincount <wid>
+spatial.joincount <wid>
 ```
 ```
 input:   {id: any, v: string | number | bool}
@@ -23,9 +23,9 @@ Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and 
 |---|---|
 | Units | `jc`, `E`: a sum of weights, the number of shared borders with binary weights; `z`: a z-score; `p_greater`: one-sided toward clustering, `p`: two-sided |
 | Edge cases | a category of a single unit: `jc` 0; NaN, null and records: errors; `"a"` and `"A"` are two categories, `1` and `1.0` too |
-| Limitations | use binary weights (`geo_weights_contig`) for the classical counts: standardised weights give a weighted count |
+| Limitations | use binary weights (`spatial.weights_contig`) for the classical counts: standardised weights give a weighted count |
 | How to read the result | a positive `z` with a small `p_greater`: units of that category touch each other more than randomly placed categories with the same counts would |
-| Related | [geo_weights_*](geo_weights.md), [geo_moran, geo_lisa](geo_moran.md) for a numeric value, [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+| Related | [spatial.weights_*](geo_weights.md), [spatial.moran, spatial.lisa](geo_moran.md) for a numeric value, [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
 
 ## Description
 
@@ -38,7 +38,7 @@ with the same counts (nonfree sampling, without replacement), from spdep's formu
 `n_v` counts the units of the category among all the rows; as spdep, the n of the formulas counts only the units
 with a neighbour (`adjust.n`), and a category of a single unit has `jc` 0.  The categories are compared as values:
 `"a"` and `"A"` differ, `1` and `1.0` too (their types differ); NaN, null and records are errors.  Use binary weights
-(`geo_weights_contig`) for the classical counts; standardised weights give a weighted count.  On the 1,281
+(`spatial.weights_contig`) for the classical counts; standardised weights give a weighted count.  On the 1,281
 municipalities of Québec in three classes: 0.02 s, the same numbers as R.
 
 To sum up a category given as a boolean (above or below a threshold, say) over rows, use the aggregates `or()` and
@@ -68,8 +68,8 @@ The nine districts, with their queen weights:
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -82,7 +82,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Three classes of the values: low (up to 3), middle, high (8 and more), on the binary weights.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, v:v >= 8.0 ? 'high' : v > 3.0 ? 'middle' : 'low'} | geo_joincount 'reine' | values {v, n_v, jc, E:round(E * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p_greater:round(p_greater * 1e4) / 1e4}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v:v >= 8.0 ? 'high' : v > 3.0 ? 'middle' : 'low'} | spatial.joincount 'reine' | values {v, n_v, jc, E:round(E * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p_greater:round(p_greater * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {v:"high",n_v:3,jc:3.,E:1.6667,z:1.497,p_greater:0.0672}
@@ -104,7 +104,7 @@ would have them?  The 65 dissemination areas of the most materially deprived qui
 index) share 34 borders, where 9.6 are expected if the quintiles were placed at random: z = 7.9.  They form a few
 blocks of the lower town and of Vanier rather than spots scattered over the city.  The social dimension clusters
 even more (303 areas, z = 15).  Whether the two dimensions go together from one neighbourhood to the next is a
-question for [geo_lee](geo_lee.md).  The test of the map, on the extract of `data/` (all 1,317 areas of the
+question for [spatial.lee](geo_lee.md).  The test of the map, on the extract of `data/` (all 1,317 areas of the
 metropolitan area, queen contiguity; the 69 areas without data left out of the test):
 
 ```mdtest-command dir=lib
@@ -112,12 +112,12 @@ super -o ~/da.bsup -c "values {id:fid, mat, soc, geometry}" ../../../../data/ins
 super db init -q ~/dlake
 for t in "wid geo_weights" "id da"; do super db -attach ~/dlake create -q -orderby $t; done
 super db -attach ~/dlake load -q -use da ~/da.bsup
-super db -attach ~/dlake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from da | values {id, geometry} | geo_weights_contig 'q', true | load geo_weights"
-super db -attach ~/dlake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "
-  from da | where mat > 0 | values {id, v:mat == 5 ? 'Q5' : 'other'} | geo_joincount 'q'
+super db -attach ~/dlake -o /dev/null -c "import spatial from da | values {id, geometry} | spatial.weights_contig 'q', true | load geo_weights"
+super db -attach ~/dlake -s -c "import spatial
+  from da | where mat > 0 | values {id, v:mat == 5 ? 'Q5' : 'other'} | spatial.joincount 'q'
   | values {dim:'material', v, n_v, jc, E:round(E * 10) / 10, z:round(z * 100) / 100}"
-super db -attach ~/dlake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "
-  from da | where soc > 0 | values {id, v:soc == 5 ? 'Q5' : 'other'} | geo_joincount 'q'
+super db -attach ~/dlake -s -c "import spatial
+  from da | where soc > 0 | values {id, v:soc == 5 ? 'Q5' : 'other'} | spatial.joincount 'q'
   | values {dim:'social', v, n_v, jc, E:round(E * 10) / 10, z:round(z * 100) / 100}"
 ```
 ```mdtest-output
@@ -163,8 +163,8 @@ corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -178,7 +178,7 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 **Do municipalities with a high rate (2 or more per 1,000) touch each other?**  On the binary weights `mq`:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from munis | values {id, v:1000.0 * sites / pop >= 2.0 ? 'high' : 'low'} | geo_joincount 'mq' | values {v, n_v, jc, E:round(E * 100) / 100, z:round(z * 100) / 100, p_greater:round(p_greater * 1e4) / 1e4}"
+super db -attach ~/lake -s -c "import spatial from munis | values {id, v:1000.0 * sites / pop >= 2.0 ? 'high' : 'low'} | spatial.joincount 'mq' | values {v, n_v, jc, E:round(E * 100) / 100, z:round(z * 100) / 100, p_greater:round(p_greater * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {v:"high",n_v:4,jc:6.,E:2.1,z:3.39,p_greater:0.0004}

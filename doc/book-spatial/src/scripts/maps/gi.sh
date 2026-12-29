@@ -1,9 +1,9 @@
 #!/bin/sh
 # usage: sh gi.sh DATA OUTPUT.svg
-# The map of geo_gi: hot and cold spots of contaminated sites in Montréal, Gi* on hexagons of 1 km².
+# The map of spatial.gi: hot and cold spots of contaminated sites in Montréal, Gi* on hexagons of 1 km².
 #   DATA  the repository's data/ (gtc/hex-1km.jsonl, montreal/land.jsonl, montreal/admin.jsonl)
-# The hexagons are those whose centre is on land (geo_scan of the land on the grid of geo_hex), with 0 when no site
-# falls in them; the weights are the six neighbours of each hexagon (geo_weights_contig, queen), binary.
+# The hexagons are those whose centre is on land (spatial.scan of the land on the grid of geo_hex), with 0 when no site
+# falls in them; the weights are the six neighbours of each hexagon (spatial.weights_contig, queen), binary.
 set -eu
 [ $# -eq 2 ] || { echo "usage: gi.sh DATA OUTPUT.svg" >&2; exit 2; }
 . "$(dirname "$0")/map-lib.sh"
@@ -26,9 +26,9 @@ map_lake
 "$S" db -attach "$L" create -q -orderby wid geo_weights
 "$S" db -attach "$L" create -q -orderby id hex
 "$S" db -attach "$L" load -q -use hex "$T/hex.bsup"
-rundb -o /dev/null -c "from hex | values {id, geometry:geo_hex_polygon(c, r, 1.0)}
-  | geo_weights_contig 'hex', true | load geo_weights"
-rundb -o "$T/gi.bsup" -c "from hex | values {id, v} | geo_gi_star 'hex'
+rundb -o /dev/null -c "from hex | values {id, geometry:spatial.hex_polygon(c, r, 1.0)}
+  | spatial.weights_contig 'hex', true | load geo_weights"
+rundb -o "$T/gi.bsup" -c "from hex | values {id, v} | spatial.gi_star 'hex'
   | join (from hex) as {g, h} on g.id == h.id
   | values {c:h.c, r:h.r, v:h.v, z:g.z,
             class:g.z >= 2.58 ? 6 : g.z >= 1.96 ? 5 : g.z >= 1.65 ? 4 : g.z <= -2.58 ? 0 : g.z <= -1.96 ? 1 : g.z <= -1.65 ? 2 : 3}"
@@ -42,7 +42,7 @@ run -f line -o "$OUT" -c "
       | values {o:1, s:msvg_path('land', '', join(d, ' '))} )
     ( from '$D/montreal/admin.jsonl' | aggregate d:=collect(msvg_d(geometry))
       | values {o:4, s:msvg_path('lim', '', join(d, ' '))} )
-    ( from '$T/gi.bsup' | aggregate d:=collect(msvg_d(st_transform(geo_hex_polygon(c, r, 1.0), 4326, 32198))) by class
+    ( from '$T/gi.bsup' | aggregate d:=collect(msvg_d(spatial.transform(spatial.hex_polygon(c, r, 1.0), 4326, 32198))) by class
       | values {o:2, s:msvg_path('cell', COL[class], join(d, ' '))} )
     ( from '$T/gi.bsup' | aggregate n:=count()
       | values {o:9, s:concat(
@@ -62,5 +62,5 @@ run -f line -o "$OUT" -c "
           '</svg>')} )
     ( values {o:0, s:concat(msvg_head(760, (frame().top + frame().mh + 76.0)::int64,
                 'Hot and cold spots of contaminated sites, Montréal',
-                'Getis-Ord Gi* on hexagons of 1 km² (geo_gi_star)'), msvg_open(frame()))} )
+                'Getis-Ord Gi* on hexagons of 1 km² (spatial.gi_star)'), msvg_open(frame()))} )
   | sort o, s | values s"

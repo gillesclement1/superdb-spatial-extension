@@ -7,11 +7,11 @@ the spatial predicates of a pair of polygons, from its DE-9IM matrix
 ## Synopsis
 
 ```
-geo9_intersects(im string) -> bool    geo9_disjoint(im string) -> bool
-geo9_touches(im string) -> bool       geo9_overlaps(im string) -> bool
-geo9_equals(im string) -> bool        geo9_within(im string) -> bool
-geo9_contains(im string) -> bool      geo9_covers(im string) -> bool
-geo9_coveredby(im string) -> bool     geo9_containsproperly(im string) -> bool
+spatial.im_intersects(im string) -> bool    spatial.im_disjoint(im string) -> bool
+spatial.im_touches(im string) -> bool       spatial.im_overlaps(im string) -> bool
+spatial.im_equals(im string) -> bool        spatial.im_within(im string) -> bool
+spatial.im_contains(im string) -> bool      spatial.im_covers(im string) -> bool
+spatial.im_coveredby(im string) -> bool     spatial.im_containsproperly(im string) -> bool
 ```
 
 Library: `geo-de9im.spq`.  PostGIS equivalents: `ST_Intersects`, `ST_Disjoint`, `ST_Touches`, `ST_Overlaps`,
@@ -21,7 +21,7 @@ Library: `geo-de9im.spq`.  PostGIS equivalents: `ST_Intersects`, `ST_Disjoint`, 
 ## Description
 
 `im` is the nine-character DE-9IM matrix of a pair of polygons, as the operators
-[geo_de9im_staged and geo_de9im](../operators/geo_de9im.md) return it in `{a, b, im}` (and as PostGIS
+[spatial.de9im_staged and spatial.de9im](../operators/geo_de9im.md) return it in `{a, b, im}` (and as PostGIS
 `ST_Relate(a, b)` returns it).  Each function tests the pattern of one predicate, with the semantics of PostGIS
 for two polygons; they are pure string tests, so they fit anywhere an expression does, a `where` or a `SELECT`.
 
@@ -32,9 +32,9 @@ for two polygons; they are pure string tests, so they fit anywhere an expression
 Two squares that share an edge, then one square inside another:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super -s -c "import spatial
   values {pair:'side by side', im:'FF2F11212'}, {pair:'inside', im:'2FF1FF212'}
-  | values {pair, touches:geo9_touches(im), within:geo9_within(im), intersects:geo9_intersects(im)}"
+  | values {pair, touches:spatial.im_touches(im), within:spatial.im_within(im), intersects:spatial.im_intersects(im)}"
 ```
 ```mdtest-output
 {pair:"side by side",touches:true,within:false,intersects:true}
@@ -51,29 +51,28 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.sp
 <small>Hydrography: Géobase du réseau hydrographique du Québec (GRHQ), Ministère des Ressources naturelles et des Forêts (Government of Québec), via Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Accessed 2026-12-25.</small>
 
 Which municipalities does the Richelieu touch or run through, from Chambly to the St. Lawrence?  The river is three
-water bodies of the GRHQ, the municipalities those of the SDA; [geo_de9im](../operators/geo_de9im.md) gives the
+water bodies of the GRHQ, the municipalities those of the SDA; [spatial.de9im](../operators/geo_de9im.md) gives the
 matrix of each pair whose boxes meet, and the functions of this page name it.  The 18 municipalities along the river
 all overlap it (`212101212`): their limits run down the river, not along its banks, so each holds part of its water.
-None merely touches it (`geo9_touches`), and that is a lesson of the model as much as of the place: a touch needs the
+None merely touches it (`spatial.im_touches`), and that is a lesson of the model as much as of the place: a touch needs the
 two boundaries to share a line exactly, and a limit and a shore drawn by two sources rarely do.  The query of the map,
 on the extracts of `data/`:
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
 MP="values {fid, geometry:geometry.type == 'Polygon' ? {type:'MultiPolygon', coordinates:[geometry.coordinates]} : geometry}"
 super -o ~/mun.bsup -c "$MP" ../../../../data/sda/richelieu.jsonl
 super -o ~/riv.bsup -c "$MP" ../../../../data/grhq/richelieu.jsonl
 super db init -q ~/rlake
-for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" "fid mun" "fid riv"; do
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a de9im_contacts" "fid mun" "fid riv"; do
   super db -attach ~/rlake create -q -orderby $t
 done
 super db -attach ~/rlake load -q -use mun ~/mun.bsup
 super db -attach ~/rlake load -q -use riv ~/riv.bsup
-for l in mun riv; do super db -attach ~/rlake $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"; done
-super db -attach ~/rlake $I -o /dev/null -c "geo9_contacts 'mun', 'riv' | load geo9_contacts"
-super db -attach ~/rlake $I -o ~/im.bsup -c "geo_de9im 'mun', 'riv'"
+for l in mun riv; do super db -attach ~/rlake -o /dev/null -c "import spatial from $l | values {layer:'$l', fid, geometry} | spatial.prepare_area"; done
+super db -attach ~/rlake -o /dev/null -c "import spatial spatial.de9im_contacts 'mun', 'riv' | load de9im_contacts"
+super db -attach ~/rlake -o ~/im.bsup -c "import spatial spatial.de9im 'mun', 'riv'"
 super -s -c "aggregate pairs:=count() by im | sort -r pairs" ~/im.bsup
-super $I -s -c "values {a, k:geo9_overlaps(im) ? 3 : geo9_touches(im) ? 2 : geo9_within(im) ? 1 : 0}
+super -s -c "import spatial values {a, k:spatial.im_overlaps(im) ? 3 : spatial.im_touches(im) ? 2 : spatial.im_within(im) ? 1 : 0}
   | aggregate k:=max(k) by a
   | aggregate municipalities:=count() by relation:=k == 3 ? 'overlaps' : k == 2 ? 'touches' : k == 1 ? 'within' : 'disjoint'
   | sort relation" ~/im.bsup
@@ -91,7 +90,7 @@ from another whose box its box meets).  The map is drawn by
 doc/book-spatial/src/scripts/maps/de9im-richelieu.sh data map.svg` at the root of the repository), from the extracts
 that [`scripts/maps/fetch-patterns.sh`](../../scripts/maps/fetch-patterns.sh) writes to `data/`.
 
-The matrices below are those that [geo_de9im_staged](../operators/geo_de9im.md#common-uses) gives for protected
+The matrices below are those that [spatial.de9im_staged](../operators/geo_de9im.md#common-uses) gives for protected
 areas and MRC north of Québec City (the last one, for two areas far apart, is the matrix of pairs that it does not
 output).
 
@@ -100,9 +99,9 @@ output).
 **Name the relation of each pair**, from the first predicate that holds:
 
 ```mdtest-command dir=lib
-super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super -s -c "import spatial
   values {pair:'national park / La Jacques-Cartier', im:'212101212'}, {pair:'Mont-Sainte-Anne / La Côte-de-Beaupré', im:'2FF1FF212'}, {pair:'Plage-Jacques-Cartier / La Jacques-Cartier', im:'FF2F11212'}, {pair:'Montmorency falls / La Côte-de-Beaupré', im:'FF2FF1212'}
-  | values {pair, relation:geo9_equals(im) ? 'equals' : geo9_within(im) ? 'within' : geo9_contains(im) ? 'contains' : geo9_overlaps(im) ? 'overlaps' : geo9_touches(im) ? 'touches' : 'disjoint'}"
+  | values {pair, relation:spatial.im_equals(im) ? 'equals' : spatial.im_within(im) ? 'within' : spatial.im_contains(im) ? 'contains' : spatial.im_overlaps(im) ? 'overlaps' : spatial.im_touches(im) ? 'touches' : 'disjoint'}"
 ```
 ```mdtest-output
 {pair:"national park / La Jacques-Cartier",relation:"overlaps"}
@@ -116,9 +115,9 @@ super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
 **Every predicate at once**, to see which hold for which pair (`intersects` is true for all but the last):
 
 ```mdtest-command dir=lib
-super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super -s -c "import spatial
   values {pair:'national park / La Jacques-Cartier', im:'212101212'}, {pair:'Mont-Sainte-Anne / La Côte-de-Beaupré', im:'2FF1FF212'}, {pair:'Plage-Jacques-Cartier / La Jacques-Cartier', im:'FF2F11212'}, {pair:'Montmorency falls / La Côte-de-Beaupré', im:'FF2FF1212'}
-  | values {im, i:geo9_intersects(im), d:geo9_disjoint(im), t:geo9_touches(im), o:geo9_overlaps(im), w:geo9_within(im), cb:geo9_coveredby(im)}"
+  | values {im, i:spatial.im_intersects(im), d:spatial.im_disjoint(im), t:spatial.im_touches(im), o:spatial.im_overlaps(im), w:spatial.im_within(im), cb:spatial.im_coveredby(im)}"
 ```
 ```mdtest-output
 {im:"212101212",i:true,d:false,t:false,o:true,w:false,cb:false}
@@ -129,12 +128,12 @@ super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
 
 ---
 
-**Is the MRC containing the area properly, or does the area reach its limit?**  `contains` and `covers` of the MRC (the pair reversed: `geo9_contains` reads the matrix of a against b), and `containsproperly`, false as soon as the boundaries meet:
+**Is the MRC containing the area properly, or does the area reach its limit?**  `contains` and `covers` of the MRC (the pair reversed: `spatial.im_contains` reads the matrix of a against b), and `containsproperly`, false as soon as the boundaries meet:
 
 ```mdtest-command dir=lib
-super -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super -s -c "import spatial
   values {pair:'La Côte-de-Beaupré / Mont-Sainte-Anne', im:'212FF1FF2'}, {pair:'La Jacques-Cartier / an area along its limit', im:'212F01FF2'}
-  | values {pair, contains:geo9_contains(im), covers:geo9_covers(im), properly:geo9_containsproperly(im)}"
+  | values {pair, contains:spatial.im_contains(im), covers:spatial.im_covers(im), properly:spatial.im_containsproperly(im)}"
 ```
 ```mdtest-output
 {pair:"La Côte-de-Beaupré / Mont-Sainte-Anne",contains:true,covers:true,properly:true}
@@ -145,4 +144,4 @@ A park drawn up to the limit of its MRC is contained, not properly contained.
 
 ## See also
 
-- [geo_de9im_staged, geo_de9im](../operators/geo_de9im.md), [st_predicates](st_predicates.md)
+- [spatial.de9im_staged, spatial.de9im](../operators/geo_de9im.md), [st_predicates](st_predicates.md)

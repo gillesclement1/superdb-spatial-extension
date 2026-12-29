@@ -1,10 +1,10 @@
 #!/bin/sh
 # usage: sh voronoi-hospitals.sh DATA OUTPUT.svg
-# The map of geo_voronoi: the zone nearest to each public general hospital of Bas-Saint-Laurent, cut by the limit
+# The map of spatial.voronoi: the zone nearest to each public general hospital of Bas-Saint-Laurent, cut by the limit
 # of the region.
 #   DATA  the repository's data/ (msss/bas-saint-laurent.jsonl, sda/bas-saint-laurent.jsonl,
 #         sda/bas-saint-laurent-region.jsonl)
-# The Voronoi cells (geo_voronoi, distances in Québec Lambert, as the crow flies, not by road) are cut by the land
+# The Voronoi cells (spatial.voronoi, distances in Québec Lambert, as the crow flies, not by road) are cut by the land
 # of the region: the region minus its part of the estuary (its TNO aquatique), with scripts/geo-overlay.sh difference,
 # then intersection.  The summary goes to stderr: the area of each zone.
 set -eu
@@ -18,15 +18,15 @@ D=$1 OUT=$2
 
 # 1. the hospitals as layer hosp, then their cells in a box around the region
 run -o "$T/hosp.bsup" -c "sort name | values {name, lon, lat} | aggregate a:=collect(this)
-    | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, name:a[i].name, lon:a[i].lon, lat:a[i].lat}" "$D/msss/bas-saint-laurent.jsonl"
+    | unnest i:=spatial._st_range(len(a)) with a | values {tid:i + 1, name:a[i].name, lon:a[i].lon, lat:a[i].lat}" "$D/msss/bas-saint-laurent.jsonl"
 "$S" db init -q "$T/lake"
 for t in "key geo_knn_points" "key geo_knn_counts" "tid hosp"; do "$S" db -attach "$T/lake" create -q -orderby $t; done
 "$S" db -attach "$T/lake" load -q -use hosp "$T/hosp.bsup"
 # shellcheck disable=SC2086
-"$S" db -attach "$T/lake" $I -o /dev/null -c "from hosp | values {layer:'hosp', tid, lon, lat} | geo_prepare_knn"
+"$S" db -attach "$T/lake" $I -o /dev/null -c "from hosp | values {layer:'hosp', tid, lon, lat} | spatial.prepare_knn"
 # shellcheck disable=SC2086
 "$S" db -attach "$T/lake" $I -o "$T/cells.bsup" -c "from hosp | values {pid:tid, lon, lat}
-  | geo_voronoi 'hosp', [-71.0, 46.5, -65.0, 49.8], 0 | values {fid:pid, geometry}"
+  | spatial.voronoi 'hosp', [-71.0, 46.5, -65.0, 49.8], 0 | values {fid:pid, geometry}"
 # 2. the cells cut by the region
 run -o "$T/reg.bsup" -c "values {fid:1, geometry}" "$D/sda/bas-saint-laurent-region.jsonl"
 run -o "$T/estuary.bsup" -c "where region == '01' and water | values {fid, geometry}" "$D/sda/bas-saint-laurent.jsonl"
@@ -36,7 +36,7 @@ SUPER="$S" GEO_LIB="$P" sh "$H/../geo-overlay.sh" intersection "$T/cells.bsup" "
 run -o "$T/zh.bsup" -c "
   from '$T/zones.bsup' | values {...this, side:'z'}
   | join (from '$T/hosp.bsup') as {z, h} on z.a == h.tid
-  | values {tid:h.tid, name:h.name, lon:h.lon, lat:h.lat, km2:st_area(z.geometry) / 1e6, geometry:z.geometry}"
+  | values {tid:h.tid, name:h.name, lon:h.lon, lat:h.lat, km2:spatial.area(z.geometry) / 1e6, geometry:z.geometry}"
 run -s -c "sort -r km2 | values {name, km2:round(km2)}" "$T/zh.bsup" >&2
 
 # 3. the map: each zone shaded by its area, its hospital labelled
@@ -71,7 +71,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(frame().top + frame().h + 94.0)::int64,
               'The nearest public hospital, Bas-Saint-Laurent',
-              'Voronoi cells of the general hospitals (geo_voronoi), cut by the limit of the region (geo_overlay)',
+              'Voronoi cells of the general hospitals (spatial.voronoi), cut by the limit of the region (geo_overlay)',
               '.water{fill:#e6e6e1}.land{stroke:#f4f3ee;stroke-width:1;vector-effect:non-scaling-stroke}.lake{fill:#dce8f2;stroke:none}.zone{stroke:#ffffff;stroke-width:1.2;vector-effect:non-scaling-stroke}.h{fill:#f47230;stroke:#ffffff;stroke-width:1.2}',
               '.water{fill:#202020}.land{stroke:#2a2a28}.lake{fill:#1f3140}.zone{stroke:#191919}.h{fill:#e76624;stroke:#191919}'),
       cs_open(frame(), 'm4'), join([unnest s | sort o | values s], ''))"

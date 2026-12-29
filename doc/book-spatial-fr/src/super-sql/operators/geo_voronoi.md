@@ -1,4 +1,4 @@
-# geo_voronoi, geo_delaunay {#geo_voronoi-geo_delaunay}
+# spatial.voronoi, spatial.delaunay {#spatialvoronoi-spatialdelaunay}
 
 *Opérateurs*
 
@@ -8,17 +8,17 @@ Delaunay
 ## Synopsis {#synopsis}
 
 ```
-geo_voronoi <layer>, <box>, <R>
-geo_delaunay <layer>, <box>
+spatial.voronoi <layer>, <box>, <R>
+spatial.delaunay <layer>, <box>
 ```
 ```
 entrée: {pid: any, lon: float64, lat: float64}      (points de la couche : pid est leur tid)
-geo_voronoi  sortie: {pid, geometry: Polygon}       (une cellule par point, en longitude et latitude)
-geo_delaunay sortie: {pid, a, b}                     (un triangle pid, a, b par sommet)
+spatial.voronoi  sortie: {pid, geometry: Polygon}       (une cellule par point, en longitude et latitude)
+spatial.delaunay sortie: {pid, a, b}                     (un triangle pid, a, b par sommet)
 ```
 
 Bibliothèque : `geo-voronoi.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq`, `st-extra.spq` et
-[`geo-knn.spq`](geo_knn.md)) ; `geo_prepare_knn` prépare la couche. Équivalents PostGIS : `ST_VoronoiPolygons` et
+[`geo-knn.spq`](geo_knn.md)) ; `spatial.prepare_knn` prépare la couche. Équivalents PostGIS : `ST_VoronoiPolygons` et
 `ST_DelaunayTriangles`.
 
 ## Description {#description}
@@ -26,7 +26,7 @@ Bibliothèque : `geo-voronoi.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.sp
 La cellule d'un point est la partie du plan plus proche de ce point que de tout autre point de la couche. Elle
 correspond à la zone desservie par ce point lorsque chaque lieu est rattaché au point le plus proche à vol d'oiseau (une
 école, une borne de recharge, un restaurant). Les distances sont planaires, en conique conforme de Lambert du Québec
-(EPSG:32198) ; l'ajout progressif d'autres projections à `st_transform` est envisagé (voir [Projections prises en
+(EPSG:32198) ; l'ajout progressif d'autres projections à `spatial.transform` est envisagé (voir [Projections prises en
 charge](../functions/st_transform.md#supported-projections)). Des points situés au même endroit reçoivent la même
 cellule.
 
@@ -34,13 +34,13 @@ cellule.
 coordonnées Lambert, qui contient cette emprise, afin que les cellules périphériques soient fermées. L'emprise et les
 points s'expriment en longitude et en latitude : une emprise ou un point situé hors de [-180, 180] × [-90, 90], par
 exemple en coordonnées projetées en mètres, produit une erreur qui désigne la valeur en cause (convertissez-les d'abord
-avec [st_transform](../functions/st_transform.md)). Un `<R>` positif limite chaque cellule au carré de 2 R mètres de
+avec [spatial.transform](../functions/st_transform.md)). Un `<R>` positif limite chaque cellule au carré de 2 R mètres de
 côté centré sur son point. On obtient ainsi la zone située à moins de R du point, et le volume de calcul demeure borné
 là où les points sont clairsemés. Avec `<R>` = 0, aucune limite ne s'applique.
 
 L'opérateur démontre l'exactitude de chaque cellule ; le résultat n'est jamais une approximation :
 1. les sommets d'une cellule sont les centres des cercles qui passent par le point et par deux voisins, et qui ne
-   contiennent aucun autre point. L'opérateur prend pour point de départ les 16 plus proches voisins (`geo_knn`) et des
+   contiennent aucun autre point. L'opérateur prend pour point de départ les 16 plus proches voisins (`spatial.knn`) et des
    images miroirs du point par rapport aux côtés du rectangle (et du carré de R). Il découpe chaque médiatrice par
    toutes les autres ; les extrémités des segments restants sont les sommets (O(k²) pour k voisins) ;
 2. la cellule est exacte lorsqu'elle se trouve à moins de la moitié de la distance du 16e voisin : aucun point plus
@@ -54,11 +54,11 @@ cellule inexacte. Les
 tests vérifient chaque sommet par rapport à tous les points, et ils vérifient que les cellules pavent le rectangle
 sans interstice ni chevauchement ; les cellules concordent avec celles de GEOS à 10⁻⁶ de la superficie près.
 
-`geo_delaunay` renvoie les triangles formés d'un point et de deux voisins dont les cellules se rencontrent en un
+`spatial.delaunay` renvoie les triangles formés d'un point et de deux voisins dont les cellules se rencontrent en un
 sommet situé à l'intérieur du rectangle ; il omet donc un triangle dont le centre du cercle circonscrit se trouve à
 l'extérieur. Chaque triangle est émis une fois par sommet.
 
-Différences avec PostGIS : `ST_DelaunayTriangles` renvoie la triangulation complète des points. `geo_delaunay`, lui,
+Différences avec PostGIS : `ST_DelaunayTriangles` renvoie la triangulation complète des points. `spatial.delaunay`, lui,
 omet les triangles dont le centre du cercle circonscrit se trouve hors du rectangle (souvent des triangles minces le
 long de l'enveloppe convexe), ainsi que ceux des cellules dont l'exactitude n'est pas démontrée. Ses triangles peuvent
 donc laisser des interstices près du bord de la couche.
@@ -82,7 +82,7 @@ Créez une base de données et préparez les lieux comme couche `lieux` :
 super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from lieux | values {layer:'lieux', tid, lon, lat} | spatial.prepare_knn"
 ```
 ```mdtest-output
 ```
@@ -93,10 +93,10 @@ La requête suivante calcule la cellule de chaque lieu dans une emprise qui engl
 et sa superficie en km² :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from lieux | values {pid:tid, lon, lat}
-  | geo_voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 0
-  | values {pid, sommets:len(geometry.coordinates[0]) - 1, km2:round(st_area(geometry) / 10000.0) / 100.0} | sort pid"
+  | spatial.voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 0
+  | values {pid, sommets:len(geometry.coordinates[0]) - 1, km2:round(spatial.area(geometry) / 10000.0) / 100.0} | sort pid"
 ```
 ```mdtest-output
 {pid:1,sommets:5,km2:31.23}
@@ -116,10 +116,10 @@ limitées par le bord du rectangle ; leurs superficies dépendent donc autant 
 Le même calcul, en limitant chaque cellule à 1 km autour de son lieu (au plus un carré de 4 km²) :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from lieux | values {pid:tid, lon, lat}
-  | geo_voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 1000
-  | values {pid, km2:round(st_area(geometry) / 10000.0) / 100.0} | sort pid"
+  | spatial.voronoi 'lieux', [-71.45, 46.75, -71.15, 46.85], 1000
+  | values {pid, km2:round(spatial.area(geometry) / 10000.0) / 100.0} | sort pid"
 ```
 ```mdtest-output
 {pid:1,km2:2.28}
@@ -138,9 +138,9 @@ L'Université et l'Aéroport, situés à plus de 4 km de tout autre lieu, conse
 Les triangles de Delaunay, chacun affiché une fois :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from lieux | values {pid:tid, lon, lat}
-  | geo_delaunay 'lieux', [-71.45, 46.75, -71.15, 46.85]
+  | spatial.delaunay 'lieux', [-71.45, 46.75, -71.15, 46.85]
   | values [unnest [pid, a, b] | sort this] | values {a:this[0], b:this[1], c:this[2]} | sort a, b, c | uniq"
 ```
 ```mdtest-output
@@ -151,7 +151,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I 
 ```
 
 L'Aéroport (6) n'appartient à aucun triangle. La triangulation des six lieux par GEOS en contient un cinquième,
-3–5–6, mais le centre de son cercle circonscrit se trouve au nord du rectangle : `geo_delaunay` l'omet donc (voir les
+3–5–6, mais le centre de son cercle circonscrit se trouve au nord du rectangle : `spatial.delaunay` l'omet donc (voir les
 différences plus haut).
 
 ## Usages courants {#common-uses}
@@ -166,25 +166,25 @@ de la vallée de la Matapédia, autour d'Amqui, est de loin la plus grande (6 8
 Trois-Pistoles. La partie terrestre de la région, c'est-à-dire la région privée de sa partie située dans l'estuaire,
 sert à découper les cellules : une différence, puis une intersection avec [geo_overlay](../multi-step/geo_overlay.md).
 Les cellules reposent sur des distances en ligne droite en conique conforme de Lambert du Québec. Ce ne sont donc pas
-des aires de desserte par la route ni selon le temps de déplacement, que `geo_voronoi` ne calcule pas.
+des aires de desserte par la route ni selon le temps de déplacement, que `spatial.voronoi` ne calcule pas.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/h.bsup -c "sort name | values {name, lon, lat} | aggregate a:=collect(this)
-  | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, name:a[i].name, lon:a[i].lon, lat:a[i].lat}" ../../../../data/msss/bas-saint-laurent.jsonl
+super -o ~/h.bsup -c "import spatial sort name | values {name, lon, lat} | aggregate a:=collect(this)
+  | unnest i:=spatial._st_range(len(a)) with a | values {tid:i + 1, name:a[i].name, lon:a[i].lon, lat:a[i].lat}" ../../../../data/msss/bas-saint-laurent.jsonl
 super db init -q ~/hlake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid hosp"; do super db -attach ~/hlake create -q -orderby $t; done
 super db -attach ~/hlake load -q -use hosp ~/h.bsup
-super db -attach ~/hlake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from hosp | values {layer:'hosp', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/hlake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -o ~/cells.bsup -c "
-  from hosp | values {pid:tid, lon, lat} | geo_voronoi 'hosp', [-71.0, 46.5, -65.0, 49.8], 0 | values {fid:pid, geometry}"
+super db -attach ~/hlake -o /dev/null -c "import spatial from hosp | values {layer:'hosp', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/hlake -o ~/cells.bsup -c "import spatial
+  from hosp | values {pid:tid, lon, lat} | spatial.voronoi 'hosp', [-71.0, 46.5, -65.0, 49.8], 0 | values {fid:pid, geometry}"
 super -o ~/reg.bsup -c "values {fid:1, geometry}" ../../../../data/sda/bas-saint-laurent-region.jsonl
 super -o ~/est.bsup -c "where region == '01' and water | values {fid, geometry}" ../../../../data/sda/bas-saint-laurent.jsonl
 sh ../scripts/geo-overlay.sh difference ~/reg.bsup ~/est.bsup ~/land.bsup 2> /dev/null
 super -o ~/land1.bsup -c "values {fid:1, geometry}" ~/land.bsup
 sh ../scripts/geo-overlay.sh intersection ~/cells.bsup ~/land1.bsup ~/zones.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '$HOME/zones.bsup' | values {...this, side:'z'} | join (from '$HOME/h.bsup') as {z, h} on z.a == h.tid
-  | values {name:h.name, km2:round(st_area(z.geometry) / 1e6)} | sort -r km2"
+  | values {name:h.name, km2:round(spatial.area(z.geometry) / 1e6)} | sort -r km2"
 ```
 ```mdtest-output
 {name:"HÔPITAL D'AMQUI",km2:6819.}
@@ -208,7 +208,7 @@ que [`scripts/maps/fetch-geometry.sh`](../../scripts/maps/fetch-geometry.sh) éc
 <small>Source des données : Environnement et Changement climatique Canada (API GeoMet du SMC, climate-monthly). Contient de l'information sous la licence d'utilisation finale du serveur de données d'Environnement et Changement climatique Canada (https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_fr.md). Consulté le 2026-12-25. Modifications : les stations qui ont des moyennes mensuelles pour juillet 2026, les stations situées au même endroit comptées une fois. Environnement et Changement climatique Canada n'approuve pas ce produit.</small><br>
 <small>Limites : Découpages administratifs (SDA), ministère des Ressources naturelles et des Forêts (gouvernement du Québec), par Données Québec, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Consulté le 2026-12-25.</small>
 
-**geo_delaunay : triangulation des stations météorologiques.** Les 81 stations de la carte de
+**spatial.delaunay : triangulation des stations météorologiques.** Les 81 stations de la carte de
 [geo_krige](geo_krige.md#common-uses) (moyennes mensuelles de juillet 2026, au sud de 50° N) produisent 139 triangles de
 Delaunay. De petits triangles autour de Montréal et de Québec montrent où les stations sont denses. Les longs triangles
 minces du nord et du golfe relient des stations distantes de centaines de kilomètres : ils révèlent la rareté des
@@ -216,22 +216,22 @@ mesures dans ces zones. La carte de krigeage laisse d'ailleurs ces zones en blan
 La requête suivante affiche les triangles, chacun une fois, puis leur nombre selon la longueur de leur plus long côté :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/st.bsup -c "where days >= 20 and lat < 50.0 | aggregate v:=avg(t), sid:=min(sid) by lon, lat | sort sid
-  | aggregate a:=collect({sid, lon, lat, v}) | unnest i:=_st_range(len(a)) with a | values {tid:i + 1, lon:a[i].lon, lat:a[i].lat, v:a[i].v}" ../../../../data/eccc/stations-2026-07.jsonl
+super -o ~/st.bsup -c "import spatial where days >= 20 and lat < 50.0 | aggregate v:=avg(t), sid:=min(sid) by lon, lat | sort sid
+  | aggregate a:=collect({sid, lon, lat, v}) | unnest i:=spatial._st_range(len(a)) with a | values {tid:i + 1, lon:a[i].lon, lat:a[i].lat, v:a[i].v}" ../../../../data/eccc/stations-2026-07.jsonl
 super db init -q ~/tlake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid st"; do super db -attach ~/tlake create -q -orderby $t; done
 super db -attach ~/tlake load -q -use st ~/st.bsup
-super db -attach ~/tlake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from st | values {layer:'st', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/tlake -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-knn.spq -I geo-voronoi.spq -o ~/tri.bsup -c "
-  from st | values {pid:tid, lon, lat} | geo_delaunay 'st', [-80.0, 44.5, -57.0, 50.5]
+super db -attach ~/tlake -o /dev/null -c "import spatial from st | values {layer:'st', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/tlake -o ~/tri.bsup -c "import spatial
+  from st | values {pid:tid, lon, lat} | spatial.delaunay 'st', [-80.0, 44.5, -57.0, 50.5]
   | values [unnest [pid, a, b] | sort this] | sort this | uniq"
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  from '$HOME/tri.bsup' | aggregate a:=collect(this) | unnest i:=_st_range(len(a)) with a | values {t:i, c:a[i]}
+super -s -c "import spatial
+  from '$HOME/tri.bsup' | aggregate a:=collect(this) | unnest i:=spatial._st_range(len(a)) with a | values {t:i, c:a[i]}
   | unnest c with t | values {t, tid:this.c} | values {...this, side:'t'}
   | join (from '$HOME/st.bsup') as {x, s} on x.tid == s.tid
   | sort x.t, s.tid | aggregate p:=collect([s.lon, s.lat]) by t:=x.t
-  | values {km:greatest(geo_geodesic(p[0][0], p[0][1], p[1][0], p[1][1]), geo_geodesic(p[1][0], p[1][1], p[2][0], p[2][1]),
-                        geo_geodesic(p[2][0], p[2][1], p[0][0], p[0][1])) / 1000.0}
+  | values {km:greatest(spatial.geodesic(p[0][0], p[0][1], p[1][0], p[1][1]), spatial.geodesic(p[1][0], p[1][1], p[2][0], p[2][1]),
+                        spatial.geodesic(p[2][0], p[2][1], p[0][0], p[0][1])) / 1000.0}
   | aggregate triangles:=count() by longest_side:=km < 50.0 ? '1. under 50 km' : km < 150.0 ? '2. 50 to 150 km' : '3. 150 km or more'
   | sort longest_side"
 ```

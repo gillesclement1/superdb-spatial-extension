@@ -1,20 +1,20 @@
 -- Spatial helpers of the SuperDB spatial extension, in SuperSQL only (no native function).
 -- Geometries in either form (GeoJSON or typed, geo-types.spq), longitude then latitude (WGS 84 or NAD83: the difference is negligible at the scale of a
--- town). Point in polygon is planar in longitude/latitude; areas are geodesic (geo_area, m² on the WGS 84
+-- town). Point in polygon is planar in longitude/latitude; areas are geodesic (areas, m² on the WGS 84
 -- ellipsoid), never projected.
 -- No native function is used (SuperDB built from superdb/super-rs at 4d8853b or later): in SuperSQL, the bounding
--- box (geo_bbox), the geodesic distance (geo_point_distance), the point on surface (geo_point_on_surface) and the
--- area (geo_area) here, the point in polygon in geo-rel.spq and the area of intersections in geo-area.spq.
+-- box (bbox), the geodesic distance (point_distance), the point on surface (point_on_surface) and the
+-- area (areas) here, the point in polygon in geo-rel.spq and the area of intersections in geo-area.spq.
 
 -- Polygon as a MultiPolygon, MultiPolygon rebuilt as is, null kept: one geometry type per table avoids the cost of
 -- fused types (Polygon and MultiPolygon mixed).  Both forms (geo-types.spq): the result has the form of the argument.
-fn geo_to_multipolygon(g): ( _geo_to_mp_t(g, _gt_in(g)) )
+fn to_multipolygon(g): ( _geo_to_mp_t(g, _gt_in(g)) )
 fn _geo_to_mp_t(gmp0, gmpt): (
   gmp0 is null ? null
     : is_error(gmpt) ? gmpt
     : is(gmpt, <Polygon>) ? _gt_out(gmp0, cast({coordinates:len(gmpt.coordinates) == 0 ? [] : [gmpt.coordinates]}, <MultiPolygon>))
     : is(gmpt, <MultiPolygon>) ? _gt_out(gmp0, cast({coordinates:gmpt.coordinates}, <MultiPolygon>))
-    : error({message:"geo_to_multipolygon: not a Polygon or MultiPolygon", on:gmp0})
+    : error({message:"spatial.to_multipolygon: not a Polygon or MultiPolygon", on:gmp0})
 )
 
 -- Indexed point-in-polygon join, as a hash join: each polygon box gets the grid level where it fits in a cell (1 to 4
@@ -23,8 +23,8 @@ fn _geo_to_mp_t(gmp0, gmpt): (
 -- Grid: origin (-80, 44), cells of 32° at level 0, halved at each level down to level 15 (about 0.001°). Points and
 -- boxes outside the origin's quadrant still work (negative cell indexes).
 -- Usage (see the book, geo_utilities):
---   from points | geo_point_cells lon, lat
---   | join (from polygons | geo_box_cells xmin, ymin, xmax, ymax) as {P, C} on P.geo_cell = C.geo_cell
+--   from points | point_cells lon, lat
+--   | join (from polygons | box_cells xmin, ymin, xmax, ymax) as {P, C} on P.geo_cell = C.geo_cell
 --   | where P.lon >= C.xmin and P.lon <= C.xmax and P.lat >= C.ymin and P.lat <= C.ymax
 --   | … then the exact test, the geometry fetched by a unique polygon id after the join (lighter).
 
@@ -42,7 +42,7 @@ fn _geo_box_level(w, h): (
 )
 
 -- Adds geo_cell to each row: one to four rows per box.
-op geo_box_cells xmin, ymin, xmax, ymax: (
+op box_cells xmin, ymin, xmax, ymax: (
   values {r:this, l:_geo_box_level(xmax - xmin, ymax - ymin), x0:xmin, x1:xmax, y0:ymin, y1:ymax}
   | values {r, l, cx0:_geo_cell_index(x0, -80.0, l), cx1:_geo_cell_index(x1, -80.0, l),
             cy0:_geo_cell_index(y0, 44.0, l), cy1:_geo_cell_index(y1, 44.0, l)}
@@ -52,7 +52,7 @@ op geo_box_cells xmin, ymin, xmax, ymax: (
 )
 
 -- Adds geo_cell to each row: sixteen rows per point, one per level.
-op geo_point_cells lon, lat: (
+op point_cells lon, lat: (
   values {r:this, x:lon, y:lat}
   | unnest level:=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] with r, x, y
   | values {...r, geo_cell:_geo_cell_key(level, _geo_cell_index(x, -80.0, level),
@@ -61,12 +61,12 @@ op geo_point_cells lon, lat: (
 
 -- Bounding box {xmin, ymin, xmax, ymax} of a Polygon or MultiPolygon (null for null), in SuperSQL: the minimum and
 -- maximum of its positions' first two values (an altitude is ignored).
-fn geo_bbox(g): ( _geo_bbox_t(g, _gt_in(g)) )
+fn bbox(g): ( _geo_bbox_t(g, _gt_in(g)) )
 fn _geo_bbox_t(gbb0, gbbt): (
   gbb0 is null ? null
     : is_error(gbbt) ? gbbt
-    : not _gt_is_area(gbbt) ? error({message:"geo_bbox: a Polygon or a MultiPolygon is expected", on:gbb0})
-    : len(gbbt.coordinates) == 0 ? error({message:"geo_bbox: empty geometry", on:gbb0})
+    : not _gt_is_area(gbbt) ? error({message:"spatial.bbox: a Polygon or a MultiPolygon is expected", on:gbb0})
+    : len(gbbt.coordinates) == 0 ? error({message:"spatial.bbox: empty geometry", on:gbb0})
     : _geo_bbox_of(_gt_pts(gbbt))
 )
 fn _geo_bbox_of(pts): (
@@ -75,10 +75,10 @@ fn _geo_bbox_of(pts): (
 )
 
 -- Polygons ready for the join: {fid, ...fields, geometry (MultiPolygon), xmin, ymin, xmax, ymax}, fid unique.
-op geo_polygons: (
-  values {...this, geometry:geo_to_multipolygon(geometry)}
+op polygons: (
+  values {...this, geometry:to_multipolygon(geometry)}
   | count {...this, fid}
-  | values {...this, ...geo_bbox(geometry)}
+  | values {...this, ...bbox(geometry)}
 )
 
 -- Geodesic distance in meters on the WGS 84 ellipsoid, in SuperSQL: Vincenty's
@@ -89,17 +89,17 @@ op geo_polygons: (
 -- The products of the reduced latitudes' sines and cosines are taken once, and sin(lambda), cos(lambda) once an
 -- iteration, and the squares are products (pow(x, 2) gives x * x): the same values as the ten steps of _geo_v_step,
 -- byte for byte on the bench's layers.
-const GEO_A = 6378137.0
-const GEO_F = 1.0 / 298.257223563
-const GEO_B = 6356752.314245179
+const WGS84_A = 6378137.0
+const WGS84_F = 1.0 / 298.257223563
+const WGS84_B = 6356752.314245179
 
-fn geo_geodesic(lon1, lat1, lon2, lat2): (
+fn geodesic(lon1, lat1, lon2, lat2): (
   lon1 == lon2 and lat1 == lat2 ? 0.0 : _geo_v_len(_geo_g_first(_geo_g_state(lon1, lat1, lon2, lat2)))
 )
 -- the state of the iteration: {L, ss, cc, cs, sc, cU2, lam} (s for sin, c for cos of U1 then U2)
 fn _geo_g_state(lon1, lat1, lon2, lat2): (
-  _geo_g_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - GEO_F) * tan(lat1 * pi() / 180.0)),
-           atan((1.0 - GEO_F) * tan(lat2 * pi() / 180.0)))
+  _geo_g_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - WGS84_F) * tan(lat1 * pi() / 180.0)),
+           atan((1.0 - WGS84_F) * tan(lat2 * pi() / 180.0)))
 )
 fn _geo_g_u(L, U1, U2): ( _geo_g_u2(L, sin(U1), cos(U1), sin(U2), cos(U2)) )
 fn _geo_g_u2(L, sU1, cU1, sU2, cU2): ( {L, ss:sU1 * sU2, cc:cU1 * cU2, cs:cU1 * sU2, sc:sU1 * cU2, cU2, lam:L} )
@@ -117,17 +117,17 @@ fn _geo_g_q5(ss, sinS, cosS, sinA, cos2a): (
   {sinS, cosS, sinA, cos2a, c2sm:cos2a == 0.0 ? 0.0 : cosS - 2.0 * ss / cos2a}
 )
 -- the next lambda
-fn _geo_g_lam(L, q): ( _geo_g_lam2(L, q, GEO_F / 16.0 * q.cos2a * (4.0 + GEO_F * (4.0 - 3.0 * q.cos2a))) )
+fn _geo_g_lam(L, q): ( _geo_g_lam2(L, q, WGS84_F / 16.0 * q.cos2a * (4.0 + WGS84_F * (4.0 - 3.0 * q.cos2a))) )
 fn _geo_g_lam2(L, q, C): (
-  L + (1.0 - C) * GEO_F * q.sinA * (atan2(q.sinS, q.cosS) + C * q.sinS * (q.c2sm + C * q.cosS * (-1.0 + 2.0 * q.c2sm * q.c2sm)))
+  L + (1.0 - C) * WGS84_F * q.sinA * (atan2(q.sinS, q.cosS) + C * q.sinS * (q.c2sm + C * q.cosS * (-1.0 + 2.0 * q.c2sm * q.c2sm)))
 )
 -- the quantities q of s, k iterations left: those of the last iteration, or of the fixed point
 fn _geo_g_it(s, q, k): ( k <= 1 ? q : _geo_g_it2(s, q, _geo_g_lam(s.L, q), k) )
 fn _geo_g_it2(s, q, nl, k): ( nl == s.lam ? q : _geo_g_it3({...s, lam:nl}, k) )
 fn _geo_g_it3(s, k): ( _geo_g_it(s, _geo_g_q(s), k - 1) )
 fn _geo_v_start(lon1, lat1, lon2, lat2): (
-  _geo_v_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - GEO_F) * tan(lat1 * pi() / 180.0)),
-           atan((1.0 - GEO_F) * tan(lat2 * pi() / 180.0)))
+  _geo_v_u((lon2 - lon1) * pi() / 180.0, atan((1.0 - WGS84_F) * tan(lat1 * pi() / 180.0)),
+           atan((1.0 - WGS84_F) * tan(lat2 * pi() / 180.0)))
 )
 fn _geo_v_u(L, U1, U2): ( {L, sU1:sin(U1), cU1:cos(U1), sU2:sin(U2), cU2:cos(U2), lam:L, sinS:0.0, cosS:1.0, c2sm:0.0, cos2a:1.0} )
 fn _geo_v_step(s): (
@@ -138,26 +138,26 @@ fn _geo_v_step2(s, sinS, cosS): ( _geo_v_step3(s, sinS, cosS, sinS == 0.0 ? 0.0 
 fn _geo_v_step3(s, sinS, cosS, sinA): ( _geo_v_step4(s, sinS, cosS, sinA, 1.0 - sinA * sinA) )
 fn _geo_v_step4(s, sinS, cosS, sinA, cos2a): (
   _geo_v_step5(s, sinS, cosS, sinA, cos2a, cos2a == 0.0 ? 0.0 : cosS - 2.0 * s.sU1 * s.sU2 / cos2a,
-               GEO_F / 16.0 * cos2a * (4.0 + GEO_F * (4.0 - 3.0 * cos2a)))
+               WGS84_F / 16.0 * cos2a * (4.0 + WGS84_F * (4.0 - 3.0 * cos2a)))
 )
 fn _geo_v_step5(s, sinS, cosS, sinA, cos2a, c2sm, C): (
   {...s, sinS, cosS, cos2a, c2sm,
-   lam:s.L + (1.0 - C) * GEO_F * sinA * (atan2(sinS, cosS) + C * sinS * (c2sm + C * cosS * (-1.0 + 2.0 * c2sm * c2sm)))}
+   lam:s.L + (1.0 - C) * WGS84_F * sinA * (atan2(sinS, cosS) + C * sinS * (c2sm + C * cosS * (-1.0 + 2.0 * c2sm * c2sm)))}
 )
-fn _geo_v_len(s): ( _geo_v_len2(s, s.cos2a * (GEO_A * GEO_A - GEO_B * GEO_B) / (GEO_B * GEO_B)) )
+fn _geo_v_len(s): ( _geo_v_len2(s, s.cos2a * (WGS84_A * WGS84_A - WGS84_B * WGS84_B) / (WGS84_B * WGS84_B)) )
 fn _geo_v_len2(s, u2): (
   _geo_v_len3(s, 1.0 + u2 / 16384.0 * (4096.0 + u2 * (-768.0 + u2 * (320.0 - 175.0 * u2))),
               u2 / 1024.0 * (256.0 + u2 * (-128.0 + u2 * (74.0 - 47.0 * u2))))
 )
 fn _geo_v_len3(s, A, B): (
-  GEO_B * A * (atan2(s.sinS, s.cosS) - B * s.sinS * (s.c2sm + B / 4.0 * (s.cosS * (-1.0 + 2.0 * s.c2sm * s.c2sm)
+  WGS84_B * A * (atan2(s.sinS, s.cosS) - B * s.sinS * (s.c2sm + B / 4.0 * (s.cosS * (-1.0 + 2.0 * s.c2sm * s.c2sm)
     - B / 6.0 * s.c2sm * (-3.0 + 4.0 * s.sinS * s.sinS) * (-3.0 + 4.0 * s.c2sm * s.c2sm))))
 )
 
 -- Geodesic area in square metres on the WGS 84 ellipsoid, in SuperSQL: as GeographicLib
 -- (PolygonArea), each edge contributes S12, the area between its geodesic and the
 -- equator (Karney 2013: c² times the azimuth change, plus a series of order 6 in eps), computed from the auxiliary
--- sphere of geo_geodesic; a ring's area is the absolute value of their sum, a polygon's its shell's less its holes'.
+-- sphere of geodesic; a ring's area is the absolute value of their sum, a polygon's its shell's less its holes'.
 -- That costs 10 Vincenty steps an edge (about 2.5 µs): it is kept for the edges of 0.01 degree or more. The shorter
 -- ones, nearly all of them, take the same S12 on the authalic sphere (radius c, same area as the ellipsoid, latitude
 -- made authalic), with the great circle in place of the geodesic: under 0.1 m² of difference an edge, one atan2.
@@ -170,7 +170,7 @@ const _GEO_QP = 1.9955310875028376
 const _GEO_C4X = [0.00646020646020646,0.0035037627212872787,0.034742279454780166,-0.01921732223244865,-0.19923321555984239,0.6662190894642603,0.000111000111000111,0.003426620602971002,-0.009510765372597735,-0.01893413691235592,0.0221370239510936,0.0007459207459207459,-0.004142006291321442,-0.00504225176309005,0.007584982177746079,-0.0021565735851450138,-0.001962613370670692,0.0036104265913438913,-0.0009472009472009472,0.0020416649913317735,0.0012916376552740189]
 
 -- S12 of the edge from (lon1, lat1) to (lon2, lat2), in square metres
-fn geo_edge_area(lon1, lat1, lon2, lat2): (
+fn edge_area(lon1, lat1, lon2, lat2): (
   lon1 == lon2 and lat1 == lat2 ? 0.0
     : _geo_s12(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(_geo_v_step(
         _geo_v_step(_geo_v_step(_geo_v_start(lon1, lat1, lon2, lat2))))))))))))
@@ -190,7 +190,7 @@ fn _geo_s12c(s, sa1, ca1, sa2, ca2): (
 )
 fn _geo_s12d(s, sa0, ca0, sig1, sig2): (
   (ca0 == 0.0 or sa0 == 0.0 ? 0.0
-     : _geo_s12e(GEO_A * GEO_A * ca0 * sa0 * _GEO_E2, ca0 * ca0 * _GEO_EP2, sig1, sig2))
+     : _geo_s12e(WGS84_A * WGS84_A * ca0 * sa0 * _GEO_E2, ca0 * ca0 * _GEO_EP2, sig1, sig2))
   + _GEO_C2 * 2.0 * atan2(sin(s.lam) * (s.sU1 * (1.0 + s.cU2) + s.sU2 * (1.0 + s.cU1)),
                           (1.0 + cos(s.lam)) * (s.sU1 * s.sU2 + (1.0 + s.cU1) * (1.0 + s.cU2)))
 )
@@ -215,7 +215,7 @@ fn _geo_poly(p, x): (
 
 -- S12 of a short edge on the authalic sphere: c² times the excess 2 atan(tan(dlon / 2) (t1 + t2) / (1 + t1 t2)), t the
 -- tangent of half the authalic latitude (q / qp its sine)
-fn geo_edge_area_short(lon1, lat1, lon2, lat2): (
+fn edge_area_short(lon1, lat1, lon2, lat2): (
   _geo_ea(tan((lon2 - lon1) * pi() / 360.0), _geo_auth_t(lat1), _geo_auth_t(lat2))
 )
 fn _geo_ea(h, t1, t2): ( _GEO_C2 * 2.0 * atan2(h * (t1 + t2), 1.0 + t1 * t2) )
@@ -227,7 +227,7 @@ fn _geo_auth_q(s): (
 -- The sum of an array, pairwise, in its order: the same bytes on every run.  The aggregate's sum is not: on a
 -- whole batch it multiplies a repeated value by its count, so its result depends on how the rows are batched,
 -- which changes from run to run after a join or a fork.  The library collects the values and sums the array with
--- _gs_fsum, which sorts it first (geo-area, geo-build, geo_area, the areas of geo-area.spq's checks, the spatial
+-- _gs_fsum, which sorts it first (geo-area, geo-build, areas, the areas of geo-area.spq's checks, the spatial
 -- statistics), or with _gs_sum on an array whose order its indices fix (the spatial statistics); nulls are skipped,
 -- and an array of nulls (or none) sums to null, as sum.
 -- The sum is that of the halving [l, h) -> [l, l + (h - l) / 2), [l + (h - l) / 2, h) down to one value, computed level
@@ -255,7 +255,7 @@ fn _gs_add(gsaa, gsab): ( gsaa is null ? gsab : gsab is null ? gsaa : gsaa + gsa
 fn _gs_fsum(gfsa): ( gfsa is null ? null : _gs_sum([unnest gfsa | sort this]) )
 
 -- Projected coordinates: a geometry with a coordinate beyond 360 in absolute value (metres of a projection, say
--- EPSG:32198) is measured in the plane, in the units of its coordinates (st_area, st_distance, ..., geo_area: see
+-- EPSG:32198) is measured in the plane, in the units of its coordinates (area, distance, ..., areas: see
 -- st.spq).  The rule is per geometry; for two geometries, either one.
 -- (the stored bbox when there is one: its corners hold the largest coordinates; its z, if any, is left out)
 fn _geo_projd(pjgpj): ( _geo_projd_b(pjgpj.bbox ?? null, pjgpj) )
@@ -277,13 +277,13 @@ fn _geo_arp_edge(pjape, pjapx0, pjapy0): (
   (pjape[0][0]::float64 - pjapx0) * (pjape[1][1]::float64 - pjapy0) - (pjape[1][0]::float64 - pjapx0) * (pjape[0][1]::float64 - pjapy0)
 )
 
--- Rows {pid, geometry} (Polygon or MultiPolygon, either form) -> {pid, a}: the geodesic area in square metres (geo_edge_area, or
--- geo_edge_area_short under 0.01 degree); planar, in the units of the coordinates, for a geometry with a coordinate
--- beyond 360 (projected coordinates, as st_area). A null or empty geometry gives no row; a value that is not a valid geometry,
+-- Rows {pid, geometry} (Polygon or MultiPolygon, either form) -> {pid, a}: the geodesic area in square metres (edge_area, or
+-- edge_area_short under 0.01 degree); planar, in the units of the coordinates, for a geometry with a coordinate
+-- beyond 360 (projected coordinates, as area). A null or empty geometry gives no row; a value that is not a valid geometry,
 -- or another kind, the row {pid, a: the error {message, on}} (_gt_area_row). The edges of a ring are formed by index.
-op geo_area: (
+op areas: (
   values {pid, g0:geometry, gt:_gt_in(geometry)}
-  | values {pid, gt, e:_gt_area_row(g0, gt, "geo_area")}
+  | values {pid, gt, e:_gt_area_row(g0, gt, "areas")}
   | fork
     ( where is_error(e) | values {pid, a:e} )
     -- projected coordinates (a coordinate beyond 360, _geo_projd): the planar area, in the units of the coordinates
@@ -305,16 +305,16 @@ op _geo_area_rows: (
   | aggregate _v:=collect(v) by pid
   | values {pid, a:_gs_fsum(_v)}
 )
--- S12 of an edge [[x1, y1], [x2, y2]]: geo_edge_area_short under 0.01 degree, geo_edge_area otherwise
+-- S12 of an edge [[x1, y1], [x2, y2]]: edge_area_short under 0.01 degree, edge_area otherwise
 fn _geo_ar_edge(gae): ( _geo_ar_e2(gae[0][0]::float64, gae[0][1]::float64, gae[1][0]::float64, gae[1][1]::float64) )
 fn _geo_ar_e2(gax1, gay1, gax2, gay2): (
-  abs(gax2 - gax1) < 0.01 and abs(gay2 - gay1) < 0.01 ? geo_edge_area_short(gax1, gay1, gax2, gay2)
-    : geo_edge_area(gax1, gay1, gax2, gay2)::float64
+  abs(gax2 - gax1) < 0.01 and abs(gay2 - gay1) < 0.01 ? edge_area_short(gax1, gay1, gax2, gay2)
+    : edge_area(gax1, gay1, gax2, gay2)::float64
 )
 
--- Polygons {fid, geometry (MultiPolygon), ymin, ymax} (geo_polygons) -> their edges {fid, cy, x1, y1, x2, y2}, cy the
--- latitude of the center of the polygon's box (for geo_point_distance).
-op geo_edge_rows: (
+-- Polygons {fid, geometry (MultiPolygon), ymin, ymax} (polygons) -> their edges {fid, cy, x1, y1, x2, y2}, cy the
+-- latitude of the center of the polygon's box (for point_distance).
+op edge_rows: (
   values {fid, cy:(ymin + ymax) / 2.0, rings:[unnest geometry.coordinates | unnest this]}
   | unnest ring:=rings with fid, cy
   | count {fid, cy, ring, rid}
@@ -327,14 +327,14 @@ op geo_edge_rows: (
   | values {fid:A.fid, cy:A.cy, x1:A.x, y1:A.y, x2:B.x, y2:B.y}
 )
 
--- Rows {pid, fid, lon, lat, cy, x1, y1, x2, y2}, a point against every edge of polygon fid (geo_edge_rows) -> {pid,
+-- Rows {pid, fid, lon, lat, cy, x1, y1, x2, y2}, a point against every edge of polygon fid (edge_rows) -> {pid,
 -- fid, d}: the distance in meters from the point to the polygon, 0 inside (even-odd rule). Method:
 -- the closest point of the edges is found in a local plane where
 -- longitudes are scaled by the cosine of the latitude halfway between the point and the center of the polygon's box,
--- then the geodesic from the point to it is measured (geo_geodesic).
--- Projected coordinates (a coordinate of the point or of the polygon's edges beyond 360, as st_distance): the plane
+-- then the geodesic from the point to it is measured (geodesic).
+-- Projected coordinates (a coordinate of the point or of the polygon's edges beyond 360, as distance): the plane
 -- is not scaled and the distance is planar, in the units of the coordinates.
-op geo_point_distance: (
+op point_distance: (
   fork
     ( pass )
     ( aggregate pjm:=max(greatest(abs(lon), abs(lat), abs(x1), abs(y1), abs(x2), abs(y2))) by pid, fid )
@@ -352,18 +352,18 @@ op geo_point_distance: (
     ( aggregate best:=min(d2), n:=sum(c ? 1 : 0) by pid, fid )
   | join as {P, B} on P.pid = B.pid and P.fid = B.fid
   | where P.d2 == B.best
-  | values {pid:P.pid, fid:P.fid, d:B.n % 2 == 1 ? 0.0 : P.pj ? sqrt(P.d2) : geo_geodesic(P.lon, P.lat, P.px, P.py)}
+  | values {pid:P.pid, fid:P.fid, d:B.n % 2 == 1 ? 0.0 : P.pj ? sqrt(P.d2) : geodesic(P.lon, P.lat, P.px, P.py)}
   | aggregate d:=min(d) by pid, fid
 )
 
 -- Rows {pid, lon, lat, fid, xmin, ymin, xmax, ymax}, a point against the box of each polygon -> the rows whose polygon
--- may be the nearest to the point (before geo_point_distance, to skip the edges of the others). In a plane where
+-- may be the nearest to the point (before point_distance, to skip the edges of the others). In a plane where
 -- longitudes are scaled by the cosine of the point's latitude: the polygon's boundary touches each side of its box, so
 -- its distance is at most the smallest, over the four sides, of the distance to the farther end of the side (ub); it
 -- is at least the distance to the box (lb). A polygon is kept when lb <= 2 × the smallest ub of the point: the factor
 -- 2 covers the gap between that plane and the geodesic.
 -- On projected coordinates (a coordinate of the point or of the box beyond 360) the plane is not scaled.
-op geo_near_boxes: (
+op near_boxes: (
   values {...this, kk:greatest(abs(lon), abs(lat), abs(xmin), abs(ymin), abs(xmax), abs(ymax)) > 360.0 ? 1.0 : cos(lat * pi() / 180.0)}
   | values {...this,
             lb:sqrt(pow(greatest(0.0, xmin - lon, lon - xmax) * kk, 2.0) + pow(greatest(0.0, ymin - lat, lat - ymax), 2.0)),
@@ -388,9 +388,9 @@ op geo_near_boxes: (
 -- LineString: 1.x gave {x: null, y: null}), the row {pid, x, y} with the error {message, on} in x and y
 -- (_gt_area_row). Each geometry is computed by a function of its row (_geo_pos_one: map and reduce on its arrays, no
 -- join), so the rows spread over the threads.
-op geo_point_on_surface: (
+op point_on_surface: (
   values {pid, g0:geometry, gt:_gt_in(geometry)}
-  | values {pid, gt, e:_gt_area_row(g0, gt, "geo_point_on_surface")}
+  | values {pid, gt, e:_gt_area_row(g0, gt, "point_on_surface")}
   | fork
     ( where is_error(e) | values {pid, x:e, y:e} )
     ( where not is_error(e) | values {pid, r:_geo_pos_one(gt)} | where r is not null | values {pid, x:r.x, y:r.y} )

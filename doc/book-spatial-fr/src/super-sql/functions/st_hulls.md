@@ -11,16 +11,16 @@ avec le type `geometry` en EPSG:4326.
 
 | Nom | Genre | Renvoie |
 |---|---|---|
-| [`st_convexhull`](#st_convexhull) | fonction | Polygon, LineString ou Point |
-| [`st_minimumboundingradius`](#st_minimumboundingradius-st_minimumboundingcircle) | fonction | `{center: Point, radius}` |
-| [`st_minimumboundingcircle`](#st_minimumboundingradius-st_minimumboundingcircle) | fonction | Polygon |
-| [`st_orientedenvelope`](#st_orientedenvelope) | fonction | Polygon, LineString ou Point |
-| [`geo_maximum_inscribed_circle`](#geo_maximum_inscribed_circle) | opérateur | `{fid, center, nearest, radius}` |
+| [`spatial.convexhull`](#spatialconvexhull) | fonction | Polygon, LineString ou Point |
+| [`spatial.minimumboundingradius`](#spatialminimumboundingradius-spatialminimumboundingcircle) | fonction | `{center: Point, radius}` |
+| [`spatial.minimumboundingcircle`](#spatialminimumboundingradius-spatialminimumboundingcircle) | fonction | Polygon |
+| [`spatial.orientedenvelope`](#spatialorientedenvelope) | fonction | Polygon, LineString ou Point |
+| [`spatial.maximum_inscribed_circle`](#spatialmaximum_inscribed_circle) | opérateur | `{fid, center, nearest, radius}` |
 
-## st_convexhull {#st_convexhull}
+## spatial.convexhull {#spatialconvexhull}
 
 ```
-st_convexhull(g geometry) -> Polygon | LineString | Point
+spatial.convexhull(g geometry) -> Polygon | LineString | Point
 ```
 
 PostGIS : `ST_ConvexHull(geom)`.
@@ -34,17 +34,17 @@ des ensembles aléatoires d'au plus 2 000 points, la fonction obtient la même 
 un sommet aligné avec ses voisins à 1e-17 près.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_convexhull({type:'MultiPoint',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.85],[-71.2,46.9],[-71.3,46.9],[-71.22,46.82]]})"
+super -s -c "import spatial values spatial.convexhull({type:'MultiPoint',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.85],[-71.2,46.9],[-71.3,46.9],[-71.22,46.82]]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}
 ```
 
-## st_minimumboundingradius, st_minimumboundingcircle {#st_minimumboundingradius-st_minimumboundingcircle}
+## spatial.minimumboundingradius, spatial.minimumboundingcircle {#spatialminimumboundingradius-spatialminimumboundingcircle}
 
 ```
-st_minimumboundingradius(g geometry) -> {center: Point, radius: float64}
-st_minimumboundingcircle(g geometry, q int64) -> Polygon
+spatial.minimumboundingradius(g geometry) -> {center: Point, radius: float64}
+spatial.minimumboundingcircle(g geometry, q int64) -> Polygon
 ```
 
 PostGIS : `ST_MinimumBoundingRadius(geom)`, `ST_MinimumBoundingCircle(geom, q)`.
@@ -53,11 +53,11 @@ Calcule le plus petit cercle qui contient la géométrie ; son rayon s'exprime
 convexe peuvent toucher ce cercle. La fonction écarte ceux qui sont trop proches du milieu de la paire la plus éloignée
 pour être déterminants, puis évalue les cercles qui passent par deux ou trois des sommets restants : le résultat est le
 plus petit cercle qui les contient tous. Cette méthode ne requiert pas de boucle, alors que l'algorithme de Welzl en
-exige une. `st_minimumboundingcircle` trace le cercle avec `4 q` côtés (PostGIS en emploie 48 par défaut). Sur 60
+exige une. `spatial.minimumboundingcircle` trace le cercle avec `4 q` côtés (PostGIS en emploie 48 par défaut). Sur 60
 ensembles aléatoires, la fonction trouve le même cercle que l'algorithme de Welzl, à 1e-11 près en valeur relative.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_minimumboundingradius({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9]]})"
+super -s -c "import spatial values spatial.minimumboundingradius({type:'LineString',coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.25,46.9]]})"
 ```
 ```mdtest-output
 {center:{type:"Point",coordinates:[-71.25,46.8375]},radius:0.06249999999999912}
@@ -67,10 +67,10 @@ Comme le triangle n'a pas d'angle obtus, le cercle passe par ses trois positions
 chiffres près). Ce rayon s'exprime en degrés. Or, à cette latitude, un degré de longitude vaut environ 0,68 degré de
 latitude : au sol, la forme obtenue n'est donc pas un cercle.
 
-## st_orientedenvelope {#st_orientedenvelope}
+## spatial.orientedenvelope {#spatialorientedenvelope}
 
 ```
-st_orientedenvelope(g geometry) -> Polygon | LineString | Point
+spatial.orientedenvelope(g geometry) -> Polygon | LineString | Point
 ```
 
 PostGIS : `ST_OrientedEnvelope(geom)`.
@@ -80,7 +80,7 @@ côtés repose toujours sur une arête de l'enveloppe convexe, la fonction éval
 45 ensembles aléatoires, elle obtient la même superficie que GEOS, à 3e-10 près en valeur relative.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values st_orientedenvelope({type:'MultiPoint',coordinates:[[0,0],[2,2],[3,1],[1,-1]]})"
+super -s -c "import spatial values spatial.orientedenvelope({type:'MultiPoint',coordinates:[[0,0],[2,2],[3,1],[1,-1]]})"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[0.,0.],[0.9999999999999998,-0.9999999999999998],[2.999999999999999,0.9999999999999998],[1.9999999999999996,1.9999999999999996],[0.,0.]]]}
@@ -90,10 +90,10 @@ Les quatre positions forment les coins d'un rectangle incliné à 45° (côtés 
 rectangle, d'une superficie de 4, contre 9 pour le rectangle englobant. Les écarts d'environ 1e-16 dans les
 chiffres résultent de la rotation.
 
-## geo_maximum_inscribed_circle {#geo_maximum_inscribed_circle}
+## spatial.maximum_inscribed_circle {#spatialmaximum_inscribed_circle}
 
 ```
-geo_maximum_inscribed_circle
+spatial.maximum_inscribed_circle
 ```
 ```
 entrée: {fid, geometry (Polygon ou MultiPolygon)}
@@ -116,7 +116,7 @@ valide, ou qui est d'un autre genre, produit une ligne portant l'erreur `{messag
 polygone typé.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hull.spq -s -c "values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}} | geo_maximum_inscribed_circle | values {fid, center:center.coordinates, radius}"
+super -s -c "import spatial values {fid:1, geometry:{type:'Polygon', coordinates:[[[0,0],[4,0],[4,2],[0,2],[0,0]]]}} | spatial.maximum_inscribed_circle | values {fid, center:center.coordinates, radius}"
 ```
 ```mdtest-output
 {fid:1,center:[3.0001220703125,1.0001220703125],radius:0.9998779296875}
@@ -126,7 +126,7 @@ Tout centre situé sur la ligne médiane, entre x = 1 et x = 3, serait valable�
 
 ## Voir aussi {#see-also}
 
-- [st_centroid](st_centroid.md), [geo_point_on_surface](../operators/geo_point_on_surface.md)
+- [spatial.centroid](st_centroid.md), [spatial.point_on_surface](../operators/geo_point_on_surface.md)
 - [geo_makevalid](../multi-step/geo_makevalid.md) : la réparation des polygones non valides
 - PostGIS : [ST_ConvexHull](https://postgis.net/docs/ST_ConvexHull.html),
   [ST_MinimumBoundingCircle](https://postgis.net/docs/ST_MinimumBoundingCircle.html),

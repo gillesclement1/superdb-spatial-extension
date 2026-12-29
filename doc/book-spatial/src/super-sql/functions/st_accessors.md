@@ -7,27 +7,27 @@ read the parts and properties of a geometry
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (include all four).  The examples run in the
 `lib/` directory.  Geometries are GeoJSON values or typed ones, either form as an argument
 (see [Types](../types.md) and [Queries on Typed Geometries](../typed-geometries.md)); the names are in
-lower case only (`st_area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
+lower case only (`spatial.area`, not `ST_Area`): user functions of SuperSQL are case sensitive.
 
 These functions read a geometry without changing it.  Indexes start at 1, as in PostGIS.
 
 | Function | Returns |
 |---|---|
-| [`st_x`](#st_x) | float64 |
-| [`st_y`](#st_y) | float64 |
-| [`st_geometrytype`](#st_geometrytype) | string |
-| [`st_dimension`](#st_dimension) | int64 |
-| [`st_isempty`](#st_isempty) | bool |
-| [`st_npoints`](#st_npoints) | int64 |
-| [`st_numgeometries`](#st_numgeometries) | int64 |
-| [`st_geometryn`](#st_geometryn) | geometry |
-| [`st_exteriorring`](#st_exteriorring) | LineString |
-| [`st_numinteriorrings`](#st_numinteriorrings) | int64 |
-| [`st_interiorringn`](#st_interiorringn) | LineString |
-| [`st_pointn`](#st_pointn) | Point |
-| [`st_startpoint`](#st_startpoint) | Point |
-| [`st_endpoint`](#st_endpoint) | Point |
-| [`st_isclosed`](#st_isclosed) | bool |
+| [`spatial.x`](#spatialx) | float64 |
+| [`spatial.y`](#spatialy) | float64 |
+| [`spatial.geometrytype`](#spatialgeometrytype) | string |
+| [`spatial.dimension`](#spatialdimension) | int64 |
+| [`spatial.isempty`](#spatialisempty) | bool |
+| [`spatial.npoints`](#spatialnpoints) | int64 |
+| [`spatial.numgeometries`](#spatialnumgeometries) | int64 |
+| [`spatial.geometryn`](#spatialgeometryn) | geometry |
+| [`spatial.exteriorring`](#spatialexteriorring) | LineString |
+| [`spatial.numinteriorrings`](#spatialnuminteriorrings) | int64 |
+| [`spatial.interiorringn`](#spatialinteriorringn) | LineString |
+| [`spatial.pointn`](#spatialpointn) | Point |
+| [`spatial.startpoint`](#spatialstartpoint) | Point |
+| [`spatial.endpoint`](#spatialendpoint) | Point |
+| [`spatial.isclosed`](#spatialisclosed) | bool |
 
 The common uses below read a small file of shapes, drawn roughly: a lake with an island (a hole), a municipality of
 two islands, a river and a weather station.
@@ -39,10 +39,10 @@ two islands, a river and a weather station.
 {"name":"Québec/Jean-Lesage station","g":{"type":"Point","coordinates":[-71.38,46.79]}}
 ```
 
-## st_x
+## spatial.x
 
 ```
-st_x(p Point) -> float64
+spatial.x(p Point) -> float64
 ```
 
 PostGIS: `ST_X(point)`.
@@ -52,7 +52,7 @@ The longitude of a point; an error for any other geometry or an empty point.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_x(st_point(-71.2, 46.8))"
+super -s -c "import spatial values spatial.x(spatial.point(-71.2, 46.8))"
 ```
 ```mdtest-output
 -71.2
@@ -65,16 +65,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_x(st
 **Longitude of a station**, for a table or a CSV export:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, lon:st_x(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Point' | values {name, lon:spatial.x(g)}"
 ```
 ```mdtest-output
 {name:"Québec/Jean-Lesage station",lon:-71.38}
 ```
 
-## st_y
+## spatial.y
 
 ```
-st_y(p Point) -> float64
+spatial.y(p Point) -> float64
 ```
 
 PostGIS: `ST_Y(point)`.
@@ -84,7 +84,7 @@ The latitude of a point; an error for any other geometry or an empty point.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_y(st_point(-71.2, 46.8))"
+super -s -c "import spatial values spatial.y(spatial.point(-71.2, 46.8))"
 ```
 ```mdtest-output
 46.8
@@ -97,16 +97,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_y(st
 **Stations north of the 47th parallel**, a filter on the latitude:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, north:st_y(g) > 47.0}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Point' | values {name, north:spatial.y(g) > 47.0}"
 ```
 ```mdtest-output
 {name:"Québec/Jean-Lesage station",north:false}
 ```
 
-## st_geometrytype
+## spatial.geometrytype
 
 ```
-st_geometrytype(g geometry) -> string
+spatial.geometrytype(g geometry) -> string
 ```
 
 PostGIS: `ST_GeometryType(geom)`.
@@ -116,7 +116,7 @@ The type, prefixed with `ST_`.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geometrytype({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
+super -s -c "import spatial values spatial.geometrytype({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
 ```
 ```mdtest-output
 "ST_Polygon"
@@ -129,7 +129,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 **What kind of shape is each row?**  Useful before choosing a function (a predicate takes a point and a polygon):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, kind:st_geometrytype(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | values {name, kind:spatial.geometrytype(g)}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",kind:"ST_Polygon"}
@@ -138,10 +138,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 {name:"Québec/Jean-Lesage station",kind:"ST_Point"}
 ```
 
-## st_dimension
+## spatial.dimension
 
 ```
-st_dimension(g geometry) -> int64
+spatial.dimension(g geometry) -> int64
 ```
 
 PostGIS: `ST_Dimension(geom)`.
@@ -151,7 +151,7 @@ PostGIS: `ST_Dimension(geom)`.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_dimension(st_point(0, 0)), st_dimension({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}), st_dimension({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
+super -s -c "import spatial values [spatial.dimension(spatial.point(0, 0)), spatial.dimension({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}), spatial.dimension({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
 ```
 ```mdtest-output
 [0,1,2]
@@ -164,7 +164,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_dim
 **Separate areas, lines and points** of a mixed layer: 2, 1, 0.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, dim:st_dimension(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | values {name, dim:spatial.dimension(g)}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",dim:2}
@@ -173,10 +173,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 {name:"Québec/Jean-Lesage station",dim:0}
 ```
 
-## st_isempty
+## spatial.isempty
 
 ```
-st_isempty(g geometry) -> bool
+spatial.isempty(g geometry) -> bool
 ```
 
 PostGIS: `ST_IsEmpty(geom)`.
@@ -186,7 +186,7 @@ True when the geometry has no position; for a GeometryCollection, when none of i
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_isempty({type:'MultiPoint',coordinates:[]}), st_isempty(st_point(0, 0))]"
+super -s -c "import spatial values [spatial.isempty({type:'MultiPoint',coordinates:[]}), spatial.isempty(spatial.point(0, 0))]"
 ```
 ```mdtest-output
 [true,false]
@@ -199,17 +199,17 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_ise
 **Find rows without a shape** before a computation (a geometry with no coordinates):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {name:'missing', g:{type:'Polygon', coordinates:[]}}, {name:'station', g:{type:'Point', coordinates:[-71.38, 46.79]}} | values {name, empty:st_isempty(g)}"
+super -s -c "import spatial values {name:'missing', g:{type:'Polygon', coordinates:[]}}, {name:'station', g:{type:'Point', coordinates:[-71.38, 46.79]}} | values {name, empty:spatial.isempty(g)}"
 ```
 ```mdtest-output
 {name:"missing",empty:true}
 {name:"station",empty:false}
 ```
 
-## st_npoints
+## spatial.npoints
 
 ```
-st_npoints(g geometry) -> int64
+spatial.npoints(g geometry) -> int64
 ```
 
 PostGIS: `ST_NPoints(geom)`.
@@ -219,7 +219,7 @@ The number of positions, the closing position of each ring included; for a Geome
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
+super -s -c "import spatial values spatial.npoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
 ```
 ```mdtest-output
 10
@@ -232,7 +232,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_npoi
 **How detailed is each shape?**  The number of positions, for instance to compare a layer at 1:20 000 with a simplified one:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | values {name, positions:st_npoints(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | values {name, positions:spatial.npoints(g)}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",positions:10}
@@ -241,10 +241,10 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/fo
 {name:"Québec/Jean-Lesage station",positions:1}
 ```
 
-## st_numgeometries
+## spatial.numgeometries
 
 ```
-st_numgeometries(g geometry) -> int64
+spatial.numgeometries(g geometry) -> int64
 ```
 
 PostGIS: `ST_NumGeometries(geom)`.
@@ -254,7 +254,7 @@ The number of parts of a Multi geometry, or of members of a GeometryCollection; 
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numgeometries({type:'MultiPolygon',coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]],[[[-71.1,46.8],[-71.0,46.8],[-71.0,46.9],[-71.1,46.8]]]]})"
+super -s -c "import spatial values spatial.numgeometries({type:'MultiPolygon',coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]],[[[-71.1,46.8],[-71.0,46.8],[-71.0,46.9],[-71.1,46.8]]]]})"
 ```
 ```mdtest-output
 2
@@ -267,16 +267,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numg
 **How many parts does a municipality have?**  Islands count as parts:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, parts:st_numgeometries(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, parts:spatial.numgeometries(g)}"
 ```
 ```mdtest-output
 {name:"Saint-François-de-l'Île-d'Orléans",parts:2}
 ```
 
-## st_geometryn
+## spatial.geometryn
 
 ```
-st_geometryn(g geometry, n int) -> geometry
+spatial.geometryn(g geometry, n int) -> geometry
 ```
 
 PostGIS: `ST_GeometryN(geom, n)`.
@@ -287,7 +287,7 @@ not an integer (`1.0`) gives an error.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geometryn({type:'MultiPolygon',coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]],[[[-71.1,46.8],[-71.0,46.8],[-71.0,46.9],[-71.1,46.8]]]]}, 2)"
+super -s -c "import spatial values spatial.geometryn({type:'MultiPolygon',coordinates:[[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]],[[[-71.1,46.8],[-71.0,46.8],[-71.0,46.9],[-71.1,46.8]]]]}, 2)"
 ```
 ```mdtest-output
 {type:"Polygon",coordinates:[[[-71.1,46.8],[-71.,46.8],[-71.,46.9],[-71.1,46.8]]]}
@@ -300,16 +300,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_geom
 **The main island alone**, the first part (numbered from 1), and its area:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, km2:round(st_area(st_geometryn(g, 1)) / 1e4) / 100}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'MultiPolygon' | values {name, km2:round(spatial.area(spatial.geometryn(g, 1)) / 1e4) / 100}"
 ```
 ```mdtest-output
 {name:"Saint-François-de-l'Île-d'Orléans",km2:16.91}
 ```
 
-## st_exteriorring
+## spatial.exteriorring
 
 ```
-st_exteriorring(g Polygon) -> LineString
+spatial.exteriorring(g Polygon) -> LineString
 ```
 
 PostGIS: `ST_ExteriorRing(polygon)`.
@@ -319,7 +319,7 @@ The outer ring of a polygon, as a line; null for other types.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_exteriorring({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
+super -s -c "import spatial values spatial.exteriorring({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]}
@@ -332,16 +332,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_exte
 **The shoreline of a lake without its islands**, as a line, and its length:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, km:round(st_length(st_exteriorring(g)) / 10) / 100}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, km:round(spatial.length(spatial.exteriorring(g)) / 10) / 100}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",km:11.34}
 ```
 
-## st_numinteriorrings
+## spatial.numinteriorrings
 
 ```
-st_numinteriorrings(g Polygon) -> int64
+spatial.numinteriorrings(g Polygon) -> int64
 ```
 
 PostGIS: `ST_NumInteriorRings(polygon)`.
@@ -351,7 +351,7 @@ The number of holes of a polygon; null for other types.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numinteriorrings({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
+super -s -c "import spatial values spatial.numinteriorrings({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
 ```
 ```mdtest-output
 1
@@ -364,16 +364,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_numi
 **Lakes with islands**: the number of holes of each polygon:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, islands:st_numinteriorrings(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, islands:spatial.numinteriorrings(g)}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",islands:1}
 ```
 
-## st_interiorringn
+## spatial.interiorringn
 
 ```
-st_interiorringn(g Polygon, n int) -> LineString
+spatial.interiorringn(g Polygon, n int) -> LineString
 ```
 
 PostGIS: `ST_InteriorRingN(polygon, n)`.
@@ -383,7 +383,7 @@ Hole `n` of a polygon, as a line; null when there is no such hole.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_interiorringn({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}, 1)"
+super -s -c "import spatial values spatial.interiorringn({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]}, 1)"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]}
@@ -396,16 +396,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_inte
 **The shore of the island** (the first hole) and its length in metres:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, island_shore_m:round(st_length(st_interiorringn(g, 1)))}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Polygon' | values {name, island_shore_m:round(spatial.length(spatial.interiorringn(g, 1)))}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",island_shore_m:1873.}
 ```
 
-## st_pointn
+## spatial.pointn
 
 ```
-st_pointn(g LineString, n int) -> Point
+spatial.pointn(g LineString, n int) -> Point
 ```
 
 PostGIS: `ST_PointN(linestring, n)`.
@@ -415,7 +415,7 @@ Position `n` of a line; a negative `n` counts from the end (-1 is the last posit
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_pointn({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 2), st_pointn({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, -1)]"
+super -s -c "import spatial values [spatial.pointn({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, 2), spatial.pointn({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}, -1)]"
 ```
 ```mdtest-output
 [{type:"Point",coordinates:[-71.25,46.85]},{type:"Point",coordinates:[-71.2,46.8]}]
@@ -428,16 +428,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_poi
 **The third position of the river**, for instance a known landmark on it:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_pointn(g, 3))"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'LineString' | values spatial.astext(spatial.pointn(g, 3))"
 ```
 ```mdtest-output
 "POINT(-71.29 46.83)"
 ```
 
-## st_startpoint
+## spatial.startpoint
 
 ```
-st_startpoint(g LineString) -> Point
+spatial.startpoint(g LineString) -> Point
 ```
 
 PostGIS: `ST_StartPoint(geom)`.
@@ -447,7 +447,7 @@ The first position of a line.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_startpoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.startpoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.3,46.8]}
@@ -460,16 +460,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_star
 **Where does the river start** (its first position, upstream as drawn)?
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_startpoint(g))"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'LineString' | values spatial.astext(spatial.startpoint(g))"
 ```
 ```mdtest-output
 "POINT(-71.37 46.86)"
 ```
 
-## st_endpoint
+## spatial.endpoint
 
 ```
-st_endpoint(g LineString) -> Point
+spatial.endpoint(g LineString) -> Point
 ```
 
 PostGIS: `ST_EndPoint(geom)`.
@@ -479,7 +479,7 @@ The last position of a line.
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_endpoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.endpoint({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[-71.2,46.8]}
@@ -492,16 +492,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_endp
 **Where does it end?**  The mouth, for a line drawn from upstream:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values st_astext(st_endpoint(g))"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'LineString' | values spatial.astext(spatial.endpoint(g))"
 ```
 ```mdtest-output
 "POINT(-71.22 46.82)"
 ```
 
-## st_isclosed
+## spatial.isclosed
 
 ```
-st_isclosed(g geometry) -> bool
+spatial.isclosed(g geometry) -> bool
 ```
 
 PostGIS: `ST_IsClosed(geom)`.
@@ -511,7 +511,7 @@ True when every line or ring ends where it starts; true for points; for a Geomet
 Example:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_isclosed({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}), st_isclosed({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
+super -s -c "import spatial values [spatial.isclosed({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]}), spatial.isclosed({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
 ```
 ```mdtest-output
 [false,true]
@@ -524,7 +524,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_isc
 **Is a line a loop?**  A shoreline traced as a line is closed, a river is not:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Polygon' or g.type == 'LineString' | values {name, closed:st_isclosed(g.type == 'Polygon' ? st_exteriorring(g) : g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Polygon' or g.type == 'LineString' | values {name, closed:spatial.isclosed(g.type == 'Polygon' ? spatial.exteriorring(g) : g)}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",closed:true}
@@ -541,15 +541,15 @@ array of polygons.  The accessors read those parts the same way in both forms, G
 geometries of the extracts of `data/`:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
+super -s -c "import spatial
   fork
-    ( from '../../../../data/grhq/saint-charles.jsonl' | sort -r st_length(geometry) | head 1 | values geometry )
+    ( from '../../../../data/grhq/saint-charles.jsonl' | sort -r spatial.length(geometry) | head 1 | values geometry )
     ( from '../../../../data/sda/richelieu.jsonl' | where name == 'Saint-Aimé' | values geometry )
-    ( from '../../../../data/montreal/admin.jsonl' | where name == 'Côte-Saint-Luc' | values st_transform(geometry, 32198, 4326) )
-  | values {g:this, p:geo_kind(this) == 'LineString' ? st_startpoint(this) : st_startpoint(st_exteriorring(st_geometryn(this, 1)))}
-  | values {type:st_geometrytype(g), parts:st_numgeometries(g), positions:st_npoints(g),
-            holes:geo_kind(g) == 'Polygon' ? st_numinteriorrings(g) : null,
-            x_lon:round(st_x(p) * 1e4) / 1e4, y_lat:round(st_y(p) * 1e4) / 1e4}
+    ( from '../../../../data/montreal/admin.jsonl' | where name == 'Côte-Saint-Luc' | values spatial.transform(geometry, 32198, 4326) )
+  | values {g:this, p:spatial.kindof(this) == 'LineString' ? spatial.startpoint(this) : spatial.startpoint(spatial.exteriorring(spatial.geometryn(this, 1)))}
+  | values {type:spatial.geometrytype(g), parts:spatial.numgeometries(g), positions:spatial.npoints(g),
+            holes:spatial.kindof(g) == 'Polygon' ? spatial.numinteriorrings(g) : null,
+            x_lon:round(spatial.x(p) * 1e4) / 1e4, y_lat:round(spatial.y(p) * 1e4) / 1e4}
   | sort type"
 ```
 ```mdtest-output
@@ -561,7 +561,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 The Point is the school nearest to the first position of the river (the extract has no name, by design).  The
 figure is drawn by [`scripts/maps/types-figure.sh`](../../scripts/maps/types-figure.sh) (`sh
 doc/book-spatial/src/scripts/maps/types-figure.sh data map.svg` at the root of the repository).  For the typed
-form and its accessors `geo_kind`, `geo_coords` and `geo_parts`, see [Typed and GeoJSON Forms](geo_types.md); for
+form and its accessors `spatial.kindof`, `spatial.coords` and `spatial.parts`, see [Typed and GeoJSON Forms](geo_types.md); for
 a first reading, [Geometries as ADM Values](../../geospatial/adm-values.md).
 
 ## In SQL
@@ -575,8 +575,8 @@ The same functions in a SQL query, on this file:
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_geometrytype(g) AS type, st_npoints(g) AS n, st_dimension(g) AS dim FROM '$HOME/places.json' ORDER BY id"
+super -static -s -c "import spatial
+  SELECT id, spatial.geometrytype(g) AS type, spatial.npoints(g) AS n, spatial.dimension(g) AS dim FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output
 {id:1,type:"ST_Polygon",n:5,dim:2}

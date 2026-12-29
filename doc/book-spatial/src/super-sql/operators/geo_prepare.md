@@ -1,4 +1,4 @@
-# geo_prepare
+# spatial.prepare
 
 *Operator*
 
@@ -7,26 +7,26 @@ prepare a polygon layer into tables: the spatial index of the extension
 ## Synopsis
 
 ```
-geo_prepare
-geo_prepare_locate
-geo_prepare_area
-geo_prepare_lines
-geo_prepare_valid
+spatial.prepare
+spatial.prepare_locate
+spatial.prepare_area
+spatial.prepare_lines
+spatial.prepare_valid
 ```
 ```
-input:  {layer: string, fid: int64, geometry: MultiPolygon}   (MultiLineString for geo_prepare_lines)
+input:  {layer: string, fid: int64, geometry: MultiPolygon}   (MultiLineString for spatial.prepare_lines)
 output: none (rows loaded into tables of the current database)
 ```
 
-Library: `geo-rel.spq` (`geo_prepare`, `geo_prepare_locate`), `geo-area.spq` (`geo_prepare_area`,
-`geo_prepare_lines`, which also need `geo-types.spq`, `geo.spq` and `geo-rel.spq`), `geo-valid.spq` (`geo_prepare_valid`, see
-[geo_validate](geo_validate.md)).  PostGIS equivalent: `CREATE INDEX … USING GIST (geom)`.
+Library: `geo-rel.spq` (`spatial.prepare`, `spatial.prepare_locate`), `geo-area.spq` (`spatial.prepare_area`,
+`spatial.prepare_lines`, which also need `geo-types.spq`, `geo.spq` and `geo-rel.spq`), `geo-valid.spq` (`spatial.prepare_valid`, see
+[spatial.validate](geo_validate.md)).  PostGIS equivalent: `CREATE INDEX … USING GIST (geom)`.
 
 ## Description
 
-Use these operators once per layer, before any operator that relates layers ([geo_locate](geo_locate.md),
-[geo_relate](geo_relate.md), [geo_de9im_staged](geo_de9im.md), [geo_intersection_area](geo_intersection_area.md),
-[geo_validate](geo_validate.md)): each of those reads the tables, not the geometries.
+Use these operators once per layer, before any operator that relates layers ([spatial.locate](geo_locate.md),
+[spatial.relate](geo_relate.md), [spatial.de9im_staged](geo_de9im.md), [spatial.intersection_area](geo_intersection_area.md),
+[spatial.validate](geo_validate.md)): each of those reads the tables, not the geometries.
 
 The operators between layers do not read the geometries: they read tables, prepared once per layer, that hold
 each polygon already broken down into what the tests need.  This plays the part of a spatial index in PostGIS
@@ -37,23 +37,23 @@ all layers (every row carries its `layer`), and must be created beforehand with 
 Coordinates are rounded to 1e-7 degree and stored as `int64`, so they must be longitude and latitude: a polygon
 or a line with a position whose longitude is not within [-180, 180] or whose latitude is not within [-90, 90]
 (projected coordinates, in metres) is an error in the output of the operator, `{message, on: {layer, fid}}`, and
-is left out of the tables.  Convert a projected layer first with [st_transform](../functions/st_transform.md).
+is left out of the tables.  Convert a projected layer first with [spatial.transform](../functions/st_transform.md).
 
 The input must be:
-- a MultiPolygon in `geometry` (a MultiLineString for `geo_prepare_lines`): a Polygon fails with the error
-  "indexed entity is not indexable"; [geo_to_multipolygon](../functions/geo_geometry.md) and
-  [geo_polygons](geo_utilities.md) convert a layer;
+- a MultiPolygon in `geometry` (a MultiLineString for `spatial.prepare_lines`): a Polygon fails with the error
+  "indexed entity is not indexable"; [spatial.to_multipolygon](../functions/geo_geometry.md) and
+  [spatial.polygons](geo_utilities.md) convert a layer;
 - an integer `fid`, unique in the layer;
 - at most 2^24 (16.7 million) vertices per query: the edge numbers are `fid` × 2^24 plus the vertex's rank in the
   query's input.  A larger layer is prepared in batches of `fid` (below).
 
 | Operator | Tables it loads | Used by |
 |---|---|---|
-| `geo_prepare` | `geo_rings`, `geo_edges`, `geo_cells`, `geo_bands`, `geo_boxes` | [geo_relate](geo_relate.md), [geo_locate](geo_locate.md) |
-| `geo_prepare_locate` | `geo_bands`, `geo_boxes` (lighter) | [geo_locate](geo_locate.md) |
-| `geo_prepare_area` | `geo_aedges`, `geo_acells`, `geo_bands`, `geo_boxes` | [geo_intersection_area](geo_intersection_area.md), [geo_de9im_staged](geo_de9im.md) |
-| `geo_prepare_lines` | `geo_aedges` (with the geodesic length `s12` of each edge), `geo_acells` | [geo_length_in](geo_intersection_area.md#geo_length_in) |
-| `geo_prepare_valid` | `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands`, `geo_vpairs` | [geo_validate](geo_validate.md) |
+| `spatial.prepare` | `geo_rings`, `geo_edges`, `geo_cells`, `geo_bands`, `geo_boxes` | [spatial.relate](geo_relate.md), [spatial.locate](geo_locate.md) |
+| `spatial.prepare_locate` | `geo_bands`, `geo_boxes` (lighter) | [spatial.locate](geo_locate.md) |
+| `spatial.prepare_area` | `geo_aedges`, `geo_acells`, `geo_bands`, `geo_boxes` | [spatial.intersection_area](geo_intersection_area.md), [spatial.de9im_staged](geo_de9im.md) |
+| `spatial.prepare_lines` | `geo_aedges` (with the geodesic length `s12` of each edge), `geo_acells` | [spatial.length_in](geo_intersection_area.md#geo_length_in) |
+| `spatial.prepare_valid` | `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands`, `geo_vpairs` | [spatial.validate](geo_validate.md) |
 
 ![One polygon with a hole, drawn three times: its edges and the first vertex of each ring; its bounding box over the grid that a point joins on; its horizontal bands, with the band of a point and the three crossings to the east that make it inside](../../images/geo-prepare-tables.svg)
 
@@ -93,7 +93,7 @@ for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid ge
   super db -attach ~/lake create -q -orderby $t
 done
 super db -attach ~/lake load -q -use regions ~/regions.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from regions | values {layer:'regions', fid, geometry} | geo_prepare"
+super db -attach ~/lake -o /dev/null -c "import spatial from regions | values {layer:'regions', fid, geometry} | spatial.prepare"
 for t in geo_rings geo_edges geo_cells geo_bands geo_boxes; do
   echo "$t $(super db -attach ~/lake -f line -c "from $t | aggregate count()")"
 done
@@ -118,8 +118,8 @@ fid 2 are 2 × 2^24 + 6 to + 9: the numbers are unique, not consecutive per poly
 
 ---
 
-The same layer prepared in two batches of `fid`, one query each (here `geo_prepare_locate`, all that
-[geo_locate](geo_locate.md) needs):
+The same layer prepared in two batches of `fid`, one query each (here `spatial.prepare_locate`, all that
+[spatial.locate](geo_locate.md) needs):
 
 ```mdtest-command dir=lib
 super db init -q ~/lake2
@@ -127,7 +127,7 @@ for t in "key geo_bands" "fid geo_boxes" "fid regions"; do super db -attach ~/la
 super db -attach ~/lake2 load -q -use regions ~/regions.json
 for r in "0 2" "2 3"; do
   set -- $r
-  super db -attach ~/lake2 -I geo-rel.spq -o /dev/null -c "from regions | where fid >= $1 and fid < $2 | values {layer:'regions', fid, geometry} | geo_prepare_locate"
+  super db -attach ~/lake2 -o /dev/null -c "import spatial from regions | where fid >= $1 and fid < $2 | values {layer:'regions', fid, geometry} | spatial.prepare_locate"
 done
 super db -attach ~/lake2 -s -c "from geo_boxes | sort fid"
 ```
@@ -137,11 +137,11 @@ super db -attach ~/lake2 -s -c "from geo_boxes | sort fid"
 ```
 
 The boxes are those a single query gives, since each polygon is prepared whole in one batch.  A `fid` prepared
-twice has its rows twice in the tables: geo_locate and the point-in-polygon steps of the area operators keep each
+twice has its rows twice in the tables: spatial.locate and the point-in-polygon steps of the area operators keep each
 box and band once, but not every operator is built for it, so the batches must not overlap.
 
 ## See also
 
 - PostGIS [CREATE INDEX … USING GIST](https://postgis.net/workshops/postgis-intro/indexing.html)
-- [geo_locate](geo_locate.md), [geo_relate](geo_relate.md), [geo_intersection_area](geo_intersection_area.md),
-  [geo_de9im_staged](geo_de9im.md), [geo_validate](geo_validate.md)
+- [spatial.locate](geo_locate.md), [spatial.relate](geo_relate.md), [spatial.intersection_area](geo_intersection_area.md),
+  [spatial.de9im_staged](geo_de9im.md), [spatial.validate](geo_validate.md)

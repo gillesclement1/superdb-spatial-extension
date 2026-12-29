@@ -35,14 +35,14 @@ exact le rejette. Le point situé à l'est de la ville est rejeté par le seul t
 jamais exécuté pour lui :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "(
+super -s -c "import spatial (
   const town = {type:'Polygon', coordinates:[[[-71.30,46.80],[-71.27,46.80],[-71.27,46.83],[-71.28,46.83],
                [-71.28,46.81],[-71.29,46.81],[-71.29,46.83],[-71.30,46.83],[-71.30,46.80]]]}
-  const box = geo_bbox(town)
+  const box = spatial.bbox(town)
   values {name:'in the left arm', lon:-71.295, lat:46.825}, {name:'in the notch', lon:-71.285, lat:46.825},
          {name:'east of the town', lon:-71.25, lat:46.82}
   | values {name, lon, lat, in_box:lon >= box.xmin and lon <= box.xmax and lat >= box.ymin and lat <= box.ymax}
-  | values {name, in_box, in_town:in_box ? st_intersects(town, st_point(lon, lat)) : false} )"
+  | values {name, in_box, in_town:in_box ? spatial.intersects(town, spatial.point(lon, lat)) : false} )"
 ```
 ```mdtest-output
 {name:"in the left arm",in_box:true,in_town:true}
@@ -89,10 +89,10 @@ dans tout modèle de données.
 |---|---|
 | quelques points, quelques polygones | un prédicat scalaire dans `where` ou dans `ON`, précédé du test du rectangle englobant, sous forme d'expression conditionnelle |
 | une couche comparée à un rectangle fixe | un filtre sur le rectangle englobant enregistré, appliqué à une couche triée par une clé spatiale |
-| deux couches | préparer, puis situer ou mettre en relation : [geo_locate](../super-sql/operators/geo_locate.md) pour des points, [geo_relate](../super-sql/operators/geo_relate.md) ou [geo_de9im_staged](../super-sql/operators/geo_de9im.md) pour des polygones |
+| deux couches | préparer, puis situer ou mettre en relation : [spatial.locate](../super-sql/operators/geo_locate.md) pour des points, [spatial.relate](../super-sql/operators/geo_relate.md) ou [spatial.de9im_staged](../super-sql/operators/geo_de9im.md) pour des polygones |
 
 Voir aussi : [Filtrer par rectangle englobant, puis affiner](../super-sql/functions/st_bbox.md#filter-by-box-then-refine),
-[st_expand](../super-sql/functions/st_bbox.md#st_expand) pour construire un rectangle autour d'un point, à une
+[spatial.expand](../super-sql/functions/st_bbox.md#spatialexpand) pour construire un rectangle autour d'un point, à une
 distance donnée.
 
 Suivant : [Construire des géométries](building.md).

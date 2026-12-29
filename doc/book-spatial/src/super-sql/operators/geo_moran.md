@@ -1,4 +1,4 @@
-# geo_moran, geo_lisa
+# spatial.moran, spatial.lisa
 
 *Operators*
 
@@ -7,17 +7,17 @@ Moran's I: global spatial autocorrelation, and its local version (LISA) with the
 ## Synopsis
 
 ```
-geo_moran <wid>
-geo_lisa <wid>
+spatial.moran <wid>
+spatial.lisa <wid>
 ```
 ```
 input:      {id: any, v: number}
-geo_moran:  {n, n_islands, I, EI, VI_norm, VI_rand, z_norm, z_rand, p_norm, p_rand, s0, s1, s2}   (one row)
-geo_lisa:   {id, v, ii, e_ii, var_ii, z, p, quadrant: "HH" | "LL" | "HL" | "LH"}                 (one row per id)
+spatial.moran:  {n, n_islands, I, EI, VI_norm, VI_rand, z_norm, z_rand, p_norm, p_rand, s0, s1, s2}   (one row)
+spatial.lisa:   {id, v, ii, e_ii, var_ii, z, p, quadrant: "HH" | "LL" | "HL" | "LH"}                 (one row per id)
 ```
 
 Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`); the weights `<wid>` are in the table
-`geo_weights` ([geo_weights_*](geo_weights.md)).  Equivalents in R: `spdep::moran.test(x, listw, randomisation,
+`geo_weights` ([spatial.weights_*](geo_weights.md)).  Equivalents in R: `spdep::moran.test(x, listw, randomisation,
 zero.policy = TRUE, alternative = "two.sided")` and `spdep::localmoran(x, listw, zero.policy = TRUE)`.  No
 equivalent in PostGIS.
 
@@ -26,14 +26,14 @@ equivalent in PostGIS.
 | | |
 |---|---|
 | Units | `I`, `EI`, `ii`: no unit; `z_*`, `z`: z-scores; `p_*`, `p`: two-sided p-values; `n`, `n_islands`: counts of units |
-| Edge cases | units without a neighbour: counted in `n_islands`, left out of `n`; in `geo_lisa`, an island gives `ii` 0 and a null `z` and `p`; all values equal, or fewer than 4 units with a neighbour: an error; a variance of I not above 0: null `z` and `p`; a null or NaN value: left out, given back as an error, but still counted in its neighbours' row sums |
+| Edge cases | units without a neighbour: counted in `n_islands`, left out of `n`; in `spatial.lisa`, an island gives `ii` 0 and a null `z` and `p`; all values equal, or fewer than 4 units with a neighbour: an error; a variance of I not above 0: null `z` and `p`; a null or NaN value: left out, given back as an error, but still counted in its neighbours' row sums |
 | Limitations | the p-values assume the normal approximation, poor for few units or skewed values, and the local ones are not corrected for the number of tests; the weights are used as stored |
 | How to read the result | `I` above `EI`: similar values are neighbours, below: neighbours differ; HH and LL are clusters, HL and LH outliers.  A small p-value says the pattern is unlikely by chance, not that it is strong or matters |
-| Related | [geo_moran_mc, geo_lisa_perm](geo_moran_mc.md) for permutation p-values, [geo_geary](geo_geary.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+| Related | [spatial.moran_mc, spatial.lisa_perm](geo_moran_mc.md) for permutation p-values, [spatial.geary](geo_geary.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
 
 ## Description
 
-**`geo_moran`** measures whether the values of neighbours resemble each other: with `z` the values less their
+**`spatial.moran`** measures whether the values of neighbours resemble each other: with `z` the values less their
 mean,
 
 ```
@@ -52,7 +52,7 @@ sum of squared deviations is not exactly 0 in binary), or when fewer than 4 unit
 variance of I is not above 0 (under randomisation, a strong kurtosis on few units can make it negative), its z and
 p are null; R gives NaN.
 
-**`geo_lisa`** splits I among the units (Anselin's local Moran, with spdep's defaults: the conditional
+**`spatial.lisa`** splits I among the units (Anselin's local Moran, with spdep's defaults: the conditional
 randomisation of Sokal, Oden and Thomson, `mlvar = TRUE`):
 
 ```
@@ -70,14 +70,14 @@ infinite z.
 
 The p-values are analytic: they assume the normal approximation, which is poor for few units or skewed values,
 and they are not corrected for the number of local tests.  Permutation p-values (`moran.mc`, `localmoran_perm`)
-are given by [geo_moran_mc and geo_lisa_perm](geo_moran_mc.md).
+are given by [spatial.moran_mc and spatial.lisa_perm](geo_moran_mc.md).
 
-The weights are used as stored: for the usual statistic, standardise them by row (`geo_weights_row`) on the units
+The weights are used as stored: for the usual statistic, standardise them by row (`spatial.weights_row`) on the units
 analysed.
 
 **Units without a value.**  Leave them out before standardising the weights: `moran.test(…, na.action = na.omit)`
 and the other functions of spdep standardise the rows again on the units kept, this library uses the weights as
-stored.  Filter the units (`where v is not null`), build or restrict the matrix to them, then `geo_weights_row`;
+stored.  Filter the units (`where v is not null`), build or restrict the matrix to them, then `spatial.weights_row`;
 a null or NaN value given to the statistic is left out and given back as an error row, but the weights of its
 neighbours still count it in their row sums.
 
@@ -104,8 +104,8 @@ standardised:
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -118,7 +118,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Moran's I, normality and randomisation:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -f line -c "from quartiers | values {id, v} | geo_moran 'reine_w' | values f'I {round(I * 1e4) / 1e4} E(I) {round(EI * 1e4) / 1e4}: z {round(z_norm * 1e3) / 1e3} (normality), {round(z_rand * 1e3) / 1e3} (randomisation); p {round(p_rand * 1e5) / 1e5}'"
+super db -attach ~/lake -f line -c "import spatial from quartiers | values {id, v} | spatial.moran 'reine_w' | values f'I {round(I * 1e4) / 1e4} E(I) {round(EI * 1e4) / 1e4}: z {round(z_norm * 1e3) / 1e3} (normality), {round(z_rand * 1e3) / 1e3} (randomisation); p {round(p_rand * 1e5) / 1e5}'"
 ```
 ```mdtest-output
 I 0.3159 E(I) -0.125: z 3.053 (normality), 3.143 (randomisation); p 0.00167
@@ -129,7 +129,7 @@ I 0.3159 E(I) -0.125: z 3.053 (normality), 3.143 (randomisation); p 0.00167
 The local statistics of three districts:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_lisa 'reine_w' | where id in [1, 5, 9] | values {id, v, ii:round(ii * 1e4) / 1e4, z:round(z * 1e3) / 1e3, quadrant}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.lisa 'reine_w' | where id in [1, 5, 9] | values {id, v, ii:round(ii * 1e4) / 1e4, z:round(z * 1e3) / 1e3, quadrant}"
 ```
 ```mdtest-output
 {id:1,v:2.,ii:0.6544,z:1.521,quadrant:"LL"}
@@ -163,7 +163,7 @@ the valid and rejected ballots are kept, never a candidate or a party
 ([data/dgeq](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/dgeq)).  The 89 sections
 without a ballot that day (their electors vote at a mobile station, counted elsewhere) are left out.  The
 boundaries are generalised, so contiguity would miss neighbours: the weights are the 6 nearest sections
-([geo_weights_knn](geo_weights.md) on their centroids), standardised by row.  The p-values are not corrected for the
+([spatial.weights_knn](geo_weights.md) on their centroids), standardised by row.  The p-values are not corrected for the
 777 tests.  The script [lisa-turnout.sh](../../scripts/maps/lisa-turnout.sh) draws the map from the data, in
 SuperSQL only (`sh doc/book-spatial/src/scripts/maps/lisa-turnout.sh data map.svg` at the root of the
 repository); [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and rebuilds the data.
@@ -173,14 +173,14 @@ The same steps on two ridings, Taschereau and Jean-Lesage (codes 730 and 736):
 ```mdtest-command dir=lib
 super db init -q ~/lake2
 for t in "key geo_knn_points" "key geo_knn_counts" "wid geo_weights" "id sv"; do super db -attach ~/lake2 create -q -orderby $t; done
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -c "from '../../../../data/dgeq/quebec-sections.jsonl'
+super -c "import spatial from '../../../../data/dgeq/quebec-sections.jsonl'
   | where riding in [730, 736] and votes > 0
-  | values {id:f'{riding}-{section}', v:1.0 * votes / electors, c:st_centroid(geometry).coordinates}" | super db -attach ~/lake2 load -q -use sv -
-super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sv | values {layer:'sv', tid:id, lon:c[0], lat:c[1]} | geo_prepare_knn"
-super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from sv | values {pid:id, lon:c[0], lat:c[1]} | geo_weights_knn 'k6', 'sv', 6 | geo_weights_row | load geo_weights"
-super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from sv | values {id, v} | geo_moran 'k6' | values {n, I:round(I * 100) / 100, p_rand:p_rand < 0.001}"
-super db -attach ~/lake2 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from sv | values {id, v} | geo_lisa 'k6' | where p < 0.05
+  | values {id:f'{riding}-{section}', v:1.0 * votes / electors, c:spatial.centroid(geometry).coordinates}" | super db -attach ~/lake2 load -q -use sv -
+super db -attach ~/lake2 -o /dev/null -c "import spatial from sv | values {layer:'sv', tid:id, lon:c[0], lat:c[1]} | spatial.prepare_knn"
+super db -attach ~/lake2 -o /dev/null -c "import spatial from sv | values {pid:id, lon:c[0], lat:c[1]} | spatial.weights_knn 'k6', 'sv', 6 | spatial.weights_row | load geo_weights"
+super db -attach ~/lake2 -s -c "import spatial from sv | values {id, v} | spatial.moran 'k6' | values {n, I:round(I * 100) / 100, p_rand:p_rand < 0.001}"
+super db -attach ~/lake2 -s -c "import spatial
+  from sv | values {id, v} | spatial.lisa 'k6' | where p < 0.05
   | aggregate sections:=count(), t:=avg(v) by quadrant | values {quadrant, sections, turnout:round(t * 100)} | sort quadrant"
 ```
 ```mdtest-output
@@ -195,7 +195,7 @@ On these 245 sections alone, 20 form clusters of high turnout (48 % on average) 
 
 ---
 
-Use `geo_moran` to ask whether a map has a pattern at all; use `geo_lisa` to find where.  A positive I (above
+Use `spatial.moran` to ask whether a map has a pattern at all; use `spatial.lisa` to find where.  A positive I (above
 `EI`) means that neighbours have similar values (clusters); near `EI`, no pattern; negative, neighbours differ (a
 checkerboard).  Read `p_rand` as the chance of an I at least this far from `EI` if the values were placed at random.
 
@@ -225,8 +225,8 @@ corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -240,8 +240,8 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 **Do contaminated sites cluster?**  Moran's I of the rate of sites per 1,000 people:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_moran 'mq_w'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.moran 'mq_w'
   | values {n, I:round(I * 1000) / 1000, EI:round(EI * 1000) / 1000, z:round(z_rand * 100) / 100, p_below_0_001:p_rand < 0.001}"
 ```
 ```mdtest-output
@@ -252,11 +252,11 @@ I = 0.58 is far above `EI` = -0.067: municipalities with a high rate are next to
 
 ---
 
-**Where are the clusters?**  `geo_lisa` keeps the municipalities whose local I is significant, with their quadrant:
+**Where are the clusters?**  `spatial.lisa` keeps the municipalities whose local I is significant, with their quadrant:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_lisa 'mq_w'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.lisa 'mq_w'
   | where p < 0.05
   | join (from munis) as {l, m} on l.id == m.id
   | values {name:m.name, quadrant:l.quadrant, p:round(l.p * 1000) / 1000} | sort name"
@@ -270,7 +270,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.
 ```
 
 HH: a high rate among high rates, the cluster of the north-west.  LL: a low rate among low rates.  HL and LH mark
-outliers, a unit unlike its neighbours; none is significant here.  With 16 tests, a few p below 0.05 can come by chance: confirm with the permutations of [geo_lisa_perm](geo_moran_mc.md).
+outliers, a unit unlike its neighbours; none is significant here.  With 16 tests, a few p below 0.05 can come by chance: confirm with the permutations of [spatial.lisa_perm](geo_moran_mc.md).
 
 ---
 
@@ -278,8 +278,8 @@ outliers, a unit unlike its neighbours; none is significant here.  With 16 tests
 a map in four colours:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_lisa 'mq_w'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.lisa 'mq_w'
   | aggregate ids:=collect(id) by quadrant | sort quadrant"
 ```
 ```mdtest-output

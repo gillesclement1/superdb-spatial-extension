@@ -17,7 +17,7 @@ same numbers as R, computed in SuperSQL on the rows of a database.
 
 > [!NOTE]
 > **Under `super db` only.**  The neighbours of a layer are prepared once, as a table, and every statistic reads
-> them.  The operators that take a set of weights (geo_spatial_lag, geo_moran, geo_lisa, geo_moran_mc, geo_lisa_perm, geo_geary, geo_joincount, geo_lee, geo_gi, geo_gi_star, geo_eb_rate, geo_emerging_hotspots), [geo_weights_knn and geo_weights_dist](../operators/geo_weights.md) and [geo_kde](../operators/geo_kde.md) read tables of the database (geo_weights, geo_knn_points, geo_knn_counts): they run under
+> them.  The operators that take a set of weights (spatial.spatial_lag, spatial.moran, spatial.lisa, spatial.moran_mc, spatial.lisa_perm, spatial.geary, spatial.joincount, spatial.lee, spatial.gi, spatial.gi_star, spatial.eb_rate, spatial.emerging_hotspots), [spatial.weights_knn and spatial.weights_dist](../operators/geo_weights.md) and [spatial.kde](../operators/geo_kde.md) read tables of the database (geo_weights, geo_knn_points, geo_knn_counts): they run under
 > `super db`, and under `super -c` the query stops with an error (see
 > [Queries on Files, Queries on a Database](../queries.md#queries-on-files-queries-on-a-database)).
 
@@ -69,8 +69,8 @@ super db init -q ~/lake
 super db -attach ~/lake create -q -orderby wid geo_weights
 super db -attach ~/lake create -q -orderby id quartiers
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'reine' and i == 5 | values j"
 ```
 ```mdtest-output
@@ -91,7 +91,7 @@ The centre district has all eight others as neighbours.
 Moran's I over the grid:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.moran 'reine_w' | values {n, I:round(I * 1000) / 1000, z:round(z_rand * 100) / 100, p:round(p_rand * 1000) / 1000}"
 ```
 ```mdtest-output
 {n:9,I:0.316,z:3.14,p:0.002}
@@ -108,7 +108,7 @@ The local statistic says where: each district against its neighbours, with its q
 its neighbours, each high or low against the averages):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_lisa 'reine_w' | values {id, ii:round(ii * 100) / 100, p:round(p * 1000) / 1000, quadrant}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.lisa 'reine_w' | values {id, ii:round(ii * 100) / 100, p:round(p * 1000) / 1000, quadrant}"
 ```
 ```mdtest-output
 {id:1,ii:0.65,p:0.128,quadrant:"LL"}
@@ -130,7 +130,7 @@ not corrected for the many tests made at once: read them as a ranking, not as ni
 The hot spots by Getis and Ord's G*i, on the binary weights (the district itself counts, with weight 1):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | values {id, z:round(z * 100) / 100}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.gi_star 'reine' | values {id, z:round(z * 100) / 100}"
 ```
 ```mdtest-output
 {id:1,z:-1.81}
@@ -148,7 +148,7 @@ A positive z marks a concentration of high values around the district (a hot spo
 
 ## Example: points
 
-[geo_mean_center](../operators/geo_centrography.md), [geo_std_ellipse](../operators/geo_centrography.md),
-[geo_kde](../operators/geo_kde.md) and [geo_clark_evans](../operators/geo_clark_evans.md) describe a set of
+[spatial.mean_center](../operators/geo_centrography.md), [spatial.std_ellipse](../operators/geo_centrography.md),
+[spatial.kde](../operators/geo_kde.md) and [spatial.clark_evans](../operators/geo_clark_evans.md) describe a set of
 points: where it is, how spread out and in which direction, where it is dense, and whether the points are closer
 to each other than chance would put them.  Their pages give an example each.

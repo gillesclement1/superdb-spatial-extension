@@ -1,22 +1,22 @@
 -- Interpolation and variograms (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq, st-extra.spq, geo-stats.spq,
 -- geo-points.spq and geo-pattern.spq): inverse distance weighting (gstat::idw), the empirical variogram
 -- (gstat::variogram) and its fit by a model (gstat::fit.variogram).
---   op geo_idw P, NMAX, MAXDIST      rows {cid, tid, d, v} (a target, a point with its value v, at distance d) ->
+--   op idw P, NMAX, MAXDIST      rows {cid, tid, d, v} (a target, a point with its value v, at distance d) ->
 --                                    {cid, n, pred}: Σ w v / Σ w, w = d^-P, over the NMAX nearest points (null:
 --                                    all) within MAXDIST (null: no limit; d <= MAXDIST); a point at distance 0 gives
 --                                    its value (the smallest tid of those at 0: gstat takes the first in its data);
 --                                    ties at the NMAX-th distance go to the smaller tid; pred null when no point;
---                                    refused above 20,000,000 pairs (geo_idw_points builds fewer, with MAXDIST)
---   op geo_idw_points EPSG, P, NMAX, MAXDIST  rows {tid, lon, lat, v} (the points) and {cid, lon, lat} (the
---                                    targets) -> geo_idw's output, the distances planar in EPSG (in metres, as
---                                    geo_kest); with MAXDIST, only the points of the 9 cells of a grid of MAXDIST
+--                                    refused above 20,000,000 pairs (idw_points builds fewer, with MAXDIST)
+--   op idw_points EPSG, P, NMAX, MAXDIST  rows {tid, lon, lat, v} (the points) and {cid, lon, lat} (the
+--                                    targets) -> idw's output, the distances planar in EPSG (in metres, as
+--                                    kest); with MAXDIST, only the points of the 9 cells of a grid of MAXDIST
 --                                    around a target are examined (the same results: the others are beyond it);
 --                                    refused above 20,000,000 pairs to examine (give MAXDIST, or lower it)
---   op geo_variogram EPSG, CUTOFF, WIDTH  rows {lon, lat, v} -> {bin, np, dist, gamma}: the pairs of points within
---                                    CUTOFF metres (planar, projected to EPSG as geo_kest), in bins of WIDTH: bin 0
+--   op variogram EPSG, CUTOFF, WIDTH  rows {lon, lat, v} -> {bin, np, dist, gamma}: the pairs of points within
+--                                    CUTOFF metres (planar, projected to EPSG as kest), in bins of WIDTH: bin 0
 --                                    holds 0 <= d <= WIDTH, bin k holds k WIDTH < d <= (k + 1) WIDTH (as gstat);
 --                                    gamma = Σ (v_i - v_j)² / (2 np), dist the mean distance; empty bins left out
---   op geo_variogram_fit MODEL       rows {np, dist, gamma} -> one row {model, nugget, psill, range, sse, at_limit}:
+--   op variogram_fit MODEL       rows {np, dist, gamma} -> one row {model, nugget, psill, range, sse, at_limit}:
 --                                    nugget + psill × f(h / range), f the spherical ("Sph": 1.5 t - 0.5 t³ up to
 --                                    1), exponential ("Exp": 1 - exp(-t)) or Gaussian ("Gau": 1 - exp(-t²)) model
 --                                    of gstat's vgm; weighted least squares with gstat's weights np / dist²
@@ -29,13 +29,13 @@
 
 -- ---------------------------------------------------------------- inverse distance weighting
 
-op geo_idw P, NMAX, MAXDIST: (
-  values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a finite number >= 0", on:P})
-    : NMAX is not null and (not _gp_int(NMAX) or NMAX < 1) ? error({message:"geo_idw: NMAX must be an integer >= 1, or null", on:NMAX})
-    : MAXDIST is not null and (not _gp_num(MAXDIST) or not (MAXDIST > 0.0)) ? error({message:"geo_idw: MAXDIST must be a finite number > 0, or null", on:MAXDIST})
-    : d is null or v is null ? error({message:"geo_idw: null distance or value", on:this})
-    : not _gp_num(d) or d < 0.0 ? error({message:"geo_idw: the distance d must be a finite number >= 0", on:this})
-    : not _gp_num(v) ? error({message:"geo_idw: the value v must be a finite number", on:this})
+op idw P, NMAX, MAXDIST: (
+  values not _gp_num(P) or P < 0.0 ? error({message:"spatial.idw: P must be a finite number >= 0", on:P})
+    : NMAX is not null and (not _gp_int(NMAX) or NMAX < 1) ? error({message:"spatial.idw: NMAX must be an integer >= 1, or null", on:NMAX})
+    : MAXDIST is not null and (not _gp_num(MAXDIST) or not (MAXDIST > 0.0)) ? error({message:"spatial.idw: MAXDIST must be a finite number > 0, or null", on:MAXDIST})
+    : d is null or v is null ? error({message:"spatial.idw: null distance or value", on:this})
+    : not _gp_num(d) or d < 0.0 ? error({message:"spatial.idw: the distance d must be a finite number >= 0", on:this})
+    : not _gp_num(v) ? error({message:"spatial.idw: the value v must be a finite number", on:this})
     : {cid, tid, d:d * 1.0, v:v * 1.0}
   | fork
     ( where is_error(this) | uniq )
@@ -43,7 +43,7 @@ op geo_idw P, NMAX, MAXDIST: (
       -- refused above 20,000,000 pairs (about 150 bytes each): the pairs past it are not kept
       | count {r:this, k}
       | values k > 20000000
-          ? error({message:"geo_idw: more than 20,000,000 pairs of a target and a point: build them with geo_idw_points and MAXDIST", on:k})
+          ? error({message:"spatial.idw: more than 20,000,000 pairs of a target and a point: build them with idw_points and MAXDIST", on:k})
           : r
       | fork
         ( where is_error(this) | head 1 )
@@ -67,26 +67,26 @@ fn _gi_idw(gic, gip): (
 )
 fn _gi_idw2(gi2w): ( _gs_sum([unnest gi2w | values w * v]) / _gs_sum([unnest gi2w | values w]) )
 
--- ---------------------------------------------------------------- the pairs of geo_idw, built from points
+-- ---------------------------------------------------------------- the pairs of idw, built from points
 
-op geo_idw_points EPSG, P, NMAX, MAXDIST: (
+op idw_points EPSG, P, NMAX, MAXDIST: (
   values lon is null or lat is null or not _gp_ll(lon, lat)
-      ? error({message:"geo_idw_points: lon and lat must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
+      ? error({message:"spatial.idw_points: lon and lat must be numbers (lon within [-180, 180], lat within [-90, 90])", on:this})
     : has(this, "tid") and has(this, "v") and not has(this, "cid") ? {s:1, id:tid, lon, lat, v}
     : has(this, "cid") and not has(this, "tid") and not has(this, "v") ? {s:0, id:cid, lon, lat, v:null}
-    : error({message:"geo_idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}", on:this})
-  | _gp_ids "geo_idw_points", "tid", "cid"
+    : error({message:"spatial.idw_points: a point is {tid, lon, lat, v}, a target {cid, lon, lat}", on:this})
+  | _gp_ids "idw_points", "tid", "cid"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this) | _gi_pts EPSG, P, NMAX, MAXDIST )
 )
--- the points and targets -> geo_idw's output; EPSG, MAXDIST and the number of pairs checked once
+-- the points and targets -> idw's output; EPSG, MAXDIST and the number of pairs checked once
 op _gi_pts EPSG, P, NMAX, MAXDIST: (
   count {r:this, k}
   | fork
     ( values {c:0, p:this} )
     ( aggregate n:=count() by c:=0
-      | values {c, chk:_gi_pchk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "geo_idw_points"), MAXDIST)} )
+      | values {c, chk:_gi_pchk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "idw_points"), MAXDIST)} )
   | join as {R, G} on R.c = G.c
   | fork
     ( where is_error(G.chk) and R.p.k == 1 | values G.chk )
@@ -110,13 +110,13 @@ op _gi_pts EPSG, P, NMAX, MAXDIST: (
       | join as {R, G} on R.c = G.c
       | where not (G.tt > 20000000 and R.p.k > 1)
       | values G.tt > 20000000
-          ? error({message:"geo_idw_points: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it", on:G.tt})
+          ? error({message:"spatial.idw_points: more than 20,000,000 pairs of a target and a point to examine: give MAXDIST, or lower it", on:G.tt})
           : {...R.p, tt:G.tt}
       | fork
         ( where is_error(this) )
-        -- no point at all: each target gets n 0, pred null (P checked as by geo_idw)
+        -- no point at all: each target gets n 0, pred null (P checked as by idw)
         ( where not is_error(this) and tt == 0 and s == 0
-          | values not _gp_num(P) or P < 0.0 ? error({message:"geo_idw: P must be a finite number >= 0", on:P}) : {cid:id, n:0, pred:null}
+          | values not _gp_num(P) or P < 0.0 ? error({message:"spatial.idw: P must be a finite number >= 0", on:P}) : {cid:id, n:0, pred:null}
           | uniq )
         ( where not is_error(this) and tt > 0
           | fork
@@ -129,22 +129,22 @@ op _gi_pts EPSG, P, NMAX, MAXDIST: (
                   | values {cx:that.cx + o[0], cy:that.cy + o[1], q:that} )
               | join as {T, Q} on T.cx = Q.cx and T.cy = Q.cy
               | values {cid:T.t.id, tid:Q.q.id, d:sqrt((Q.q.x - T.t.x) * (Q.q.x - T.t.x) + (Q.q.y - T.t.y) * (Q.q.y - T.t.y)), v:Q.q.v} )
-          | geo_idw P, NMAX, MAXDIST ) )
+          | idw P, NMAX, MAXDIST ) )
   | sort cid
 )
 fn _gi_pchk(pcwin, pcmax): (
   is_error(pcwin) ? pcwin
     : pcmax is null ? 0.0
-    : not _gp_num(pcmax) or not (pcmax > 0.0) ? error({message:"geo_idw_points: MAXDIST must be a number > 0 (metres), or null", on:pcmax})
+    : not _gp_num(pcmax) or not (pcmax > 0.0) ? error({message:"spatial.idw_points: MAXDIST must be a number > 0 (metres), or null", on:pcmax})
     : pcmax * 1.0
 )
 
 -- ---------------------------------------------------------------- the empirical variogram
 
-op geo_variogram EPSG, CUTOFF, WIDTH: (
-  values lon is null or lat is null or v is null ? error({message:"geo_variogram: null coordinate or value", on:this})
+op variogram EPSG, CUTOFF, WIDTH: (
+  values lon is null or lat is null or v is null ? error({message:"spatial.variogram: null coordinate or value", on:this})
     : not _gp_ll(lon, lat) or not _gp_num(v) or not _gs_val(v)
-      ? error({message:"geo_variogram: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90]), v a finite number within ±1e150", on:this})
+      ? error({message:"spatial.variogram: lon and lat must be finite numbers (lon within [-180, 180], lat within [-90, 90]), v a finite number within ±1e150", on:this})
     : this
   | fork
     ( where is_error(this) )
@@ -157,7 +157,7 @@ op _gi_vario EPSG, CUTOFF, WIDTH: (
   | fork
     ( values {c:0, p:this} )
     ( aggregate n:=count() by c:=0
-      | values {c, chk:_gi_vchk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "geo_variogram"), CUTOFF, WIDTH)} )
+      | values {c, chk:_gi_vchk(_pp_win(EPSG, {xmin:-1e9, ymin:-1e9, xmax:1e9, ymax:1e9}, "variogram"), CUTOFF, WIDTH)} )
   | join as {P, G} on P.c = G.c
   | where not (is_error(G.chk) and P.p.k > 1)
   | values is_error(G.chk) ? G.chk
@@ -180,7 +180,7 @@ op _gi_vario EPSG, CUTOFF, WIDTH: (
       | join as {P, G} on P.c = G.c
       | where not (G.np > 40000000 and P.p.k > 1)
       | values G.np > 40000000
-          ? error({message:"geo_variogram: more than 20,000,000 pairs to examine within CUTOFF of each other: lower CUTOFF", on:G.np / 2})
+          ? error({message:"spatial.variogram: more than 20,000,000 pairs to examine within CUTOFF of each other: lower CUTOFF", on:G.np / 2})
           : P.p
       | fork
         ( where is_error(this) )
@@ -201,28 +201,28 @@ op _gi_vario EPSG, CUTOFF, WIDTH: (
 )
 fn _gi_vchk(vcwin, vccut, vcw): (
   is_error(vcwin) ? vcwin
-    : not _gp_num(vccut) or not (vccut > 0.0) ? error({message:"geo_variogram: CUTOFF must be a number > 0 (metres)", on:vccut})
-    : not _gp_num(vcw) or not (vcw > 0.0) ? error({message:"geo_variogram: WIDTH must be a number > 0 (metres)", on:vcw})
-    : vccut / vcw > 10000.0 ? error({message:"geo_variogram: more than 10,000 bins (CUTOFF / WIDTH)", on:vccut / vcw})
+    : not _gp_num(vccut) or not (vccut > 0.0) ? error({message:"spatial.variogram: CUTOFF must be a number > 0 (metres)", on:vccut})
+    : not _gp_num(vcw) or not (vcw > 0.0) ? error({message:"spatial.variogram: WIDTH must be a number > 0 (metres)", on:vcw})
+    : vccut / vcw > 10000.0 ? error({message:"spatial.variogram: more than 10,000 bins (CUTOFF / WIDTH)", on:vccut / vcw})
     : true
 )
 
 -- ---------------------------------------------------------------- the fit of a model
 
-op geo_variogram_fit MODEL: (
+op variogram_fit MODEL: (
   values MODEL != "Sph" and MODEL != "Exp" and MODEL != "Gau"
-      ? error({message:"geo_variogram_fit: MODEL is \"Sph\", \"Exp\" or \"Gau\"", on:MODEL})
+      ? error({message:"spatial.variogram_fit: MODEL is \"Sph\", \"Exp\" or \"Gau\"", on:MODEL})
     : np is null or dist is null or gamma is null or not _gp_num(np) or not _gp_num(dist) or not _gp_num(gamma)
         or not _gs_val(dist) or not _gs_val(gamma)
-      ? error({message:"geo_variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)", on:this})
+      ? error({message:"spatial.variogram_fit: np, dist and gamma must be finite numbers (dist and gamma within ±1e150)", on:this})
     : np <= 0 or not (dist > 0.0) or gamma < 0.0
-      ? error({message:"geo_variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)", on:this})
+      ? error({message:"spatial.variogram_fit: a bin needs np > 0, dist > 0 and gamma >= 0 (a bin at distance 0 cannot be weighted)", on:this})
     : {w:np * 1.0 / (dist * dist), h:dist * 1.0, g:gamma * 1.0}
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
       | aggregate b:=collect(this), hmax:=max(h) by c:=0
-      | values len(b) < 3 ? error({message:"geo_variogram_fit: fewer than 3 bins", on:len(b)})
+      | values len(b) < 3 ? error({message:"spatial.variogram_fit: fewer than 3 bins", on:len(b)})
           : _gi_fit(MODEL, [unnest b | sort this], hmax) )
   | sort this
 )

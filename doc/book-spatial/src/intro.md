@@ -69,15 +69,15 @@ fields, and nothing to keep in step with it.  The work is visible: the
 filter by boxes, the preparation of a layer and the join on keys are written
 in the query rather than chosen by a planner.  In return, a shape is not
 checked when it is stored (check a layer once, with
-[geo_validate](super-sql/operators/geo_validate.md)), and some operations
+[spatial.validate](super-sql/operators/geo_validate.md)), and some operations
 that are one function call in PostGIS take several queries here (the
 [multi-step operations](super-sql/multi-step/intro.md)).
 
 More than a hundred scalar functions carry the names of their
-[PostGIS counterparts](https://postgis.net/docs/reference.html) (`st_area`,
-`st_contains`, `st_distance`, …).  The name says what a function computes; it
-does not promise every behaviour of PostGIS.  For instance `st_contains` and
-`st_intersects` test a point against a point or a polygon, and two polygons go
+[PostGIS counterparts](https://postgis.net/docs/reference.html) (`spatial.area`,
+`spatial.contains`, `spatial.distance`, …).  The name says what a function computes; it
+does not promise every behaviour of PostGIS.  For instance `spatial.contains` and
+`spatial.intersects` test a point against a point or a polygon, and two polygons go
 to the operators made for whole layers (see
 [Where Are You?](getting-started/where-are-you.md#which-pairs-the-predicates-take)).
 
@@ -86,7 +86,8 @@ to the operators made for whole layers (see
 The extension is a library of SuperSQL
 [functions](https://superdb.org/super-sql/declarations/functions.html) and
 [operators](https://superdb.org/super-sql/declarations/operators.html),
-written entirely in SuperSQL, that a query includes with `super -I`.  The
+written entirely in SuperSQL, that a query loads with `import spatial` (version 3.0, a
+prototype; 2.x includes its files with `super -I`).  The
 library itself needs no native code, no external geometry library and nothing
 to compile.  The engine it runs on, for now, is an experimental build of
 SuperDB with functions that are not in an official release yet: on an official
@@ -98,16 +99,16 @@ release, a query stops with a `no such function` error (see
 >
 > | If you want to… | Use | For instance |
 > |---|---|---|
-> | compute on one geometry, or one pair, in any expression | a **scalar function** (`fn`, mostly `st_*`): one value in, one value out | `st_area(geometry)` |
-> | apply a step to every row of a whole layer, in a pipe | a **stream operator** (`op`, `geo_*`): rows in, rows out | `geo_point_on_surface` |
-> | relate two whole layers: which polygon holds each point, which polygons touch | **prepared datasets**: tables of a SuperDB database that a `geo_prepare*` operator writes from a layer (its boxes with keys on a grid, its edges cut into bands), read by the operators that relate layers; they play the part of a spatial index | `geo_prepare`, then `geo_locate 'regions'` |
+> | compute on one geometry, or one pair, in any expression | a **scalar function** (`fn`, mostly `st_*`): one value in, one value out | `spatial.area(geometry)` |
+> | apply a step to every row of a whole layer, in a pipe | a **stream operator** (`op`, `geo_*`): rows in, rows out | `spatial.point_on_surface` |
+> | relate two whole layers: which polygon holds each point, which polygons touch | **prepared datasets**: tables of a SuperDB database that a `spatial.prepare*` operator writes from a layer (its boxes with keys on a grid, its edges cut into bands), read by the operators that relate layers; they play the part of a spatial index | `spatial.prepare`, then `spatial.locate 'regions'` |
 > | get a result that no single query computes: polygon overlay, buffers, building polygons, repair | a **multi-step operation**: several queries in turn, each reading the tables the previous one loaded | the steps of `geo_overlay` |
 > | run a multi-step operation, or a longer task (geocoding, k-means), with one command | a **driver script**, a shell script under `scripts/` | `sh scripts/geo-overlay.sh intersection A B OUTPUT` |
 
 The area of a square of 0.1 degree, in square metres:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_area(st_makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
+super -s -c "import spatial values round(spatial.area(spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)))"
 ```
 ```mdtest-output
 84786180.
@@ -127,7 +128,7 @@ These are possible directions, not commitments; none of them is available
 today:
 * **a playground** that runs the examples in a browser, which would need a
   WebAssembly build of SuperDB that includes the library;
-* **more projections** in `st_transform`, added progressively in order of priority; to ask for one, open an issue
+* **more projections** in `spatial.transform`, added progressively in order of priority; to ask for one, open an issue
   on the repository (see [Supported Projections](super-sql/functions/st_transform.md#supported-projections));
 * **a short-circuit `and` in SuperDB**, proposed to the SuperDB team, which
   would make the simplest form of a filtered join as cheap as the

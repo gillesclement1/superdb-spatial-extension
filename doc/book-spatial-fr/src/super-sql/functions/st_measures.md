@@ -6,18 +6,18 @@ Superficies, longueurs et distances en mètres, sur l'ellipsoïde WGS 84
 
 | En un coup d'œil | |
 |---|---|
-| Entrée | une géométrie (`st_area`, `st_length`, `st_perimeter`) ou deux (`st_distance`, `st_distancespheroid`, `st_dwithin`), GeoJSON ou typées |
-| Sortie | float64 ; `st_dwithin` : bool |
+| Entrée | une géométrie (`spatial.area`, `spatial.length`, `spatial.perimeter`) ou deux (`spatial.distance`, `spatial.distancespheroid`, `spatial.dwithin`), GeoJSON ou typées |
+| Sortie | float64 ; `spatial.dwithin` : bool |
 | Unités | longitude et latitude : mètres et mètres carrés, sur l'ellipsoïde ; coordonnées projetées : les unités de la projection, dans le plan |
 | Hypothèse sur les coordonnées | une coordonnée supérieure à 360 en valeur absolue indique des coordonnées projetées ; un petit repère local dont les coordonnées restent inférieures à 360 est interprété en degrés |
-| Cas limites | une géométrie null : l'erreur `st: null geometry` ; une géométrie vide : 0 pour la superficie, la longueur et le périmètre, l'erreur `st: empty geometry` pour une distance ; une valeur qui n'est pas une géométrie : l'erreur de `geo_typed` ; la superficie d'un point ou d'une ligne, la longueur d'un polygone : 0 |
+| Cas limites | une géométrie null : l'erreur `st: null geometry` ; une géométrie vide : 0 pour la superficie, la longueur et le périmètre, l'erreur `st: empty geometry` pour une distance ; une valeur qui n'est pas une géométrie : l'erreur de `spatial.typed` ; la superficie d'un point ou d'une ligne, la longueur d'un polygone : 0 |
 | Limites | aucune vérification de validité : un polygone qui s'auto-intersecte peut produire, sans erreur, une superficie erronée ([Qualité des données](../../geospatial/quality.md)) |
-| Voir aussi | [geo_area](../operators/geo_area.md) pour une couche, [geo_point_distance](../operators/geo_measures.md#geo_point_distance) pour mesurer chaque point par rapport à chaque polygone, [Comprendre les distances, les superficies et les unités](../../geospatial/units.md) |
+| Voir aussi | [spatial.areas](../operators/geo_area.md) pour une couche, [spatial.point_distance](../operators/geo_measures.md#geo_point_distance) pour mesurer chaque point par rapport à chaque polygone, [Comprendre les distances, les superficies et les unités](../../geospatial/units.md) |
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le répertoire `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
 et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent uniquement en minuscules
-(`st_area`, et non `ST_Area`), car les noms des fonctions définies par l'utilisateur sont sensibles à la casse en
+(`spatial.area`, et non `ST_Area`), car les noms des fonctions définies par l'utilisateur sont sensibles à la casse en
 SuperSQL.
 
 En longitude et latitude, les mesures sont géodésiques et s'expriment en mètres, comme avec le type `geography` de
@@ -26,17 +26,17 @@ coordonnées projetées, en revanche, sont mesurées dans le plan (voir plus bas
 Karney (comme GeographicLib) ; les longueurs et les distances entre deux points, la formule inverse de Vincenty. Sur des
 données réelles, les superficies concordent avec GeographicLib à 1e-7 près. Les longueurs et les distances concordent
 avec `geod` de PROJ (qui applique l'algorithme de GeographicLib) à environ 10 µm près, jusqu'à 2 800 km (voir
-[geo_geodesic](geo_geodesy.md)).
+[spatial.geodesic](geo_geodesy.md)).
 
 **Coordonnées projetées.** Une géométrie dont une coordonnée dépasse 360 en valeur absolue est considérée comme
 exprimée en mètres dans une projection, comme EPSG:32198, la projection conique conforme de Lambert du Québec. Les
 fonctions la mesurent alors dans le plan, dans l'unité de ses coordonnées, sans erreur, comme le fait PostGIS avec le
 type `geometry` dans ce SRID. Cette
-règle vaut pour `st_area` (formule du lacet), `st_length`, `st_perimeter`, `st_distance`, `st_distancespheroid`,
-`st_dwithin`, ainsi que pour `st_distancesphere`, `st_closestpoint` et `st_shortestline` (st-extra.spq). Elle vaut
-aussi pour [st_azimuth et st_project](st_azimuth.md), les [fonctions de référencement
-linéaire](st_linear_referencing.md), [st_linelocatepoint et st_segmentize](st_lines.md), et pour les opérateurs
-[geo_area](../operators/geo_area.md), `geo_near_boxes` et [geo_point_distance](../operators/geo_measures.md#geo_point_distance).
+règle vaut pour `spatial.area` (formule du lacet), `spatial.length`, `spatial.perimeter`, `spatial.distance`, `spatial.distancespheroid`,
+`spatial.dwithin`, ainsi que pour `spatial.distancesphere`, `spatial.closestpoint` et `spatial.shortestline` (st-extra.spq). Elle vaut
+aussi pour [spatial.azimuth et spatial.project](st_azimuth.md), les [fonctions de référencement
+linéaire](st_linear_referencing.md), [spatial.linelocatepoint et spatial.segmentize](st_lines.md), et pour les opérateurs
+[spatial.areas](../operators/geo_area.md), `spatial.near_boxes` et [spatial.point_distance](../operators/geo_measures.md#geo_point_distance).
 La règle s'applique à chaque géométrie, comme pour les [prédicats point dans polygone](st_predicates.md) : une seule
 coordonnée au-delà de 360 suffit (en valeur absolue, par exemple x = -500 000) et, pour deux géométries, il suffit que
 l'une ou l'autre remplisse cette condition. En longitude et latitude, les résultats sont inchangés. Limite connue :
@@ -46,25 +46,25 @@ Soit un carré de 1 km de côté percé d'un trou de 100 m, dans EPSG:32198. L
 périmètre (trous compris, comme dans PostGIS) et sa distance à un point situé 1 km plus à l'est :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'Polygon',coordinates:[[[-500000.,200000.],[-499000.,200000.],[-499000.,201000.],[-500000.,201000.],[-500000.,200000.]],[[-499800.,200200.],[-499700.,200200.],[-499700.,200300.],[-499800.,200300.],[-499800.,200200.]]]} | values [st_area(this), st_perimeter(this), st_distance(this, st_point(-498000., 200500.)), st_distance(this, st_point(-499750., 200250.))]"
+super -s -c "import spatial values {type:'Polygon',coordinates:[[[-500000.,200000.],[-499000.,200000.],[-499000.,201000.],[-500000.,201000.],[-500000.,200000.]],[[-499800.,200200.],[-499700.,200200.],[-499700.,200300.],[-499800.,200300.],[-499800.,200200.]]]} | values [spatial.area(this), spatial.perimeter(this), spatial.distance(this, spatial.point(-498000., 200500.)), spatial.distance(this, spatial.point(-499750., 200250.))]"
 ```
 ```mdtest-output
 [990000.,4400.,1000.,50.]
 ```
 
-`st_distance` est une fonction scalaire : elle mesure la distance entre un point et un autre point, une ligne ou un
+`spatial.distance` est une fonction scalaire : elle mesure la distance entre un point et un autre point, une ligne ou un
 polygone, en un temps proportionnel au nombre d'arêtes. Pour mesurer la distance entre chaque point d'une couche et
 chaque polygone d'une autre couche, employez plutôt les opérateurs de flux
-([geo_point_distance](../operators/geo_measures.md#geo_point_distance)).
+([spatial.point_distance](../operators/geo_measures.md#geo_point_distance)).
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_area`](#st_area) | float64 |
-| [`st_length`](#st_length) | float64 |
-| [`st_perimeter`](#st_perimeter) | float64 |
-| [`st_distance`](#st_distance) | float64 |
-| [`st_distancespheroid`](#st_distancespheroid) | float64 |
-| [`st_dwithin`](#st_dwithin) | bool |
+| [`spatial.area`](#spatialarea) | float64 |
+| [`spatial.length`](#spatiallength) | float64 |
+| [`spatial.perimeter`](#spatialperimeter) | float64 |
+| [`spatial.distance`](#spatialdistance) | float64 |
+| [`spatial.distancespheroid`](#spatialdistancespheroid) | float64 |
+| [`spatial.dwithin`](#spatialdwithin) | bool |
 
 Les usages courants ci-dessous lisent un petit fichier de géométries de la région de Québec, tracées à main levée : un
 tronçon de la rivière Saint-Charles, un lac, un parc et des points (écoles, terrains contaminés, stations
@@ -84,10 +84,10 @@ météorologiques).
 {"id":6,"kind":"weather station","lon":-71.18,"lat":46.80}
 ```
 
-## st_area {#st_area}
+## spatial.area {#spatialarea}
 
 ```
-st_area(g geometry) -> float64
+spatial.area(g geometry) -> float64
 ```
 
 PostGIS : `ST_Area(geog)`.
@@ -99,7 +99,7 @@ membres. Le sens de parcours des anneaux est indifférent.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), st_area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})]"
+super -s -c "import spatial values [spatial.area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]}), spatial.area({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})]"
 ```
 ```mdtest-output
 [8.478617970122528e+07,7.122038773715973e+07]
@@ -112,16 +112,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_are
 Superficie du parc, en km² :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Parc national de la Jacques-Cartier' | values {name, km2:round(st_area(g) / 1e6)}"
+super -s -c "import spatial from '$HOME/formes.json' | where name == 'Parc national de la Jacques-Cartier' | values {name, km2:round(spatial.area(g) / 1e6)}"
 ```
 ```mdtest-output
 {name:"Parc national de la Jacques-Cartier",km2:1010.}
 ```
 
-## st_length {#st_length}
+## spatial.length {#spatiallength}
 
 ```
-st_length(g geometry) -> float64
+spatial.length(g geometry) -> float64
 ```
 
 PostGIS : `ST_Length(geog)`.
@@ -133,7 +133,7 @@ longueurs de ses membres.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_length({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.length({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 13483.505248308018
@@ -146,16 +146,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_leng
 Longueur du tronçon de rivière, en km :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'LineString' | values {name, km:round(st_length(g) / 10) / 100}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'LineString' | values {name, km:round(spatial.length(g) / 10) / 100}"
 ```
 ```mdtest-output
 {name:"Rivière Saint-Charles",km:12.56}
 ```
 
-## st_perimeter {#st_perimeter}
+## spatial.perimeter {#spatialperimeter}
 
 ```
-st_perimeter(g geometry) -> float64
+spatial.perimeter(g geometry) -> float64
 ```
 
 PostGIS : `ST_Perimeter(geog)`.
@@ -166,7 +166,7 @@ points et les lignes ; pour une GeometryCollection, elle est égale à la somm
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_perimeter({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
+super -s -c "import spatial values spatial.perimeter({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})"
 ```
 ```mdtest-output
 37487.29453661264
@@ -180,16 +180,16 @@ Longueur du rivage du lac, en km, et son rapport à la superficie (un rivage lon
 indique un contour irrégulier) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values {name, shore_km:round(st_perimeter(g) / 10) / 100, m_per_ha:round(st_perimeter(g) / (st_area(g) / 1e4))}"
+super -s -c "import spatial from '$HOME/formes.json' | where name == 'Lac Saint-Charles' | values {name, shore_km:round(spatial.perimeter(g) / 10) / 100, m_per_ha:round(spatial.perimeter(g) / (spatial.area(g) / 1e4))}"
 ```
 ```mdtest-output
 {name:"Lac Saint-Charles",shore_km:11.34,m_per_ha:18.}
 ```
 
-## st_distance {#st_distance}
+## spatial.distance {#spatialdistance}
 
 ```
-st_distance(a geometry, b geometry) -> float64
+spatial.distance(a geometry, b geometry) -> float64
 ```
 
 PostGIS : `ST_Distance(geog, geog)`.
@@ -218,7 +218,7 @@ concordent à 0,03 % près ; sur de très longues arêtes dans le Nord (des d
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [st_distance(st_point(-71.2, 46.8), st_point(-71.3, 46.9)), st_distance(st_point(-71.25, 46.95), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
+super -s -c "import spatial values [spatial.distance(spatial.point(-71.2, 46.8), spatial.point(-71.3, 46.9)), spatial.distance(spatial.point(-71.25, 46.95), {type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]]]})]"
 ```
 ```mdtest-output
 [13481.54151419765,5558.4689215959315]
@@ -228,7 +228,7 @@ Distance entre un point et une longue arête éloignée : la ville de Québec e
 52° N (approximativement la frontière avec l'Ontario) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_distance(st_point(-71.2, 46.8), {type:'LineString',coordinates:[[-79.5,46.0],[-79.5,52.0]]})"
+super -s -c "import spatial values spatial.distance(spatial.point(-71.2, 46.8), {type:'LineString',coordinates:[[-79.5,46.0],[-79.5,52.0]]})"
 ```
 ```mdtest-output
 632434.9067355603
@@ -241,8 +241,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 **À quelle distance de la rivière se trouve chaque école ?** Les écoles les plus proches figurent en premier :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT p.id, round(st_distance(st_point(p.lon, p.lat), r.g)) AS metres
+super -static -s -c "import spatial
+  SELECT p.id, round(spatial.distance(spatial.point(p.lon, p.lat), r.g)) AS metres
   FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/formes.json' AS r
   WHERE p.kind = 'school' AND r.name = 'Rivière Saint-Charles' ORDER BY metres"
 ```
@@ -251,20 +251,20 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 {id:2,metres:2350.}
 ```
 
-## st_distancespheroid {#st_distancespheroid}
+## spatial.distancespheroid {#spatialdistancespheroid}
 
 ```
-st_distancespheroid(a geometry, b geometry) -> float64
+spatial.distancespheroid(a geometry, b geometry) -> float64
 ```
 
 PostGIS : `ST_DistanceSpheroid(geom, geom)`.
 
-Identique à `st_distance`, qui calcule déjà chaque distance sur l'ellipsoïde.
+Identique à `spatial.distance`, qui calcule déjà chaque distance sur l'ellipsoïde.
 
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_distancespheroid(st_point(-71.2, 46.8), st_point(-71.3, 46.9))"
+super -s -c "import spatial values spatial.distancespheroid(spatial.point(-71.2, 46.8), spatial.point(-71.3, 46.9))"
 ```
 ```mdtest-output
 13481.54151419765
@@ -277,33 +277,33 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dist
 Distance entre les deux stations météorologiques, en km :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  from '$HOME/points.json' | where kind == 'weather station' | collect(st_point(lon, lat))
-  | values round(st_distancespheroid(this[0], this[1]) / 10) / 100"
+super -s -c "import spatial
+  from '$HOME/points.json' | where kind == 'weather station' | collect(spatial.point(lon, lat))
+  | values round(spatial.distancespheroid(this[0], this[1]) / 10) / 100"
 ```
 ```mdtest-output
 16.07
 ```
 
-## st_dwithin {#st_dwithin}
+## spatial.dwithin {#spatialdwithin}
 
 ```
-st_dwithin(a geometry, b geometry, d number) -> bool
+spatial.dwithin(a geometry, b geometry, d number) -> bool
 ```
 
 PostGIS : `ST_DWithin(geog, geog, d)`.
 
-Renvoie vrai si `st_distance(a, b) <= d` mètres.
+Renvoie vrai si `spatial.distance(a, b) <= d` mètres.
 
 Lorsqu'un argument est un point et l'autre une ligne ou un polygone muni de son rectangle englobant enregistré (le
-membre `bbox` qu'ajoute [st_addbbox](st_bbox.md#st_addbbox)), la fonction agrandit ce rectangle de marges prudentes ;
+membre `bbox` qu'ajoute [spatial.addbbox](st_bbox.md#spatialaddbbox)), la fonction agrandit ce rectangle de marges prudentes ;
 si le point se trouve à plus de `d` du rectangle, elle renvoie faux sans calculer la distance. Le résultat est
 identique (voir [Le rectangle englobant enregistré](st_bbox.md#the-stored-bounding-box)).
 
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_dwithin(st_point(-71.2, 46.8), st_point(-71.3, 46.9), 15000)"
+super -s -c "import spatial values spatial.dwithin(spatial.point(-71.2, 46.8), spatial.point(-71.3, 46.9), 15000)"
 ```
 ```mdtest-output
 true
@@ -316,9 +316,9 @@ true
 **Quels terrains contaminés se trouvent à moins de 100 m d'un cours d'eau ?** Le test s'applique à chaque terrain :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+super -static -s -c "import spatial
   SELECT p.id, r.name FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/formes.json' AS r
-  WHERE p.kind = 'contaminated site' AND r.g.type = 'LineString' AND st_dwithin(st_point(p.lon, p.lat), r.g, 100)"
+  WHERE p.kind = 'contaminated site' AND r.g.type = 'LineString' AND spatial.dwithin(spatial.point(p.lon, p.lat), r.g, 100)"
 ```
 ```mdtest-output
 {id:3,name:"Rivière Saint-Charles"}
@@ -326,7 +326,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 
 Le terrain 3 se trouve à environ 40 m de la rivière, et le terrain 4 à environ 1,3 km. Pour comparer tous les
 terrains d'une couche à tous les cours d'eau, calculez les distances avec
-[geo_point_distance](../operators/geo_measures.md#geo_point_distance), ou construisez une seule fois les zones tampons
+[spatial.point_distance](../operators/geo_measures.md#geo_point_distance), ou construisez une seule fois les zones tampons
 de 100 m avec [geo_buffer](../multi-step/geo_buffer.md).
 
 ---
@@ -334,9 +334,9 @@ de 100 m avec [geo_buffer](../multi-step/geo_buffer.md).
 Écoles situées à moins de 500 m de la rivière, une largeur de zone tampon courante :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
+super -static -s -c "import spatial
   SELECT p.id FROM '$HOME/points.json' AS p CROSS JOIN '$HOME/formes.json' AS r
-  WHERE p.kind = 'school' AND r.g.type = 'LineString' AND st_dwithin(st_point(p.lon, p.lat), r.g, 500)"
+  WHERE p.kind = 'school' AND r.g.type = 'LineString' AND spatial.dwithin(spatial.point(p.lon, p.lat), r.g, 500)"
 ```
 ```mdtest-output
 {id:1}
@@ -353,8 +353,8 @@ Les mêmes fonctions s'emploient dans une requête SQL. Sur ce fichier :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, round(st_area(g)) AS m2, round(st_length(g)) AS m FROM '$HOME/places.json' ORDER BY id"
+super -static -s -c "import spatial
+  SELECT id, round(spatial.area(g)) AS m2, round(spatial.length(g)) AS m FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output
 {id:1,m2:84786180.,m:0.}
@@ -363,12 +363,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 ```
 
 Chaque mesure renvoie 0 pour les types géométriques auxquels elle ne s'applique pas : une même requête peut donc
-traiter, sans filtre, des lignes de types variés (c'est `st_perimeter`, et non `st_length`, qui mesure les anneaux du
+traiter, sans filtre, des lignes de types variés (c'est `spatial.perimeter`, et non `spatial.length`, qui mesure les anneaux du
 carré). En revanche, la valeur 0 ne permet pas de distinguer un point d'un polygone vide. Enfin, un `g` null produit
 l'erreur `st: null geometry` dans sa ligne, là où PostGIS renvoie NULL.
 
 ## Voir aussi {#see-also}
 
-- [geo_area](../operators/geo_area.md) : la superficie d'une couche entière
-- [st_azimuth, st_project](st_azimuth.md)
+- [spatial.areas](../operators/geo_area.md) : la superficie d'une couche entière
+- [spatial.azimuth, spatial.project](st_azimuth.md)
 - PostGIS : [Measurement Functions](https://postgis.net/docs/reference.html#Measurement_Functions)

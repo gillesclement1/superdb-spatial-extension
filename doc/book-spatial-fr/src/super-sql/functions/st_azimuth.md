@@ -1,4 +1,4 @@
-# st_azimuth, st_project {#st_azimuth-st_project}
+# spatial.azimuth, spatial.project {#spatialazimuth-spatialproject}
 
 *Fonctions*
 
@@ -6,17 +6,17 @@ Directions et destinations sur l'ellipsoïde WGS 84
 
 | En un coup d'œil | |
 |---|---|
-| Entrée | deux Points (`st_azimuth`) ; un Point, une distance et un azimut (`st_project`) |
-| Sortie | `st_azimuth` : float64 ; `st_project` : un Point |
+| Entrée | deux Points (`spatial.azimuth`) ; un Point, une distance et un azimut (`spatial.project`) |
+| Sortie | `spatial.azimuth` : float64 ; `spatial.project` : un Point |
 | Unités | angles en radians, dans le sens horaire à partir du nord, dans [0, 2π) ; distances en mètres sur l'ellipsoïde ; coordonnées projetées : les unités de la projection, angles dans le sens horaire à partir de l'axe des y |
-| Cas limites | `st_azimuth` d'un point et de lui-même : null |
+| Cas limites | `spatial.azimuth` d'un point et de lui-même : null |
 | Limites | les points presque antipodaux (distants d'environ 20 000 km) sont moins exacts (3e-4 degré) |
-| Voir aussi | [st_rotate](st_affine.md), dont les angles se mesurent dans le sens antihoraire ; [Comprendre les distances, les superficies et les unités](../../geospatial/units.md) |
+| Voir aussi | [spatial.rotate](st_affine.md), dont les angles se mesurent dans le sens antihoraire ; [Comprendre les distances, les superficies et les unités](../../geospatial/units.md) |
 
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
 et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
-(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
+(`spatial.area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
 Les deux fonctions résolvent un problème géodésique sur l'ellipsoïde, par les formules de Vincenty en dix itérations
 déroulées, comme PostGIS sur le type `geography`. Comparés à GeographicLib (`geod` de PROJ), les azimuts concordent
@@ -26,18 +26,18 @@ Vincenty.
 
 Sur des coordonnées projetées (dès qu'une coordonnée d'un point dépasse 360 en valeur absolue, voir
 [Mesures](st_measures.md)), les deux fonctions calculent dans le plan, dans les unités des coordonnées, comme PostGIS
-sur le type `geometry`. `st_azimuth` vaut alors atan2(dx, dy), dans le sens horaire à partir de l'axe des y, et
-`st_project` déplace le point de d sin(azimut), d cos(azimut).
+sur le type `geometry`. `spatial.azimuth` vaut alors atan2(dx, dy), dans le sens horaire à partir de l'axe des y, et
+`spatial.project` déplace le point de d sin(azimut), d cos(azimut).
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_azimuth`](#st_azimuth) | float64 |
-| [`st_project`](#st_project) | Point |
+| [`spatial.azimuth`](#spatialazimuth) | float64 |
+| [`spatial.project`](#spatialproject) | Point |
 
-## st_azimuth {#st_azimuth}
+## spatial.azimuth {#spatialazimuth}
 
 ```
-st_azimuth(a Point, b Point) -> float64
+spatial.azimuth(a Point, b Point) -> float64
 ```
 
 PostGIS : `ST_Azimuth(geog, geog)`.
@@ -51,7 +51,7 @@ géodésique, comme sur le type `geography`.
 Exemple (en degrés) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azimuth(st_point(-73, 45), st_point(-72, 46)) * 180.0 / pi()"
+super -s -c "import spatial values spatial.azimuth(spatial.point(-73, 45), spatial.point(-72, 46)) * 180.0 / pi()"
 ```
 ```mdtest-output
 34.7604069643036
@@ -65,7 +65,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_azim
 sens horaire :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values round(st_azimuth(st_point(-71.2054, 46.8118), st_point(-71.1817, 46.8033)) * 180 / pi())"
+super -s -c "import spatial values round(spatial.azimuth(spatial.point(-71.2054, 46.8118), spatial.point(-71.1817, 46.8033)) * 180 / pi())"
 ```
 ```mdtest-output
 118.
@@ -79,16 +79,16 @@ Environ 118°, soit à l'est-sud-est, de l'autre côté du fleuve.
 direction) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values [[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82]] | values [round(st_azimuth(st_point(this[0][0], this[0][1]), st_point(this[1][0], this[1][1])) * 180 / pi()), round(st_azimuth(st_point(this[1][0], this[1][1]), st_point(this[2][0], this[2][1])) * 180 / pi()), round(st_azimuth(st_point(this[2][0], this[2][1]), st_point(this[3][0], this[3][1])) * 180 / pi())]"
+super -s -c "import spatial values [[-71.37,46.86],[-71.33,46.84],[-71.29,46.83],[-71.25,46.82]] | values [round(spatial.azimuth(spatial.point(this[0][0], this[0][1]), spatial.point(this[1][0], this[1][1])) * 180 / pi()), round(spatial.azimuth(spatial.point(this[1][0], this[1][1]), spatial.point(this[2][0], this[2][1])) * 180 / pi()), round(spatial.azimuth(spatial.point(this[2][0], this[2][1]), spatial.point(this[3][0], this[3][1])) * 180 / pi())]"
 ```
 ```mdtest-output
 [126.,110.,110.]
 ```
 
-## st_project {#st_project}
+## spatial.project {#spatialproject}
 
 ```
-st_project(p Point, d number, azimuth number) -> Point
+spatial.project(p Point, d number, azimuth number) -> Point
 ```
 
 PostGIS : `ST_Project(geog, distance, azimuth)`.
@@ -99,13 +99,13 @@ dans le sens horaire à partir du nord). La longitude est ramenée dans [-180, 1
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_project(st_point(-73, 45), 135869.091, 34.7604069643 * pi() / 180.0)"
+super -s -c "import spatial values spatial.project(spatial.point(-73, 45), 135869.091, 34.7604069643 * pi() / 180.0)"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
-{coordinates:[-72.00000000185008,45.99999999819076]}::Point
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Point"={coordinates:"spatial.Position",bbox?:"spatial.BBox",foreign?:super(all)}
+{coordinates:[-72.00000000185008,45.99999999819076]}::spatial.Point
 ```
 
 ### Usages courants {#common-uses-1}
@@ -116,7 +116,7 @@ type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
 placer un deuxième échantillon :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_project(st_point(-71.29, 46.83), 500, 110 * pi() / 180) | values {lon:round(this.coordinates[0] * 1e5) / 1e5, lat:round(this.coordinates[1] * 1e5) / 1e5}"
+super -s -c "import spatial values spatial.project(spatial.point(-71.29, 46.83), 500, 110 * pi() / 180) | values {lon:round(this.coordinates[0] * 1e5) / 1e5, lat:round(this.coordinates[1] * 1e5) / 1e5}"
 ```
 ```mdtest-output
 {lon:-71.28384,lat:46.82846}
@@ -124,5 +124,5 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_proj
 
 ## Voir aussi {#see-also}
 
-- [st_distance](st_measures.md#st_distance)
+- [spatial.distance](st_measures.md#spatialdistance)
 - T. Vincenty, *Direct and inverse solutions of geodesics on the ellipsoid*, Survey Review 23 (1975)

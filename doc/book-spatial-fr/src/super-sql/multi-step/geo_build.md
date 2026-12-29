@@ -54,18 +54,18 @@ l'ensemble des segments à la fois :
 5. **anneaux** : les points sont ordonnés selon leur rang ; la superficie signée (exacte, calculée en entiers)
    distingue les anneaux extérieurs des trous ;
 6. **trous** : chaque trou est rattaché au plus petit anneau extérieur du même `g` qui contient l'un de ses points
-   ([geo_locate](../operators/geo_locate.md)).
+   ([spatial.locate](../operators/geo_locate.md)).
 
 | Étape | Opérateur | Table |
 |---|---|---|
-| segments, identifiants | `geo_build_cancel` (avec `-dissolve`), `geo_build_segments` (avec `-polygons`) | `geo_bseg` |
-| successeur | `geo_build_succ` | `geo_bnode` |
-| un tour d'étiquettes, jusqu'à ce que rien ne change | `geo_build_lab_round` | `geo_bnode`, remplacée |
-| anneaux coupés à leurs pincements, étiquetés de nouveau | `geo_build_split`, `geo_build_lab_round` | `geo_bnode`, remplacée |
-| coupure, puis un tour de rangs, jusqu'à ce que rien ne change | `geo_build_cut`, `geo_build_rank_round` | `geo_bnode`, remplacée |
-| anneaux | `geo_build_rings` | `geo_brings` |
-| trous rattachés aux anneaux extérieurs | `geo_prepare_locate`, `geo_locate` | `geo_bholes` |
-| polygones | `geo_build_polygons` | (sortie) |
+| segments, identifiants | `spatial.build_cancel` (avec `-dissolve`), `spatial.build_segments` (avec `-polygons`) | `geo_bseg` |
+| successeur | `spatial.build_succ` | `geo_bnode` |
+| un tour d'étiquettes, jusqu'à ce que rien ne change | `spatial.build_lab_round` | `geo_bnode`, remplacée |
+| anneaux coupés à leurs pincements, étiquetés de nouveau | `spatial.build_split`, `spatial.build_lab_round` | `geo_bnode`, remplacée |
+| coupure, puis un tour de rangs, jusqu'à ce que rien ne change | `spatial.build_cut`, `spatial.build_rank_round` | `geo_bnode`, remplacée |
+| anneaux | `spatial.build_rings` | `geo_brings` |
+| trous rattachés aux anneaux extérieurs | `spatial.prepare_locate`, `spatial.locate` | `geo_bholes` |
+| polygones | `spatial.build_polygons` | (sortie) |
 
 Un segment sans successeur révèle une frontière ouverte. Il s'agit d'une erreur dans les données d'entrée : le script
 la signale au lieu de la masquer comme un interstice. Il vérifie également que chaque segment appartient à un seul
@@ -75,7 +75,7 @@ anneau, et s'interrompt dans le cas contraire.
 étapes 2, 4 et 5 se réduisent à une seule requête récursive (`geo-build-rec.spq`). Chaque segment parcourt son anneau
 jusqu'à rencontrer une clé plus petite ou à revenir à lui-même ; dans ce dernier cas, il devient le segment de tête.
 Chaque segment de tête parcourt ensuite son anneau une dernière fois pour en recueillir les points. Le même
-`geo_build_split` coupe les anneaux qui passent plus d'une fois par un sommet, et seuls leurs segments sont parcourus
+`spatial.build_split` coupe les anneaux qui passent plus d'une fois par un sommet, et seuls leurs segments sont parcourus
 de nouveau. Comme SuperDB interrompt une récursion après 10 000 appels d'une fonction, les parcours progressent par
 tranches de 2 000 pas, à raison d'un appel externe par tranche ; un anneau peut ainsi compter jusqu'à 20 millions de
 segments. Un `g` dont le graphe des successeurs est dégénéré n'a pas d'anneaux bien définis : un segment y a deux

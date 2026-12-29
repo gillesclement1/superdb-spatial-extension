@@ -1,4 +1,4 @@
-# geo_validate
+# spatial.validate
 
 *Operator*
 
@@ -7,14 +7,14 @@ validity of the polygons of a layer, with the reason, and simplicity
 ## Synopsis
 
 ```
-geo_prepare_valid
-geo_valid_pairs <layer>, <lo>, <hi>
-geo_validate <layer>
+spatial.prepare_valid
+spatial.valid_pairs <layer>, <lo>, <hi>
+spatial.validate <layer>
 ```
 ```
-geo_prepare_valid  input:  {layer: string, fid: int64, geometry: MultiPolygon}
-geo_valid_pairs    output: rows to load into geo_vpairs (polygons lo <= fid < hi)
-geo_validate       output: {fid: int64, valid: bool, reason: string, simple: bool, rep: int64}
+spatial.prepare_valid  input:  {layer: string, fid: int64, geometry: MultiPolygon}
+spatial.valid_pairs    output: rows to load into geo_vpairs (polygons lo <= fid < hi)
+spatial.validate       output: {fid: int64, valid: bool, reason: string, simple: bool, rep: int64}
 ```
 
 Library: `geo-rel.spq`, `geo-valid.spq`.  PostGIS equivalents: `ST_IsValid(geom)`, `ST_IsValidReason(geom)`,
@@ -22,7 +22,7 @@ Library: `geo-rel.spq`, `geo-valid.spq`.  PostGIS equivalents: `ST_IsValid(geom)
 
 ## Description
 
-`geo_validate <layer>` checks every polygon of a layer against the rules of OGC, and gives the reason of the
+`spatial.validate <layer>` checks every polygon of a layer against the rules of OGC, and gives the reason of the
 first rule broken, with the wording of GEOS (as `ST_IsValidReason`):
 
 | `reason` | Rule broken |
@@ -42,16 +42,16 @@ or another hole at one point, polygons of a MultiPolygon touching at points, any
 `ST_IsSimple`: no ring touches or crosses itself, and none has too few points.
 
 The steps, each a query:
-1. `geo_prepare_valid` loads the tables `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands` (and the spikes
+1. `spatial.prepare_valid` loads the tables `geo_vrings`, `geo_vedges`, `geo_vcells`, `geo_vbands` (and the spikes
    into `geo_vpairs`), possibly in batches of `fid` (fewer than 2^20 rings a batch);
-2. `geo_valid_pairs <layer>, <lo>, <hi>` finds the contacts between edges of the polygons `lo <= fid < hi`; load
+2. `spatial.valid_pairs <layer>, <lo>, <hi>` finds the contacts between edges of the polygons `lo <= fid < hi`; load
    them into `geo_vpairs`, in batches too;
-3. `geo_validate <layer>` gives one row per polygon.
+3. `spatial.validate <layer>` gives one row per polygon.
 
 Differences from PostGIS:
 - every test is exact on the coordinates rounded to 1e-7 degree: rounding can merge two positions closer than
-  about 1 cm, which GEOS keeps apart.  The coordinates must be longitude and latitude: `geo_prepare_valid` refuses
-  a polygon in projected coordinates with an error that names it (see [geo_prepare](geo_prepare.md));
+  about 1 cm, which GEOS keeps apart.  The coordinates must be longitude and latitude: `spatial.prepare_valid` refuses
+  a polygon in projected coordinates with an error that names it (see [spatial.prepare](geo_prepare.md));
 - when several rules are broken, the reason is the most serious in the fixed order of the table, where GEOS gives
   the first it meets;
 - whether a ring is inside another is decided by the first of 6 test points (3 positions, 3 edge midpoints) not on
@@ -72,15 +72,14 @@ A valid square, a bow tie, a square whose hole lies outside it, and a ring that 
 ```
 
 ```mdtest-command dir=lib
-I="-I geo-rel.spq -I geo-valid.spq"
 super db init -q ~/lake
 for t in "fid geo_vrings" "fid geo_vedges" "key geo_vcells" "key geo_vbands" "fid geo_vpairs" "fid p"; do
   super db -attach ~/lake create -q -orderby $t
 done
 super db -attach ~/lake load -q -use p ~/p.json
-super db -attach ~/lake $I -o /dev/null -c "from p | values {layer:'p', fid, geometry} | geo_prepare_valid"
-super db -attach ~/lake $I -o /dev/null -c "geo_valid_pairs 'p', 0, 5 | load geo_vpairs"
-super db -attach ~/lake $I -s -c "geo_validate 'p' | sort fid"
+super db -attach ~/lake -o /dev/null -c "import spatial from p | values {layer:'p', fid, geometry} | spatial.prepare_valid"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.valid_pairs 'p', 0, 5 | load geo_vpairs"
+super db -attach ~/lake -s -c "import spatial spatial.validate 'p' | sort fid"
 ```
 ```mdtest-output
 {fid:1,valid:true,reason:"Valid Geometry",simple:true,rep:0}
@@ -98,8 +97,8 @@ closure.
 SQL: the invalid polygons only.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-rel.spq -I geo-valid.spq -s -c "
-  SELECT fid, reason FROM (geo_validate 'p') WHERE NOT valid ORDER BY fid"
+super db -attach ~/lake -s -c "import spatial
+  SELECT fid, reason FROM (spatial.validate 'p') WHERE NOT valid ORDER BY fid"
 ```
 ```mdtest-output
 {fid:2,reason:"Self-intersection"}
@@ -111,4 +110,4 @@ super db -attach ~/lake -I geo-rel.spq -I geo-valid.spq -s -c "
 
 - PostGIS [ST_IsValid](https://postgis.net/docs/ST_IsValid.html), [ST_IsValidReason](https://postgis.net/docs/ST_IsValidReason.html),
   [ST_IsSimple](https://postgis.net/docs/ST_IsSimple.html)
-- [geo_prepare](geo_prepare.md)
+- [spatial.prepare](geo_prepare.md)

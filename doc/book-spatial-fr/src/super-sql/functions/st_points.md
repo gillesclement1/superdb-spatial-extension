@@ -8,20 +8,20 @@ polygone : trois fonctions de PostGIS
 Bibliothèque : `geo-points.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
 `st-extra.spq` et `geo-stats.spq`). Les exemples s'exécutent dans le répertoire `lib/`. Toutes ces fonctions
 calculent dans le plan, sur les coordonnées brutes (en degrés pour la longitude et la latitude), comme avec le type
-`geometry` de PostGIS. Pour obtenir une médiane en mètres, projetez d'abord avec [st_transform](st_transform.md).
+`geometry` de PostGIS. Pour obtenir une médiane en mètres, projetez d'abord avec [spatial.transform](st_transform.md).
 
 | Nom | Genre | Renvoie | PostGIS |
 |---|---|---|---|
-| [`st_geometricmedian`](#st_geometricmedian-geo_geometric_median) | fonction | Point | `ST_GeometricMedian` |
-| [`geo_geometric_median`](#st_geometricmedian-geo_geometric_median) | fonction | Point | `ST_GeometricMedian` avec des poids M |
-| [`geo_square_grid`](#geo_square_grid) | opérateur | `{...row, i, j, cell: Polygon}` | `ST_SquareGrid` |
-| [`st_generatepoints`](#st_generatepoints) | fonction | MultiPoint | `ST_GeneratePoints` avec une graine |
+| [`spatial.geometricmedian`](#spatialgeometricmedian-spatialgeometric_median) | fonction | Point | `ST_GeometricMedian` |
+| [`spatial.geometric_median`](#spatialgeometricmedian-spatialgeometric_median) | fonction | Point | `ST_GeometricMedian` avec des poids M |
+| [`spatial.square_grid`](#spatialsquare_grid) | opérateur | `{...row, i, j, cell: Polygon}` | `ST_SquareGrid` |
+| [`spatial.generatepoints`](#spatialgeneratepoints) | fonction | MultiPoint | `ST_GeneratePoints` avec une graine |
 
-## st_geometricmedian, geo_geometric_median {#st_geometricmedian-geo_geometric_median}
+## spatial.geometricmedian, spatial.geometric_median {#spatialgeometricmedian-spatialgeometric_median}
 
 ```
-st_geometricmedian(g MultiPoint, tolerance float64, max_iter int64, fail_if_not_converged bool) -> Point
-geo_geometric_median(g MultiPoint, weights [float64], tolerance float64, max_iter int64, fail bool) -> Point
+spatial.geometricmedian(g MultiPoint, tolerance float64, max_iter int64, fail_if_not_converged bool) -> Point
+spatial.geometric_median(g MultiPoint, weights [float64], tolerance float64, max_iter int64, fail bool) -> Point
 ```
 
 PostGIS : `ST_GeometricMedian(geom, tolerance, max_iter, fail_if_not_converged)`. PostGIS lit les poids dans les
@@ -41,7 +41,7 @@ erreur. Un Point est renvoyé tel quel, et un MultiPoint vide produit un Point v
 alors que PostGIS traite aussi la 3D.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_geometricmedian({type:'MultiPoint',coordinates:[[10,10],[10,40],[40,10],[190,190]]}, null, 1000, false)"
+super -s -c "import spatial values spatial.geometricmedian({type:'MultiPoint',coordinates:[[10,10],[10,40],[40,10],[190,190]]}, null, 1000, false)"
 ```
 ```mdtest-output
 {type:"Point",coordinates:[25.01778421249728,25.01778421249728]}
@@ -58,7 +58,7 @@ vaut (62,5 ; 62,5).
 aux écoles. Le calcul est planaire, en degrés, mais demeure suffisamment précis sur quelques kilomètres :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_geometricmedian({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
+super -s -c "import spatial values spatial.geometricmedian({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {lon:-71.2642,lat:46.8395}
@@ -71,16 +71,16 @@ vers elles. Le poids de l'école de 900 élèves dépasse celui des trois autres
 avec cette école.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values geo_geometric_median({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, [300.0, 200.0, 250.0, 900.0], 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
+super -s -c "import spatial values spatial.geometric_median({type:'MultiPoint',coordinates:[[-71.30,46.835],[-71.28,46.85],[-71.26,46.84],[-71.22,46.81]]}, [300.0, 200.0, 250.0, 900.0], 1e-9, 1000, false) | values {lon:round(this.coordinates[0] * 1e4) / 1e4, lat:round(this.coordinates[1] * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {lon:-71.22,lat:46.81}
 ```
 
-## geo_square_grid {#geo_square_grid}
+## spatial.square_grid {#spatialsquare_grid}
 
 ```
-geo_square_grid <size>
+spatial.square_grid <size>
 entrée:  {geometry: toute géométrie, ...}
 sortie:  {...row, i: int64, j: int64, cell: Polygon}     (une ligne par carré)
 ```
@@ -99,18 +99,18 @@ vers l'extérieur : lorsqu'une borne coïncide avec une ligne de la grille, à 
 produire une colonne ou une rangée supplémentaire.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {name:'trait', geometry:{type:'LineString',coordinates:[[-71.25,46.81],[-71.21,46.83]]}} | geo_square_grid 0.02 | values {name, i, j, cell}"
+super -s -c "import spatial values {name:'trait', geometry:{type:'LineString',coordinates:[[-71.25,46.81],[-71.21,46.83]]}} | spatial.square_grid 0.02 | values {name, i, j, cell}"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Polygon={coordinates:[[Position]],bbox?:BBox,foreign?:super(all)}
-{name:"trait",i:-3563,j:2340,cell:{coordinates:[[[-71.26,46.800000000000004],[-71.26,46.82],[-71.24,46.82],[-71.24,46.800000000000004],[-71.26,46.800000000000004]]]}::Polygon}
-{name:"trait",i:-3563,j:2341,cell:{coordinates:[[[-71.26,46.82],[-71.26,46.84],[-71.24,46.84],[-71.24,46.82],[-71.26,46.82]]]}::Polygon}
-{name:"trait",i:-3562,j:2340,cell:{coordinates:[[[-71.24,46.800000000000004],[-71.24,46.82],[-71.22,46.82],[-71.22,46.800000000000004],[-71.24,46.800000000000004]]]}::Polygon}
-{name:"trait",i:-3562,j:2341,cell:{coordinates:[[[-71.24,46.82],[-71.24,46.84],[-71.22,46.84],[-71.22,46.82],[-71.24,46.82]]]}::Polygon}
-{name:"trait",i:-3561,j:2340,cell:{coordinates:[[[-71.22,46.800000000000004],[-71.22,46.82],[-71.2,46.82],[-71.2,46.800000000000004],[-71.22,46.800000000000004]]]}::Polygon}
-{name:"trait",i:-3561,j:2341,cell:{coordinates:[[[-71.22,46.82],[-71.22,46.84],[-71.2,46.84],[-71.2,46.82],[-71.22,46.82]]]}::Polygon}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Polygon"={coordinates:[["spatial.Position"]],bbox?:"spatial.BBox",foreign?:super(all)}
+{name:"trait",i:-3563,j:2340,cell:{coordinates:[[[-71.26,46.800000000000004],[-71.26,46.82],[-71.24,46.82],[-71.24,46.800000000000004],[-71.26,46.800000000000004]]]}::spatial.Polygon}
+{name:"trait",i:-3563,j:2341,cell:{coordinates:[[[-71.26,46.82],[-71.26,46.84],[-71.24,46.84],[-71.24,46.82],[-71.26,46.82]]]}::spatial.Polygon}
+{name:"trait",i:-3562,j:2340,cell:{coordinates:[[[-71.24,46.800000000000004],[-71.24,46.82],[-71.22,46.82],[-71.22,46.800000000000004],[-71.24,46.800000000000004]]]}::spatial.Polygon}
+{name:"trait",i:-3562,j:2341,cell:{coordinates:[[[-71.24,46.82],[-71.24,46.84],[-71.22,46.84],[-71.22,46.82],[-71.24,46.82]]]}::spatial.Polygon}
+{name:"trait",i:-3561,j:2340,cell:{coordinates:[[[-71.22,46.800000000000004],[-71.22,46.82],[-71.2,46.82],[-71.2,46.800000000000004],[-71.22,46.800000000000004]]]}::spatial.Polygon}
+{name:"trait",i:-3561,j:2341,cell:{coordinates:[[[-71.22,46.82],[-71.22,46.84],[-71.2,46.84],[-71.2,46.82],[-71.22,46.82]]]}::spatial.Polygon}
 ```
 
 Comme dans PostGIS, les coins valent `i × size` et `j × size`, calculés en virgule flottante : 2 340 × 0,02 donne
@@ -125,10 +125,10 @@ cartographier les dénombrements. La première requête produit les carrés ; 
 carré d'après leurs indices :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+super -s -c "import spatial
   values {name:'Lévis', geometry:{type:'Polygon',coordinates:[[[-71.29,46.71],[-71.11,46.71],[-71.11,46.79],[-71.29,46.79],[-71.29,46.71]]]}}
-  | geo_square_grid 0.05 | count()"
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+  | spatial.square_grid 0.05 | count()"
+super -s -c "import spatial
   values [-71.27, 46.72], [-71.26, 46.73], [-71.18, 46.78], [-71.12, 46.71], [-71.265, 46.725]
   | values {i:floor(this[0] / 0.05)::int64, j:floor(this[1] / 0.05)::int64} | aggregate sites:=count() by i, j | sort -r sites"
 ```
@@ -143,10 +143,10 @@ Huit carrés de 0,05° (4 sur 2) couvrent la municipalité. Un terrain appartien
 `(floor(lon / size), floor(lat / size))` : le dénombrement n'exige donc aucun test géométrique, et son résultat se
 joint aux carrés sur `i` et `j`.
 
-## st_generatepoints {#st_generatepoints}
+## spatial.generatepoints {#spatialgeneratepoints}
 
 ```
-st_generatepoints(g Polygon | MultiPolygon, npoints int64, seed int64) -> MultiPoint
+spatial.generatepoints(g Polygon | MultiPolygon, npoints int64, seed int64) -> MultiPoint
 ```
 
 PostGIS : `ST_GeneratePoints(g, npoints, seed)`.
@@ -155,7 +155,7 @@ Tire au hasard `npoints` points, uniformément répartis dans le plan des coordo
 sa frontière (trous exclus). L'uniformité s'entend dans l'espace des coordonnées : près du pôle, un degré carré couvre
 au sol une superficie moindre qu'à l'équateur. Des points en longitude et latitude sont donc d'autant plus denses au
 sol qu'ils sont proches du pôle. Pour obtenir des points uniformément répartis en superficie, projetez d'abord le
-polygone ([st_transform](st_transform.md)), puis reconvertissez les points.
+polygone ([spatial.transform](st_transform.md)), puis reconvertissez les points.
 
 Chaque candidat `k` consomme trois tirages. Le tirage `3k` choisit l'un des polygones d'un MultiPolygon, avec une
 probabilité proportionnelle à sa superficie ; les tirages `3k + 1` et `3k + 2` donnent x et y dans le rectangle
@@ -180,7 +180,7 @@ cryptographique. Un `npoints` de 0 produit un MultiPoint vide. Produisent une er
 n'est pas un entier, une graine inférieure à 1, une géométrie autre qu'un polygone et un polygone sans superficie.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_generatepoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}, 3, 42)"
+super -s -c "import spatial values spatial.generatepoints({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.8]]]}, 3, 42)"
 ```
 ```mdtest-output
 {type:"MultiPoint",coordinates:[[-71.22457817354666,46.85140042820434],[-71.23694294436842,46.80277741171237],[-71.22501453972713,46.85360995454567]]}
@@ -194,7 +194,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 répartition aléatoire. La graine rend le tirage reproductible :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values st_generatepoints({type:'Polygon',coordinates:[[[-71.55,47.05],[-71.25,47.05],[-71.25,47.45],[-71.55,47.45],[-71.55,47.05]]]}, 5, 42) | unnest this.coordinates | values {lon:round(this[0] * 1e4) / 1e4, lat:round(this[1] * 1e4) / 1e4}"
+super -s -c "import spatial values spatial.generatepoints({type:'Polygon',coordinates:[[[-71.55,47.05],[-71.25,47.05],[-71.25,47.45],[-71.55,47.45],[-71.55,47.05]]]}, 5, 42) | unnest this.coordinates | values {lon:round(this[0] * 1e4) / 1e4, lat:round(this[1] * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {lon:-71.4635,lat:47.4112}

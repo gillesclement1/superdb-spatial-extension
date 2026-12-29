@@ -1,11 +1,11 @@
 #!/bin/sh
 # usage: sh variogram-stations.sh DATA OUTPUT.svg
-# The figure of geo_variogram: the empirical semivariogram of the mean temperature of July 2026 at the stations of
+# The figure of spatial.variogram: the empirical semivariogram of the mean temperature of July 2026 at the stations of
 # ECCC in southern Québec, its bins as dots, and the exponential model fitted to them, with its nugget, its sill and
 # its range drawn where the fit puts them.
 #   DATA  the repository's data/ (eccc/stations-2026-07.jsonl)
 # The stations and the bins are those of krige.sh: south of 50° N, at least 20 days of valid means, one value per
-# place; bins of 40 km up to 400 km in Québec Lambert (geo_variogram 32198), model 'Exp' (geo_variogram_fit).  The
+# place; bins of 40 km up to 400 km in Québec Lambert (spatial.variogram 32198), model 'Exp' (spatial.variogram_fit).  The
 # summary goes to stderr: the bins, then the model.
 set -eu
 [ $# -eq 2 ] || { echo "usage: variogram-stations.sh DATA OUTPUT.svg" >&2; exit 2; }
@@ -18,8 +18,8 @@ D=$1 OUT=$2
 ST="where days >= 20 and lat < 50.0 | aggregate v:=avg(t), tid:=min(sid) by lon, lat | values {tid, lon, lat, v}"
 
 # 1. the bins and the model
-run -o "$T/bins.bsup" -c "$ST | geo_variogram 32198, 400000.0, 40000.0" "$D/eccc/stations-2026-07.jsonl"
-run -o "$T/fit.bsup" -c "geo_variogram_fit 'Exp'" "$T/bins.bsup"
+run -o "$T/bins.bsup" -c "$ST | spatial.variogram 32198, 400000.0, 40000.0" "$D/eccc/stations-2026-07.jsonl"
+run -o "$T/fit.bsup" -c "spatial.variogram_fit 'Exp'" "$T/bins.bsup"
 run -s -c "values {bin, np, km:round(dist / 100.0) / 10.0, gamma:round(gamma * 100.0) / 100.0}" "$T/bins.bsup" >&2
 run -s -c "values {model, nugget:round(nugget * 100.0) / 100.0, psill:round(psill * 100.0) / 100.0, range_km:round(range / 100.0) / 10.0}" "$T/fit.bsup" >&2
 
@@ -60,7 +60,7 @@ run -f line -o "$OUT" -c "
         '</svg>')} )
   | aggregate s:=collect(this) | values concat(
       cs_head(760, 474, 'The semivariogram of July temperatures',
-              'How different two stations are, by their distance: bins (geo_variogram) and fitted model (geo_variogram_fit)',
+              'How different two stations are, by their distance: bins (spatial.variogram) and fitted model (spatial.variogram_fit)',
               '.ax{fill:none;stroke:#57606a;stroke-width:1}.tk{stroke:#57606a}.gr{stroke:#e5e7ea;stroke-width:1}.bin{fill:#4a90d9;fill-opacity:.8;stroke:#ffffff;stroke-width:1}.curve{fill:none;stroke:#f47230;stroke-width:2.2}.sill{stroke:#8c959f;stroke-dasharray:5 4}.rng{stroke:#6a4ce2;stroke-dasharray:3 3}.nug{fill:#6a4ce2;stroke:#ffffff;stroke-width:1.2}.lab{font-size:11.5px}',
               '.ax,.tk{stroke:#9aa1a9}.gr{stroke:#30363d}.bin{fill:#338ced;stroke:#191919}.curve{stroke:#e76624}.rng{stroke:#9887ef}.nug{fill:#9887ef;stroke:#191919}'),
       join([unnest s | sort o | values s], ''))"

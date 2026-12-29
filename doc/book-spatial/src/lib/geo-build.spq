@@ -18,11 +18,11 @@
 --   3. rank: the ring is cut before its label segment, and the distance to the cut is summed by pointer jumping;
 --   4. rings: the starts in rank order, closed; the signed area (shoelace from the label's start, exact in int64
 --      then summed in float64) tells shells (positive, counterclockwise) from holes;
---   5. holes: each hole goes to the smallest shell of the same g that holds a point of it (geo_locate).
+--   5. holes: each hole goes to the smallest shell of the same g that holds a point of it (locate).
 
 -- segments -> their reverse cancel out: a segment and its exact reverse in the same g are a shared boundary
 -- (dissolving neighbours); duplicates of the same direction are kept once
-op geo_build_cancel: (
+op build_cancel: (
   values {g, x1, y1, x2, y2, k:x1 < x2 or (x1 == x2 and y1 < y2) ? 1 : -1}
   | values {g, k, ax:k == 1 ? x1 : x2, ay:k == 1 ? y1 : y2, bx:k == 1 ? x2 : x1, by:k == 1 ? y2 : y1}
   | aggregate s:=sum(k), n:=count() by g, ax, ay, bx, by
@@ -32,8 +32,8 @@ op geo_build_cancel: (
 
 -- polygons {g, geometry (Polygon or MultiPolygon, degrees)} -> their oriented segments {g, x1, y1, x2, y2}, interior
 -- on the left (shells counterclockwise, holes clockwise, whatever the input's winding), zero-length ones dropped
-op geo_build_segments: (
-  values {g, polys:geo_to_multipolygon(geometry).coordinates}
+op build_segments: (
+  values {g, polys:to_multipolygon(geometry).coordinates}
   | unnest p:=polys with g
   | values {g, rs:[unnest p | count {r:this, j}]}
   | unnest e:=rs with g
@@ -52,7 +52,7 @@ op geo_build_segments: (
 )
 
 -- 1. geo_bseg -> nodes {sid, g, x, y, nxt, lab:sid, p, d}: the successor of each segment
-op geo_build_succ: (
+op build_succ: (
   from geo_bseg@main
   | join (from geo_bseg@main) as {A, B} on A.x2 = B.x1 and A.y2 = B.y1
   | where A.g == B.g
@@ -69,7 +69,7 @@ op geo_build_succ: (
 )
 
 -- 2. one round of labels: lab := min(lab, lab of p), p := p of p; ch counts the changes (0: done)
-op geo_build_lab_round: (
+op build_lab_round: (
   from geo_bnode@main
   | join (from geo_bnode@main | values {sid, lab, p}) as {N, M} on N.p = M.sid
   | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:N.nxt, lab:least(N.lab, M.lab), p:M.p, d:1, ch:M.lab < N.lab}
@@ -103,7 +103,7 @@ op _geo_build_split_nxt: (
   | where (unnest rs | values nxt | distinct this | aggregate count()) == len(rs)
   | unnest rs
 )
-op geo_build_split: (
+op build_split: (
   from geo_bnode@main
   | left join (_geo_build_split_nxt) as {N, R} on N.sid = R.sid
   | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:coalesce(R?.nxt, N.nxt), old:N.lab, ch:coalesce(R?.nxt, N.nxt) != N.nxt}
@@ -111,12 +111,12 @@ op geo_build_split: (
 )
 
 -- 3a. cut each ring before its label: p := nxt, except for the segment whose successor is the label (p := -1)
-op geo_build_cut: (
+op build_cut: (
   from geo_bnode@main
   | values {sid, g, x, y, nxt, lab, p:nxt == lab ? -1 : nxt, d:nxt == lab ? 0 : 1}
 )
 -- 3b. one round of list ranking: d := d + d of p, p := p of p (p = -1: at the end); ch counts the moves
-op geo_build_rank_round: (
+op build_rank_round: (
   from geo_bnode@main
   | left join (from geo_bnode@main | values {sid, p, d}) as {N, M} on N.p = M.sid
   | values {sid:N.sid, g:N.g, x:N.x, y:N.y, nxt:N.nxt, lab:N.lab,
@@ -131,7 +131,7 @@ fn _gb_sumr(gbra, gbrl, gbrh): (
 )
 
 -- 4. rings {g, lab, ring (int64 points, closed), a2}: the starts by decreasing distance to the cut
-op geo_build_rings: (
+op build_rings: (
   from geo_bnode@main
   | join (from geo_bseg@main | values {sid, x2, y2}) as {N, S} on N.sid = S.sid
   | values {lab:N.lab, g:N.g, d:N.d, x1:N.x, y1:N.y, x2:S.x2, y2:S.y2}
@@ -144,15 +144,15 @@ op geo_build_rings: (
 )
 
 -- 5. rings -> polygons {g, geometry (MultiPolygon, degrees)}, the holes given to their shell by HOLES
---    {hole (lab), shell (lab)} (scripts/geo-build.sh: geo_locate of a point of each hole in the shells of its g)
-op geo_build_polygons: (
+--    {hole (lab), shell (lab)} (scripts/geo-build.sh: locate of a point of each hole in the shells of its g)
+op build_polygons: (
   fork
     ( from geo_brings@main | where a2 > 0.0 | values {g, shell:lab, ring, a2} )
     ( from geo_brings@main | where a2 < 0.0
       | join (from geo_bholes@main) as {R, H} on R.lab = H.hole
       | values {g:R.g, shell:H.shell, ring:R.ring, a2:R.a2} )
   | aggregate rs:=collect({a2, ring}) by g, shell
-  | values {g, shell, rings:[unnest rs | sort -r a2 | values [unnest ring | values [this[0]::float64 / GEO_SCALE, this[1]::float64 / GEO_SCALE]]]}
+  | values {g, shell, rings:[unnest rs | sort -r a2 | values [unnest ring | values [this[0]::float64 / COORD_SCALE, this[1]::float64 / COORD_SCALE]]]}
   -- the polygons of a g in the order of their shell (its lab, the first sid of the ring: sids follow the sorted
   -- segments), the same on every run (collect gives them in the order the rows come)
   | aggregate polys:=collect({shell, rings}) by g

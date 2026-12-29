@@ -1,6 +1,6 @@
 -- The maps of the Common uses pages: SVG pieces, in SuperSQL.  Read after st.spq and st-extra.spq.
 -- A map is a card of width 760: a title, the map, a legend, the sources.  Geometries are in Québec Lambert
--- (EPSG:32198, metres); st_assvg writes them with y down, and one transform puts them in the card.
+-- (EPSG:32198, metres); spatial.assvg writes them with y down, and one transform puts them in the card.
 
 -- the frame of a map: the extent {xmin, ymin, xmax, ymax} in metres, drawn mw pixels wide from the top mtop
 fn msvg_frame(mfe, mfw, mftop): (
@@ -17,12 +17,12 @@ fn msvg_open_bg(mof, mobg): (
          msvg_num(16.0 - mof.k * mof.x0), ' ', msvg_num(mof.top + mof.k * mof.y1), ') scale(', msvg_num(mof.k), ')">')
 )
 fn msvg_close(): ( '</g></g>' )
--- several geometries as one path: d the st_assvg strings joined
+-- several geometries as one path: d the spatial.assvg strings joined
 fn msvg_path(mpcls, mpfill, mpd): (
   concat('<path', mpcls == '' ? '' : concat(' class="', mpcls, '"'), mpfill == '' ? '' : concat(' fill="', mpfill, '"'),
          ' d="', mpd, '"/>')
 )
-fn msvg_d(mdg): ( st_assvg_opts(mdg, 1, 0) )
+fn msvg_d(mdg): ( spatial.assvg_opts(mdg, 1, 0) )
 fn msvg_esc(mes): ( replace(replace(replace(mes, '&', '&amp;'), '<', '&lt;'), '>', '&gt;') )
 -- the card: its size, the title and the subtitle
 fn msvg_head(mhw, mhh, mht, mhs): (

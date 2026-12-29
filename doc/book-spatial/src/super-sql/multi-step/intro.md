@@ -31,8 +31,8 @@ The drivers take `super` from the `PATH` (or `$SUPER`) and the library from `../
 fails on the library.
 
 Other operators also work in stages, each loading a table of the current database, but are documented as
-operators because each stage is one query you run yourself: [geo_prepare](../operators/geo_prepare.md),
-[geo_de9im_staged](../operators/geo_de9im.md) and [geo_dp_*](../operators/geo_simplify.md).
+operators because each stage is one query you run yourself: [spatial.prepare](../operators/geo_prepare.md),
+[spatial.de9im_staged](../operators/geo_de9im.md) and [spatial.dp_*](../operators/geo_simplify.md).
 
 The library also holds an experimental variant of the ring construction that uses SuperDB's
 [recursive functions](https://superdb.org/super-sql/declarations/functions.html) instead of a driver

@@ -1,4 +1,4 @@
-# geo_eb_rate
+# spatial.eb_rate
 
 *Operator*
 
@@ -8,7 +8,7 @@ neighbourhood
 ## Synopsis
 
 ```
-geo_eb_rate <wid>
+spatial.eb_rate <wid>
 ```
 ```
 input:   {id: any, events: number, pop: number}
@@ -26,7 +26,7 @@ Library: `geo-stats.spq` (with `geo-types.spq`, `geo.spq` and `geo-knn.spq`).  E
 | Edge cases | `pop` not above 0 or `events` below 0: an error, left out of the computation; no event at all: NaN, as in R; an island's local rate is its own |
 | Limitations | the weights of `<wid>` give the neighbourhood only, their values do not count; `EBlocal`'s option `geoda = TRUE` is not offered |
 | How to read the result | the estimates are for maps and rankings, not for totals: they no longer add up to the observed events |
-| Related | [geo_weights_*](geo_weights.md), [geo_gi, geo_gi_star](geo_gi.md), [Hot Spots and Rates](../statistiques/hotspots.md) |
+| Related | [spatial.weights_*](geo_weights.md), [spatial.gi, spatial.gi_star](geo_gi.md), [Hot Spots and Rates](../statistiques/hotspots.md) |
 
 ## Description
 
@@ -72,8 +72,8 @@ totals: they no longer add up to the observed events.
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -86,7 +86,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 The rates of the nine districts (events per thousand):
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, events, pop} | geo_eb_rate 'reine' | values {id, events, pop, raw:round(raw * 1e5) / 1e2, eb:round(eb * 1e5) / 1e2, eb_local:round(eb_local * 1e5) / 1e2}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, events, pop} | spatial.eb_rate 'reine' | values {id, events, pop, raw:round(raw * 1e5) / 1e2, eb:round(eb * 1e5) / 1e2, eb_local:round(eb_local * 1e5) / 1e2}"
 ```
 ```mdtest-output
 {id:1,events:2,pop:400,raw:5.,eb:6.75,eb_local:5.37}
@@ -124,11 +124,11 @@ rate, brings that village down to 2.4, and leaves the towns almost as they were:
 sites) keeps the highest rate, 10.8 per 1,000, and Granby and Sherbrooke do not move.
 
 **How the map is made.**  Only the coordinates of the registry are read, and counted per municipality
-(`st_contains` on the municipalities of the SDA); with the population of the Répertoire des municipalités, the
+(`spatial.contains` on the municipalities of the SDA); with the population of the Répertoire des municipalités, the
 counts are in
 [data/gtc/estrie-municipalities.jsonl](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc)
 (`code`, `pop`, `sites`, one row per municipality, joined to the boundaries of `data/sda/estrie.jsonl` by `code`).
-The weights are the municipalities that touch ([geo_weights_contig](geo_weights.md), queen), and both panels use
+The weights are the municipalities that touch ([spatial.weights_contig](geo_weights.md), queen), and both panels use
 the same classes.  The script [eb-sites.sh](../../scripts/maps/eb-sites.sh) draws the map from the data, in
 SuperSQL only (`sh doc/book-spatial/src/scripts/maps/eb-sites.sh data map.svg` at the root of the repository);
 [fetch-stats.sh](../../scripts/maps/fetch-stats.sh) downloads the sources and rebuilds the data.
@@ -141,9 +141,9 @@ for t in "wid geo_weights" "id memph"; do super db -attach ~/lake3 create -q -or
 super -c "from '../../../../data/gtc/estrie-municipalities.jsonl' | where code[0:2] == '45'
   | join (from '../../../../data/sda/estrie.jsonl') as {e, g} on e.code == g.code
   | values {id:e.code, name:g.name, pop:e.pop, sites:e.sites, geometry:g.geometry}" | super db -attach ~/lake3 load -q -use memph -
-super db -attach ~/lake3 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from memph | values {id, geometry} | geo_weights_contig 'memph', true | load geo_weights"
-super db -attach ~/lake3 -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from memph | values {id, events:sites, pop} | geo_eb_rate 'memph'
+super db -attach ~/lake3 -o /dev/null -c "import spatial from memph | values {id, geometry} | spatial.weights_contig 'memph', true | load geo_weights"
+super db -attach ~/lake3 -s -c "import spatial
+  from memph | values {id, events:sites, pop} | spatial.eb_rate 'memph'
   | join (from memph) as {r, m} on r.id == m.id
   | values {name:m.name, pop:r.pop, sites:r.events, raw:round(r.raw * 1e4) / 10, eb:round(r.eb * 1e4) / 10}
   | sort -r raw | head 3"
@@ -189,8 +189,8 @@ corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -204,8 +204,8 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 **Rank the rates of contaminated sites without the noise of small populations.**  Raw and smoothed rates, per 1,000 people:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, events:sites, pop} | geo_eb_rate 'mq'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, events:sites, pop} | spatial.eb_rate 'mq'
   | join (from munis) as {r, m} on r.id == m.id
   | values {name:m.name, pop:r.pop, raw:round(r.raw * 1e5) / 100, eb:round(r.eb * 1e5) / 100}
   | sort -r eb | head 5"
@@ -227,8 +227,8 @@ rate, drawn toward the regional rate.  Lac-Poulin (600 people) gets almost the r
 estimates:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, events:sites, pop} | geo_eb_rate 'mq'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, events:sites, pop} | spatial.eb_rate 'mq'
   | where id in [3, 16] | values {id, pop, raw:round(raw * 1e5) / 100, eb:round(eb * 1e5) / 100, eb_local:round(eb_local * 1e5) / 100}"
 ```
 ```mdtest-output

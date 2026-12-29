@@ -1,6 +1,6 @@
 #!/bin/sh
 # usage: sh ehs.sh DATA OUTPUT.svg
-# The map of geo_emerging_hotspots: motor vehicle thefts reported by the SPVM in Montréal, 2015 to 2025, per
+# The map of spatial.emerging_hotspots: motor vehicle thefts reported by the SPVM in Montréal, 2015 to 2025, per
 # hexagon of 1 km² on land and per year; space-time Gi* with the six neighbours and the previous year (k = 1), 199
 # permutations, threshold 0.05, classes of ArcGIS Pro.
 #   DATA  the repository's data/ (spvm/hex-1km-year.jsonl, montreal/land.jsonl, montreal/admin.jsonl)
@@ -25,9 +25,9 @@ run -o "$T/cube.bsup" -c "
 map_lake
 for t in "wid geo_weights" "id cube"; do "$S" db -attach "$L" create -q -orderby $t; done
 "$S" db -attach "$L" load -q -use cube "$T/cube.bsup"
-rundb -o /dev/null -c "from cube | where t == 2015 | values {id, geometry:geo_hex_polygon(c, r, 1.0)}
-  | geo_weights_contig 'hex', true | load geo_weights"
-rundb -o "$T/ehs.bsup" -c "from cube | values {id, t, v} | geo_emerging_hotspots 'hex', 1, 199, 1, 0.05
+rundb -o /dev/null -c "from cube | where t == 2015 | values {id, geometry:spatial.hex_polygon(c, r, 1.0)}
+  | spatial.weights_contig 'hex', true | load geo_weights"
+rundb -o "$T/ehs.bsup" -c "from cube | values {id, t, v} | spatial.emerging_hotspots 'hex', 1, 199, 1, 0.05
   | values {c:split(id, '_')[0]::int64, r:split(id, '_')[1]::int64, tau, p_value, classification}"
 # 3. the map: the classes found, in a fixed order
 run -f line -o "$OUT" -c "
@@ -49,7 +49,7 @@ run -f line -o "$OUT" -c "
     ( from '$D/montreal/admin.jsonl' | aggregate d:=collect(msvg_d(geometry))
       | values {o:4, s:msvg_path('lim', '', join(d, ' '))} )
     ( from '$T/ehs.bsup' | values {...this, k:cls_k(classification)}
-      | aggregate d:=collect(msvg_d(st_transform(geo_hex_polygon(c, r, 1.0), 4326, 32198))) by k
+      | aggregate d:=collect(msvg_d(spatial.transform(spatial.hex_polygon(c, r, 1.0), 4326, 32198))) by k
       | values {o:2, s:msvg_path('cell', COL[k], join(d, ' '))} )
     ( from '$T/ehs.bsup' | values cls_k(classification)
       | aggregate ks:=union(this), n:=count() | values {ks:[unnest ks | sort this], n}
@@ -67,4 +67,4 @@ run -f line -o "$OUT" -c "
   | sort o, s
   | aggregate parts:=collect(s), h:=max(h)
   | values concat(msvg_head(760, h::int64, 'Emerging hot spots of motor vehicle thefts, Montréal',
-                            'Trend of the hot spots, year by year, 2015 to 2025 (geo_emerging_hotspots)'), join(parts, ''))"
+                            'Trend of the hot spots, year by year, 2015 to 2025 (spatial.emerging_hotspots)'), join(parts, ''))"

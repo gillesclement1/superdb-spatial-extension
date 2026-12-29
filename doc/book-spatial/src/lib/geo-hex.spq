@@ -7,11 +7,11 @@
 -- odd rows shifted by w / 2. The cell of column c and row r has its centre at (c w + (r odd ? w / 2 : 0), r h).
 -- A point goes to the hexagon whose centre is nearest (the hexagon it lies in).
 --
---   geo_hex_cell(lon, lat, s)     -> {s, id, c, r}: the hexagon of a point; id "c_r"
---   geo_hex_center(c, r, s)       -> [lon, lat]: its centre
---   geo_hex_polygon(c, r, s)      -> Polygon (typed, built from numbers: _gt_build): its outline (vertices projected
+--   hex_cell(lon, lat, s)     -> {s, id, c, r}: the hexagon of a point; id "c_r"
+--   hex_center(c, r, s)       -> [lon, lat]: its centre
+--   hex_polygon(c, r, s)      -> Polygon (typed, built from numbers: _gt_build): its outline (vertices projected
 --                                 back to longitude/latitude)
---   op geo_hex_bin s              points {lon, lat} -> {s, id, c, r, n, lon, lat, geometry}: one row per hexagon
+--   op hex_bin s              points {lon, lat} -> {s, id, c, r, n, lon, lat, geometry}: one row per hexagon
 --                                 that holds points, n the points, lon/lat its centre
 --
 -- PostGIS: ST_HexagonGrid and ST_Hexagon, with a join and count(*) for the binning.
@@ -31,24 +31,24 @@ fn _hex_sq(v): ( v * v )
 fn _hex_pick2(x, y, a, r0, k0, k1): ( _hex_d2(x, y, a, k0) <= _hex_d2(x, y, a, k1) ? k0 : k1 )
 fn _hex_cx(c, r, a): ( c * a * sqrt(3.0) + (_hex_odd(r) ? a * sqrt(3.0) / 2.0 : 0.0) )
 
-fn geo_hex_cell(lon, lat, s): ( _hex_cell_xy(_st_lccf(lon::float64, lat::float64), s::float64) )
+fn hex_cell(lon, lat, s): ( _hex_cell_xy(_st_lccf(lon::float64, lat::float64), s::float64) )
 fn _hex_cell_xy(p, s): ( _hex_cell_k(_hex_pick(p[0], p[1], _hex_side(s), floor(p[1] / (1.5 * _hex_side(s)))::int64), s) )
 fn _hex_cell_k(k, s): ( {s, id:f"{k.c}_{k.r}", c:k.c, r:k.r} )
 
-fn geo_hex_center(c, r, s): ( _st_lcci(_hex_cx(c, r, _hex_side(s::float64)), 1.5 * _hex_side(s::float64) * r) )
+fn hex_center(c, r, s): ( _st_lcci(_hex_cx(c, r, _hex_side(s::float64)), 1.5 * _hex_side(s::float64) * r) )
 
 fn _hex_vertex(c, r, a, k): (
   _st_lcci(_hex_cx(c, r, a) + a * cos((30.0 + 60.0 * k) * pi() / 180.0), 1.5 * a * r + a * sin((30.0 + 60.0 * k) * pi() / 180.0))
 )
-fn geo_hex_polygon(c, r, s): ( _hex_polygon(c, r, _hex_side(s::float64)) )
+fn hex_polygon(c, r, s): ( _hex_polygon(c, r, _hex_side(s::float64)) )
 fn _hex_polygon(c, r, a): (
   _gt_build("Polygon", [[_hex_vertex(c, r, a, 0), _hex_vertex(c, r, a, 1), _hex_vertex(c, r, a, 2),
     _hex_vertex(c, r, a, 3), _hex_vertex(c, r, a, 4), _hex_vertex(c, r, a, 5), _hex_vertex(c, r, a, 0)]])
 )
 
-op geo_hex_bin s: (
-  values {h:geo_hex_cell(lon, lat, s)}
+op hex_bin s: (
+  values {h:hex_cell(lon, lat, s)}
   | aggregate n:=count() by c:=h.c, r:=h.r
-  | values {s:s::float64, id:f"{c}_{r}", c, r, n, ll:geo_hex_center(c, r, s)}
-  | values {s, id, c, r, n, lon:ll[0], lat:ll[1], geometry:geo_hex_polygon(c, r, s)}
+  | values {s:s::float64, id:f"{c}_{r}", c, r, n, ll:hex_center(c, r, s)}
+  | values {s, id, c, r, n, lon:ll[0], lat:ll[1], geometry:hex_polygon(c, r, s)}
 )

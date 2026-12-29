@@ -28,7 +28,7 @@ chaque composant, ainsi que ce qui reste à faire.
 
 La RFC 7946 (section 5) permet à une géométrie GeoJSON de porter son rectangle englobant, `[west, south, east, north]`.
 Les types nommés de l'extension ont le même champ (`bbox?:BBox`, avec `type BBox = [float64]`).
-[st_addbbox](super-sql/functions/st_bbox.md#st_addbbox) calcule le rectangle englobant une seule fois, au chargement de
+[spatial.addbbox](super-sql/functions/st_bbox.md#spatialaddbbox) calcule le rectangle englobant une seule fois, au chargement de
 la couche, et les prédicats la lisent ensuite : pour un point situé hors du rectangle englobant d'un polygone, la
 réponse est obtenue sans parcourir les anneaux (la liste des fonctions concernées figure dans
 [Le rectangle englobant enregistré](super-sql/functions/st_bbox.md#the-stored-bounding-box)). Un point ne reçoit pas de
@@ -45,8 +45,8 @@ rectangle englobant rencontre un rectangle tracé autour de la ville de Québec�
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -o $HOME/rivers.bsup -c "
-  from '$HOME/rivers.json' | values {rid, name, g:st_addbbox(g)}" &&
+super -o $HOME/rivers.bsup -c "import spatial
+  from '$HOME/rivers.json' | values {rid, name, g:spatial.addbbox(g)}" &&
 super -s -c "
   from '$HOME/rivers.bsup'
   | where g.bbox[0] <= -71.1 and g.bbox[2] >= -71.3 and g.bbox[1] <= 46.9 and g.bbox[3] >= 46.7
@@ -70,7 +70,7 @@ longitude et de la latitude ; la courbe de Hilbert fait de même avec moins de
 calculer. Une couche triée selon une telle clé est enregistrée région par région, plutôt que dans l'ordre de sa
 source.
 
-Un geohash est une clé d'ordre Z écrite en base 32 ; [st_geohash](super-sql/functions/st_formats.md#st_geohash) la
+Un geohash est une clé d'ordre Z écrite en base 32 ; [spatial.geohash](super-sql/functions/st_formats.md#spatialgeohash) la
 calcule. Triées selon cette clé, les écoles d'une couche (noms et positions inventés pour l'exemple) apparaissent
 regroupées par ville :
 
@@ -84,8 +84,8 @@ regroupées par ville :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  from '$HOME/schools.json' | sort st_geohash(st_point(lon, lat)) | values {sid, lon, lat}"
+super -s -c "import spatial
+  from '$HOME/schools.json' | sort spatial.geohash(spatial.point(lon, lat)) | values {sid, lon, lat}"
 ```
 ```mdtest-output
 {sid:6,lon:-73.601,lat:45.515}
@@ -130,10 +130,10 @@ valeurs. Aucune structure n'est à construire, à mettre à jour ni à synchroni
   élagage).
 - **Les couches ne sont pas triées au chargement.** Aucun opérateur de l'extension ne calcule de clé de Morton ou de
   Hilbert, ni ne trie une couche selon une telle clé. Une couche garde l'ordre dans lequel elle a été écrite, à moins
-  que la requête qui l'écrit ne la trie (avec `st_geohash`, comme plus haut).
+  que la requête qui l'écrit ne la trie (avec `spatial.geohash`, comme plus haut).
 - **Un index grossier, et non une jointure.** Les zone maps servent une requête qui filtre une couche par un
   rectangle fixe. Pour mettre deux couches en relation (chaque point face à chaque polygone), employez plutôt les jeux
-  de données préparés de [geo_prepare](super-sql/operators/geo_prepare.md) et par les jointures sur des clés égales
+  de données préparés de [spatial.prepare](super-sql/operators/geo_prepare.md) et par les jointures sur des clés égales
   (voir [Joindre sur un prédicat spatial](joins.md)).
 - **Le rectangle englobant enregistré fait foi.** Un rectangle englobant qui ne contient pas sa géométrie fausse les
   réponses, dans les prédicats comme dans un filtre sur le rectangle (voir

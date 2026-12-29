@@ -1,4 +1,4 @@
-# geo_gwss {#geo_gwss}
+# spatial.gwss {#spatialgwss}
 
 *Opérateur*
 
@@ -8,7 +8,7 @@ corrélation locales des valeurs autour de chaque lieu
 ## Synopsis {#synopsis}
 
 ```
-geo_gwss <kernel>, <bw>
+spatial.gwss <kernel>, <bw>
 ```
 ```
 entrée:  {cid: any, tid: any, d: number, x: number, y: number}     (y null ou absent : x seul)
@@ -24,15 +24,15 @@ Bibliothèque : `geo-gw.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `
 | | |
 |---|---|
 | Unités | `<bw>` : les unités de `d` ; `mean_*`, `sd_*` : les unités de la valeur ; `var_*` : leur carré ; `skew_*`, `cv_*`, `corr`, `spearman` : sans unité |
-| Hypothèse sur les coordonnées | les distances sont prises telles que l'appelant les fournit, comme pour [geo_idw](geo_idw.md) |
+| Hypothèse sur les coordonnées | les distances sont prises telles que l'appelant les fournit, comme pour [spatial.idw](geo_idw.md) |
 | Cas limites | null là où une valeur n'est pas définie : l'asymétrie d'une constante, le cv d'une moyenne nulle, la covariance d'un seul point ; un `cid` ou un `tid` null, une distance négative ou une valeur non numérique : écarté et renvoyé sous forme d'erreur |
 | Limites | une largeur de bande fixe seulement ; comme gwss, `spearman` calcule les rangs sur l'ensemble des données, et non localement |
-| Voir aussi | [geo_gwr](geo_gwr.md) pour les noyaux, [geo_lee](geo_lee.md), [Modèles géographiquement pondérés](../statistiques/gw.md) |
+| Voir aussi | [spatial.gwr](geo_gwr.md) pour les noyaux, [spatial.lee](geo_lee.md), [Modèles géographiquement pondérés](../statistiques/gw.md) |
 
 ## Description {#description}
 
 En chaque lieu cid, les valeurs x (et y) des points de données tid interviennent avec une pondération qui décroît en
-fonction de leur distance d. L'opérateur emploie les noyaux de [geo_gwr](geo_gwr.md) et la largeur de bande fixe `<bw>`.
+fonction de leur distance d. L'opérateur emploie les noyaux de [spatial.gwr](geo_gwr.md) et la largeur de bande fixe `<bw>`.
 Une fois les pondérations divisées par leur somme, il calcule : `mean` Σ w x ; `var` Σ w (x - mean)² (non corrigée,
 comme dans gwss) ; `sd`, sa racine ; `skew` Σ w (x - mean)³ / sd³ ; `cv` sd / mean. `cov` correspond à cov.wt de R
 (divisée par 1 - Σ w², comme dans gwss) ; `corr` est la corrélation de Pearson pondérée ; `spearman`, la corrélation
@@ -41,7 +41,7 @@ données, et non sur le voisinage ; les égalités reçoivent le rang moyen. `
 et `sum_w` totalise leurs pondérations. Là où une valeur n'est pas définie, le résultat reste null : l'asymétrie d'une
 constante, le cv d'une moyenne nulle, la covariance d'un seul point.
 
-L'appelant fournit les paires {cid, tid, d}, comme pour [geo_idw](geo_idw.md) ; les lieux ne sont pas forcément
+L'appelant fournit les paires {cid, tid, d}, comme pour [spatial.idw](geo_idw.md) ; les lieux ne sont pas forcément
 des points de données. Un cid ou un tid null, une distance négative ou une valeur non numérique est écarté et renvoyé
 sous forme d'erreur. Sur les 1 051 municipalités du sud du Québec, avec un noyau bicarré de 100 km, le calcul prend
 0,15 s (gwss : 0,34 s) et concorde à 3e-12 près.
@@ -117,7 +117,7 @@ Autour de chacun des trois premiers points, dans un rayon de 4 km (noyau bicarr
 dispersion locales de x1, ainsi que sa corrélation avec y :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | values {cid, tid, d, x:x1, y} | geo_gwss 'bisquare', 4000.0 | head 3 | values {cid, n, mean_x:round(mean_x * 1e5) / 1e5, sd_x:round(sd_x * 1e5) / 1e5, corr:round(corr * 1e6) / 1e6, spearman:round(spearman * 1e6) / 1e6}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | values {cid, tid, d, x:x1, y} | spatial.gwss 'bisquare', 4000.0 | head 3 | values {cid, n, mean_x:round(mean_x * 1e5) / 1e5, sd_x:round(sd_x * 1e5) / 1e5, corr:round(corr * 1e6) / 1e6, spearman:round(spearman * 1e6) / 1e6}" ~/gw.json
 ```
 ```mdtest-output
 {cid:1,n:27,mean_x:3.75713,sd_x:1.68055,corr:0.935061,spearman:0.940865}
@@ -167,13 +167,13 @@ et `x`, une part fictive de terrains industriels (en %). Les paires de municipal
 **Le lien entre terrains industriels et terrains contaminés est-il le même au sud et au nord ?** Calculons la moyenne et la corrélation locales dans un rayon de 25 km :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
+super -s -c "import spatial
   from '$HOME/munis.json'
   | values {k:0, id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05,
             y:1000.0 * sites / pop, x:[4.0, 2.0, 3.0, 2.5, 5.0, 3.0, 2.0, 1.5, 9.0, 7.0, 3.5, 2.0, 12.0, 8.0, 4.0, 2.0][id - 1]}
   | fork (pass) (pass) | join as {A, B} on A.k = B.k
-  | values {cid:A.id, tid:B.id, d:geo_geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
-  | geo_gwss 'bisquare', 25000.0 | where cid in [1, 13]
+  | values {cid:A.id, tid:B.id, d:spatial.geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
+  | spatial.gwss 'bisquare', 25000.0 | where cid in [1, 13]
   | values {cid, n, mean_rate:round(mean_y * 100) / 100, corr:round(corr * 100) / 100}"
 ```
 ```mdtest-output

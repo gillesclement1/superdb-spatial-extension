@@ -1,4 +1,4 @@
-# geo_components, geo_cluster_intersecting, geo-kmeans.sh {#geo_components-geo_cluster_intersecting-geo-kmeanssh}
+# spatial.components, spatial.cluster_intersecting, geo-kmeans.sh {#spatialcomponents-spatialcluster_intersecting-geo-kmeanssh}
 
 *Opérateurs et une opération en plusieurs étapes*
 
@@ -7,28 +7,28 @@ Calculent les composantes connexes d'un graphe, les grappes de polygones qui s'i
 ## Synopsis {#synopsis}
 
 ```
-geo_components                       entrée {pid, nb: [pid]}       sortie {pid, cluster}
-geo_cluster_intersecting <layer>     (aucune entrée)               sortie {pid, cluster}
+spatial.components                       entrée {pid, nb: [pid]}       sortie {pid, cluster}
+spatial.cluster_intersecting <layer>     (aucune entrée)               sortie {pid, cluster}
 sh scripts/geo-kmeans.sh K INPUT OUTPUT                            entrée {pid, x, y}   sortie {pid, x, y, c}
 ```
 
 Bibliothèque : `geo-cluster.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq` et `geo-knn.spq`). Équivalents
 PostGIS : `ST_ClusterIntersectingWin(geom) OVER ()` (les groupes de l'agrégat `ST_ClusterIntersecting`) et
 `ST_ClusterKMeans(geom, k) OVER ()`. Pour des grappes fondées sur la densité, voir
-[geo_dbscan, geo_cluster_within](geo_dbscan.md).
+[spatial.dbscan, spatial.cluster_within](geo_dbscan.md).
 
-## geo_components {#geo_components}
+## spatial.components {#spatialcomponents}
 
 *Opérateur*
 
 Calcule les composantes connexes d'un graphe décrit par des lignes `{pid, nb}`. `nb` énumère les `pid` liés à `pid`,
 dans un sens ou dans l'autre (il suffit de déclarer un lien une fois), et peut être vide. `cluster` reçoit le plus
-petit `pid` de la composante. L'opérateur procède par itérations, comme [geo_dbscan](geo_dbscan.md) : passage
+petit `pid` de la composante. L'opérateur procède par itérations, comme [spatial.dbscan](geo_dbscan.md) : passage
 de messages, accrochage, saut de pointeurs, avec 10 itérations au plus. Une ligne dont le numéro changerait encore
-après la dernière itération produit une erreur (« geo_components : not converged after 10 rounds »).
+après la dernière itération produit une erreur (« spatial.components : not converged after 10 rounds »).
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | geo_components | sort pid"
+super -s -c "import spatial values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | spatial.components | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}
@@ -43,15 +43,15 @@ Le point 5 rejoint la grappe 3, même si chaque lien n'est déclaré qu'une fois
 figure seulement dans une liste de voisins obtient tout de même une ligne de sortie : les lignes d'entrée de 2 et de 5
 pourraient donc être omises. Seul un point isolé, comme 9, exige sa propre ligne d'entrée, avec un `nb` vide.
 
-## geo_cluster_intersecting {#geo_cluster_intersecting}
+## spatial.cluster_intersecting {#spatialcluster_intersecting}
 
 *Opérateur*
 
 Regroupe en grappes les polygones d'une couche qui s'intersectent de proche en proche. `pid` reçoit le `fid` du
 polygone, et `cluster`, le plus petit `fid` de sa grappe ; un polygone qui n'en rencontre aucun autre forme une grappe à
-lui seul. Préparez d'abord la couche avec [geo_prepare](geo_prepare.md), puis chargez ses contacts avec elle-même dans
-`geo_contacts` (`geo_contacts L, L`). Les paires dont les rectangles englobants se rencontrent sont examinées par
-[geo_relate](geo_relate.md), puis regroupées par `geo_components`. Comme `geo_relate`, l'opérateur ne traite que des
+lui seul. Préparez d'abord la couche avec [spatial.prepare](geo_prepare.md), puis chargez ses contacts avec elle-même dans
+`spatial.contacts` (`spatial.contacts L, L`). Les paires dont les rectangles englobants se rencontrent sont examinées par
+[spatial.relate](geo_relate.md), puis regroupées par `spatial.components`. Comme `spatial.relate`, l'opérateur ne traite que des
 polygones. Nous l'avons comparé à GEOS (`ST_Intersects` sur chaque paire, puis calcul des composantes) sur 300 polygones
 aléatoires formant 202 grappes : les grappes sont identiques.
 
@@ -67,13 +67,13 @@ Les carrés 1 et 2 se touchent le long d'un côté, les carrés 2 et 3 se chevau
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" "fid blobs"; do
+for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a contacts" "fid blobs"; do
   super db -attach ~/lake create -q -orderby $t
 done
 super db -attach ~/lake load -q -use blobs ~/blobs.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from blobs | values {layer:'b', fid, geometry} | geo_prepare"
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'b', 'b' | load geo_contacts"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'b' | sort pid"
+super db -attach ~/lake -o /dev/null -c "import spatial from blobs | values {layer:'b', fid, geometry} | spatial.prepare"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.contacts 'b', 'b' | load contacts"
+super db -attach ~/lake -s -c "import spatial spatial.cluster_intersecting 'b' | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}
@@ -85,7 +85,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 
 Les carrés 1 et 3 ne s'intersectent pas : le carré 3 commence à -71,12°, à l'est du côté du carré 1, situé à
 -71,2°. Ils appartiennent pourtant tous deux à la grappe 1, par l'intermédiaire du carré 2 : comme avec
-[geo_cluster_within](geo_dbscan.md), l'appartenance à une grappe est transitive. Comme avec `ST_Intersects`, il
+[spatial.cluster_within](geo_dbscan.md), l'appartenance à une grappe est transitive. Comme avec `ST_Intersects`, il
 suffit que deux polygones se touchent le long d'un côté pour appartenir à la même grappe.
 
 ## geo-kmeans.sh {#geo-kmeanssh}
@@ -100,10 +100,10 @@ sortie:  BSUP {pid, x, y, c}         (c de 0 à K - 1)
 
 Calcule les k-moyennes dans le plan des coordonnées données, comme PostGIS avec le type `geometry`. En longitude et
 en latitude, un degré de longitude compte donc autant qu'un degré de latitude. Pour des distances en mètres, projetez
-d'abord les points, par exemple avec [st_transform](../functions/st_transform.md) vers la conique conforme de Lambert
+d'abord les points, par exemple avec [spatial.transform](../functions/st_transform.md) vers la conique conforme de Lambert
 du Québec (`32198`). D'autres projections sont prévues : voir
 [Projections prises en charge](../functions/st_transform.md#supported-projections). Pour des polygones, prenez un
-point par polygone (`st_centroid`, `st_pointonsurface`).
+point par polygone (`spatial.centroid`, `st_pointonsurface`).
 
 **Méthode.** Le script choisit les germes (centres initiaux) selon la règle du point le plus éloigné : le premier germe
 est le point le plus éloigné du centroïde, et chaque germe suivant, le point le plus éloigné des germes déjà choisis (en
@@ -161,12 +161,12 @@ complexe, des lacs reliés par des rivières, des bornes réunies en zones de se
 ---
 
 **Quels lacs forment un même réseau ?** Chaque lac énumère dans `nb` les lacs dans lesquels se déverse son exutoire ;
-`geo_components` attribue à chaque réseau son plus petit identifiant :
+`spatial.components` attribue à chaque réseau son plus petit identifiant :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "
+super -s -c "import spatial
   values {pid:'Lac Delage', nb:['Lac Saint-Charles']}, {pid:'Lac Saint-Charles', nb:[]}, {pid:'Lac-Beauport', nb:[]}, {pid:'Lac Bonhomme', nb:['Lac-Beauport']}
-  | geo_components | sort pid"
+  | spatial.components | sort pid"
 ```
 ```mdtest-output
 {pid:"Lac Bonhomme",cluster:"Lac Bonhomme"}
@@ -183,9 +183,9 @@ Saint-Charles ; les trois premiers se touchent de proche en proche :
 ```mdtest-command dir=lib
 for t in "fid milieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use milieux ~/milieux.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from milieux | values {layer:'mh', fid, geometry} | geo_prepare"
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'mh', 'mh' | load geo_contacts"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'mh' | sort pid"
+super db -attach ~/lake -o /dev/null -c "import spatial from milieux | values {layer:'mh', fid, geometry} | spatial.prepare"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.contacts 'mh', 'mh' | load contacts"
+super db -attach ~/lake -s -c "import spatial spatial.cluster_intersecting 'mh' | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}
@@ -202,7 +202,7 @@ Les milieux humides 1, 2 et 3 forment un seul complexe (grappe 1) ; le milieu 
 dans la conique conforme de Lambert du Québec (en mètres) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {pid:tid, p:st_transform(st_point(lon, lat), 4326, 32198)} | values {pid, x:p.coordinates[0], y:p.coordinates[1]}" ~/bornes.json > ~/bornes.sup
+super -s -c "import spatial values {pid:tid, p:spatial.transform(spatial.point(lon, lat), 4326, 32198)} | values {pid, x:p.coordinates[0], y:p.coordinates[1]}" ~/bornes.json > ~/bornes.sup
 sh ../scripts/geo-kmeans.sh 3 ~/bornes.sup ~/zones.bsup
 super -s -c "aggregate stations:=collect(pid) by c | sort c" ~/zones.bsup
 ```
@@ -214,7 +214,7 @@ super -s -c "aggregate stations:=collect(pid) by c | sort c" ~/zones.bsup
 
 ## Voir aussi {#see-also}
 
-- [geo_dbscan, geo_cluster_within](geo_dbscan.md) : des grappes fondées sur la densité
+- [spatial.dbscan, spatial.cluster_within](geo_dbscan.md) : des grappes fondées sur la densité
 - [geo_overlay](../multi-step/geo_overlay.md) : `union` appliquée à une seule couche, l'équivalent de l'agrégat `ST_Union(geom)`
 - PostGIS [ST_ClusterIntersectingWin](https://postgis.net/docs/ST_ClusterIntersectingWin.html),
   [ST_ClusterKMeans](https://postgis.net/docs/ST_ClusterKMeans.html)

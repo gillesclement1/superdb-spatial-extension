@@ -1,4 +1,4 @@
-# geo_geary
+# spatial.geary
 
 *Operator*
 
@@ -7,7 +7,7 @@ Geary's C: global spatial autocorrelation from the differences between neighbour
 ## Synopsis
 
 ```
-geo_geary <wid>
+spatial.geary <wid>
 ```
 ```
 input:   {id: any, v: number}
@@ -15,7 +15,7 @@ output:  {n, n_islands, C, EC, VC_rand, VC_norm, z_rand, z_norm, p_rand, p_norm,
 ```
 
 Library: `geo-autocorr.spq` (with `geo-types.spq`, `geo.spq`, `geo-knn.spq` and `geo-stats.spq`); the weights `<wid>` are in the
-table `geo_weights` ([geo_weights_*](geo_weights.md)).  Equivalent in R: `spdep::geary.test(x, listw, randomisation,
+table `geo_weights` ([spatial.weights_*](geo_weights.md)).  Equivalent in R: `spdep::geary.test(x, listw, randomisation,
 zero.policy = TRUE)`.  No equivalent in PostGIS.
 
 ## At a Glance
@@ -25,7 +25,7 @@ zero.policy = TRUE)`.  No equivalent in PostGIS.
 | Units | `C`, `EC`: no unit; `z_*`: z-scores; `p_*`: p-values, two-sided, and `p_*_greater` one-sided toward positive autocorrelation |
 | Edge cases | units without a neighbour: counted in `n_islands`, left out of `n`; all values equal, or fewer than 4 units with a neighbour: an error; weights that sum to 0 or less: refused; a null or NaN value: left out, given back as an error |
 | How to read the result | `C` below 1: neighbours resemble each other; above 1: they differ; `z` is positive for positive autocorrelation.  C is more sensitive than Moran's I to differences between close neighbours |
-| Related | [geo_moran, geo_lisa](geo_moran.md), [geo_weights_*](geo_weights.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
+| Related | [spatial.moran, spatial.lisa](geo_moran.md), [spatial.weights_*](geo_weights.md), [Spatial Autocorrelation](../statistiques/autocorrelation.md) |
 
 ## Description
 
@@ -73,8 +73,8 @@ The nine districts of [Spatial Statistics](../statistiques/intro.md), with their
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -87,7 +87,7 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Geary's C of the values, on the weights by row: well below 1, neighbours resemble each other.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from quartiers | values {id, v} | geo_geary 'reine_w' | values {n, C:round(C * 1e4) / 1e4, z_rand:round(z_rand * 1e3) / 1e3, p_rand:round(p_rand * 1e5) / 1e5, p_rand_greater:round(p_rand_greater * 1e5) / 1e5}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.geary 'reine_w' | values {n, C:round(C * 1e4) / 1e4, z_rand:round(z_rand * 1e3) / 1e3, p_rand:round(p_rand * 1e5) / 1e5, p_rand_greater:round(p_rand_greater * 1e5) / 1e5}"
 ```
 ```mdtest-output
 {n:9,C:0.4866,z_rand:2.827,p_rand:0.0047,p_rand_greater:0.00235}
@@ -127,8 +127,8 @@ corner (Sainte-Marie, Vallée-Jonction, Saint-Joseph-de-Beauce, Saint-Frédéric
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -142,7 +142,7 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 **Do neighbouring municipalities have similar rates of contaminated sites?**
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-autocorr.spq -s -c "from munis | values {id, v:1000.0 * sites / pop} | geo_geary 'mq_w' | values {n, C:round(C * 1000) / 1000, EC, z:round(z_rand * 100) / 100, p:round(p_rand * 1e4) / 1e4}"
+super db -attach ~/lake -s -c "import spatial from munis | values {id, v:1000.0 * sites / pop} | spatial.geary 'mq_w' | values {n, C:round(C * 1000) / 1000, EC, z:round(z_rand * 100) / 100, p:round(p_rand * 1e4) / 1e4}"
 ```
 ```mdtest-output
 {n:16,C:0.353,EC:1.,z:4.82,p:0.}

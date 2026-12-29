@@ -1,4 +1,4 @@
-# geo_emerging_hotspots {#geo_emerging_hotspots}
+# spatial.emerging_hotspots {#spatialemerging_hotspots}
 
 *Opérateur*
 
@@ -7,8 +7,8 @@ Détecte les points chauds émergents : suit, lieu par lieu, l'évolution dans 
 ## Synopsis {#synopsis}
 
 ```
-geo_emerging_hotspots <wid>, <k>, <nsim>, <seed>, <threshold>
-geo_emerging_hotspots_rules <wid>, <k>, <nsim>, <seed>, <threshold>, <rules>
+spatial.emerging_hotspots <wid>, <k>, <nsim>, <seed>, <threshold>
+spatial.emerging_hotspots_rules <wid>, <k>, <nsim>, <seed>, <threshold>, <rules>
 ```
 ```
 entrée:  {id: any, t: any, v: number}     (un cube complet : chaque lieu à chaque temps)
@@ -28,7 +28,7 @@ Analysis d'ArcGIS Pro. Équivalent PostGIS : aucun.
 | Cas limites | un cube incomplet, un id présent deux fois au même temps, moins de 3 temps ou de 3 lieux, un temps dont toutes les valeurs sont égales, un id ou un temps null, ou une valeur non numérique : une erreur ; quand n / card ≤ L (peu de lieux, beaucoup de décalages), Gi* vaut null, tout comme `tau` et `p_value` |
 | Limites | `<k>` de 0 au nombre de temps - 1, `<nsim>` de 1 à 9 999, une graine à partir de 1, un seuil dans ]0 ; 1[ ; les pondérations `<wid>` ne servent qu'à désigner les voisins, leurs valeurs sont ignorées ; les tirages se font avec remise, alors que sfdep tire sans remise |
 | Lire le résultat | la classe résume la série des Gi* d'un lieu ; avec un seuil bas et peu de permutations, la classe d'un lieu situé à la limite varie selon les tirages |
-| Voir aussi | [geo_gi, geo_gi_star](geo_gi.md), [geo_moran_mc](geo_moran_mc.md) pour le générateur, [Points chauds et taux](../statistiques/hotspots.md) |
+| Voir aussi | [spatial.gi, spatial.gi_star](geo_gi.md), [spatial.moran_mc](geo_moran_mc.md) pour le générateur, [Points chauds et taux](../statistiques/hotspots.md) |
 
 ## Description {#description}
 
@@ -37,12 +37,12 @@ courant et aux `<k>` temps précédents, portent des valeurs élevées (chaudes)
 l'ensemble du territoire à ce temps. L'opérateur calcule ensuite la tendance de la série des Gi* de chaque lieu
 (Mann-Kendall) et lui attribue une classe : `new`, `consecutive`, `intensifying`, `persistent`, `diminishing`,
 `sporadic`, `oscillating` ou `historical`, suivi de `hotspot` ou de `coldspot`, ou encore `no pattern detected`.
-geo_emerging_hotspots classe les lieux selon les définitions d'ArcGIS Pro. Avec `<rules>` à `"sfdep"`,
-geo_emerging_hotspots_rules reproduit telles quelles les règles de sfdep, particularités comprises, pour comparer avec
-R ; avec `"arcgis"`, il équivaut à geo_emerging_hotspots.
+spatial.emerging_hotspots classe les lieux selon les définitions d'ArcGIS Pro. Avec `<rules>` à `"sfdep"`,
+spatial.emerging_hotspots_rules reproduit telles quelles les règles de sfdep, particularités comprises, pour comparer avec
+R ; avec `"arcgis"`, il équivaut à spatial.emerging_hotspots.
 
 Comme sfdep, l'opérateur s'appuie sur les paires i ≠ j des pondérations `<wid>` de `geo_weights`
-([geo_weights_*](geo_weights.md)), dont les valeurs sont ignorées :
+([spatial.weights_*](geo_weights.md)), dont les valeurs sont ignorées :
 
 - le voisinage d'un lieu comprend le lieu lui-même et ses voisins, chacun de poids 1 / card (include.self de spdep,
   puis le style « W ») ; au temps t, les mêmes lieux aux temps t, t - 1, …, t - k comptent aussi (moins nombreux aux
@@ -58,7 +58,7 @@ Comme sfdep, l'opérateur s'appuie sur les paires i ≠ j des pondérations `<wi
   null quand un Gi* du lieu est null ;
 - la classe suit le tableau ci-dessous ; un temps est significatif quand p_sim ≤ `<threshold>`.
 
-Les tirages proviennent du générateur de [geo_moran_mc](geo_moran_mc.md) (graine `<seed>`) : la même graine donne
+Les tirages proviennent du générateur de [spatial.moran_mc](geo_moran_mc.md) (graine `<seed>`) : la même graine donne
 les mêmes résultats. Ils se font avec remise parmi les N - 1 autres observations, alors que sfdep tire sans remise ;
 avec quelques dizaines de tirages parmi des milliers d'observations, l'écart reste bien en deçà de l'erreur de
 Monte-Carlo. Les temps sont ordonnés selon `t`, de tout type qui se trie (années, dates). Produisent une erreur : un
@@ -139,8 +139,8 @@ Reprenons les neuf quartiers de [Statistique spatiale](../statistiques/intro.md)
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -153,7 +153,7 @@ Nous n'appliquons aucun décalage temporel (k 0) : avec neuf quartiers et jusqu
 n / card ≤ L :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -I geo-emerging.spq -s -c "from quartiers | unnest t:=[2019,2020,2021,2022,2023,2024] with id, v | values {id, t, v:v + (id in [1, 2, 4] ? 1.5 * (t - 2019) : 0.0) + (id * t) % 3 * 0.2} | geo_emerging_hotspots 'reine', 0, 199, 1, 0.05 | values {id, tau:round(tau * 1000) / 1000, p_value:round(p_value * 1000) / 1000, classification}"
+super db -attach ~/lake -s -c "import spatial from quartiers | unnest t:=[2019,2020,2021,2022,2023,2024] with id, v | values {id, t, v:v + (id in [1, 2, 4] ? 1.5 * (t - 2019) : 0.0) + (id * t) % 3 * 0.2} | spatial.emerging_hotspots 'reine', 0, 199, 1, 0.05 | values {id, tau:round(tau * 1000) / 1000, p_value:round(p_value * 1000) / 1000, classification}"
 ```
 ```mdtest-output
 {id:1,tau:1.,p_value:0.009,classification:"oscillating hotspot"}
@@ -170,7 +170,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 Les trois quartiers en hausse finissent chauds. Le quartier 1, froid de façon significative en 2019 et en 2020, puis
 chaud en 2024, devient un point chaud oscillant. Les quartiers 2 et 4, froids de façon significative les premières
 années seulement, ne présentent aucun motif selon les règles d'ArcGIS ; sfdep, avec
-`geo_emerging_hotspots_rules 'reine', 0, 199, 1, 0.05, 'sfdep'`, en fait des points froids sporadiques. Le quartier
+`spatial.emerging_hotspots_rules 'reine', 0, 199, 1, 0.05, 'sfdep'`, en fait des points froids sporadiques. Le quartier
 5, au centre, a tous les autres quartiers pour voisins : card = n. Son Gi* n'a donc pas de variance et reste null, et
 il n'a pas de tendance.
 
@@ -179,7 +179,7 @@ il n'a pas de tendance.
 Examinons la série du quartier 1 :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -I geo-emerging.spq -s -c "from quartiers | unnest t:=[2019,2020,2021,2022,2023,2024] with id, v | values {id, t, v:v + (id in [1, 2, 4] ? 1.5 * (t - 2019) : 0.0) + (id * t) % 3 * 0.2} | geo_emerging_hotspots 'reine', 0, 199, 1, 0.05 | where id == 1 | unnest series | values {t, gi_star:round(gi_star * 1000) / 1000, p_sim}"
+super db -attach ~/lake -s -c "import spatial from quartiers | unnest t:=[2019,2020,2021,2022,2023,2024] with id, v | values {id, t, v:v + (id in [1, 2, 4] ? 1.5 * (t - 2019) : 0.0) + (id * t) % 3 * 0.2} | spatial.emerging_hotspots 'reine', 0, 199, 1, 0.05 | where id == 1 | unnest series | values {t, gi_star:round(gi_star * 1000) / 1000, p_sim}"
 ```
 ```mdtest-output
 {t:2019,gi_star:-1.815,p_sim:0.005}
@@ -249,11 +249,11 @@ voisinage (voir la Description). L'exemple lit aussi `geo-hex.spq` :
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby c thefts
 super db -attach ~/lake load -q -use thefts ~/thefts.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-hex.spq -o /dev/null -c "from thefts | values {id, geometry:geo_hex_polygon(c, r, 1.0)} | geo_weights_contig 'thefts', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -I geo-emerging.spq -s -c "
+super db -attach ~/lake -o /dev/null -c "import spatial from thefts | values {id, geometry:spatial.hex_polygon(c, r, 1.0)} | spatial.weights_contig 'thefts', true | load geo_weights"
+super db -attach ~/lake -s -c "import spatial
   from thefts | values {id, n}
   | unnest i:=[0,1,2,3,4,5,6,7,8,9,10] with id, n | values {id, t:2015 + i, v:n[i]}
-  | geo_emerging_hotspots 'thefts', 0, 199, 1, 0.05
+  | spatial.emerging_hotspots 'thefts', 0, 199, 1, 0.05
   | aggregate places:=count() by classification | sort -r places, classification"
 ```
 ```mdtest-output
@@ -297,8 +297,8 @@ est élevé dans le coin nord-ouest (Sainte-Marie, Vallée-Jonction, Saint-Josep
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -313,10 +313,10 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 hausse chaque année dans le coin nord-ouest :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-perm.spq -I geo-emerging.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   from munis | unnest t:=[2019, 2020, 2021, 2022, 2023, 2024] with id, sites, pop
   | values {id, t, v:1000.0 * sites / pop * (id in [9, 10, 13, 14] ? 0.6 + 0.15 * (t - 2019) : 1.0) + (id * t) % 3 * 0.05}
-  | geo_emerging_hotspots 'mq', 0, 199, 1, 0.05
+  | spatial.emerging_hotspots 'mq', 0, 199, 1, 0.05
   | where classification != 'no pattern detected'
   | values {id, classification, tau:round(tau * 100) / 100}"
 ```

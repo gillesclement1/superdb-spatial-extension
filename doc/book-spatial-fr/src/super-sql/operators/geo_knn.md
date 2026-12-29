@@ -1,4 +1,4 @@
-# geo_knn {#geo_knn}
+# spatial.knn {#spatialknn}
 
 *Opérateurs*
 
@@ -7,14 +7,14 @@ Détermine, pour chaque point, les N points les plus proches d'une couche, de fa
 ## Synopsis {#synopsis}
 
 ```
-geo_prepare_knn
-geo_knn <layer>, <N>
-geo_knn_others <layer>, <N>
+spatial.prepare_knn
+spatial.knn <layer>, <N>
+spatial.knn_others <layer>, <N>
 ```
 ```
-geo_prepare_knn   entrée: {layer: string, tid: any, lon: float64, lat: float64}
+spatial.prepare_knn   entrée: {layer: string, tid: any, lon: float64, lat: float64}
                   sortie: lignes des tables geo_knn_points et geo_knn_counts (à charger)
-geo_knn           entrée: {pid: any, lon: float64, lat: float64}
+spatial.knn           entrée: {pid: any, lon: float64, lat: float64}
                   sortie: {pid, tid, rang: int64, d: float64}    (N lignes par point)
 ```
 
@@ -23,13 +23,13 @@ sur un index GiST (KNN), ou une jointure `LATERAL` pour chaque point.
 
 ## Description {#description}
 
-`geo_prepare_knn` place chaque point d'une couche dans sa cellule de la grille de geo.spq, à chacun des 16 niveaux (des
+`spatial.prepare_knn` place chaque point d'une couche dans sa cellule de la grille de geo.spq, à chacun des 16 niveaux (des
 cellules de 32° jusqu'à environ 0,001°), puis dénombre les points de chaque cellule. Toutes les couches partagent les
 deux tables, et chaque ligne indique sa couche. Créez ces tables une seule fois, triées par `key`.
 
-Pour chaque point d'entrée, `geo_knn <layer>, <N>` renvoie les `<N>` points de la couche les plus proches (1 ≤ N ≤ 100).
-Le `rang` 1 désigne le plus proche, et `d` donne la distance géodésique en mètres (`geo_geodesic`) ; `tid` départage les
-égalités. Si la couche compte moins de N points, ils sont tous renvoyés. `geo_knn_others` traite les points de la couche
+Pour chaque point d'entrée, `spatial.knn <layer>, <N>` renvoie les `<N>` points de la couche les plus proches (1 ≤ N ≤ 100).
+Le `rang` 1 désigne le plus proche, et `d` donne la distance géodésique en mètres (`spatial.geodesic`) ; `tid` départage les
+égalités. Si la couche compte moins de N points, ils sont tous renvoyés. `spatial.knn_others` traite les points de la couche
 elle-même (`pid` = `tid`) : un point n'y est jamais son propre voisin.
 
 Les lignes sont produites triées par `pid`, puis par `rang`, quel que soit le nombre de fils d'exécution
@@ -51,9 +51,9 @@ Le résultat est exact, et non approché : les tests le comparent à un calcul 
 
 Les points s'expriment en longitude et en latitude, la grille en degrés, et `d` en mètres géodésiques. Un point dont la
 `lon` n'appartient pas à [-180, 180] ou dont la `lat` n'appartient pas à [-90, 90], comme des coordonnées projetées en
-mètres, produit une erreur qui nomme sa ligne. Cette erreur apparaît dans la sortie de `geo_prepare_knn`, qui écarte
-alors le point des tables, et dans celle de `geo_knn`. Convertissez donc d'abord une couche projetée avec
-`st_transform(g, srid, 4326)` (voir [st_transform](../functions/st_transform.md)).
+mètres, produit une erreur qui nomme sa ligne. Cette erreur apparaît dans la sortie de `spatial.prepare_knn`, qui écarte
+alors le point des tables, et dans celle de `spatial.knn`. Convertissez donc d'abord une couche projetée avec
+`spatial.transform(g, srid, 4326)` (voir [spatial.transform](../functions/st_transform.md)).
 
 ## Exemples {#examples}
 
@@ -79,7 +79,7 @@ super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux" "pid ecoles"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
 super db -attach ~/lake load -q -use ecoles ~/ecoles.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from lieux | values {layer:'lieux', tid, lon, lat} | spatial.prepare_knn"
 super db -attach ~/lake -s -c "from geo_knn_counts | count()"
 ```
 ```mdtest-output
@@ -95,7 +95,7 @@ niveaux les plus grossiers.
 Cherchons les deux lieux les plus proches de chaque école, avec leur distance en mètres :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles | geo_knn 'lieux', 2 | values {pid, tid, rang, d:round(d)}"
+super db -attach ~/lake -s -c "import spatial from ecoles | spatial.knn 'lieux', 2 | values {pid, tid, rang, d:round(d)}"
 ```
 ```mdtest-output
 {pid:1,tid:1,rang:1,d:361.}
@@ -113,7 +113,7 @@ conserver que les lieux proches.
 Cherchons, pour chaque lieu, l'autre lieu le plus proche :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from lieux | values {pid:tid, lon, lat} | geo_knn_others 'lieux', 1 | values {pid, tid, d:round(d)}"
+super db -attach ~/lake -s -c "import spatial from lieux | values {pid:tid, lon, lat} | spatial.knn_others 'lieux', 1 | values {pid, tid, d:round(d)}"
 ```
 ```mdtest-output
 {pid:1,tid:2,d:735.}
@@ -157,7 +157,7 @@ Chargez les bornes et préparez-les comme couche `bornes` :
 for t in "tid bornes" "pid ecoles_q"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use bornes ~/bornes.json
 super db -attach ~/lake load -q -use ecoles_q ~/ecoles-q.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from bornes | values {layer:'bornes', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from bornes | values {layer:'bornes', tid, lon, lat} | spatial.prepare_knn"
 super db -attach ~/lake -s -c "from bornes | count()"
 ```
 ```mdtest-output
@@ -169,7 +169,7 @@ super db -attach ~/lake -s -c "from bornes | count()"
 **La borne de recharge la plus proche de chaque école**, et sa distance :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles_q | geo_knn 'bornes', 1 | values {school:pid, station:tid, m:round(d)} | sort school"
+super db -attach ~/lake -s -c "import spatial from ecoles_q | spatial.knn 'bornes', 1 | values {school:pid, station:tid, m:round(d)} | sort school"
 ```
 ```mdtest-output
 {school:101,station:1,m:2882.}
@@ -183,7 +183,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from e
 conservez ceux qui se trouvent à moins de cette distance :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from ecoles_q | geo_knn 'bornes', 8 | where d <= 5000.0 | aggregate stations:=count() by school:=pid | sort school"
+super db -attach ~/lake -s -c "import spatial from ecoles_q | spatial.knn 'bornes', 8 | where d <= 5000.0 | aggregate stations:=count() by school:=pid | sort school"
 ```
 ```mdtest-output
 {school:101,stations:2}
@@ -197,7 +197,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from e
 par la plus grande (là où une nouvelle borne serait le plus utile) :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -s -c "from bornes | values {pid:tid, lon, lat} | geo_knn_others 'bornes', 1 | values {station:pid, km:round(d / 100) / 10} | sort -r km | head 3"
+super db -attach ~/lake -s -c "import spatial from bornes | values {pid:tid, lon, lat} | spatial.knn_others 'bornes', 1 | values {station:pid, km:round(d / 100) / 10} | sort -r km | head 3"
 ```
 ```mdtest-output
 {station:8,km:5.8}

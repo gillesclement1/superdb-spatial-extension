@@ -1,4 +1,4 @@
-# geo_krige_points, geo_krige_cv, geo_idw_cv {#geo_krige_points-geo_krige_cv-geo_idw_cv}
+# spatial.krige_points, spatial.krige_cv, spatial.idw_cv {#spatialkrige_points-spatialkrige_cv-spatialidw_cv}
 
 *Opérateurs*
 
@@ -8,17 +8,17 @@ exclusion d'un point (*leave-one-out*) le krigeage et la pondération inverse de
 ## Synopsis {#synopsis}
 
 ```
-geo_krige_points <epsg>, <model>, <nmax>, <maxdist>
-geo_krige_cv <epsg>, <model>, <nmax>, <maxdist>
-geo_idw_cv <epsg>, <p>, <nmax>, <maxdist>
+spatial.krige_points <epsg>, <model>, <nmax>, <maxdist>
+spatial.krige_cv <epsg>, <model>, <nmax>, <maxdist>
+spatial.idw_cv <epsg>, <p>, <nmax>, <maxdist>
 ```
 ```
-geo_krige_points  entrée: {tid: any, lon: number, lat: number, v: number}   (un point)
+spatial.krige_points  entrée: {tid: any, lon: number, lat: number, v: number}   (un point)
                           {cid: any, lon: number, lat: number}              (une cible)
                   sortie: {cid, n, pred, var}                               (une ligne par cible, dans l'ordre de cid)
-geo_krige_cv      entrée: {tid, lon, lat, v}   sortie: {tid, n, observed, pred, var, residual, zscore}
-geo_idw_cv        entrée: {tid, lon, lat, v}   sortie: {tid, n, observed, pred, residual}
-<model>: {model: "Sph" | "Exp" | "Gau", nugget: number, psill: number, range: number}   (la sortie de geo_variogram_fit)
+spatial.krige_cv      entrée: {tid, lon, lat, v}   sortie: {tid, n, observed, pred, var, residual, zscore}
+spatial.idw_cv        entrée: {tid, lon, lat, v}   sortie: {tid, n, observed, pred, residual}
+<model>: {model: "Sph" | "Exp" | "Gau", nugget: number, psill: number, range: number}   (la sortie de spatial.variogram_fit)
 ```
 
 Bibliothèque : `geo-krige.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq`, `geo-stats.spq`,
@@ -35,17 +35,17 @@ et avec `set = list(idp = p)`). PostGIS n'offre aucun équivalent.
 | Cas limites | cible sans point : `n` 0, `pred` et `var` null ; deux points superposés, ou modèle gaussien sans effet de pépite sur des points très proches : système singulier, d'où une erreur pour cette cible ; cible située sur un point de données : la valeur de ce point, `var` 0 |
 | Limites | `<nmax>` : un entier de 1 à 300, ou null ; au plus 300 points dans le système d'une cible (fixez `<nmax>` ou réduisez `<maxdist>`) ; un dépassement du budget de coût sur l'ensemble des cibles, ou plus de 20 000 000 de paires à examiner, entraîne un refus avec une seule erreur |
 | Lire le résultat | `var` mesure la fiabilité de l'estimation : petite près des points, elle atteint environ deux fois le palier loin d'eux. En validation croisée, la moyenne de `zscore` devrait être proche de 0, et celle de `zscore²` proche de 1 |
-| Voir aussi | [geo_variogram_fit](geo_variogram.md) pour le modèle, [geo_idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
+| Voir aussi | [spatial.variogram_fit](geo_variogram.md) pour le modèle, [spatial.idw](geo_idw.md), [Interpolation](../statistiques/interpolation.md) |
 
 ## Description {#description}
 
-**Le krigeage** estime la valeur en un lieu à partir des points voisins, comme [geo_idw](geo_idw.md), mais avec des
+**Le krigeage** estime la valeur en un lieu à partir des points voisins, comme [spatial.idw](geo_idw.md), mais avec des
 pondérations déduites du variogramme. La covariance de deux mesures à la distance h vaut `nugget + psill - gamma(h)` (et
 `nugget + psill` à h = 0). Les pondérations retenues rendent l'estimation sans biais, avec la plus petite variance
 possible. Des points proches et redondants se partagent leur poids ; un point situé au-delà de la portée reçoit un poids
 faible. La variance de krigeage `var` mesure la fiabilité de l'estimation : petite près des points, elle atteint environ
 deux fois le palier loin d'eux. Le modèle est un variogramme, d'ordinaire la sortie de
-[geo_variogram_fit](geo_variogram.md), dont l'opérateur ignore les champs superflus. Il doit être de type `"Sph"`,
+[spatial.variogram_fit](geo_variogram.md), dont l'opérateur ignore les champs superflus. Il doit être de type `"Sph"`,
 `"Exp"` ou `"Gau"`, avec un nugget et un psill positifs ou nuls, mais pas tous deux nuls, et un range strictement
 positif.
 
@@ -54,9 +54,9 @@ Les pondérations estiment aussi la moyenne (krigeage ordinaire, le `v ~ 1` de g
 tous), et parmi eux ceux qui se trouvent à `<maxdist>` mètres ou moins (null : aucune limite ; un point situé exactement
 à `<maxdist>` est retenu). À égalité à la `<nmax>`-ième distance, le plus petit `tid` l'emporte. `n` donne le nombre de
 points utilisés ; une cible sans aucun point reçoit `n` 0, et `pred` et `var` null (gstat : NA). L'opérateur projette
-les points et les cibles dans `<epsg>`, en mètres ; comme [geo_kest](geo_kest.md), il refuse les degrés et Web Mercator.
+les points et les cibles dans `<epsg>`, en mètres ; comme [spatial.kest](geo_kest.md), il refuse les degrés et Web Mercator.
 Si `<maxdist>` est fixé, il n'apparie une cible qu'aux points des 9 cellules qui l'entourent, sur une grille de maille
-`<maxdist>`, comme [geo_idw_points](geo_idw.md).
+`<maxdist>`, comme [spatial.idw_points](geo_idw.md).
 
 L'opérateur résout le système de chaque cible par une élimination de Cholesky de ses covariances, avec les formules de
 gstat. Deux points superposés rendent ce système singulier, car leur covariance vaut le palier entier, comme dans gstat,
@@ -65,13 +65,13 @@ proches les uns des autres. Cette cible produit alors une erreur, et l'opérateu
 un avertissement). Une cible située sur un point de données reçoit la valeur de ce point, avec `var` 0 : une variance
 inférieure à 1e-12 fois le palier est traitée comme une erreur d'arrondi et ramenée à 0.
 
-**geo_krige_cv** prédit chaque point à partir des autres (comme `krige.cv` avec son `nfold` par défaut, égal au nombre
+**spatial.krige_cv** prédit chaque point à partir des autres (comme `krige.cv` avec son `nfold` par défaut, égal au nombre
 de points) : `residual = observed - pred`, `zscore = residual / sqrt(var)`. Sur l'ensemble des points, la moyenne de
 `residual²` mesure l'erreur de la méthode. Si les variances sont correctement estimées, la moyenne de `zscore` est
 proche de 0, et celle de `zscore²`, proche de 1. Un point qui a un doublon superposé obtient `var` 0 et aucun `zscore` :
-il produit donc une erreur. **geo_idw_cv** fait de même avec la prédiction de geo_idw : son `pred` est celui de geo_idw
+il produit donc une erreur. **spatial.idw_cv** fait de même avec la prédiction de spatial.idw : son `pred` est celui de spatial.idw
 sur les mêmes paires, et un doublon à distance 0 impose sa valeur. `p`, `nmax` et `maxdist` s'emploient comme dans
-geo_idw.
+spatial.idw.
 
 **Les mêmes nombres que gstat.** `validation/geostat/validate3.sh` compare les prédictions et les variances de krige et
 de krige.cv sur deux couches : 400 points en conique conforme de Lambert du Québec, et les 155 échantillons de sol du
@@ -94,7 +94,7 @@ point). La somme sur les cibles ne doit pas dépasser 20 000 000 000 ; au-d
 aucune prédiction (d'emblée en l'absence de `maxdist`, avant même de construire les voisinages). Les cas les plus
 défavorables admis ont été mesurés : 136 054 cibles de 30 points, en 158 s et 1,2 Go ; 737 cibles de 300 points, en
 381 s et 250 Mo (52 335 cibles de 64 points sont permises). Au-delà de 20 000 000 de paires cible-point à examiner,
-l'opérateur refuse la requête, comme geo_idw_points ; près de cette limite, la mémoire atteint 4,4 Go (mesure : 4 470
+l'opérateur refuse la requête, comme spatial.idw_points ; près de cette limite, la mémoire atteint 4,4 Go (mesure : 4 470
 points et 4 470 cibles, `nmax` 1).
 
 L'opérateur divise le modèle par son palier avant de construire les systèmes, puis multiplie la variance par ce même
@@ -104,13 +104,13 @@ produit, quel que soit le palier (de 1e-310 à 1e150). Voici les mesures sur les
 
 | Opération | Temps | Mémoire | gstat |
 |---|---|---|---|
-| geo_krige_points, 1 600 cibles, `nmax` 16, `maxdist` 100 km | 0,3 s | 63 Mo | 0,12 s |
-| geo_krige_points, 1 600 cibles, `nmax` 64, `maxdist` 200 km | 2,4 s | 102 Mo | 0,05 s |
-| geo_krige_points, 100 cibles, `nmax` 300 | 51 s | 233 Mo | 0,15 s |
-| geo_krige_cv, `nmax` 16, `maxdist` 100 km | 0,9 s | 131 Mo | 20 s |
-| geo_krige_cv, `nmax` 64, `maxdist` 200 km | 9,0 s | 212 Mo | 20 s |
-| geo_idw_cv, `nmax` 12, `maxdist` 50 km | 0,17 s | 86 Mo | 20 s |
-| geo_idw_cv, tous les points | 1,3 s | 481 Mo | 19 s |
+| spatial.krige_points, 1 600 cibles, `nmax` 16, `maxdist` 100 km | 0,3 s | 63 Mo | 0,12 s |
+| spatial.krige_points, 1 600 cibles, `nmax` 64, `maxdist` 200 km | 2,4 s | 102 Mo | 0,05 s |
+| spatial.krige_points, 100 cibles, `nmax` 300 | 51 s | 233 Mo | 0,15 s |
+| spatial.krige_cv, `nmax` 16, `maxdist` 100 km | 0,9 s | 131 Mo | 20 s |
+| spatial.krige_cv, `nmax` 64, `maxdist` 200 km | 9,0 s | 212 Mo | 20 s |
+| spatial.idw_cv, `nmax` 12, `maxdist` 50 km | 0,17 s | 86 Mo | 20 s |
+| spatial.idw_cv, tous les points | 1,3 s | 481 Mo | 19 s |
 
 ## Exemples {#examples}
 
@@ -164,11 +164,11 @@ produit, quel que soit le palier (de 1e-310 à 1e150). Voici les mesures sur les
 {"cid":2,"lon":-71.1,"lat":46.9}
 ```
 
-Reprenons les quarante stations de [geo_idw](geo_idw.md) et deux lieux. Calculons d'abord le variogramme et son
+Reprenons les quarante stations de [spatial.idw](geo_idw.md) et deux lieux. Calculons d'abord le variogramme et son
 modèle sphérique :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -s -c "values {lon, lat, v:z} | geo_variogram 32198, 30000.0, 3000.0 | geo_variogram_fit 'Sph' | values {model, nugget:round(nugget * 10) / 10, psill:round(psill * 10) / 10, range:round(range)}" ~/krige-stations.json
+super -s -c "import spatial values {lon, lat, v:z} | spatial.variogram 32198, 30000.0, 3000.0 | spatial.variogram_fit 'Sph' | values {model, nugget:round(nugget * 10) / 10, psill:round(psill * 10) / 10, range:round(range)}" ~/krige-stations.json
 ```
 ```mdtest-output
 {model:"Sph",nugget:27.8,psill:249.3,range:4443.}
@@ -185,7 +185,7 @@ conservent ce modèle, que gstat confirme.
 Krigeons avec le modèle du lot 2, à partir de toutes les stations, puis des 8 plus proches situées à 5 km ou moins :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (geo_krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | values {nmax:null, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) (geo_krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, 8, 5000.0 | values {nmax:8, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) | sort nmax, cid" ~/krige-stations.json ~/krige-targets.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:z} : {cid, lon, lat} | fork (spatial.krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | values {nmax:null, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) (spatial.krige_points 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, 8, 5000.0 | values {nmax:8, cid, n, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4}) | sort nmax, cid" ~/krige-stations.json ~/krige-targets.json
 ```
 ```mdtest-output
 {nmax:8,cid:1,n:3,pred:39.3436,var:298.5406}
@@ -203,7 +203,7 @@ se trouvent à moins de 5 km).
 Prédisons chaque station à partir des autres ; voici les trois premières :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values {tid:sid, lon, lat, v:z} | geo_krige_cv 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | head 3 | values {tid, n, observed, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4, residual:round(residual * 1e4) / 1e4, zscore:round(zscore * 1e4) / 1e4}" ~/krige-stations.json
+super -s -c "import spatial values {tid:sid, lon, lat, v:z} | spatial.krige_cv 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | head 3 | values {tid, n, observed, pred:round(pred * 1e4) / 1e4, var:round(var * 1e4) / 1e4, residual:round(residual * 1e4) / 1e4, zscore:round(zscore * 1e4) / 1e4}" ~/krige-stations.json
 ```
 ```mdtest-output
 {tid:1,n:39,observed:51.3,pred:47.9801,var:283.5129,residual:3.3199,zscore:0.1972}
@@ -217,7 +217,7 @@ Comparons le krigeage et l'IDW (p = 2) sur ces stations : la racine de la moyen
 moyenne des cotes z et celle de leurs carrés :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values {tid:sid, lon, lat, v:z} | fork (geo_krige_cv 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | values {m:'krige', residual, zscore}) (geo_idw_cv 32198, 2.0, null, null | values {m:'idw', residual, zscore:null}) | sort this | aggregate _r:=collect(residual * residual), _z:=collect(zscore), _z2:=collect(zscore * zscore), n:=count() by m | values {m, n, rmse:round(sqrt(_gs_sum(_r) / n) * 1e4) / 1e4, mean_z:_z[0] is null ? null : round(_gs_sum(_z) / n * 1e4) / 1e4, mean_z2:_z[0] is null ? null : round(_gs_sum(_z2) / n * 1e4) / 1e4} | sort m" ~/krige-stations.json
+super -s -c "import spatial values {tid:sid, lon, lat, v:z} | fork (spatial.krige_cv 32198, {model:'Sph', nugget:44.8, psill:232.2, range:4613.0}, null, null | values {m:'krige', residual, zscore}) (spatial.idw_cv 32198, 2.0, null, null | values {m:'idw', residual, zscore:null}) | sort this | aggregate _r:=collect(residual * residual), _z:=collect(zscore), _z2:=collect(zscore * zscore), n:=count() by m | values {m, n, rmse:round(sqrt(spatial._gs_sum(_r) / n) * 1e4) / 1e4, mean_z:_z[0] is null ? null : round(spatial._gs_sum(_z) / n * 1e4) / 1e4, mean_z2:_z[0] is null ? null : round(spatial._gs_sum(_z2) / n * 1e4) / 1e4} | sort m" ~/krige-stations.json
 ```
 ```mdtest-output
 {m:"idw",n:40,rmse:15.459,mean_z:null,mean_z2:null}
@@ -250,9 +250,9 @@ les hexagones dont l'erreur type dépasse 1,5 °C sont laissés en blanc.
 **Construction de la carte.** Les données de départ sont les moyennes mensuelles des stations d'ECCC situées au sud du
 50° N et comptant au moins 20 jours valides
 ([data/eccc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/eccc) : station, coordonnées,
-moyenne). [geo_variogram](geo_variogram.md) a ajusté un variogramme exponentiel sur des classes de 40 km, jusqu'à
+moyenne). [spatial.variogram](geo_variogram.md) a ajusté un variogramme exponentiel sur des classes de 40 km, jusqu'à
 400 km. La valeur au centre de chaque hexagone de 100 km² des régions du Québec est estimée à partir des 30 stations les
-plus proches. [geo_idw](geo_idw.md) et [geo_tps](geo_tps.md) produisent d'autres surfaces à partir des mêmes points. Le
+plus proches. [spatial.idw](geo_idw.md) et [geo_tps](geo_tps.md) produisent d'autres surfaces à partir des mêmes points. Le
 script [krige.sh](../../scripts/maps/krige.sh) produit la carte à partir des données.
 
 Prenons les 25 stations situées à moins de 160 km de Montréal et le variogramme de la carte. Estimons la température
@@ -293,14 +293,14 @@ en trois lieux, puis validons par exclusion le krigeage et l'IDW sur ces station
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "
+super -s -c "import spatial
   values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat}
-  | geo_krige_points 32198, {model:'Exp', nugget:0.78, psill:3.87, range:162878.0}, 30, null
+  | spatial.krige_points 32198, {model:'Exp', nugget:0.78, psill:3.87, range:162878.0}, 30, null
   | values {cid, n, t:round(pred * 10) / 10, sd:round(sqrt(var) * 100) / 100} | sort cid" ~/july.json ~/places.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "
+super -s -c "import spatial
   values {tid:sid, lon, lat, v:t}
-  | fork (geo_krige_cv 32198, {model:'Exp', nugget:0.78, psill:3.87, range:162878.0}, 30, null | values {m:'kriging', r:residual})
-         (geo_idw_cv 32198, 2.0, 30, null | values {m:'idw', r:residual})
+  | fork (spatial.krige_cv 32198, {model:'Exp', nugget:0.78, psill:3.87, range:162878.0}, 30, null | values {m:'kriging', r:residual})
+         (spatial.idw_cv 32198, 2.0, 30, null | values {m:'idw', r:residual})
   | aggregate s:=avg(r * r) by m | values {method:m, rmse:round(sqrt(s) * 100) / 100} | sort method" ~/july.json
 ```
 ```mdtest-output
@@ -349,14 +349,14 @@ Chacune est associée à une température annuelle moyenne `t` (°C), fictive, q
 {"cid":"Saint-Ferréol-les-Neiges","lon":-70.85,"lat":47.12}
 ```
 
-Le modèle reprend l'ajustement gaussien obtenu sur ces stations dans [geo_variogram](geo_variogram.md#common-uses).
+Le modèle reprend l'ajustement gaussien obtenu sur ces stations dans [spatial.variogram](geo_variogram.md#common-uses).
 
 ---
 
 **La température en trois lieux, avec son erreur type :**
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | geo_krige_points 32198, {model:'Gau', nugget:0.044, psill:4.097, range:122694.0}, null, null | values {cid, n, t:round(pred * 10) / 10, sd:round(sqrt(var) * 100) / 100}" ~/meteo.json ~/cibles.json
+super -s -c "import spatial values has(this, 'sid') ? {tid:sid, lon, lat, v:t} : {cid, lon, lat} | spatial.krige_points 32198, {model:'Gau', nugget:0.044, psill:4.097, range:122694.0}, null, null | values {cid, n, t:round(pred * 10) / 10, sd:round(sqrt(var) * 100) / 100}" ~/meteo.json ~/cibles.json
 ```
 ```mdtest-output
 {cid:"Québec, Parliament Hill",n:15,t:3.8,sd:0.23}
@@ -373,7 +373,7 @@ type deux fois plus élevée que celle des lieux situés parmi les stations.
 méthode :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-pattern.spq -I geo-interp.spq -I geo-krige.spq -s -c "values {tid:sid, lon, lat, v:t} | fork (geo_krige_cv 32198, {model:'Gau', nugget:0.044, psill:4.097, range:122694.0}, null, null | values {m:'kriging', r:residual}) (geo_idw_cv 32198, 2.0, null, null | values {m:'idw', r:residual}) | aggregate s:=avg(r * r) by m | values {method:m, rmse:round(sqrt(s) * 100) / 100} | sort method" ~/meteo.json
+super -s -c "import spatial values {tid:sid, lon, lat, v:t} | fork (spatial.krige_cv 32198, {model:'Gau', nugget:0.044, psill:4.097, range:122694.0}, null, null | values {m:'kriging', r:residual}) (spatial.idw_cv 32198, 2.0, null, null | values {m:'idw', r:residual}) | aggregate s:=avg(r * r) by m | values {method:m, rmse:round(sqrt(s) * 100) / 100} | sort method" ~/meteo.json
 ```
 ```mdtest-output
 {method:"idw",rmse:0.44}

@@ -30,7 +30,7 @@ nommés](#named-types) et [Requêtes sur les géométries typées](typed-geometr
 
 **La forme GeoJSON**, destinée à l'échange, est un objet géométrie
 [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) : un enregistrement doté d'une chaîne `type` et de ses
-`coordinates`, tel qu'il circule dans les fichiers et les services Web. `geo_typed` et `geo_untyped` convertissent une
+`coordinates`, tel qu'il circule dans les fichiers et les services Web. `spatial.typed` et `spatial.untyped` convertissent une
 forme en l'autre. Pour la forme GeoJSON, les noms employés dans les synopsis désignent les types d'enregistrements
 suivants :
 
@@ -45,7 +45,7 @@ suivants :
 | `geometry` | n'importe lequel des types ci-dessus |
 
 Une position s'écrit `[longitude, latitude]`, en degrés WGS 84. L'extension accepte une troisième valeur (l'altitude),
-que les mesures ignorent ; [st_force2d](functions/st_editors.md) la retire. Un polygone est un tableau d'anneaux :
+que les mesures ignorent ; [spatial.force2d](functions/st_editors.md) la retire. Un polygone est un tableau d'anneaux :
 l'anneau extérieur d'abord, puis ses trous. Chaque anneau est fermé : sa dernière position reprend la première. Le
 sens de parcours des anneaux n'a pas d'importance en entrée.
 
@@ -54,10 +54,10 @@ et ses membres doivent être des géométries simples, et non des collections :
 
 | Fonctions | Avec une GeometryCollection |
 |---|---|
-| entrée et sortie WKT, EWKT, WKB, KML, GML, SVG, FlatGeobuf ; `st_astext`, `st_asgeojson`, `st_geometrytype` | lue et écrite |
-| `st_area`, `st_length`, `st_perimeter` | la somme sur les membres |
-| `st_numgeometries`, `st_geometryn`, `st_npoints`, `st_isempty`, rectangle englobant (`st_xmin`, …, `st_envelope`, `st_expand`), `st_geohash`, `st_force2d`, `st_flipcoordinates` | sur les membres |
-| toutes les autres fonctions et tous les autres opérateurs (prédicats, `st_distance`, `st_centroid`, `st_transform`, …) | une erreur : décomposez d'abord la collection en ses membres |
+| entrée et sortie WKT, EWKT, WKB, KML, GML, SVG, FlatGeobuf ; `spatial.astext`, `spatial.asgeojson`, `spatial.geometrytype` | lue et écrite |
+| `spatial.area`, `spatial.length`, `spatial.perimeter` | la somme sur les membres |
+| `spatial.numgeometries`, `spatial.geometryn`, `spatial.npoints`, `spatial.isempty`, rectangle englobant (`spatial.xmin`, …, `spatial.envelope`, `spatial.expand`), `spatial.geohash`, `spatial.force2d`, `spatial.flipcoordinates` | sur les membres |
+| toutes les autres fonctions et tous les autres opérateurs (prédicats, `spatial.distance`, `spatial.centroid`, `spatial.transform`, …) | une erreur : décomposez d'abord la collection en ses membres |
 
 Certains genres partagent un même type d'enregistrement (MultiPoint et LineString, MultiLineString et Polygon). Comme
 le GeoJSON, l'extension les distingue donc par le champ `type`.
@@ -72,20 +72,20 @@ Les opérateurs lisent et écrivent des lignes dont la structure relève de quel
 
 | Ligne | Type | Employée par |
 |---|---|---|
-| un polygone d'une couche | `{layer:string,fid:int64,geometry:MultiPolygon}` | les opérateurs [geo_prepare](operators/geo_prepare.md) |
-| un point à situer | `{pid:any,lon:float64,lat:float64}` | [geo_locate](operators/geo_locate.md) |
-| une géométrie à mesurer | `{pid:any,geometry:Polygon\|MultiPolygon}` | [geo_area](operators/geo_area.md), [geo_point_on_surface](operators/geo_point_on_surface.md) |
-| une paire de polygones | `{a:int64,b:int64,...}` | [geo_relate](operators/geo_relate.md), [geo_de9im_staged](operators/geo_de9im.md), [geo_intersection_area](operators/geo_intersection_area.md) |
+| un polygone d'une couche | `{layer:string,fid:int64,geometry:MultiPolygon}` | les opérateurs [spatial.prepare](operators/geo_prepare.md) |
+| un point à situer | `{pid:any,lon:float64,lat:float64}` | [spatial.locate](operators/geo_locate.md) |
+| une géométrie à mesurer | `{pid:any,geometry:Polygon\|MultiPolygon}` | [spatial.areas](operators/geo_area.md), [spatial.point_on_surface](operators/geo_point_on_surface.md) |
+| une paire de polygones | `{a:int64,b:int64,...}` | [spatial.relate](operators/geo_relate.md), [spatial.de9im_staged](operators/geo_de9im.md), [spatial.intersection_area](operators/geo_intersection_area.md) |
 
 `fid` identifie un polygone dans sa couche et doit y être unique ; `pid` identifie un point ou une géométrie et peut
-être de n'importe quel type. [geo_to_multipolygon](operators/geo_utilities.md) et
-[geo_polygons](operators/geo_utilities.md) transforment une couche de polygones et de multipolygones en multipolygones
+être de n'importe quel type. [spatial.to_multipolygon](operators/geo_utilities.md) et
+[spatial.polygons](operators/geo_utilities.md) transforment une couche de polygones et de multipolygones en multipolygones
 dotés d'un `fid`.
 
 ## Coordonnées de la grille {#grid-coordinates}
 
 Les jeux de données préparés et les tests exacts emploient des coordonnées entières : la longitude et la latitude
-exprimées en unités de 1e-7 degré, en `int64` (environ 1 cm). La page [geo_prepare](operators/geo_prepare.md) décrit
+exprimées en unités de 1e-7 degré, en `int64` (environ 1 cm). La page [spatial.prepare](operators/geo_prepare.md) décrit
 les tables.
 
 ## Précision {#precision}
@@ -106,15 +106,15 @@ tracée 10 m à côté de sa position réelle donne une réponse exacte, mais r
 Les mesures sont calculées en virgule flottante. Les superficies concordent avec GeographicLib à 1e-7 près en valeur
 relative ; les longueurs et les distances concordent avec `geod` de PROJ à environ 10 µm près, jusqu'à 2 800 km
 ([mesures st_*](functions/st_measures.md)). L'opérateur
-[geo_point_distance](operators/geo_measures.md#geo_point_distance) privilégie la vitesse au détriment d'une
+[spatial.point_distance](operators/geo_measures.md#geo_point_distance) privilégie la vitesse au détriment d'une
 part d'exactitude : l'écart atteint au plus 1,3 m dans un rayon de 7 km. Les lecteurs qui arrondissent (`digits` 7 de
-[geo_geoarrow_rows](operators/geo_geoarrow.md)) placent les coordonnées sur la grille des tests.
+[spatial.geoarrow_rows](operators/geo_geoarrow.md)) placent les coordonnées sur la grille des tests.
 
 ## Matrices DE-9IM {#de-9im-matrices}
 
 Une matrice [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM) est une `string` de neuf caractères (`F`, `0`, `1`, `2`),
 dans l'ordre de `ST_Relate` de PostGIS, par exemple `"FF2F11212"` pour deux polygones qui se touchent. Les prédicats
-`geo9_*` reçoivent une telle chaîne (voir [geo_de9im_staged](operators/geo_de9im.md)). La section
+`geo9_*` reçoivent une telle chaîne (voir [spatial.de9im_staged](operators/geo_de9im.md)). La section
 [La matrice DE-9IM, pas à pas](../geospatial/relations.md#the-de-9im-matrix-step-by-step) explique,
 figures à l'appui, comment l'interpréter.
 
@@ -123,9 +123,9 @@ figures à l'appui, comment l'interpréter.
 Une fonction qui ne peut pas traiter son entrée renvoie une [valeur
 d'erreur](https://superdb.org/super-sql/types/error.html) dont le champ `on` contient l'entrée, par exemple
 `error({message:"st: unsupported geometry type",on:{type:"Circle",…}})`. Avec les fonctions `st_*`, une géométrie null
-produit `"st: null geometry"`. Les fonctions auxiliaires `geo_*` ([geo_bbox,
-geo_to_multipolygon](functions/geo_geometry.md)) renvoient plutôt null lorsque l'entrée est null, et les opérateurs
-[geo_area](operators/geo_area.md) et [geo_point_on_surface](operators/geo_point_on_surface.md) ne produisent alors
+produit `"st: null geometry"`. Les fonctions auxiliaires `geo_*` ([spatial.bbox,
+spatial.to_multipolygon](functions/geo_geometry.md)) renvoient plutôt null lorsque l'entrée est null, et les opérateurs
+[spatial.areas](operators/geo_area.md) et [spatial.point_on_surface](operators/geo_point_on_surface.md) ne produisent alors
 aucune ligne. Une géométrie vide a une superficie et une longueur nulles, comme dans PostGIS. Lorsqu'une fonction n'a
 aucune valeur à renvoyer (le rectangle englobant, la distance, le geohash), elle produit `"st: empty geometry"`.
 

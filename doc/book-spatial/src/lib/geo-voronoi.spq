@@ -1,22 +1,22 @@
 -- Voronoi tessellation of the points of a layer, in Québec Lambert (EPSG:32198), with geo-types.spq, geo.spq,
 -- geo-rel.spq, st.spq, st-extra.spq and geo-knn.spq (lib/DEPENDS).
 --
--- geo_voronoi L, B, R turns points {pid, lon, lat} of layer L (pid the layer's tid, prepared by geo_prepare_knn) into
+-- voronoi L, B, R turns points {pid, lon, lat} of layer L (pid the layer's tid, prepared by prepare_knn) into
 -- {pid, geometry}: the cell of each point, the part of the plane nearer to it than to any other point of the layer,
 -- as a Polygon in longitude and latitude (typed, built from numbers: _gt_build). B = [lon_min, lat_min, lon_max, lat_max]: the cells are cut by the
 -- Lambert rectangle that holds this box, so that the cells of the points on the outside are closed. Distances are
 -- planar, in Lambert metres. Points at the same place get the same cell. R > 0 limits each cell to the square of
 -- side 2 R around its point (the nearest-facility zone within R metres, and a bound on the work where points are
 -- sparse); R = 0: no limit.
--- geo_delaunay L, B gives the Delaunay triangles {pid, a, b}: the point and two neighbours whose cells meet at a
+-- delaunay L, B gives the Delaunay triangles {pid, a, b}: the point and two neighbours whose cells meet at a
 -- vertex of the point's cell (each triangle comes once per corner).
 --
 -- Method, no loop: a vertex of the cell of p is the centre of a circle through p and two of its neighbours with no
--- other point inside. For each point, the N nearest neighbours (geo_knn) and the 4 mirror images of p across the
+-- other point inside. For each point, the N nearest neighbours (knn) and the 4 mirror images of p across the
 -- sides of the rectangle (their bisectors are the sides themselves): the centres of the circles through p and every
 -- pair (with R, 4 more images at 2 R, whose bisectors make the square), kept when no neighbour is nearer to the centre than p, sorted by angle around p, give the cell. The cell is
 -- exact when it lies within half the distance of the 16th neighbour (2 % of margin for the difference between the
--- geodesic order of geo_knn and Lambert distances): no farther point can cut it. Otherwise (a cell on the outside of
+-- geodesic order of knn and Lambert distances): no farther point can cut it. Otherwise (a cell on the outside of
 -- a cluster, stretched to the rectangle), up to 5 passes: the 48 nearest of the points within twice its radius that
 -- cut it join its neighbours; the cell is exact when none cuts it any more. A cell not proven exact is an error,
 -- never a wrong cell.
@@ -94,7 +94,7 @@ op _vor_try L, B, R, N: (
   | values {pid, lon, lat, ns, nn, dn:dn < 0.0 ? dn : _vor_lambert_d(lon, lat, ns, dn)}
   | _vor_cell B, R
 )
--- the Lambert distance of the farthest neighbour (geo_knn orders by geodesic distance)
+-- the Lambert distance of the farthest neighbour (knn orders by geodesic distance)
 fn _vor_lambert_d(lon, lat, ns, dn): (
   [unnest [{ns, p:_st_lccf(lon, lat)}] | unnest n:=ns with p | values {q:_st_lccf(n.lon, n.lat), p}
    | values sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1])) | sort -r this | head 1][0]
@@ -133,7 +133,7 @@ op _vor_block L: (
   | unnest o:=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,0],[0,1],[1,-1],[1,0],[1,1]] with pid, lon, lat, rad, lv, cx, cy
   | values {pid, lon, lat, rad, key:_geo_cell_key(lv, cx + o[0], cy + o[1])}
   | join (from geo_knn_points@main | where layer == L) as {P, T} on P.key = T.key
-  | values {pid:P.pid, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geo_geodesic(P.lon, P.lat, T.lon, T.lat), rad:P.rad}
+  | values {pid:P.pid, tid:T.tid, tlon:T.lon, tlat:T.lat, d:geodesic(P.lon, P.lat, T.lon, T.lat), rad:P.rad}
   | where d <= rad
   | values {pid, tid, tlon, tlat, d}
 )
@@ -166,8 +166,8 @@ op _vor_check NAME, B: (
   | _knn_check NAME
 )
 
-op geo_voronoi L, B, R: (
-  _vor_check "geo_voronoi", B
+op voronoi L, B, R: (
+  _vor_check "voronoi", B
   | fork
     ( where is_error(this) )
     ( where not is_error(this)
@@ -176,11 +176,11 @@ op geo_voronoi L, B, R: (
           ? {pid, geometry:_gt_build("Polygon", [[...[unnest [{v, px, py}] | unnest q:=v with px, py
                                                       | values _st_lcci(px + q.x, py + q.y)],
                                                   _st_lcci(px + v[0].x, py + v[0].y)]])}
-          : error({message:"geo_voronoi: cell not proven exact after 5 passes", on:pid}) )
+          : error({message:"spatial.voronoi: cell not proven exact after 5 passes", on:pid}) )
 )
 
-op geo_delaunay L, B: (
-  _vor_check "geo_delaunay", B
+op delaunay L, B: (
+  _vor_check "delaunay", B
   | fork
     ( where is_error(this) )
     ( where not is_error(this)

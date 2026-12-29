@@ -1,4 +1,4 @@
-# geo_gi, geo_gi_star {#geo_gi-geo_gi_star}
+# spatial.gi, spatial.gi_star {#spatialgi-spatialgi_star}
 
 *Opérateurs*
 
@@ -7,8 +7,8 @@ Calculent le G local de Getis et Ord, qui révèle les points chauds et les poin
 ## Synopsis {#synopsis}
 
 ```
-geo_gi <wid>
-geo_gi_star <wid>
+spatial.gi <wid>
+spatial.gi_star <wid>
 ```
 ```
 entrée:  {id: any, v: number}
@@ -17,26 +17,26 @@ sortie:  {id, v, g, e_g, var_g, z, p}     (une ligne par id)
 
 Bibliothèque : `geo-stats.spq` (avec `geo-types.spq`, `geo.spq` et `geo-knn.spq`). Équivalent R :
 `spdep::localG(x, listw, zero.policy = TRUE)`, dont l'attribut `internals` donne `g`, `e_g` et `var_g` ;
-`geo_gi_star` équivaut à `localG` appliquée à `include.self(nb)`. Équivalent PostGIS : aucun.
+`spatial.gi_star` équivaut à `localG` appliquée à `include.self(nb)`. Équivalent PostGIS : aucun.
 
 ## En un coup d'œil {#at-a-glance}
 
 | | |
 |---|---|
 | Unités | `g` : une part du total des valeurs, sans unité ; `z` : une cote z ; `p` : valeur p bilatérale |
-| Cas limites | `z` et `p` valent null quand la variance est nulle : une île pour `geo_gi` ; pour `geo_gi_star`, une unité qui a toutes les unités pour voisines ; des valeurs toutes égales ; une valeur null ou NaN : écartée et renvoyée sous forme d'erreur, mais encore comptée dans les sommes de ligne de ses voisins |
+| Cas limites | `z` et `p` valent null quand la variance est nulle : une île pour `spatial.gi` ; pour `spatial.gi_star`, une unité qui a toutes les unités pour voisines ; des valeurs toutes égales ; une valeur null ou NaN : écartée et renvoyée sous forme d'erreur, mais encore comptée dans les sommes de ligne de ses voisins |
 | Limites | les valeurs doivent être des comptes ou des montants positifs, car G représente une part de leur total |
 | Lire le résultat | un `z` positif signale un point chaud (des valeurs élevées autour de l'unité) ; un `z` négatif, un point froid |
-| Voir aussi | [geo_weights_self](geo_weights.md) pour `geo_gi_star` sur des pondérations standardisées, [geo_emerging_hotspots](geo_emerging_hotspots.md), [Points chauds et taux](../statistiques/hotspots.md) |
+| Voir aussi | [spatial.weights_self](geo_weights.md) pour `spatial.gi_star` sur des pondérations standardisées, [spatial.emerging_hotspots](geo_emerging_hotspots.md), [Points chauds et taux](../statistiques/hotspots.md) |
 
 ## Description {#description}
 
 Gi compare la somme des valeurs autour d'une unité à celle que recueilleraient les mêmes pondérations si les valeurs
-étaient réparties au hasard. `geo_gi` exclut l'unité elle-même : il ignore les paires `(i, i)` des pondérations.
-`geo_gi_star` l'inclut, avec la pondération de la paire `(i, i)` quand la matrice en contient une, et 1 sinon. Avec des
+étaient réparties au hasard. `spatial.gi` exclut l'unité elle-même : il ignore les paires `(i, i)` des pondérations.
+`spatial.gi_star` l'inclut, avec la pondération de la paire `(i, i)` quand la matrice en contient une, et 1 sinon. Avec des
 pondérations binaires (`nb2listw(include.self(nb), style = "B")` de spdep), aucune paire n'est donc à ajouter. Pour des
-pondérations standardisées qui incluent l'unité, chargez les paires `(i, i)` avec [geo_weights_self](geo_weights.md)
-avant `geo_weights_row`.
+pondérations standardisées qui incluent l'unité, chargez les paires `(i, i)` avec [spatial.weights_self](geo_weights.md)
+avant `spatial.weights_row`.
 
 ```
 G*i: x̄, s² sur toutes les valeurs          EG = W_i x̄     VG = s² (n S1_i - W_i²) / (n - 1)
@@ -60,7 +60,7 @@ l'extension une fois 1e9 soustrait.
 les autres fonctions de spdep standardisent de nouveau les lignes sur les unités conservées, alors que cette
 bibliothèque emploie les pondérations telles qu'elles sont enregistrées. Filtrez donc les unités
 (`where v is not null`), construisez la matrice sur ces unités ou restreignez-la à elles, puis appliquez
-`geo_weights_row`. Une valeur null ou NaN transmise à la statistique est écartée et renvoyée sous forme de ligne
+`spatial.weights_row`. Une valeur null ou NaN transmise à la statistique est écartée et renvoyée sous forme de ligne
 d'erreur, mais les pondérations de ses voisins la comptent encore dans leurs sommes de ligne.
 
 ## Exemples {#examples}
@@ -83,8 +83,8 @@ d'erreur, mais les pondérations de ses voisins la comptent encore dans leurs so
 super db init -q ~/lake
 for t in "wid geo_weights" "id quartiers"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use quartiers ~/quartiers.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from quartiers | values {id, geometry} | geo_weights_contig 'reine', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'reine' | geo_weights_row | values {...this, wid:'reine_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from quartiers | values {id, geometry} | spatial.weights_contig 'reine', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'reine' | spatial.weights_row | values {...this, wid:'reine_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 ```
 ```mdtest-output
@@ -97,8 +97,8 @@ super db -attach ~/lake -s -c "from geo_weights | count() by wid | sort wid"
 Calculons Gi* avec les pondérations binaires, puis Gi avec les pondérations standardisées :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi_star 'reine' | where id in [1, 9] | values {id, g:round(g * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "from quartiers | values {id, v} | geo_gi 'reine_w' | where id in [1, 9] | values {id, z:round(z * 1e3) / 1e3}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.gi_star 'reine' | where id in [1, 9] | values {id, g:round(g * 1e4) / 1e4, z:round(z * 1e3) / 1e3, p:round(p * 1e4) / 1e4}"
+super db -attach ~/lake -s -c "import spatial from quartiers | values {id, v} | spatial.gi 'reine_w' | where id in [1, 9] | values {id, z:round(z * 1e3) / 1e3}"
 ```
 ```mdtest-output
 {id:1,g:0.2653,z:-1.815,p:0.0696}
@@ -131,16 +131,16 @@ du canal de Lachine au centre-ville, puis jusqu'à Rosemont et Hochelaga. L'Oues
 un point froid.
 
 **Construction de la carte.** Nous ne lisons que les coordonnées du répertoire, que nous regroupons en hexagones
-de 1 km² avec [geo_hex_cell](geo_hex.md) ; les comptes se trouvent dans
+de 1 km² avec [spatial.hex_cell](geo_hex.md) ; les comptes se trouvent dans
 [data/gtc](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/gtc) du dépôt. Nous gardons
-les hexagones dont le centre se trouve sur la terre ferme ([geo_scan](geo_scan.md) du territoire terrestre de
+les hexagones dont le centre se trouve sur la terre ferme ([spatial.scan](geo_scan.md) du territoire terrestre de
 Montréal sur la grille de geo_hex), avec 0 là où ne se trouve aucun terrain. Les pondérations relient chaque hexagone à
-ses six voisins ([geo_weights_contig](geo_weights.md)), et Gi* inclut l'hexagone lui-même. Le script
-[gi.sh](../../scripts/maps/gi.sh) dessine la carte à partir des données, en SuperSQL seulement : `st_assvg` convertit
+ses six voisins ([spatial.weights_contig](geo_weights.md)), et Gi* inclut l'hexagone lui-même. Le script
+[gi.sh](../../scripts/maps/gi.sh) dessine la carte à partir des données, en SuperSQL seulement : `spatial.assvg` convertit
 les géométries en SVG ([fetch.sh](../../scripts/maps/fetch.sh) télécharge les sources et reconstruit les données).
 
 Appliquons les mêmes étapes à 30 hexagones de la carte, autour de son point chaud le plus fort. `id` numérote les
-hexagones, `c` et `r` donnent la colonne et la rangée de geo_hex_cell, et `n`, le nombre de terrains. L'exemple lit
+hexagones, `c` et `r` donnent la colonne et la rangée de spatial.hex_cell, et `n`, le nombre de terrains. L'exemple lit
 aussi `geo-rel.spq`, `st.spq`, `st-extra.spq` et `geo-hex.spq` :
 
 ```mdtest-input hexmtl.json
@@ -179,9 +179,9 @@ aussi `geo-rel.spq`, `st.spq`, `st-extra.spq` et `geo-hex.spq` :
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby c hexmtl
 super db -attach ~/lake load -q -use hexmtl ~/hexmtl.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o /dev/null -c "from hexmtl | values {id, geometry:geo_hex_polygon(c, r, 1.0)} | geo_weights_contig 'hexmtl', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from hexmtl | values {id, v:n} | geo_gi_star 'hexmtl'
+super db -attach ~/lake -o /dev/null -c "import spatial from hexmtl | values {id, geometry:spatial.hex_polygon(c, r, 1.0)} | spatial.weights_contig 'hexmtl', true | load geo_weights"
+super db -attach ~/lake -s -c "import spatial
+  from hexmtl | values {id, v:n} | spatial.gi_star 'hexmtl'
   | values {id, v, z:round(z * 100) / 100, spot:z >= 1.96 ? 'hot' : z <= -1.96 ? 'cold' : 'none'}
   | where spot != 'none' | sort -r z"
 ```
@@ -235,8 +235,8 @@ Saint-Frédéric) :
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby id munis
 super db -attach ~/lake load -q -use munis ~/munis.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from munis | values {id, geometry} | geo_weights_contig 'mq', true | load geo_weights"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -o /dev/null -c "from geo_weights | where wid == 'mq' | geo_weights_row | values {...this, wid:'mq_w'} | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from munis | values {id, geometry} | spatial.weights_contig 'mq', true | load geo_weights"
+super db -attach ~/lake -o /dev/null -c "import spatial from geo_weights | where wid == 'mq' | spatial.weights_row | values {...this, wid:'mq_w'} | load geo_weights"
 super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 ```
 ```mdtest-output
@@ -250,8 +250,8 @@ super db -attach ~/lake -s -c "from geo_weights | where wid == 'mq_w' | count()"
 **Points chauds de terrains contaminés.** Calculons le Gi* du taux avec les pondérations binaires `mq`, et gardons seulement les unités significatives :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_gi_star 'mq'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.gi_star 'mq'
   | where abs(z) > 1.96
   | join (from munis) as {g, m} on g.id == m.id
   | values {name:m.name, z:round(g.z * 100) / 100, spot:g.z > 0 ? 'hot' : 'cold'} | sort -r z"
@@ -272,8 +272,8 @@ froid : son voisinage porte moins que sa part.
 **Classer chaque municipalité pour une carte**, selon les trois niveaux de confiance usuels :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_gi_star 'mq'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.gi_star 'mq'
   | values {id, class:z > 2.58 ? 'hot 99 %' : z > 1.96 ? 'hot 95 %' : z > 1.65 ? 'hot 90 %' : z < -1.96 ? 'cold 95 %' : 'none'}
   | aggregate ids:=collect(id) by class | sort class"
 ```
@@ -291,8 +291,8 @@ Saint-Frédéric (10) et de Saint-Théophile (3) portent des valeurs élevées, 
 municipalités :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -I geo-stats.spq -s -c "
-  from munis | values {id, v:1000.0 * sites / pop} | geo_gi 'mq_w'
+super db -attach ~/lake -s -c "import spatial
+  from munis | values {id, v:1000.0 * sites / pop} | spatial.gi 'mq_w'
   | where id in [10, 3] | values {id, z:round(z * 100) / 100}"
 ```
 ```mdtest-output

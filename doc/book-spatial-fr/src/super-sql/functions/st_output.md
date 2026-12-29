@@ -7,7 +7,7 @@ Représentation textuelle des géométries en WKT ou en GeoJSON
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le répertoire `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
 et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent uniquement en minuscules
-(`st_area`, et non `ST_Area`), car les noms des fonctions définies par l'utilisateur sont sensibles à la casse en
+(`spatial.area`, et non `ST_Area`), car les noms des fonctions définies par l'utilisateur sont sensibles à la casse en
 SuperSQL.
 
 Ces fonctions sérialisent des géométries sous forme de texte. Pour lire le WKT, le WKB et d'autres formats, voir
@@ -15,9 +15,9 @@ Ces fonctions sérialisent des géométries sous forme de texte. Pour lire le WK
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_astext`](#st_astext) | string |
-| [`st_asgeojson`](#st_asgeojson) | string |
-| [`st_asgeojson_digits`](#st_asgeojson_digits) | string |
+| [`spatial.astext`](#spatialastext) | string |
+| [`spatial.asgeojson`](#spatialasgeojson) | string |
+| [`spatial.asgeojson_digits`](#spatialasgeojson_digits) | string |
 
 Les usages courants ci-dessous lisent un petit fichier de géométries tracées à main levée : un lac et son île (un
 trou), une municipalité formée de deux îles, une rivière et une station météorologique.
@@ -29,10 +29,10 @@ trou), une municipalité formée de deux îles, une rivière et une station mét
 {"name":"Québec/Jean-Lesage station","g":{"type":"Point","coordinates":[-71.38,46.79]}}
 ```
 
-## st_astext {#st_astext}
+## spatial.astext {#spatialastext}
 
 ```
-st_astext(g geometry) -> string
+spatial.astext(g geometry) -> string
 ```
 
 PostGIS : `ST_AsText(geom)`.
@@ -50,7 +50,7 @@ géométries d'origine.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_astext({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
+super -s -c "import spatial values spatial.astext({type:'Polygon',coordinates:[[[-71.3,46.8],[-71.2,46.8],[-71.2,46.9],[-71.3,46.9],[-71.3,46.8]],[[-71.27,46.83],[-71.27,46.87],[-71.23,46.87],[-71.23,46.83],[-71.27,46.83]]]})"
 ```
 ```mdtest-output
 "POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8),(-71.27 46.83,-71.27 46.87,-71.23 46.87,-71.23 46.83,-71.27 46.83))"
@@ -61,16 +61,16 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_aste
 **Afficher une géométrie dans un rapport**, en WKT, un format lisible et concis pour un point :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, wkt:st_astext(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Point' | values {name, wkt:spatial.astext(g)}"
 ```
 ```mdtest-output
 {name:"Québec/Jean-Lesage station",wkt:"POINT(-71.38 46.79)"}
 ```
 
-## st_asgeojson {#st_asgeojson}
+## spatial.asgeojson {#spatialasgeojson}
 
 ```
-st_asgeojson(g geometry) -> string
+spatial.asgeojson(g geometry) -> string
 ```
 
 PostGIS : `ST_AsGeoJSON(geom)`.
@@ -82,7 +82,7 @@ GeometryCollection s'écrit `{"type":"GeometryCollection","geometries":[…]}`.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson(st_point(-71.123456789123, 46.8))"
+super -s -c "import spatial values spatial.asgeojson(spatial.point(-71.123456789123, 46.8))"
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123456789,46.8]}"
@@ -96,21 +96,21 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 Feature avec ses propriétés :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "from '$HOME/formes.json' | where g.type == 'Point' | values {name, geometry:st_asgeojson(g)}"
+super -s -c "import spatial from '$HOME/formes.json' | where g.type == 'Point' | values {name, geometry:spatial.asgeojson(g)}"
 ```
 ```mdtest-output
 {name:"Québec/Jean-Lesage station",geometry:"{\"type\":\"Point\",\"coordinates\":[-71.38,46.79]}"}
 ```
 
-## st_asgeojson_digits {#st_asgeojson_digits}
+## spatial.asgeojson_digits {#spatialasgeojson_digits}
 
 ```
-st_asgeojson_digits(g geometry, digits int) -> string
+spatial.asgeojson_digits(g geometry, digits int) -> string
 ```
 
 PostGIS : `ST_AsGeoJSON(geom, maxdecimaldigits)`.
 
-Comme `st_asgeojson`, avec au plus `digits` décimales.
+Comme `spatial.asgeojson`, avec au plus `digits` décimales.
 
 Différence avec PostGIS : la fonction porte un nom distinct, car les fonctions SuperSQL ont un nombre d'arguments fixe
 (pas de paramètre facultatif).
@@ -118,7 +118,7 @@ Différence avec PostGIS : la fonction porte un nom distinct, car les fonctions
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asgeojson_digits(st_point(-71.123456789123, 46.8), 3)"
+super -s -c "import spatial values spatial.asgeojson_digits(spatial.point(-71.123456789123, 46.8), 3)"
 ```
 ```mdtest-output
 "{\"type\":\"Point\",\"coordinates\":[-71.123,46.8]}"
@@ -130,7 +130,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_asge
 rivières. L'exemple compare une ligne telle que numérisée, avec tous ses chiffres, puis avec 5 décimales :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {type:'LineString', coordinates:[[-71.3712345678, 46.8601234567], [-71.3298765432, 46.8412345678], [-71.2901234567, 46.8298765432]]} | values {full:st_asgeojson(this), digits_5:st_asgeojson_digits(this, 5)}"
+super -s -c "import spatial values {type:'LineString', coordinates:[[-71.3712345678, 46.8601234567], [-71.3298765432, 46.8412345678], [-71.2901234567, 46.8298765432]]} | values {full:spatial.asgeojson(this), digits_5:spatial.asgeojson_digits(this, 5)}"
 ```
 ```mdtest-output
 {full:"{\"type\":\"LineString\",\"coordinates\":[[-71.371234568,46.860123457],[-71.329876543,46.841234568],[-71.290123457,46.829876543]]}",digits_5:"{\"type\":\"LineString\",\"coordinates\":[[-71.37123,46.86012],[-71.32988,46.84123],[-71.29012,46.82988]]}"}
@@ -147,8 +147,8 @@ Les mêmes fonctions s'emploient dans une requête SQL. Sur ce fichier :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_astext(g) AS wkt FROM '$HOME/places.json' ORDER BY id"
+super -static -s -c "import spatial
+  SELECT id, spatial.astext(g) AS wkt FROM '$HOME/places.json' ORDER BY id"
 ```
 ```mdtest-output
 {id:1,wkt:"POLYGON((-71.3 46.8,-71.2 46.8,-71.2 46.9,-71.3 46.9,-71.3 46.8))"}
@@ -157,8 +157,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
 ```
 
 Chaque coordonnée est restituée telle qu'elle est écrite dans le fichier, puisque cette écriture est la plus courte
-représentation décimale de son `float64`. Le texte ne comporte que deux dimensions : `st_astext`, comme
-`st_asgeojson`, ignore sans avertissement une troisième coordonnée (`POINT(-71.2 46.8)` pour `[-71.2,46.8,120.5]`).
+représentation décimale de son `float64`. Le texte ne comporte que deux dimensions : `spatial.astext`, comme
+`spatial.asgeojson`, ignore sans avertissement une troisième coordonnée (`POINT(-71.2 46.8)` pour `[-71.2,46.8,120.5]`).
 
 ## Voir aussi {#see-also}
 

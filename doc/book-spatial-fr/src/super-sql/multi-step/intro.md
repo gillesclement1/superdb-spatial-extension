@@ -38,8 +38,8 @@ Les scripts de pilotage cherchent `super` dans le `PATH` (ou dans `$SUPER`) et l
 
 D'autres opérateurs procèdent aussi par étapes, chacune chargeant une table de la base de données courante. Ce livre
 les classe néanmoins parmi les opérateurs, car c'est l'utilisateur qui exécute chaque étape, une requête à la fois :
-[geo_prepare](../operators/geo_prepare.md), [geo_de9im_staged](../operators/geo_de9im.md) et
-[geo_dp_*](../operators/geo_simplify.md).
+[spatial.prepare](../operators/geo_prepare.md), [spatial.de9im_staged](../operators/geo_de9im.md) et
+[spatial.dp_*](../operators/geo_simplify.md).
 
 **Variante expérimentale.** La bibliothèque propose enfin une variante de la construction des anneaux qui remplace le
 script de pilotage par les [fonctions récursives](https://superdb.org/super-sql/declarations/functions.html) de

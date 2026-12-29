@@ -22,23 +22,23 @@ first map of the previous page.
 The distance from Québec City to Montréal, on the ellipsoid and on a sphere:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values {ellipsoid_km:round(st_distance(st_point(-71.21, 46.81), st_point(-73.57, 45.50))) / 1000,
-          sphere_km:round(st_distancesphere(st_point(-71.21, 46.81), st_point(-73.57, 45.50))) / 1000,
-          geodesic_km:round(geo_geodesic(-71.21, 46.81, -73.57, 45.50)) / 1000}"
+super -s -c "import spatial
+  values {ellipsoid_km:round(spatial.distance(spatial.point(-71.21, 46.81), spatial.point(-73.57, 45.50))) / 1000,
+          sphere_km:round(spatial.distancesphere(spatial.point(-71.21, 46.81), spatial.point(-73.57, 45.50))) / 1000,
+          geodesic_km:round(spatial.geodesic(-71.21, 46.81, -73.57, 45.50)) / 1000}"
 ```
 ```mdtest-output
 {ellipsoid_km:233.299,sphere_km:232.926,geodesic_km:233.299}
 ```
 
-`st_distance` and `geo_geodesic` give the geodesic on the ellipsoid (Vincenty's formula); `st_distancesphere`
+`spatial.distance` and `spatial.geodesic` give the geodesic on the ellipsoid (Vincenty's formula); `spatial.distancesphere`
 uses a sphere, simpler and 0.2 % short here.
 
-From a point to a line or a polygon, `st_distance` runs to the nearest point of the edges, 0 inside a polygon.
+From a point to a line or a polygon, `spatial.distance` runs to the nearest point of the edges, 0 inside a polygon.
 Each edge is taken as the straight segment between its ends in longitude and latitude (the same edges as the tests
 of position), and the distance to the nearest point is then measured on the ellipsoid.  An edge that followed the
 geodesic instead would give a distance within 0.03 % on ordinary edges, up to 0.8 % on edges tens of kilometres long
-in the north (see [st_distance](../super-sql/functions/st_measures.md#st_distance)).  Two lines or two polygons give
+in the north (see [spatial.distance](../super-sql/functions/st_measures.md#spatialdistance)).  Two lines or two polygons give
 an error.
 
 The path itself is a *geodesic*, the shortest line on the ellipsoid.  A map draws it straight only along a
@@ -58,16 +58,16 @@ page [Geodesy](../super-sql/functions/geo_geodesy.md#common-uses).
 The area of a square of 0.1 degree at 46.8° N, on the ellipsoid and on two maps:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values st_makeenvelope(-71.3, 46.8, -71.2, 46.9)
-  | values {ellipsoid_km2:round(st_area(this) / 1e4) / 100, lambert_km2:round(st_area(st_transform(this, 4326, 32198)) / 1e4) / 100,
-            mercator_km2:round(st_area(st_transform(this, 4326, 3857)) / 1e4) / 100}"
+super -s -c "import spatial
+  values spatial.makeenvelope(-71.3, 46.8, -71.2, 46.9)
+  | values {ellipsoid_km2:round(spatial.area(this) / 1e4) / 100, lambert_km2:round(spatial.area(spatial.transform(this, 4326, 32198)) / 1e4) / 100,
+            mercator_km2:round(spatial.area(spatial.transform(this, 4326, 3857)) / 1e4) / 100}"
 ```
 ```mdtest-output
 {ellipsoid_km2:84.79,lambert_km2:84.51,mercator_km2:181.19}
 ```
 
-On the ellipsoid, `st_area` (and the operator `geo_area`, for whole layers) sums the area under each edge taken as
+On the ellipsoid, `spatial.area` (and the operator `spatial.areas`, for whole layers) sums the area under each edge taken as
 a geodesic (Karney's method).  On a map the area is planar: Québec Lambert is 0.3 % short here, Web Mercator more
 than twice too large, and more so to the north (the map of the previous page: Nord-du-Québec 3.2 times).
 
@@ -81,9 +81,9 @@ statistics operators take an EPSG code for that).
 > the coordinates themselves (boxes, moves, grids), **degrees**.  Angles are in radians.  The next page gives the
 > unit of each function.
 
-See also: [Geodesy](../super-sql/functions/geo_geodesy.md) (`geo_geodesic`, the edge areas),
-[Measures](../super-sql/functions/st_measures.md) (`st_area`, `st_length`, `st_distance`),
-[geo_area](../super-sql/operators/geo_area.md), [Sphere Distance](../super-sql/functions/st_closest.md),
+See also: [Geodesy](../super-sql/functions/geo_geodesy.md) (`spatial.geodesic`, the edge areas),
+[Measures](../super-sql/functions/st_measures.md) (`spatial.area`, `spatial.length`, `spatial.distance`),
+[spatial.areas](../super-sql/operators/geo_area.md), [Sphere Distance](../super-sql/functions/st_closest.md),
 [Azimuth and Projection](../super-sql/functions/st_azimuth.md); planar, geodesic and edge in the
 [Glossary](../glossary.md#computation).
 

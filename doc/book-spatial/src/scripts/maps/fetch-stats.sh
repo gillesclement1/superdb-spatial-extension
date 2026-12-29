@@ -1,12 +1,12 @@
 #!/bin/sh
 # usage: sh fetch-stats.sh RAW DATA
-# Downloads the sources of the five maps of the pages geo_relrisk, geo_moran (geo_lisa), geo_eb_rate, geo_gwr and
-# geo_clark_evans into RAW (one folder per source, never in the repository), then writes to DATA (the repository's
+# Downloads the sources of the five maps of the pages spatial.relrisk, spatial.moran (spatial.lisa), spatial.eb_rate, spatial.gwr and
+# spatial.clark_evans into RAW (one folder per source, never in the repository), then writes to DATA (the repository's
 # data/) the small extracts the maps are drawn from:
 #   data/gtc/estrie-municipalities.jsonl  contaminated sites and population per municipality of Estrie:
 #                                         {code, pop, sites}
 #   data/collisions/montreal-hex.jsonl    road collisions of Montréal, 2012-2021, per hexagon of 0.25 km²
-#                                         (geo_hex_cell): {c, r, ped (with a pedestrian victim), other}
+#                                         (spatial.hex_cell): {c, r, ped (with a pedestrian victim), other}
 #   data/dgeq/quebec-sections.jsonl       polling sections of six ridings of Québec City, general election of
 #                                         2022: {riding, section, electors, votes (election day), geometry}
 #   data/statcan/quebec-da.jsonl          dissemination areas of the CMA of Québec, census of 2021:
@@ -68,7 +68,7 @@ curl -sfL -A "$UA" -o "$R/arbres/arbres-publics.csv" \
 fi
 
 geo_libs geo-hex st-extra
-# contaminated sites per municipality of Estrie (st_contains on data/sda/estrie.jsonl), with the population of the
+# contaminated sites per municipality of Estrie (spatial.contains on data/sda/estrie.jsonl), with the population of the
 # Répertoire des municipalités (its code and population only); the two aquatic TNO, without population, are left out
 tail -c +4 "$R/mamh/MUN.csv" > "$R/mamh/MUN-nobom.csv"
 run -o "$R/mamh/pop.bsup" -i csv -c "values {code:f'{100000 + mcode::int64}'[1:], pop:mpopul::int64}" "$R/mamh/MUN-nobom.csv"
@@ -77,9 +77,9 @@ run -j -o "$D/gtc/estrie-municipalities.jsonl" -c "
   fork
     ( from '$D/sda/estrie.jsonl' | values {code, n:0} )
     ( from '$R/gtc/pts.bsup'
-      | join (from '$D/sda/estrie.jsonl' | values {code, box:st_extent([geometry]), geometry}) as {p, m} on true
+      | join (from '$D/sda/estrie.jsonl' | values {code, box:spatial.extent([geometry]), geometry}) as {p, m} on true
       | where p.lon >= m.box.xmin and p.lon <= m.box.xmax and p.lat >= m.box.ymin and p.lat <= m.box.ymax
-          and st_contains(m.geometry, st_point(p.lon, p.lat))
+          and spatial.contains(m.geometry, spatial.point(p.lon, p.lat))
       | values {code:m.code, n:1} )
   | aggregate sites:=sum(n) by code
   | join (from '$R/mamh/pop.bsup') as {s, p} on s.code == p.code
@@ -87,7 +87,7 @@ run -j -o "$D/gtc/estrie-municipalities.jsonl" -c "
 # collisions: per hexagon of 0.25 km², those with a pedestrian victim and the others
 run -j -o "$D/collisions/montreal-hex.jsonl" -i csv -c "
   where LOC_LONG is not null and LOC_LAT is not null
-  | values {h:geo_hex_cell(LOC_LONG, LOC_LAT, 0.25), p:NB_VICTIMES_PIETON > 0 ? 1 : 0}
+  | values {h:spatial.hex_cell(LOC_LONG, LOC_LAT, 0.25), p:NB_VICTIMES_PIETON > 0 ? 1 : 0}
   | aggregate ped:=sum(p), other:=sum(1 - p) by c:=h.c, r:=h.r | sort c, r" "$R/collisions/collisions.csv"
 # turnout on election day per polling section (split sections, 28A and 28B, added up), six ridings of Québec City
 rm -rf "$R/dgeq/res" "$R/dgeq/shp"
@@ -108,18 +108,18 @@ run -j -o "$D/dgeq/quebec-sections.jsonl" -c "
 run -j -o "$D/statcan/quebec-da.jsonl" -c "
   from '$R/statcan/da-quebec.geojson' (format json) | unnest features | values {dauid:properties.DAUID, geometry}
   | join (from '$R/statcan/cma421.geojson' (format json) | unnest features | values {g:geometry}) as {d, m} on true
-  | where st_contains(m.g, st_centroid(d.geometry)) | values d
+  | where spatial.contains(m.g, spatial.centroid(d.geometry)) | values d
   | join (from '$R/statcan/profile-da.csv' (format csv) | where REF_AREA[0:11] == '2021S051224'
           | values {dauid:f'{ALT_GEO_CODE::int64}', k:CHARACTERISTIC, v:OBS_VALUE}
           | aggregate income:=max(k == 229. ? v : null), owner_cost:=max(k == 1472. ? v : null) by dauid) as {g, p}
       on g.dauid == p.dauid
   | values {dauid:g.dauid, income:p.income, owner_cost:p.owner_cost, geometry:g.geometry} | sort dauid"
 run -j -o "$D/grhq/quebec-cma-water.jsonl" -c "from '$R/grhq/quebec-cma-eau.geojson' (format json) | unnest features
-  | values {geometry:st_force2d(geometry)}"
+  | values {geometry:spatial.force2d(geometry)}"
 # the trees of the square {-396900, 183600, -395900, 184600} (Québec Lambert) of the Plateau-Mont-Royal, whose
 # inventory holds the trees of streets and of parks; coordinates rounded to 1e-6 degree
 run -j -o "$D/montreal/trees-plateau.jsonl" -i csv -c "
   where ARROND_NOM == 'Le Plateau-Mont-Royal' and Longitude is not null and Latitude is not null
-  | values {lon:Longitude, lat:Latitude, p:st_transform(st_point(Longitude, Latitude), 4326, 32198).coordinates}
+  | values {lon:Longitude, lat:Latitude, p:spatial.transform(spatial.point(Longitude, Latitude), 4326, 32198).coordinates}
   | where p[0] >= -396900.0 and p[0] < -395900.0 and p[1] >= 183600.0 and p[1] < 184600.0
   | values {lon:round(lon * 1e6) / 1e6, lat:round(lat * 1e6) / 1e6} | sort lon, lat" "$R/arbres/arbres-publics.csv"

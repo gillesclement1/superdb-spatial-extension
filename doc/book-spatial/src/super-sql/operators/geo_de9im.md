@@ -1,4 +1,4 @@
-# geo_de9im_staged
+# spatial.de9im_staged
 
 *Operator*
 
@@ -8,16 +8,16 @@ the predicates derived from it ([geo9_* functions](../functions/geo9_predicates.
 ## Synopsis
 
 ```
-geo_prepare_area
-geo9_contacts <la>, <lb>
-geo9_points <la>, <lb>
-geo9_locate_points <layer>, <side>
-geo9_nlocate_points <lb>
-geo_de9im_staged <la>, <lb>
-geo_de9im <la>, <lb>
+spatial.prepare_area
+spatial.de9im_contacts <la>, <lb>
+spatial.de9im_points <la>, <lb>
+spatial.de9im_locate_points <layer>, <side>
+spatial.de9im_nlocate_points <lb>
+spatial.de9im_staged <la>, <lb>
+spatial.de9im <la>, <lb>
 ```
 ```
-output of geo_de9im_staged and geo_de9im: {a: int64, b: int64, im: string}
+output of spatial.de9im_staged and spatial.de9im: {a: int64, b: int64, im: string}
 ```
 
 Library: `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-area.spq`, `geo-de9im.spq`.
@@ -41,27 +41,27 @@ II IB IE BI BB BE EI EB EE, where each character is:
 on it; for instance, two polygons touch when their interiors do not meet but
 their boundaries do.
 
-`geo_de9im_staged <la>, <lb>` returns `{a, b, im}`: one row for each
+`spatial.de9im_staged <la>, <lb>` returns `{a, b, im}`: one row for each
 polygon `a` of layer `<la>` and `b` of layer `<lb>` whose bounding boxes
 meet, with `im` the matrix of the pair.  The [functions `geo9_*`](../functions/geo9_predicates.md) turn a
 matrix into the predicates, with the semantics of PostGIS for two polygons.
 
 The matrix is computed in stages, each a query that loads a table of the
 current database, so that the memory of a stage is its own:
-1. `geo_prepare_area` prepares each layer: oriented edges, cells, bands,
+1. `spatial.prepare_area` prepares each layer: oriented edges, cells, bands,
    boxes.  This happens once per layer, possibly in batches of `fid`.
-2. `geo9_contacts <la>, <lb>` finds the pairs of edges that cross or touch,
-   and loads them into `geo9_contacts`.
-3. `geo9_points` picks the points to locate for the pairs whose boundaries do
+2. `spatial.de9im_contacts <la>, <lb>` finds the pairs of edges that cross or touch,
+   and loads them into `de9im_contacts`.
+3. `spatial.de9im_points` picks the points to locate for the pairs whose boundaries do
    not cross properly: the midpoint of each piece of an edge cut at the
    other polygon's vertices, and one vertex of each ring.  They go to
    `geo9_pts`.
-4. `geo9_locate_points` locates these points in the other polygon.
-   `geo9_nlocate_points` tells, for a piece lying on the other boundary,
+4. `spatial.de9im_locate_points` locates these points in the other polygon.
+   `spatial.de9im_nlocate_points` tells, for a piece lying on the other boundary,
    whether the two interiors are on the same side.  Both load `geo9_locs`.
-5. `geo_de9im_staged` assembles the matrices.
+5. `spatial.de9im_staged` assembles the matrices.
 
-`geo_de9im <la>, <lb>` computes the same matrices in one query once `geo9_contacts` is loaded (steps 3 to 5 at
+`spatial.de9im <la>, <lb>` computes the same matrices in one query once `de9im_contacts` is loaded (steps 3 to 5 at
 once).  It is simpler, but all its branches run at the same time, so its memory peak is the sum of theirs, where by stages
 it is the largest of them.
 
@@ -102,23 +102,22 @@ One square a, and five polygons b:
 The stages, with the layers loaded as tables `la` and `lb`:
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
 super db init -q ~/lake9
-for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" \
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a de9im_contacts" \
          "a geo9_pts" "a geo9_locs" "fid la" "fid lb"; do
   super db -attach ~/lake9 create -q -orderby $t
 done
 super db -attach ~/lake9 load -q -use la ~/a.json
 super db -attach ~/lake9 load -q -use lb ~/b.json
 for l in la lb; do
-  super db -attach ~/lake9 $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+  super db -attach ~/lake9 -o /dev/null -c "import spatial from $l | values {layer:'$l', fid, geometry} | spatial.prepare_area"
 done
-super db -attach ~/lake9 $I -o /dev/null -c "geo9_contacts 'la', 'lb' | load geo9_contacts"
-super db -attach ~/lake9 $I -o /dev/null -c "geo9_points 'la', 'lb' | load geo9_pts"
-super db -attach ~/lake9 $I -o /dev/null -c "geo9_locate_points 'lb', 0 | load geo9_locs"
-super db -attach ~/lake9 $I -o /dev/null -c "geo9_locate_points 'la', 1 | load geo9_locs"
-super db -attach ~/lake9 $I -o /dev/null -c "geo9_nlocate_points 'lb' | load geo9_locs"
-super db -attach ~/lake9 $I -s -c "geo_de9im_staged 'la', 'lb' | sort b"
+super db -attach ~/lake9 -o /dev/null -c "import spatial spatial.de9im_contacts 'la', 'lb' | load de9im_contacts"
+super db -attach ~/lake9 -o /dev/null -c "import spatial spatial.de9im_points 'la', 'lb' | load geo9_pts"
+super db -attach ~/lake9 -o /dev/null -c "import spatial spatial.de9im_locate_points 'lb', 0 | load geo9_locs"
+super db -attach ~/lake9 -o /dev/null -c "import spatial spatial.de9im_locate_points 'la', 1 | load geo9_locs"
+super db -attach ~/lake9 -o /dev/null -c "import spatial spatial.de9im_nlocate_points 'lb' | load geo9_locs"
+super db -attach ~/lake9 -s -c "import spatial spatial.de9im_staged 'la', 'lb' | sort b"
 ```
 ```mdtest-output
 {a:1,b:1,im:"212101212"}
@@ -134,10 +133,10 @@ b2 and b5 differ only in the BB cell: 1 for the shared side, 0 for the shared co
 rounding to 1e-7 degree: b5 moved 4e-8 degree away from the corner still gets `FF2F01212`, where GEOS, in floating
 point, gives `FF2FF1212` (disjoint).
 
-The same matrices in one query, with `geo_de9im`:
+The same matrices in one query, with `spatial.de9im`:
 
 ```mdtest-command dir=lib
-super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "geo_de9im 'la', 'lb' | sort b"
+super db -attach ~/lake9 -s -c "import spatial spatial.de9im 'la', 'lb' | sort b"
 ```
 ```mdtest-output
 {a:1,b:1,im:"212101212"}
@@ -152,11 +151,11 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 Pipe syntax: the predicates from the matrices.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
-  geo_de9im_staged 'la', 'lb'
+super db -attach ~/lake9 -s -c "import spatial
+  spatial.de9im_staged 'la', 'lb'
   | sort b
-  | values {b, touches:geo9_touches(im), overlaps:geo9_overlaps(im),
-            contains:geo9_contains(im), equals:geo9_equals(im)}"
+  | values {b, touches:spatial.im_touches(im), overlaps:spatial.im_overlaps(im),
+            contains:spatial.im_contains(im), equals:spatial.im_equals(im)}"
 ```
 ```mdtest-output
 {b:1,touches:false,overlaps:true,contains:false,equals:false}
@@ -166,7 +165,7 @@ super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 {b:5,touches:true,overlaps:false,contains:false,equals:false}
 ```
 
-b3 and b4 are both contained; `geo9_containsproperly` tells them apart: true for b3, false for b4, whose boundary lies on
+b3 and b4 are both contained; `spatial.im_containsproperly` tells them apart: true for b3, false for b4, whose boundary lies on
 a's.
 
 ---
@@ -175,10 +174,10 @@ SQL: the pairs where a contains b.  As in PostGIS, a polygon contains an
 equal polygon.
 
 ```mdtest-command dir=lib
-super db -attach ~/lake9 -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
+super db -attach ~/lake9 -s -c "import spatial
   SELECT a, b, im
-  FROM (geo_de9im_staged 'la', 'lb')
-  WHERE geo9_contains(im)
+  FROM (spatial.de9im_staged 'la', 'lb')
+  WHERE spatial.im_contains(im)
   ORDER BY b"
 ```
 ```mdtest-output
@@ -210,27 +209,26 @@ Plage-Jacques-Cartier park touches La Jacques-Cartier along its southern limit.
 The stages, in a database of their own (`geo9_pts` and `geo9_locs` hold the points of one pair of layers at a time):
 
 ```mdtest-command dir=lib
-I="-I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq"
 super db init -q ~/lakeq
-for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a geo9_contacts" \
+for t in "eid geo_aedges" "key geo_acells" "key geo_bands" "fid geo_boxes" "a de9im_contacts" \
          "a geo9_pts" "a geo9_locs" "fid mrc" "fid aires"; do
   super db -attach ~/lakeq create -q -orderby $t
 done
 for l in mrc aires; do
   super db -attach ~/lakeq load -q -use $l ~/$l.json
-  super db -attach ~/lakeq $I -o /dev/null -c "from $l | values {layer:'$l', fid, geometry} | geo_prepare_area"
+  super db -attach ~/lakeq -o /dev/null -c "import spatial from $l | values {layer:'$l', fid, geometry} | spatial.prepare_area"
 done
-super db -attach ~/lakeq $I -o /dev/null -c "geo9_contacts 'aires', 'mrc' | load geo9_contacts"
-super db -attach ~/lakeq $I -o /dev/null -c "geo9_points 'aires', 'mrc' | load geo9_pts"
-super db -attach ~/lakeq $I -o /dev/null -c "geo9_locate_points 'mrc', 0 | load geo9_locs"
-super db -attach ~/lakeq $I -o /dev/null -c "geo9_locate_points 'aires', 1 | load geo9_locs"
-super db -attach ~/lakeq -s -c "from geo9_contacts | count()"
+super db -attach ~/lakeq -o /dev/null -c "import spatial spatial.de9im_contacts 'aires', 'mrc' | load de9im_contacts"
+super db -attach ~/lakeq -o /dev/null -c "import spatial spatial.de9im_points 'aires', 'mrc' | load geo9_pts"
+super db -attach ~/lakeq -o /dev/null -c "import spatial spatial.de9im_locate_points 'mrc', 0 | load geo9_locs"
+super db -attach ~/lakeq -o /dev/null -c "import spatial spatial.de9im_locate_points 'aires', 1 | load geo9_locs"
+super db -attach ~/lakeq -s -c "from de9im_contacts | count()"
 ```
 ```mdtest-output
 9
 ```
 
-The step `geo9_nlocate_points 'mrc'` gives no row for these layers, and loading nothing is an error ("empty
+The step `spatial.de9im_nlocate_points 'mrc'` gives no row for these layers, and loading nothing is an error ("empty
 transaction"): it is left out here.  Run it, and load its rows, when it gives some.
 
 ---
@@ -238,9 +236,9 @@ transaction"): it is left out here.  Run it, and load its rows, when it gives so
 **How does each protected area relate to each MRC?**  The matrix, and the name of the relation:
 
 ```mdtest-command dir=lib
-super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
-  geo_de9im_staged 'aires', 'mrc'
-  | values {area:a, mrc:b, im, relation:geo9_within(im) ? 'within' : geo9_overlaps(im) ? 'overlaps' : geo9_touches(im) ? 'touches' : 'disjoint'}
+super db -attach ~/lakeq -s -c "import spatial
+  spatial.de9im_staged 'aires', 'mrc'
+  | values {area:a, mrc:b, im, relation:spatial.im_within(im) ? 'within' : spatial.im_overlaps(im) ? 'overlaps' : spatial.im_touches(im) ? 'touches' : 'disjoint'}
   | sort area, mrc"
 ```
 ```mdtest-output
@@ -251,15 +249,15 @@ super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
 {area:5,mrc:10,im:"FF2F11212",relation:"touches"}
 ```
 
-Unlike [geo_relate](geo_relate.md), the matrix tells a shared boundary (touches) from a shared surface (overlaps).  Mont-Sainte-Anne and La Jacques-Cartier, whose boxes do not meet, have no row.
+Unlike [spatial.relate](geo_relate.md), the matrix tells a shared boundary (touches) from a shared surface (overlaps).  Mont-Sainte-Anne and La Jacques-Cartier, whose boxes do not meet, have no row.
 
 ---
 
-**Protected areas that only touch an MRC**, to list the parks along its limit (SQL, with `geo_de9im` in one query):
+**Protected areas that only touch an MRC**, to list the parks along its limit (SQL, with `spatial.de9im` in one query):
 
 ```mdtest-command dir=lib
-super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.spq -I geo-de9im.spq -s -c "
-  SELECT a, b FROM (geo_de9im 'aires', 'mrc') WHERE geo9_touches(im)"
+super db -attach ~/lakeq -s -c "import spatial
+  SELECT a, b FROM (spatial.de9im 'aires', 'mrc') WHERE spatial.im_touches(im)"
 ```
 ```mdtest-output
 {a:5,b:10}
@@ -271,4 +269,4 @@ super db -attach ~/lakeq -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-area.
   [ST_Touches](https://postgis.net/docs/ST_Touches.html),
   [ST_Overlaps](https://postgis.net/docs/ST_Overlaps.html),
   [ST_Contains](https://postgis.net/docs/ST_Contains.html)
-- [geo_locate](geo_locate.md), for points
+- [spatial.locate](geo_locate.md), for points

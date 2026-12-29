@@ -44,8 +44,8 @@ edges must be cut, but it is right by construction.  `validation/buffer/` compar
 that fill, narrow parts that vanish, dense wavy outlines): they agree to 1e-5 of the area.
 
 **Distances on the ground.**  The curves are built in Québec Lambert (EPSG:32198; other projections will be added
-progressively to `st_transform`, see [Supported Projections](../functions/st_transform.md#supported-projections)).  It is conformal, so a disk stays a
-disk; D is multiplied by the scale of the projection at the latitude of each vertex (`geo_lambert_scale`: 1.0022 at
+progressively to `spatial.transform`, see [Supported Projections](../functions/st_transform.md#supported-projections)).  It is conformal, so a disk stays a
+disk; D is multiplied by the scale of the projection at the latitude of each vertex (`spatial.lambert_scale`: 1.0022 at
 45°, 0.9981 at 47°, 0.9925 at 53°).
 
 **Compared with GEOS** on the 11 524 contaminated sites of Québec (points, lines, polygons): the mean gap is 0.02 % of
@@ -69,7 +69,7 @@ Within 100 m: a disk, a band with round ends, and the rectangle grown by 100 m, 
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 100 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -s -c "import spatial values {fid, polygons:len(geometry.coordinates), rings:len(geometry.coordinates[0]), km2:round(spatial.area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 ```
 ```mdtest-output
 {fid:1,polygons:1,rings:1,km2:0.031}
@@ -86,7 +86,7 @@ Within 20 m, the hole is still there, smaller:
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh 20 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I st.spq -s -c "where fid == 3 | values {fid, rings:len(geometry.coordinates[0]), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -s -c "import spatial where fid == 3 | values {fid, rings:len(geometry.coordinates[0]), km2:round(spatial.area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 ```
 ```mdtest-output
 {fid:3,rings:2,km2:1.804}
@@ -102,7 +102,7 @@ left:
 
 ```mdtest-command dir=lib
 sh ../scripts/geo-buffer.sh -300 ~/lieux.json ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I st.spq -s -c "values {fid, polygons:len(geometry.coordinates), km2:round(st_area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
+super -s -c "import spatial values {fid, polygons:len(geometry.coordinates), km2:round(spatial.area(geometry) / 1000.0) / 1000.0}" ~/b.bsup
 sh ../scripts/geo-buffer.sh -600 ~/lieux.json ~/b.bsup 2> /dev/null
 super -s -c "count()" ~/b.bsup
 ```
@@ -145,8 +145,8 @@ segments of the river are joined into one MultiLineString, so that each buffer i
 super -o ~/river.bsup -c "aggregate c:=collect(geometry.coordinates)
   | values {fid:1, geometry:{type:'MultiLineString', coordinates:c}}" ../../../../data/grhq/saint-charles.jsonl
 sh ../scripts/geo-buffer.sh 100 ~/river.bsup ~/b.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {km:round(st_length(geometry) / 100) / 10}" ~/river.bsup
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values {polygons:len(geometry.coordinates), km2:round(st_area(geometry) / 1e4) / 100}" ~/b.bsup
+super -s -c "import spatial values {km:round(spatial.length(geometry) / 100) / 10}" ~/river.bsup
+super -s -c "import spatial values {polygons:len(geometry.coordinates), km2:round(spatial.area(geometry) / 1e4) / 100}" ~/b.bsup
 ```
 ```mdtest-output
 {km:33.9}

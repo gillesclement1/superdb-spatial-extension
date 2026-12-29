@@ -7,9 +7,9 @@ latitude, dans cet ordre, comme en GeoJSON (RFC 7946). Beaucoup de cartes Web af
 « 46.81, -71.21 ». Interprété dans cet ordre, le point se trouve en Antarctique, et aucune erreur ne le signale :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {right_km:round(st_distance(st_point(-71.21, 46.81), st_point(-73.57, 45.50)) / 1000),
-          swapped_km:round(st_distance(st_point(46.81, -71.21), st_point(45.50, -73.57)) / 1000)}"
+super -s -c "import spatial
+  values {right_km:round(spatial.distance(spatial.point(-71.21, 46.81), spatial.point(-73.57, 45.50)) / 1000),
+          swapped_km:round(spatial.distance(spatial.point(46.81, -71.21), spatial.point(45.50, -73.57)) / 1000)}"
 ```
 ```mdtest-output
 {right_km:233.,swapped_km:267.}
@@ -29,10 +29,10 @@ Un degré de latitude mesure environ 111 km partout. Un degré de longitude, lu
 proportionnellement au cosinus de la latitude :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -s -c "
+super -s -c "import spatial
   values 46.0, 52.0, 58.0
-  | values {lat:this, one_degree_of_longitude_km:round(geo_geodesic(-72.0, this, -71.0, this) / 100) / 10,
-            one_degree_of_latitude_km:round(geo_geodesic(-72.0, this, -72.0, this + 1.0) / 100) / 10}"
+  | values {lat:this, one_degree_of_longitude_km:round(spatial.geodesic(-72.0, this, -71.0, this) / 100) / 10,
+            one_degree_of_latitude_km:round(spatial.geodesic(-72.0, this, -72.0, this + 1.0) / 100) / 10}"
 ```
 ```mdtest-output
 {lat:46.,one_degree_of_longitude_km:77.5,one_degree_of_latitude_km:111.2}
@@ -91,15 +91,15 @@ nord : un degré de longitude y rétrécit, mais le dessin lui conserve la mêm
 ronds, mais les agrandit, jusqu'à 3,56 fois à 58° N. La conique conforme de Lambert du Québec conserve leur taille à
 1,4 % près. Les superficies suivent la même logique : le Nord-du-Québec mesure 860 017 km² sur l'ellipsoïde,
 852 080 km² sur la carte de Lambert et 2 776 958 km² sur la carte de Mercator. La page de
-[st_transform](../super-sql/functions/st_transform.md#common-uses) présente la requête et la méthode.
+[spatial.transform](../super-sql/functions/st_transform.md#common-uses) présente la requête et la méthode.
 
-`st_transform` convertit une géométrie d'un système à un autre : l'emplacement au sol reste le même ;
+`spatial.transform` convertit une géométrie d'un système à un autre : l'emplacement au sol reste le même ;
 seules ses coordonnées changent. La fonction prend les deux codes en arguments :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "
-  values st_transform(st_point(-71.21, 46.81), 4326, 32198), st_transform(st_point(-71.21, 46.81), 4326, 3857)
-  | values {x:round(st_x(this)), y:round(st_y(this))}"
+super -s -c "import spatial
+  values spatial.transform(spatial.point(-71.21, 46.81), 4326, 32198), spatial.transform(spatial.point(-71.21, 46.81), 4326, 3857)
+  | values {x:round(spatial.x(this)), y:round(spatial.y(this))}"
 ```
 ```mdtest-output
 {x:-206469.,y:316634.}
@@ -109,7 +109,7 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c
 On obtient le même point, exprimé en mètres de la conique conforme de Lambert du Québec, puis en mètres de Web
 Mercator. Conservez vos données en longitude et en latitude, et ne les projetez que pour dessiner une carte ou pour
 calculer dans un plan. Certains extraits de `data/` sont enregistrés en Lambert du Québec ; les requêtes du livre les
-reconvertissent avec `st_transform(g, 32198, 4326)`.
+reconvertissent avec `spatial.transform(g, 32198, 4326)`.
 
 ## Dans quel système est une géométrie ? {#which-system-is-a-geometry-in}
 
@@ -119,7 +119,7 @@ extérieure aux nombres permet de trancher.
 
 > [!IMPORTANT]
 > **Hypothèse clé : le système de référence de coordonnées.** Une géométrie de l'extension ne porte aucun système de
-> référence, et `st_srid` renvoie toujours 4326. L'extension déduit l'interprétation d'une géométrie de ses
+> référence, et `spatial.srid` renvoie toujours 4326. L'extension déduit l'interprétation d'une géométrie de ses
 > seules coordonnées. Si une coordonnée dépasse 360 en valeur absolue, elle tient la géométrie pour projetée et la
 > mesure dans le plan, dans l'unité de ses coordonnées. Sinon, elle la lit comme une longitude et une latitude en
 > degrés, et la mesure sur l'ellipsoïde. Des coordonnées projetées qui restent toutes sous 360 (par exemple un petit
@@ -130,9 +130,9 @@ extérieure aux nombres permet de trancher.
 Prenons deux points distants de 100 m, d'abord dans un petit repère local, puis en Lambert du Québec :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
-  values {local_frame_km:round(st_distance(st_point(0., 0.), st_point(100., 0.)) / 1000),
-          lambert_m:st_distance(st_point(-206469., 316634.), st_point(-206369., 316634.))}"
+super -s -c "import spatial
+  values {local_frame_km:round(spatial.distance(spatial.point(0., 0.), spatial.point(100., 0.)) / 1000),
+          lambert_m:spatial.distance(spatial.point(-206469., 316634.), spatial.point(-206369., 316634.))}"
 ```
 ```mdtest-output
 {local_frame_km:11132.,lambert_m:100.}
@@ -141,12 +141,12 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
 Le repère local donne 11 132 km, car l'extension lit ses coordonnées comme 100 degrés de longitude le long de
 l'équateur. En Lambert du Québec, les coordonnées dépassent 360, et la réponse est juste.
 
-`st_transform` se fie de la même façon à son premier code. Si on lui passe un point en degrés,
-`st_transform(g, 32198, 4326)` situe ce point à quelques mètres de l'origine de la conique conforme de Lambert
-du Québec et le renvoie près de 44° N, 68,5° O, au large du Maine, sans erreur. `st_setsrid` n'y change rien : la
+`spatial.transform` se fie de la même façon à son premier code. Si on lui passe un point en degrés,
+`spatial.transform(g, 32198, 4326)` situe ce point à quelques mètres de l'origine de la conique conforme de Lambert
+du Québec et le renvoie près de 44° N, 68,5° O, au large du Maine, sans erreur. `spatial.setsrid` n'y change rien : la
 fonction renvoie son entrée telle quelle et ne peut donc ni déclarer ni convertir un système.
 
-Voir aussi : [st_transform](../super-sql/functions/st_transform.md) et les codes qu'elle prend en charge ; position,
+Voir aussi : [spatial.transform](../super-sql/functions/st_transform.md) et les codes qu'elle prend en charge ; position,
 SRID, référentiel géodésique et projection dans le [Glossaire](../glossary.md#reference-systems-and-units).
 
 Suivant : [Mesurer sur une Terre courbe](measuring.md).

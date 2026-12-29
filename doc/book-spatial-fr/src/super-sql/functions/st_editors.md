@@ -7,20 +7,20 @@ Modifier les positions d'une géométrie
 Bibliothèque : `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `st.spq` (incluez les quatre). Les exemples s'exécutent
 dans le dossier `lib/`. Les arguments acceptent une géométrie sous forme GeoJSON ou typée (voir [Types](../types.md)
 et [Requêtes sur les géométries typées](../typed-geometries.md)). Les noms s'écrivent en minuscules seulement
-(`st_area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
+(`spatial.area`, et non `ST_Area`), car les fonctions définies par l'utilisateur sont sensibles à la casse en SuperSQL.
 
 Ces fonctions renvoient une nouvelle géométrie du même type.
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_force2d`](#st_force2d) | geometry |
-| [`st_flipcoordinates`](#st_flipcoordinates) | geometry |
-| [`st_reverse`](#st_reverse) | geometry |
+| [`spatial.force2d`](#spatialforce2d) | geometry |
+| [`spatial.flipcoordinates`](#spatialflipcoordinates) | geometry |
+| [`spatial.reverse_geom`](#spatialreverse_geom) | geometry |
 
-## st_force2d {#st_force2d}
+## spatial.force2d {#spatialforce2d}
 
 ```
-st_force2d(g geometry) -> geometry
+spatial.force2d(g geometry) -> geometry
 ```
 
 PostGIS : `ST_Force2D(geom)`.
@@ -31,16 +31,16 @@ membre par membre.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_force2d({type:'LineString',coordinates:[[-71.3,46.8,120.],[-71.2,46.9,80.]]})"
+super -s -c "import spatial values spatial.force2d({type:'LineString',coordinates:[[-71.3,46.8,120.],[-71.2,46.9,80.]]})"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.3,46.8],[-71.2,46.9]]}
 ```
 
-## st_flipcoordinates {#st_flipcoordinates}
+## spatial.flipcoordinates {#spatialflipcoordinates}
 
 ```
-st_flipcoordinates(g geometry) -> geometry
+spatial.flipcoordinates(g geometry) -> geometry
 ```
 
 PostGIS : `ST_FlipCoordinates(geom)`.
@@ -48,24 +48,24 @@ PostGIS : `ST_FlipCoordinates(geom)`.
 Permute x et y dans chaque position : (latitude, longitude) devient (longitude, latitude). Une GeometryCollection est
 traitée membre par membre. Employez cette fonction pour corriger des données écrites dans l'ordre inverse. Elle ne
 change pas de système de référence de coordonnées : les deux nombres sont permutés, sans aucune projection (pour
-projeter, voir [st_transform](st_transform.md)).
+projeter, voir [spatial.transform](st_transform.md)).
 
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_flipcoordinates(st_point(46.8, -71.2))"
+super -s -c "import spatial values spatial.flipcoordinates(spatial.point(46.8, -71.2))"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
-{coordinates:[-71.2,46.8]}::Point
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Point"={coordinates:"spatial.Position",bbox?:"spatial.BBox",foreign?:super(all)}
+{coordinates:[-71.2,46.8]}::spatial.Point
 ```
 
-## st_reverse {#st_reverse}
+## spatial.reverse_geom {#spatialreverse_geom}
 
 ```
-st_reverse(g geometry) -> geometry
+spatial.reverse_geom(g geometry) -> geometry
 ```
 
 PostGIS : `ST_Reverse(geom)`.
@@ -76,7 +76,7 @@ GeometryCollection est traitée membre par membre.
 Exemple :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "values st_reverse({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
+super -s -c "import spatial values spatial.reverse_geom({type:'LineString',coordinates:[[-71.3,46.8],[-71.25,46.85],[-71.2,46.8]]})"
 ```
 ```mdtest-output
 {type:"LineString",coordinates:[[-71.2,46.8],[-71.25,46.85],[-71.3,46.8]]}
@@ -93,8 +93,8 @@ Les mêmes fonctions s'emploient dans une requête SQL. Sur ce fichier :
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -static -s -c "
-  SELECT id, st_reverse(g).coordinates AS reversed FROM '$HOME/places.json' WHERE id = 2"
+super -static -s -c "import spatial
+  SELECT id, spatial.reverse_geom(g).coordinates AS reversed FROM '$HOME/places.json' WHERE id = 2"
 ```
 ```mdtest-output
 {id:2,reversed:[[-71.2,46.8],[-71.25,46.85],[-71.3,46.8]]}

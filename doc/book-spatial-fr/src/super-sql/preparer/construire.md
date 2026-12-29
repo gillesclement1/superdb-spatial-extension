@@ -11,4 +11,4 @@ une valeur à la fois, ou une géométrie par polygone d'une couche.
 | [Outils pour les polygones](../functions/geo_geometry.md) | fonctions | convertir un polygone en multipolygone, calculer son rectangle englobant |
 | [Collections et emprise](../functions/st_collections.md) | fonctions | construire des polygones à partir de lignes, des collections, et calculer l'emprise |
 | [Centroïde](../functions/st_centroid.md) | fonctions | le centre de masse d'une géométrie |
-| [geo_point_on_surface](../operators/geo_point_on_surface.md) | opérateur | pour chaque polygone, un point dont la situation à l'intérieur du polygone est garantie |
+| [spatial.point_on_surface](../operators/geo_point_on_surface.md) | opérateur | pour chaque polygone, un point dont la situation à l'intérieur du polygone est garantie |

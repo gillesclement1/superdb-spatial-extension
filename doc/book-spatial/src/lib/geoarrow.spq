@@ -24,8 +24,8 @@ fn _ga_rfc(gcoords, gctype): (
 )
 -- grfc: true rewinds polygons to RFC 7946 (GDAL does not orient GeoArrow polygons,
 -- whatever POLYGON_ORIENTATION says); our libraries do not need it (geo-area.spq orients its edges itself, geo-valid
--- takes any winding, st_area sums |ring|), only a byte-for-byte equality with GeoJSONSeq does.
-fn geo_from_geoarrow(gav, gatype, gadig, grfc): ( _ga_fix(_ga_raw(gav, gatype, gadig), gatype, grfc) )
+-- takes any winding, area sums |ring|), only a byte-for-byte equality with GeoJSONSeq does.
+fn from_geoarrow(gav, gatype, gadig, grfc): ( _ga_fix(_ga_raw(gav, gatype, gadig), gatype, grfc) )
 fn _ga_fix(gfr, gft, gfo): ( gfr is null ? null : _gt_build(gft, gfo ? _ga_rfc(gfr, gft) : gfr) )
 fn _ga_raw(gav, gatype, gadig): (
   gav is null ? null
@@ -33,10 +33,10 @@ fn _ga_raw(gav, gatype, gadig): (
     : gatype == "LineString" or gatype == "MultiPoint" ? _ga_l1(gav, gadig)
     : gatype == "Polygon" or gatype == "MultiLineString" ? _ga_l2(gav, gadig)
     : gatype == "MultiPolygon" ? _ga_l3(gav, gadig)
-    : error({message:"geo_from_geoarrow: unknown type", on:gatype})
+    : error({message:"spatial.from_geoarrow: unknown type", on:gatype})
 )
 -- every row: its attributes, and geometry as GeoJSON (GDAL's geometry_bbox column dropped)
-op geo_geoarrow_rows gtype, gdigits, grewind: (
-  values {...this, geometry:geo_from_geoarrow(geometry, gtype, gdigits, grewind)}
+op geoarrow_rows gtype, gdigits, grewind: (
+  values {...this, geometry:from_geoarrow(geometry, gtype, gdigits, grewind)}
   | drop geometry_bbox
 )

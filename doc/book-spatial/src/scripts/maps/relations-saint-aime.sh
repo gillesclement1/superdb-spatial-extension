@@ -2,7 +2,7 @@
 # usage: sh relations-saint-aime.sh DATA OUTPUT.svg
 # The figure of the page Relations of Geospatial for SuperDB Developers: the municipality of Saint-Aimé, its
 # interior, its boundary (the shell and the ring of its hole, an enclave) and the exterior, with three points and
-# what st_contains and st_intersects say of each.
+# what spatial.contains and spatial.intersects say of each.
 #   DATA  the repository's data/ (sda/richelieu.jsonl)
 # The three points: A, the centroid of Saint-Aimé (inside it); B, the first position of its shell (on the boundary);
 # C, the centroid of its hole, taken as a polygon (in the enclave, outside Saint-Aimé).  The answers drawn are those
@@ -19,10 +19,10 @@ D=$1 OUT=$2
 # 1. Saint-Aimé, and the three points with their answers
 run -o "$T/sa.bsup" -c "where name == 'Saint-Aimé' | values {g:geometry}" "$D/sda/richelieu.jsonl"
 run -o "$T/points.bsup" -c "
-  values {i:0, label:'A', p:st_centroid(g), g},
-         {i:1, label:'B', p:st_point(g.coordinates[0][0][0], g.coordinates[0][0][1]), g},
-         {i:2, label:'C', p:st_centroid({type:'Polygon', coordinates:[g.coordinates[1]]}), g}
-  | values {i, label, lon:p.coordinates[0], lat:p.coordinates[1], contains:st_contains(g, p), intersects:st_intersects(g, p)}
+  values {i:0, label:'A', p:spatial.centroid(g), g},
+         {i:1, label:'B', p:spatial.point(g.coordinates[0][0][0], g.coordinates[0][0][1]), g},
+         {i:2, label:'C', p:spatial.centroid({type:'Polygon', coordinates:[g.coordinates[1]]}), g}
+  | values {i, label, lon:p.coordinates[0], lat:p.coordinates[1], contains:spatial.contains(g, p), intersects:spatial.intersects(g, p)}
   | sort i" "$T/sa.bsup"
 run -s -c "values {label, contains, intersects}" "$T/points.bsup" >&2
 
@@ -43,8 +43,8 @@ run -f line -o "$OUT" -c "
       | values {o:7, s:concat(cs_close(frame()), join(d, ''))} )
     ( from '$T/points.bsup' | sort i
       | values cs_text(506.0, 96.0 + 64.0 * i, '', concat(label, ': ', i == 0 ? 'inside' : i == 1 ? 'on the boundary' : 'in the hole')),
-               cs_text(522.0, 114.0 + 64.0 * i, 'mono', concat('st_contains: ', yes(contains))),
-               cs_text(522.0, 130.0 + 64.0 * i, 'mono', concat('st_intersects: ', yes(intersects)))
+               cs_text(522.0, 114.0 + 64.0 * i, 'mono', concat('spatial.contains: ', yes(contains))),
+               cs_text(522.0, 130.0 + 64.0 * i, 'mono', concat('spatial.intersects: ', yes(intersects)))
       | aggregate d:=collect(this) | values {o:8, s:join(d, '')} )
     ( values {o:9, s:concat(
           cs_key(506.0, 300.0, 'inside', '', 'Interior of Saint-Aimé'),

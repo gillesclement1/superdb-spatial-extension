@@ -1,19 +1,19 @@
 -- Ordinary kriging and leave-one-out cross-validation (after geo.spq, geo-rel.spq, geo-knn.spq, st.spq,
 -- st-extra.spq, geo-stats.spq, geo-points.spq, geo-pattern.spq and geo-interp.spq): gstat::krige and gstat::krige.cv.
---   op geo_krige_points EPSG, MODEL, NMAX, MAXDIST   rows {tid, lon, lat, v} (the points) and {cid, lon, lat} (the
+--   op krige_points EPSG, MODEL, NMAX, MAXDIST   rows {tid, lon, lat, v} (the points) and {cid, lon, lat} (the
 --                                    targets) -> {cid, n, pred, var}: ordinary kriging of each target from its
 --                                    NMAX nearest points (null: all) within MAXDIST metres (null: no limit;
---                                    d <= MAXDIST), planar in EPSG (in metres, as geo_kest); MODEL a variogram,
---                                    {model, nugget, psill, range} as geo_variogram_fit gives it ("Sph", "Exp" or
+--                                    d <= MAXDIST), planar in EPSG (in metres, as kest); MODEL a variogram,
+--                                    {model, nugget, psill, range} as variogram_fit gives it ("Sph", "Exp" or
 --                                    "Gau"); n the points used, pred and var null when none
---   op geo_krige_cv EPSG, MODEL, NMAX, MAXDIST   rows {tid, lon, lat, v} -> {tid, n, observed, pred, var, residual,
+--   op krige_cv EPSG, MODEL, NMAX, MAXDIST   rows {tid, lon, lat, v} -> {tid, n, observed, pred, var, residual,
 --                                    zscore}: each point predicted from the others (krige.cv, nfold = n), residual
 --                                    = observed - pred, zscore = residual / sqrt(var)
---   op geo_idw_cv EPSG, P, NMAX, MAXDIST   rows {tid, lon, lat, v} -> {tid, n, observed, pred, residual}: the same
---                                    with geo_idw's prediction (krige.cv without a model, set = list(idp = P))
+--   op idw_cv EPSG, P, NMAX, MAXDIST   rows {tid, lon, lat, v} -> {tid, n, observed, pred, residual}: the same
+--                                    with idw's prediction (krige.cv without a model, set = list(idp = P))
 -- The kriging system of a target: C the covariances among its n points, c0 those between the points and the
 -- target, cov(h) = nugget + psill at h = 0 (two points at the same place included, as gstat), psill (1 - f(h /
--- range)) beyond (f as geo_variogram_fit).  With a = L⁻¹1, b = L⁻¹v and c = L⁻¹c0 (C = L Lᵀ, Cholesky): the mean
+-- range)) beyond (f as variogram_fit).  With a = L⁻¹1, b = L⁻¹v and c = L⁻¹c0 (C = L Lᵀ, Cholesky): the mean
 -- m = (a·b) / (a·a), pred = m + c·b - m (a·c), var = nugget + psill - c·c + (1 - a·c)² / (a·a) (gstat's formulas,
 -- the generalised least squares of the mean).  L comes from one elimination of the matrix [C | 1 v c0]; a pivot
 -- below 1e-12 (nugget + psill) is a singular system (two points at the same place, or a Gaussian model without
@@ -23,7 +23,7 @@
 -- 160 MB and 0.5 to 1 s at n = 300, whatever the number of targets; a target with more is refused, with one error
 -- and no prediction: give NMAX, or a smaller MAXDIST); the sum over the targets of n³ + 120,000 at most
 -- 20,000,000,000 (_gk_cost: the elimination grows as n³, and any target costs about as much as n³ = 120,000; so
--- at most about 8 minutes, whatever n; above, one error and no prediction, at once without MAXDIST); at most 20,000,000 pairs of a target and a point to examine (as geo_idw_points: give MAXDIST, or
+-- at most about 8 minutes, whatever n; above, one error and no prediction, at once without MAXDIST); at most 20,000,000 pairs of a target and a point to examine (as idw_points: give MAXDIST, or
 -- lower it; about 4.4 GB at that limit).
 -- The model is divided by its sill (nugget + psill) before the systems are built, and the variance multiplied
 -- back: the same prediction, and numbers near 1 in the elimination whatever the sill.
@@ -33,7 +33,7 @@
 -- the variogram, checked: {m, c0, nugget, psill, range} or an error
 fn _gk_model(gmm, gmname): (
   gmm is null or kind(gmm) != "record" or not has(gmm, "model") or not has(gmm, "nugget") or not has(gmm, "psill") or not has(gmm, "range")
-    ? error({message:f"{gmname}: MODEL is a record of model, nugget, psill and range, as geo_variogram_fit gives it", on:gmm})
+    ? error({message:f"{gmname}: MODEL is a record of model, nugget, psill and range, as variogram_fit gives it", on:gmm})
     : gmm.model != "Sph" and gmm.model != "Exp" and gmm.model != "Gau"
       ? error({message:f"{gmname}: the model is \"Sph\", \"Exp\" or \"Gau\"", on:gmm.model})
     : not _gp_num(gmm.nugget) or not _gp_num(gmm.psill) or not _gp_num(gmm.range) or gmm.nugget < 0 or gmm.psill < 0
@@ -85,7 +85,7 @@ op _gk_hoods EPSG, MAXDIST, NAME: (
       : {s:R.p.r.s, id:R.p.r.id, v:R.p.r.v, k:R.p.k, xy:_gp_fwd(EPSG, R.p.r.lon, R.p.r.lat), m:G.chk}
   | values is_error(this) ? this
       : {s, id, v, k, x:xy[0], y:xy[1], g:m > 0.0,
-         -- cells a little larger than MAXDIST, as geo_idw_points
+         -- cells a little larger than MAXDIST, as idw_points
          cx:m > 0.0 ? floor(xy[0] / (m * (1.0 + 1e-9)))::int64 : 0, cy:m > 0.0 ? floor(xy[1] / (m * (1.0 + 1e-9)))::int64 : 0}
   | fork
     ( where is_error(this) )
@@ -204,20 +204,20 @@ fn _gk_pre2(gp2nt, gp2n, gp2name): (
 
 -- ---------------------------------------------------------------- the operators
 
-op geo_krige_points EPSG, MODEL, NMAX, MAXDIST: (
-  _gk_run EPSG, MODEL, NMAX, MAXDIST, false, "geo_krige_points"
+op krige_points EPSG, MODEL, NMAX, MAXDIST: (
+  _gk_run EPSG, MODEL, NMAX, MAXDIST, false, "krige_points"
   | values is_error(this) ? this : {cid, n, pred, var}
   | sort cid
 )
-op geo_krige_cv EPSG, MODEL, NMAX, MAXDIST: (
-  _gk_run EPSG, MODEL, NMAX, MAXDIST, true, "geo_krige_cv"
+op krige_cv EPSG, MODEL, NMAX, MAXDIST: (
+  _gk_run EPSG, MODEL, NMAX, MAXDIST, true, "krige_cv"
   | values is_error(this) ? this
       : n == 0 ? {tid:cid, n, observed:obs, pred:null, var:null, residual:null, zscore:null}
-      : not (vs > 0.0) ? error({message:"geo_krige_cv: the kriging variance is 0 (another point at the same place, without nugget): no zscore",
+      : not (vs > 0.0) ? error({message:"spatial.krige_cv: the kriging variance is 0 (another point at the same place, without nugget): no zscore",
                                 on:{tid:cid, n, observed:obs, pred}})
       -- the zscore from the variance in units of the sill (var itself may be subnormal)
       : not _gp_num((obs - pred) / sqrt(vs) / sqrt(sc))
-        ? error({message:"geo_krige_cv: the zscore is beyond the largest number (a sill near 1e-308)", on:{tid:cid, n, observed:obs, pred}})
+        ? error({message:"spatial.krige_cv: the zscore is beyond the largest number (a sill near 1e-308)", on:{tid:cid, n, observed:obs, pred}})
       : {tid:cid, n, observed:obs, pred, var, residual:obs - pred, zscore:(obs - pred) / sqrt(vs) / sqrt(sc)}
   | sort tid
 )
@@ -267,9 +267,9 @@ op _gk_run EPSG, MODEL, NMAX, MAXDIST, CV, NAME: (
 
 -- ---------------------------------------------------------------- the cross-validation of IDW
 
-op geo_idw_cv EPSG, P, NMAX, MAXDIST: (
-  _gk_rows true, "geo_idw_cv"
-  | _gp_ids "geo_idw_cv", "tid", "cid"
+op idw_cv EPSG, P, NMAX, MAXDIST: (
+  _gk_rows true, "idw_cv"
+  | _gp_ids "idw_cv", "tid", "cid"
   | fork
     ( where is_error(this) | uniq )
     ( where not is_error(this)
@@ -283,7 +283,7 @@ op geo_idw_cv EPSG, P, NMAX, MAXDIST: (
       | fork
         ( where is_error(this) )
         ( where not is_error(this)
-          | _gk_hoods EPSG, MAXDIST, "geo_idw_cv"
+          | _gk_hoods EPSG, MAXDIST, "idw_cv"
           | values is_error(this) ? this
               : {tid:cid, obs, nb:[unnest nb | count {r:this, k} | where NMAX is null or k <= NMAX | values r]}
           | values is_error(this) ? this
@@ -292,8 +292,8 @@ op geo_idw_cv EPSG, P, NMAX, MAXDIST: (
   | sort tid
 )
 fn _gk_ichk(gip, gin, gid): (
-  not _gp_num(gip) or gip < 0 ? error({message:"geo_idw_cv: P must be a finite number >= 0", on:gip})
-    : gin is not null and (not _gp_int(gin) or gin < 1) ? error({message:"geo_idw_cv: NMAX must be an integer >= 1, or null", on:gin})
-    : gid is not null and (not _gp_num(gid) or not (gid > 0)) ? error({message:"geo_idw_cv: MAXDIST must be a finite number > 0 (metres), or null", on:gid})
+  not _gp_num(gip) or gip < 0 ? error({message:"spatial.idw_cv: P must be a finite number >= 0", on:gip})
+    : gin is not null and (not _gp_int(gin) or gin < 1) ? error({message:"spatial.idw_cv: NMAX must be an integer >= 1, or null", on:gin})
+    : gid is not null and (not _gp_num(gid) or not (gid > 0)) ? error({message:"spatial.idw_cv: MAXDIST must be a finite number > 0 (metres), or null", on:gid})
     : true
 )

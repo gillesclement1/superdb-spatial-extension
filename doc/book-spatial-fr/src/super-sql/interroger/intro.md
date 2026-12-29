@@ -16,5 +16,5 @@ et traite des couches entières) ou **fonction** (une fonction scalaire, qui tra
 | [Voisins et grappes](voisins.md) | les N points les plus proches de chaque point ; les grappes de densité | `ORDER BY geom <-> point LIMIT N`, `ST_ClusterDBSCAN` |
 | [Lire les géométries](lire.md) | les parties, les bornes et la représentation textuelle d'une géométrie | accesseurs, `Box2D`, `ST_AsText` |
 
-Ces entrées ne modifient pas les couches, à une exception près : [geo_de9im_staged](../operators/geo_de9im.md)
-commence par charger dans la table de travail `geo9_contacts` les contacts qu'il lit ensuite.
+Ces entrées ne modifient pas les couches, à une exception près : [spatial.de9im_staged](../operators/geo_de9im.md)
+commence par charger dans la table de travail `de9im_contacts` les contacts qu'il lit ensuite.

@@ -45,18 +45,18 @@ Following a ring point by point would be a loop; here each step is a query over 
 4. **rank**: each ring is cut before its label, and the distance to the cut is summed by the same jumps;
 5. **rings**: the points in rank order; the signed area (exact in integers) tells shells from holes;
 6. **holes**: each hole goes to the smallest shell of the same `g` that holds one of its points
-   ([geo_locate](../operators/geo_locate.md)).
+   ([spatial.locate](../operators/geo_locate.md)).
 
 | Step | Operator | Table |
 |---|---|---|
-| segments, ids | `geo_build_cancel` (with `-dissolve`), `geo_build_segments` (with `-polygons`) | `geo_bseg` |
-| successor | `geo_build_succ` | `geo_bnode` |
-| one round of labels, until no change | `geo_build_lab_round` | `geo_bnode`, replaced |
-| rings cut at their pinches, labelled again | `geo_build_split`, `geo_build_lab_round` | `geo_bnode`, replaced |
-| cut, then one round of ranks, until no change | `geo_build_cut`, `geo_build_rank_round` | `geo_bnode`, replaced |
-| rings | `geo_build_rings` | `geo_brings` |
-| holes to shells | `geo_prepare_locate`, `geo_locate` | `geo_bholes` |
-| polygons | `geo_build_polygons` | (output) |
+| segments, ids | `spatial.build_cancel` (with `-dissolve`), `spatial.build_segments` (with `-polygons`) | `geo_bseg` |
+| successor | `spatial.build_succ` | `geo_bnode` |
+| one round of labels, until no change | `spatial.build_lab_round` | `geo_bnode`, replaced |
+| rings cut at their pinches, labelled again | `spatial.build_split`, `spatial.build_lab_round` | `geo_bnode`, replaced |
+| cut, then one round of ranks, until no change | `spatial.build_cut`, `spatial.build_rank_round` | `geo_bnode`, replaced |
+| rings | `spatial.build_rings` | `geo_brings` |
+| holes to shells | `spatial.prepare_locate`, `spatial.locate` | `geo_bholes` |
+| polygons | `spatial.build_polygons` | (output) |
 
 A segment with no successor means an open boundary: an error in the segments, reported, not a gap to hide.  The
 script also checks that every segment ends up in exactly one ring, and stops otherwise.
@@ -64,7 +64,7 @@ script also checks that every segment ends up in exactly one ring, and stops oth
 With `GEO_RECURSIVE=1` (a SuperDB build with `get()`), steps 2, 4 and 5 are one recursive query instead
 (`geo-build-rec.spq`): each segment walks its ring until it meets a smaller key or comes back to itself (the leader),
 and each leader walks its ring once more to collect its points.  Rings that pass a vertex more than once are cut by
-the same `geo_build_split`, and only their segments are walked again.  SuperDB stops a recursion at 10 000 calls of a
+the same `spatial.build_split`, and only their segments are walked again.  SuperDB stops a recursion at 10 000 calls of a
 function, so the walks go by chunks of 2 000 steps, an outer call per chunk: rings of up to 20 million segments.  A
 `g` whose successor graph is degenerate (a segment with two predecessors: rings that touch the wrong way, or a
 boundary that is not a set of cycles) has no well-defined rings; the script gives its segments to the rounds, so that

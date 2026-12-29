@@ -2,7 +2,7 @@
 # usage: sh fetch.sh RAW DATA
 # Downloads the sources of the four maps of the Spatial Statistics pages into RAW (one folder per source, never in
 # the repository), then writes to DATA (the repository's data/) the aggregated extracts the maps are drawn from:
-#   data/gtc/hex-1km.jsonl       contaminated sites: {c, r, n}, their number per hexagon of 1 km² (geo_hex_cell)
+#   data/gtc/hex-1km.jsonl       contaminated sites: {c, r, n}, their number per hexagon of 1 km² (spatial.hex_cell)
 #   data/osm/hex-01ha.jsonl      shops of OpenStreetMap: {c, r, n} per hexagon of 0.01 km² (about 60 m a side)
 #   data/spvm/hex-1km-year.jsonl motor vehicle thefts: {c, r, year, n} per hexagon of 1 km² and per year
 #   data/eccc/stations-2026-07.jsonl  mean temperature of July 2026: {sid, lon, lat, t, days} per station
@@ -50,13 +50,13 @@ fi
 
 geo_libs geo-hex st-extra
 run -j -o "$D/gtc/hex-1km.jsonl" -i json -c "unnest features
-  | values geo_hex_cell(properties.LONGITUDE, properties.LATITUDE, 1.0)
+  | values spatial.hex_cell(properties.LONGITUDE, properties.LATITUDE, 1.0)
   | aggregate n:=count() by c, r | sort c, r" "$R"/gtc/p*.geojson
-run -j -o "$D/osm/hex-01ha.jsonl" -i csv -c "values geo_hex_cell(this['@lon'], this['@lat'], 0.01)
+run -j -o "$D/osm/hex-01ha.jsonl" -i csv -c "values spatial.hex_cell(this['@lon'], this['@lat'], 0.01)
   | aggregate n:=count() by c, r | sort c, r" "$R/osm/shops.csv"
 run -j -o "$D/spvm/hex-1km-year.jsonl" -i csv -c "
   where CATEGORIE == 'Vol de véhicule à moteur' and LONGITUDE is not null and LATITUDE is not null
-  | values {h:geo_hex_cell(LONGITUDE, LATITUDE, 1.0), year:DATE[0:4]::int64} | where year >= 2015 and year <= 2025
+  | values {h:spatial.hex_cell(LONGITUDE, LATITUDE, 1.0), year:DATE[0:4]::int64} | where year >= 2015 and year <= 2025
   | aggregate n:=count() by c:=h.c, r:=h.r, year | sort c, r, year" "$R/spvm/actes-criminels.csv"
 run -j -o "$D/eccc/stations-2026-07.jsonl" -i json -c "unnest features
   | where properties.MEAN_TEMPERATURE is not null
@@ -64,10 +64,10 @@ run -j -o "$D/eccc/stations-2026-07.jsonl" -i json -c "unnest features
             lat:round(geometry.coordinates[1] * 1e4) / 1e4, t:round(properties.MEAN_TEMPERATURE * 100) / 100,
             days:properties.DAYS_WITH_VALID_MEAN_TEMP}
   | sort sid" "$R/eccc/monthly-2026-07.json"
-run -j -o "$D/montreal/land.jsonl" -i json -c "unnest features | where st_area(geometry) > 20000.0
-  | values {geometry:st_snaptogrid(st_transform(geometry, 4326, 32198), 40.0)}" "$R/mtl/limites-terrestres.geojson"
+run -j -o "$D/montreal/land.jsonl" -i json -c "unnest features | where spatial.area(geometry) > 20000.0
+  | values {geometry:spatial.snaptogrid(spatial.transform(geometry, 4326, 32198), 40.0)}" "$R/mtl/limites-terrestres.geojson"
 run -j -o "$D/montreal/admin.jsonl" -i json -c "unnest features
-  | values {name:properties.NOM, kind:properties.TYPE, geometry:st_snaptogrid(st_transform(geometry, 4326, 32198), 40.0)}
+  | values {name:properties.NOM, kind:properties.TYPE, geometry:spatial.snaptogrid(spatial.transform(geometry, 4326, 32198), 40.0)}
   | sort name" "$R/mtl/limites-admin.geojson"
 run -j -o "$D/sda/regions.jsonl" -i json -c "unnest features
-  | values {geometry:st_snaptogrid(st_transform(geometry, 4326, 32198), 500.0)}" "$R/sda/reg.geojson"
+  | values {geometry:spatial.snaptogrid(spatial.transform(geometry, 4326, 32198), 500.0)}" "$R/sda/reg.geojson"

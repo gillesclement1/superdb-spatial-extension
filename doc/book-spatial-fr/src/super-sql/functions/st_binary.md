@@ -16,45 +16,45 @@ compris.
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_asbinary`](#st_asbinary-st_asewkb-st_ashexewkb) | bytes |
-| [`st_asewkb`](#st_asbinary-st_asewkb-st_ashexewkb) | bytes |
-| [`st_ashexewkb`](#st_asbinary-st_asewkb-st_ashexewkb) | string |
-| [`st_geomfromwkb`, `st_geomfromewkb`](#st_geomfromwkb-st_geomfromewkb) | geometry |
-| [`st_asencodedpolyline`](#st_asencodedpolyline-st_linefromencodedpolyline) | string |
-| [`st_linefromencodedpolyline`](#st_asencodedpolyline-st_linefromencodedpolyline) | LineString |
-| [`st_tileenvelope`](#st_tileenvelope) | rectangle englobant (enregistrement) |
-| [`st_asmvtgeom`](#st_asmvtgeom) | géométrie en coordonnées de tuile |
+| [`spatial.asbinary`](#spatialasbinary-spatialasewkb-spatialashexewkb) | bytes |
+| [`spatial.asewkb`](#spatialasbinary-spatialasewkb-spatialashexewkb) | bytes |
+| [`spatial.ashexewkb`](#spatialasbinary-spatialasewkb-spatialashexewkb) | string |
+| [`spatial.geomfromwkb`, `spatial.geomfromewkb`](#spatialgeomfromwkb-spatialgeomfromewkb) | geometry |
+| [`spatial.asencodedpolyline`](#spatialasencodedpolyline-spatiallinefromencodedpolyline) | string |
+| [`spatial.linefromencodedpolyline`](#spatialasencodedpolyline-spatiallinefromencodedpolyline) | LineString |
+| [`spatial.tileenvelope`](#spatialtileenvelope) | rectangle englobant (enregistrement) |
+| [`spatial.asmvtgeom`](#spatialasmvtgeom) | géométrie en coordonnées de tuile |
 
-## st_asbinary, st_asewkb, st_ashexewkb {#st_asbinary-st_asewkb-st_ashexewkb}
+## spatial.asbinary, spatial.asewkb, spatial.ashexewkb {#spatialasbinary-spatialasewkb-spatialashexewkb}
 
 ```
-st_asbinary(g geometry) -> bytes
-st_asewkb(g geometry) -> bytes
-st_ashexewkb(g geometry) -> string
+spatial.asbinary(g geometry) -> bytes
+spatial.asewkb(g geometry) -> bytes
+spatial.ashexewkb(g geometry) -> string
 ```
 
 PostGIS : `ST_AsBinary(geom)`, `ST_AsEWKB(geom)`, `ST_AsHEXEWKB(geom)`.
 
 Ces fonctions écrivent du WKB ISO en ordre d'octets petit-boutiste (NDR) : types 1 à 7, et 1001 à 1007 quand les
 positions portent une altitude. L'EWKB ajoute le SRID 4326 (indicateur `0x20000000`, plus `0x80000000` pour une
-altitude), comme PostGIS pour une géométrie en EPSG:4326 ; `st_ashexewkb` l'écrit en chiffres hexadécimaux
+altitude), comme PostGIS pour une géométrie en EPSG:4326 ; `spatial.ashexewkb` l'écrit en chiffres hexadécimaux
 majuscules. Un point vide s'écrit avec des coordonnées NaN. Une coordonnée NaN ou infinie, -0,0 et les nombres
 sous-normaux s'écrivent selon IEEE 754, comme dans PostGIS. Comparées à `AsBinary` de SpatiaLite sur 120 géométries
 des six types, elles produisent les mêmes octets.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asbinary(st_point(-71.2, 46.8)), st_ashexewkb(st_point(-71.2, 46.8))"
+super -s -c "import spatial values spatial.asbinary(spatial.point(-71.2, 46.8)), spatial.ashexewkb(spatial.point(-71.2, 46.8))"
 ```
 ```mdtest-output
 0x0101000000cdcccccccccc51c06666666666664740
 "0101000020E6100000CDCCCCCCCCCC51C06666666666664740"
 ```
 
-## st_geomfromwkb, st_geomfromewkb {#st_geomfromwkb-st_geomfromewkb}
+## spatial.geomfromwkb, spatial.geomfromewkb {#spatialgeomfromwkb-spatialgeomfromewkb}
 
 ```
-st_geomfromwkb(wkb bytes | string) -> geometry
-st_geomfromewkb(ewkb bytes | string) -> geometry
+spatial.geomfromwkb(wkb bytes | string) -> geometry
+spatial.geomfromewkb(ewkb bytes | string) -> geometry
 ```
 
 PostGIS : `ST_GeomFromWKB(bytea)`, `ST_GeomFromEWKB(bytea)`.
@@ -63,7 +63,7 @@ Ces fonctions lisent des octets, ou une chaîne de chiffres hexadécimaux. Elles
 les types ISO (série 1000 : Z, série 2000 : M, série 3000 : ZM), les indicateurs EWKB (Z, M, SRID : le SRID est lu
 puis écarté) et une GeometryCollection de géométries simples. Les valeurs supplémentaires (Z, M) restent dans les
 positions. Comme dans PostGIS, un anneau non fermé, ou qui compte moins de quatre positions, produit une erreur qui
-nomme la fonction (`st_geomfromwkb: every ring must be closed and have 4 positions or more`).
+nomme la fonction (`spatial.geomfromwkb: every ring must be closed and have 4 positions or more`).
 
 **Méthode.** La position d'un anneau dans la séquence d'octets dépend de la taille des anneaux qui le précèdent : les
 octets doivent donc être parcourus séquentiellement. Comme SuperSQL ne dispose pas de boucle, chaque étape du
@@ -74,7 +74,7 @@ lit du WKB coûte environ 0,4 s de plus, quel que soit son nombre de lignes. Com
 SpatiaLite sur les mêmes 120 géométries, les fonctions relisent les mêmes géométries.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_astext(st_geomfromwkb(0x0101000000cdcccccccccc51c06666666666664740)), st_astext(st_geomfromewkb('0101000020E6100000CDCCCCCCCCCC51C06666666666664740')), st_astext(st_geomfromwkb('00000000013ff00000000000004000000000000000'))"
+super -s -c "import spatial values spatial.astext(spatial.geomfromwkb(0x0101000000cdcccccccccc51c06666666666664740)), spatial.astext(spatial.geomfromewkb('0101000020E6100000CDCCCCCCCCCC51C06666666666664740')), spatial.astext(spatial.geomfromwkb('00000000013ff00000000000004000000000000000'))"
 ```
 ```mdtest-output
 "POINT(-71.2 46.8)"
@@ -82,13 +82,13 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 "POINT(1 2)"
 ```
 
-## st_asencodedpolyline, st_linefromencodedpolyline {#st_asencodedpolyline-st_linefromencodedpolyline}
+## spatial.asencodedpolyline, spatial.linefromencodedpolyline {#spatialasencodedpolyline-spatiallinefromencodedpolyline}
 
 ```
-st_asencodedpolyline(line LineString) -> string
-st_asencodedpolyline_p(line LineString, precision int64) -> string
-st_linefromencodedpolyline(text string) -> LineString
-st_linefromencodedpolyline_p(text string, precision int64) -> LineString
+spatial.asencodedpolyline(line LineString) -> string
+spatial.asencodedpolyline_p(line LineString, precision int64) -> string
+spatial.linefromencodedpolyline(text string) -> LineString
+spatial.linefromencodedpolyline_p(text string, precision int64) -> LineString
 ```
 
 PostGIS : `ST_AsEncodedPolyline(geom, nprecision = 5)`, `ST_LineFromEncodedPolyline(polyline, precision = 5)`.
@@ -99,17 +99,17 @@ convertis en caractères imprimables. Comparées à une implémentation de réf�
 précisions 5 et 6, elles produisent le même texte et relisent les mêmes positions.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asencodedpolyline(st_geomfromtext('LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)')), st_astext(st_linefromencodedpolyline('_p~iF~ps|U_ulLnnqC_mqNvxq\`@'))"
+super -s -c "import spatial values spatial.asencodedpolyline(spatial.geomfromtext('LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)')), spatial.astext(spatial.linefromencodedpolyline('_p~iF~ps|U_ulLnnqC_mqNvxq\`@'))"
 ```
 ```mdtest-output
 "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
 "LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)"
 ```
 
-## st_tileenvelope {#st_tileenvelope}
+## spatial.tileenvelope {#spatialtileenvelope}
 
 ```
-st_tileenvelope(z int64, x int64, y int64) -> {xmin, ymin, xmax, ymax}
+spatial.tileenvelope(z int64, x int64, y int64) -> {xmin, ymin, xmax, ymax}
 ```
 
 PostGIS : `ST_TileEnvelope(z, x, y)`.
@@ -117,10 +117,10 @@ PostGIS : `ST_TileEnvelope(z, x, y)`.
 Le rectangle englobant de la tuile `z/x/y` dans le schéma Web habituel (y croissant vers le bas à partir du nord), en
 mètres Web Mercator (EPSG:3857).
 
-## st_asmvtgeom {#st_asmvtgeom}
+## spatial.asmvtgeom {#spatialasmvtgeom}
 
 ```
-st_asmvtgeom(g geometry, box {xmin, ymin, xmax, ymax}, extent int64, buffer int64) -> geometry | null
+spatial.asmvtgeom(g geometry, box {xmin, ymin, xmax, ymax}, extent int64, buffer int64) -> geometry | null
 ```
 
 PostGIS : `ST_AsMVTGeom(ST_Transform(geom, 3857), box, extent, buffer, true)`.
@@ -130,18 +130,18 @@ Web Mercator, la découpe selon le rectangle de la tuile élargi de `buffer` uni
 Elle arrondit les positions, écarte les positions répétées et les morceaux qui disparaissent, puis oriente les anneaux
 extérieurs avec une superficie positive en coordonnées de tuile (le sens de parcours de la spécification) et les trous
 avec une superficie négative. Elle renvoie `null` quand il ne reste rien. Les lignes ainsi produites sont ensuite
-transmises à [geo_asmvt](../operators/geo_formats.md#geo_asmvt).
+transmises à [spatial.asmvt](../operators/geo_formats.md#spatialasmvt).
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-formats.spq -s -c "values st_asmvtgeom(st_point(-71.2, 46.8), st_tileenvelope(10, 309, 361), 4096, 256), st_asmvtgeom(st_geomfromtext('LINESTRING(-71.3 46.75,-71.1 46.85)'), st_tileenvelope(10, 309, 361), 4096, 64)"
+super -s -c "import spatial values spatial.asmvtgeom(spatial.point(-71.2, 46.8), spatial.tileenvelope(10, 309, 361), 4096, 256), spatial.asmvtgeom(spatial.geomfromtext('LINESTRING(-71.3 46.75,-71.1 46.85)'), spatial.tileenvelope(10, 309, 361), 4096, 64)"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type Point={coordinates:Position,bbox?:BBox,foreign?:super(all)}
-{coordinates:[1948.,1.]}::Point
-type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
-{coordinates:[[783.,852.],[2036.,-64.]]}::LineString
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.Point"={coordinates:"spatial.Position",bbox?:"spatial.BBox",foreign?:super(all)}
+{coordinates:[1948.,1.]}::spatial.Point
+type "spatial.LineString"={coordinates:["spatial.Position"],bbox?:"spatial.BBox",foreign?:super(all)}
+{coordinates:[[783.,852.],[2036.,-64.]]}::spatial.LineString
 ```
 
 Comparée à l'écriture MVT de GDAL sur 240 entités géographiques (points, lignes, polygones) dans la tuile `8/77/90`,

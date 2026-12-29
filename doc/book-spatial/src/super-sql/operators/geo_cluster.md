@@ -1,4 +1,4 @@
-# geo_components, geo_cluster_intersecting, geo-kmeans.sh
+# spatial.components, spatial.cluster_intersecting, geo-kmeans.sh
 
 *Operators and a multi-step operation*
 
@@ -7,26 +7,26 @@ connected components, clusters of intersecting polygons, and k-means
 ## Synopsis
 
 ```
-geo_components                       input {pid, nb: [pid]}        output {pid, cluster}
-geo_cluster_intersecting <layer>     (no input)                    output {pid, cluster}
+spatial.components                       input {pid, nb: [pid]}        output {pid, cluster}
+spatial.cluster_intersecting <layer>     (no input)                    output {pid, cluster}
 sh scripts/geo-kmeans.sh K INPUT OUTPUT                            input {pid, x, y}   output {pid, x, y, c}
 ```
 
 Library: `geo-cluster.spq` (with `geo-types.spq`, `geo.spq`, `geo-rel.spq` and `geo-knn.spq`).  PostGIS equivalents:
 `ST_ClusterIntersectingWin(geom) OVER ()` (the groups of the aggregate `ST_ClusterIntersecting`) and
-`ST_ClusterKMeans(geom, k) OVER ()`.  For clusters of density, see [geo_dbscan](geo_dbscan.md).
+`ST_ClusterKMeans(geom, k) OVER ()`.  For clusters of density, see [spatial.dbscan](geo_dbscan.md).
 
-## geo_components
+## spatial.components
 
 *Operator*
 
 The connected components of a graph given as rows `{pid, nb}`: `nb` lists the `pid` linked to `pid`, in either
 direction (a link given once is enough), and may be empty.  `cluster` is the smallest `pid` of the component.  The
-rounds are [geo_dbscan](geo_dbscan.md)'s (message passing, hooking, pointer jumping, 10 rounds); a row whose number
-would still change after them is an error ("geo_components: not converged after 10 rounds").
+rounds are [spatial.dbscan](geo_dbscan.md)'s (message passing, hooking, pointer jumping, 10 rounds); a row whose number
+would still change after them is an error ("spatial.components: not converged after 10 rounds").
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | geo_components | sort pid"
+super -s -c "import spatial values {pid:1,nb:[2]}, {pid:2,nb:[]}, {pid:3,nb:[4]}, {pid:4,nb:[5]}, {pid:5,nb:[]}, {pid:9,nb:[]} | spatial.components | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}
@@ -40,15 +40,15 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.s
 5 joins cluster 3 although each link is given once, one way.  A `pid` named only in a list still gets its row (the rows
 of 2 and 5 could be left out); only an isolated point such as 9 needs a row of its own, with an empty `nb`.
 
-## geo_cluster_intersecting
+## spatial.cluster_intersecting
 
 *Operator*
 
 The polygons of a layer that intersect, from one to the next, form a cluster; `pid` is the polygon's `fid`,
 `cluster` the smallest `fid` of its cluster, and a polygon that meets no other is alone in its own.  The layer is
-prepared with [geo_prepare](geo_prepare.md), and its contacts with itself loaded into `geo_contacts`
-(`geo_contacts L, L`); the pairs whose boxes meet go through [geo_relate](geo_relate.md), then `geo_components`.
-Polygons only, as `geo_relate`.  Against GEOS (`ST_Intersects` on every pair, then the components), on 300 random
+prepared with [spatial.prepare](geo_prepare.md), and its contacts with itself loaded into `contacts`
+(`spatial.contacts L, L`); the pairs whose boxes meet go through [spatial.relate](geo_relate.md), then `spatial.components`.
+Polygons only, as `spatial.relate`.  Against GEOS (`ST_Intersects` on every pair, then the components), on 300 random
 polygons (202 clusters): the same clusters.
 
 ```mdtest-input blobs.json
@@ -63,13 +63,13 @@ Squares 1 and 2 touch along a side, 2 and 3 overlap; 5 lies inside 4:
 
 ```mdtest-command dir=lib
 super db init -q ~/lake
-for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a geo_contacts" "fid blobs"; do
+for t in "fid geo_rings" "eid geo_edges" "key geo_cells" "key geo_bands" "fid geo_boxes" "a contacts" "fid blobs"; do
   super db -attach ~/lake create -q -orderby $t
 done
 super db -attach ~/lake load -q -use blobs ~/blobs.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from blobs | values {layer:'b', fid, geometry} | geo_prepare"
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'b', 'b' | load geo_contacts"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'b' | sort pid"
+super db -attach ~/lake -o /dev/null -c "import spatial from blobs | values {layer:'b', fid, geometry} | spatial.prepare"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.contacts 'b', 'b' | load contacts"
+super db -attach ~/lake -s -c "import spatial spatial.cluster_intersecting 'b' | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}
@@ -80,7 +80,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 ```
 
 Squares 1 and 3 do not meet (3 starts at -71.12°, east of square 1's side at -71.2°), yet they share cluster 1 through
-2: as with [geo_cluster_within](geo_dbscan.md), the clusters chain.  Touching along a side is enough to join, as with
+2: as with [spatial.cluster_within](geo_dbscan.md), the clusters chain.  Touching along a side is enough to join, as with
 `ST_Intersects`.
 
 ## geo-kmeans.sh
@@ -95,9 +95,9 @@ output:  BSUP {pid, x, y, c}         (c from 0 to K - 1)
 
 k-means, planar on the coordinates given, as PostGIS on `geometry`: in longitude and latitude a degree of longitude
 counts as much as a degree of latitude; for distances in metres, project first (for instance
-[st_transform](../functions/st_transform.md) to Québec Lambert, `32198`; other projections will be added
+[spatial.transform](../functions/st_transform.md) to Québec Lambert, `32198`; other projections will be added
 progressively, see [Supported Projections](../functions/st_transform.md#supported-projections)).  For polygons, take a point per polygon
-(`st_centroid`, `st_pointonsurface`).
+(`spatial.centroid`, `st_pointonsurface`).
 
 **Method.**  The seeds by farthest-first traversal: the first is the point farthest from the centroid, each next one
 the point farthest from the seeds already chosen (ties to the smaller `pid`), 8 seeds a pass.  Then Lloyd's
@@ -151,12 +151,12 @@ grouped into service areas.
 
 ---
 
-**Which lakes form one network?**  Each lake lists the lakes its outlet flows into (`nb`); `geo_components` gives each network the smallest id:
+**Which lakes form one network?**  Each lake lists the lakes its outlet flows into (`nb`); `spatial.components` gives each network the smallest id:
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "
+super -s -c "import spatial
   values {pid:'Lac Delage', nb:['Lac Saint-Charles']}, {pid:'Lac Saint-Charles', nb:[]}, {pid:'Lac-Beauport', nb:[]}, {pid:'Lac Bonhomme', nb:['Lac-Beauport']}
-  | geo_components | sort pid"
+  | spatial.components | sort pid"
 ```
 ```mdtest-output
 {pid:"Lac Bonhomme",cluster:"Lac Bonhomme"}
@@ -172,9 +172,9 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.s
 ```mdtest-command dir=lib
 for t in "fid milieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use milieux ~/milieux.json
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "from milieux | values {layer:'mh', fid, geometry} | geo_prepare"
-super db -attach ~/lake -I geo-rel.spq -o /dev/null -c "geo_contacts 'mh', 'mh' | load geo_contacts"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I geo-cluster.spq -s -c "geo_cluster_intersecting 'mh' | sort pid"
+super db -attach ~/lake -o /dev/null -c "import spatial from milieux | values {layer:'mh', fid, geometry} | spatial.prepare"
+super db -attach ~/lake -o /dev/null -c "import spatial spatial.contacts 'mh', 'mh' | load contacts"
+super db -attach ~/lake -s -c "import spatial spatial.cluster_intersecting 'mh' | sort pid"
 ```
 ```mdtest-output
 {pid:1,cluster:1}
@@ -190,7 +190,7 @@ Wetlands 1, 2 and 3 are one complex (cluster 1); wetland 4 is alone.
 **Three service areas for eight charging stations**, by k-means on their coordinates projected to Québec Lambert (metres):
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -s -c "values {pid:tid, p:st_transform(st_point(lon, lat), 4326, 32198)} | values {pid, x:p.coordinates[0], y:p.coordinates[1]}" ~/bornes.json > ~/bornes.sup
+super -s -c "import spatial values {pid:tid, p:spatial.transform(spatial.point(lon, lat), 4326, 32198)} | values {pid, x:p.coordinates[0], y:p.coordinates[1]}" ~/bornes.json > ~/bornes.sup
 sh ../scripts/geo-kmeans.sh 3 ~/bornes.sup ~/zones.bsup
 super -s -c "aggregate stations:=collect(pid) by c | sort c" ~/zones.bsup
 ```
@@ -202,7 +202,7 @@ super -s -c "aggregate stations:=collect(pid) by c | sort c" ~/zones.bsup
 
 ## See also
 
-- [geo_dbscan, geo_cluster_within](geo_dbscan.md), clusters of density
+- [spatial.dbscan, spatial.cluster_within](geo_dbscan.md), clusters of density
 - [geo_overlay](../multi-step/geo_overlay.md): `union` with one layer, the aggregate `ST_Union(geom)`
 - PostGIS [ST_ClusterIntersectingWin](https://postgis.net/docs/ST_ClusterIntersectingWin.html),
   [ST_ClusterKMeans](https://postgis.net/docs/ST_ClusterKMeans.html)

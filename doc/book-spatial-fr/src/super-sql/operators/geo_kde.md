@@ -1,4 +1,4 @@
-# geo_kde, geo_kde_sum, geo_kde_bandwidth {#geo_kde-geo_kde_sum-geo_kde_bandwidth}
+# spatial.kde, spatial.kde_sum, spatial.kde_bandwidth {#spatialkde-spatialkde_sum-spatialkde_bandwidth}
 
 *Opérateurs*
 
@@ -8,21 +8,21 @@ règles de choix de la largeur de bande
 ## Synopsis {#synopsis}
 
 ```
-geo_kde <layer>, <h>
-geo_kde_sum <h>
-geo_kde_bandwidth <srid>, <method>
+spatial.kde <layer>, <h>
+spatial.kde_sum <h>
+spatial.kde_bandwidth <srid>, <method>
 ```
 ```
-geo_kde            entrée: {cid: any, lon: float64, lat: float64}   (les centres)
+spatial.kde            entrée: {cid: any, lon: float64, lat: float64}   (les centres)
                    sortie: {cid, lon, lat, n: int64, density: float64}
-geo_kde_sum        entrée: {cid: any, d: float64, w: float64}      (un centre, la distance à un point, son poids)
+spatial.kde_sum        entrée: {cid: any, d: float64, w: float64}      (un centre, la distance à un point, son poids)
                    sortie: {cid, n: int64, density: float64}
-geo_kde_bandwidth  entrée: {g: any, lon: float64, lat: float64}
+spatial.kde_bandwidth  entrée: {g: any, lon: float64, lat: float64}
                    sortie: {g, n, sigma: float64, h: float64}
 ```
 
 Bibliothèque : `geo-points.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`, `st-extra.spq` et
-`geo-stats.spq`) ; [geo_prepare_knn](geo_knn.md) prépare la couche de `geo_kde`. Équivalents R :
+`geo-stats.spq`) ; [spatial.prepare_knn](geo_knn.md) prépare la couche de `spatial.kde`. Équivalents R :
 `spatstat.explore::density.ppp(X, sigma, kernel = "quartic", edge = FALSE)`, `bw.scott.iso`, `stats::bw.nrd0`.
 PostGIS n'offre pas de densité par noyau : `ST_InterpolateRaster` interpole des valeurs, mais n'estime pas une
 densité.
@@ -31,12 +31,12 @@ densité.
 
 | | |
 |---|---|
-| Unités | `<h>` : mètres ; `density` : points par km² ; `d` de `geo_kde_sum` : mètres ; `sigma` et `h` de `geo_kde_bandwidth` : unité de `<srid>` (le mètre dans une projection) |
-| Hypothèse sur les coordonnées | `geo_kde` : longitude et latitude, distances géodésiques sur l'ellipsoïde ; `geo_kde_bandwidth` : dans le plan de `<srid>` |
-| Cas limites | centre sans aucun point à moins de `<h>` : densité 0 ; dans `geo_kde_sum`, distance null, négative ou non numérique, ou poids non numérique : ligne d'erreur, écartée du calcul ; `geo_kde_bandwidth` sur moins de 2 points : une erreur |
+| Unités | `<h>` : mètres ; `density` : points par km² ; `d` de `spatial.kde_sum` : mètres ; `sigma` et `h` de `spatial.kde_bandwidth` : unité de `<srid>` (le mètre dans une projection) |
+| Hypothèse sur les coordonnées | `spatial.kde` : longitude et latitude, distances géodésiques sur l'ellipsoïde ; `spatial.kde_bandwidth` : dans le plan de `<srid>` |
+| Cas limites | centre sans aucun point à moins de `<h>` : densité 0 ; dans `spatial.kde_sum`, distance null, négative ou non numérique, ou poids non numérique : ligne d'erreur, écartée du calcul ; `spatial.kde_bandwidth` sur moins de 2 points : une erreur |
 | Limites | aucune correction des effets de bord : près du bord de la région, la densité est plus faible que si les points se prolongeaient au-delà ; les règles de largeur de bande supposent une distribution unimodale et lisse, et estompent les regroupements de points |
 | Lire le résultat | une densité est un comptage lissé : sa carte dépend autant de `<h>` que des points ; choisissez donc une largeur de bande qui révèle la structure des données sans créer d'artefacts |
-| Voir aussi | [geo_knn](geo_knn.md) pour préparer la couche, [geo_hex](geo_hex.md) pour les centres, [Semis de points](../statistiques/points.md) |
+| Voir aussi | [spatial.knn](geo_knn.md) pour préparer la couche, [geo_hex](geo_hex.md) pour les centres, [Semis de points](../statistiques/points.md) |
 
 ## Description {#description}
 
@@ -53,12 +53,12 @@ le nombre de points (à l'exception de la part qui excède l'emprise de la grill
 l'ellipsoïde. L'opérateur ne corrige pas les effets de bord : près du bord de la région, la densité est plus faible
 qu'elle ne le serait si les points se prolongeaient au-delà.
 
-**`geo_kde <layer>, <h>`** renvoie la densité en chaque centre. Il lit les points dans la grille de `geo_knn_points`, en
+**`spatial.kde <layer>, <h>`** renvoie la densité en chaque centre. Il lit les points dans la grille de `geo_knn_points`, en
 retenant les cellules qui entourent chaque centre au niveau correspondant à `<h>`. Un centre sans aucun point à moins de
 `<h>` reçoit 0. Les centres peuvent être des points quelconques : centres d'[hexagones](geo_hex.md) ou de
-[carrés](../functions/st_points.md#geo_square_grid), points du semis eux-mêmes, adresses.
+[carrés](../functions/st_points.md#spatialsquare_grid), points du semis eux-mêmes, adresses.
 
-**`geo_kde_sum <h>`** calcule directement la somme, sur des lignes `{cid, d, w}` fournies par l'appelant. Il permet de
+**`spatial.kde_sum <h>`** calcule directement la somme, sur des lignes `{cid, d, w}` fournies par l'appelant. Il permet de
 calculer une densité pondérée (chaque point compté `w` fois) ou d'utiliser des distances provenant d'une autre source.
 Une distance null, négative ou non numérique, ou un poids non numérique, produit une ligne d'erreur, écartée du calcul.
 `<h>` doit être un nombre strictement positif.
@@ -67,12 +67,12 @@ Le noyau est celui que spatstat appelle `"quartic"`. Le `sigma` de spatstat dés
 noyau quartique d'écart type σ a pour support `h = 2 √2 σ` (`density.ppp(X, sigma = h / (2 * sqrt(2)),
 kernel = "quartic")`).
 
-**`geo_kde_bandwidth <srid>, <method>`** calcule une largeur de bande par groupe à partir de la dispersion des points,
-dans le plan de `<srid>` (voir [geo_mean_center](geo_centrography.md)). Il renvoie `sigma`, selon la règle de Scott
+**`spatial.kde_bandwidth <srid>, <method>`** calcule une largeur de bande par groupe à partir de la dispersion des points,
+dans le plan de `<srid>` (voir [spatial.mean_center](geo_centrography.md)). Il renvoie `sigma`, selon la règle de Scott
 (`"scott"` : `bw.scott.iso`, la moyenne géométrique des écarts types de x et de y, multipliée par n^-1/6) ou selon celle
 de Silverman (`"silverman"` : `bw.nrd0` sur chaque axe, 0,9 min(sd, IQR / 1,34) n^-1/5, puis la moyenne géométrique des
 deux). Il renvoie aussi `h = 2 √2 sigma`, le support du noyau quartique de cet écart type. Un groupe de moins de 2
-points produit, pour ce groupe, l'erreur `geo_kde_bandwidth: fewer than 2 points`. Ces règles supposent une distribution
+points produit, pour ce groupe, l'erreur `spatial.kde_bandwidth: fewer than 2 points`. Ces règles supposent une distribution
 unimodale et lisse. Sur des points regroupés, elles produisent un `h` élevé qui estompe les grappes : essayez des
 valeurs plus petites, et retenez celle dont la carte révèle la structure des données sans créer d'artefacts.
 
@@ -98,8 +98,8 @@ valeurs plus petites, et retenez celle dont la carte révèle la structure des d
 Calculons la largeur de bande des douze lieux selon les deux règles :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:0, lon, lat} | geo_kde_bandwidth 32198, 'scott' | values {method:'scott', sigma:round(sigma), h:round(h)}" ~/lieux.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {g:0, lon, lat} | geo_kde_bandwidth 32198, 'silverman' | values {method:'silverman', sigma:round(sigma), h:round(h)}" ~/lieux.json
+super -s -c "import spatial values {g:0, lon, lat} | spatial.kde_bandwidth 32198, 'scott' | values {method:'scott', sigma:round(sigma), h:round(h)}" ~/lieux.json
+super -s -c "import spatial values {g:0, lon, lat} | spatial.kde_bandwidth 32198, 'silverman' | values {method:'silverman', sigma:round(sigma), h:round(h)}" ~/lieux.json
 ```
 ```mdtest-output
 {method:"scott",sigma:3210.,h:9079.}
@@ -115,8 +115,8 @@ couvrent la ville, avec h = 3 km. Conservons les trois carrés les plus denses�
 super db init -q ~/lake
 for t in "key geo_knn_points" "key geo_knn_counts" "tid lieux"; do super db -attach ~/lake create -q -orderby $t; done
 super db -attach ~/lake load -q -use lieux ~/lieux.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from lieux | values {layer:'lieux', tid, lon, lat} | geo_prepare_knn"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "values {geometry:{type:'Polygon',coordinates:[[[-71.46,46.73],[-71.17,46.73],[-71.17,46.87],[-71.46,46.87],[-71.46,46.73]]]}} | geo_square_grid 0.01 | values {cid:f'{i} {j}', lon:(i + 0.5) * 0.01, lat:(j + 0.5) * 0.01} | geo_kde 'lieux', 3000.0 | sort -r density | head 3 | values {cid, n, density:round(density * 1000) / 1000}"
+super db -attach ~/lake -o /dev/null -c "import spatial from lieux | values {layer:'lieux', tid, lon, lat} | spatial.prepare_knn"
+super db -attach ~/lake -s -c "import spatial values {geometry:{type:'Polygon',coordinates:[[[-71.46,46.73],[-71.17,46.73],[-71.17,46.87],[-71.46,46.87],[-71.46,46.73]]]}} | spatial.square_grid 0.01 | values {cid:f'{i} {j}', lon:(i + 0.5) * 0.01, lat:(j + 0.5) * 0.01} | spatial.kde 'lieux', 3000.0 | sort -r density | head 3 | values {cid, n, density:round(density * 1000) / 1000}"
 ```
 ```mdtest-output
 {cid:"-7122 4681",n:5,density:0.373}
@@ -126,15 +126,15 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 
 Le carré centré sur (-71,215 ; 46,815), près du Parlement et de la gare, compte cinq lieux à moins de 3 km et une
 densité de 0,37 par km². Répartis uniformément sur les 485 km² de la ville, les douze lieux donneraient une densité de
-0,025. `cid` donne la colonne et la ligne du carré (`i` et `j` de geo_square_grid).
+0,025. `cid` donne la colonne et la ligne du carré (`i` et `j` de spatial.square_grid).
 
 ---
 
-Calculons une densité pondérée avec `geo_kde_sum`, à partir des distances d'un centre aux lieux, chaque lieu étant
+Calculons une densité pondérée avec `spatial.kde_sum`, à partir des distances d'un centre aux lieux, chaque lieu étant
 pondéré selon son poids :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "from lieux | values {cid:'parlement', d:geo_geodesic(-71.2141, 46.8087, lon, lat), w:w * 1.0} | geo_kde_sum 3000.0 | values {cid, n, density:round(density * 1000) / 1000}"
+super db -attach ~/lake -s -c "import spatial from lieux | values {cid:'parlement', d:spatial.geodesic(-71.2141, 46.8087, lon, lat), w:w * 1.0} | spatial.kde_sum 3000.0 | values {cid, n, density:round(density * 1000) / 1000}"
 ```
 ```mdtest-output
 {cid:"parlement",n:6,density:0.76}
@@ -160,7 +160,7 @@ de la densité non pondérée.
 
 Les commerces se concentrent le long des artères commerciales. La zone la plus dense couvre la Plaza Saint-Hubert et le
 Plateau, devant le centre-ville ; ailleurs, des îlots de densité signalent les centres commerciaux. Pour délimiter ces
-regroupements sous forme de grappes plutôt que de surface continue, voir [geo_dbscan](geo_dbscan.md).
+regroupements sous forme de grappes plutôt que de surface continue, voir [spatial.dbscan](geo_dbscan.md).
 
 **Construction de la carte.** Les commerces d'OpenStreetMap (`shop=*`, nœuds et chemins) ont été dénombrés par hexagone
 de 0,01 km², soit environ 60 m de côté
@@ -217,10 +217,10 @@ de l'ensemble des données. L'exemple charge aussi `geo-hex.spq` :
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby c shops01
 super db -attach ~/lake load -q -use shops01 ~/shops01.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-hex.spq -o /dev/null -c "from shops01 | unnest k:=GEO_SEQ[0:n] with id, c, r | values {p:geo_hex_center(c, r, 0.01), tid:id * 1000 + k} | values {layer:'shops', tid, lon:p[0], lat:p[1]} | geo_prepare_knn"
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+super db -attach ~/lake -o /dev/null -c "import spatial from shops01 | unnest k:=spatial.SEQ[0:n] with id, c, r | values {p:spatial.hex_center(c, r, 0.01), tid:id * 1000 + k} | values {layer:'shops', tid, lon:p[0], lat:p[1]} | spatial.prepare_knn"
+super db -attach ~/lake -s -c "import spatial
   values {cid:'Plaza Saint-Hubert', lon:-73.607, lat:45.538}
-  | geo_kde 'shops', 500.0 | values {cid, n, density:round(density)}"
+  | spatial.kde 'shops', 500.0 | values {cid, n, density:round(density)}"
 ```
 ```mdtest-output
 {cid:"Plaza Saint-Hubert",n:278,density:501.}
@@ -231,7 +231,7 @@ de 1 km de la carte : une largeur de bande plus petite produit un maximum plus
 
 ### Dénombrement par hexagones ou densité par noyau ? {#counts-in-hexagons-or-a-kernel-density}
 
-Dénombrés par hexagones de 0,25 km² dans la page de [geo_hex_bin](geo_hex.md#common-uses), les mêmes commerces placent
+Dénombrés par hexagones de 0,25 km² dans la page de [spatial.hex_bin](geo_hex.md#common-uses), les mêmes commerces placent
 le centre-ville en tête : 190 commerces dans l'hexagone de la rue Sainte-Catherine, 137 dans celui de la Plaza
 Saint-Hubert. La densité par noyau de la carte ci-dessus place au contraire la Plaza Saint-Hubert et le Plateau devant
 le centre-ville. Les deux cartes ne se contredisent pas : elles correspondent à deux échelles d'analyse différentes.
@@ -316,7 +316,7 @@ Chargez les terrains et préparez-les comme couche `sites` :
 ```mdtest-command dir=lib
 super db -attach ~/lake create -q -orderby tid sites
 super db -attach ~/lake load -q -use sites ~/sites.json
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-knn.spq -o /dev/null -c "from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | geo_prepare_knn"
+super db -attach ~/lake -o /dev/null -c "import spatial from sites | where kind == 'site' | values {layer:'sites', tid, lon, lat} | spatial.prepare_knn"
 super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 ```
 ```mdtest-output
@@ -329,9 +329,9 @@ super db -attach ~/lake -s -c "from sites | where kind == 'site' | count()"
 `h` = 1 500 m :
 
 ```mdtest-command dir=lib
-super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "
+super db -attach ~/lake -s -c "import spatial
   values {cid:'Saint-Roch', lon:-71.225, lat:46.815}, {cid:'Sillery', lon:-71.25, lat:46.775}, {cid:'Charlesbourg', lon:-71.27, lat:46.855}
-  | geo_kde 'sites', 1500.0 | values {cid, n, density:round(density * 100) / 100}"
+  | spatial.kde 'sites', 1500.0 | values {cid, n, density:round(density * 100) / 100}"
 ```
 ```mdtest-output
 {cid:"Charlesbourg",n:0,density:0.}
@@ -340,7 +340,7 @@ super db -attach ~/lake -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.sp
 ```
 
 Saint-Roch compte de nombreux terrains à moins de 1,5 km ; les autres quartiers, peu ou aucun. Pour une carte, utilisez
-comme centres ceux d'[hexagones](geo_hex.md) ou d'une [grille carrée](../functions/st_points.md#geo_square_grid).
+comme centres ceux d'[hexagones](geo_hex.md) ou d'une [grille carrée](../functions/st_points.md#spatialsquare_grid).
 
 ---
 
@@ -348,7 +348,7 @@ comme centres ceux d'[hexagones](geo_hex.md) ou d'une [grille carrée](../functi
 de départ à comparer avec des valeurs plus petites :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "where kind == 'site' | values {g:0, lon, lat} | geo_kde_bandwidth 32198, 'scott' | values {n, h:round(h)}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {g:0, lon, lat} | spatial.kde_bandwidth 32198, 'scott' | values {n, h:round(h)}" ~/sites.json
 ```
 ```mdtest-output
 {n:20,h:3228.}
@@ -362,7 +362,7 @@ Saint-Roch : des valeurs de 1 000 à 1 500 m conviennent mieux.
 **Une densité pondérée** autour de Saint-Roch, chaque terrain étant pondéré par sa superficie en hectares (fictive) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -s -c "where kind == 'site' | values {cid:'Saint-Roch', d:geo_geodesic(-71.225, 46.815, lon, lat), w:1.0 + tid % 3} | geo_kde_sum 1500.0 | values {cid, n, ha_per_km2:round(density * 100) / 100}" ~/sites.json
+super -s -c "import spatial where kind == 'site' | values {cid:'Saint-Roch', d:spatial.geodesic(-71.225, 46.815, lon, lat), w:1.0 + tid % 3} | spatial.kde_sum 1500.0 | values {cid, n, ha_per_km2:round(density * 100) / 100}" ~/sites.json
 ```
 ```mdtest-output
 {cid:"Saint-Roch",n:12,ha_per_km2:8.74}

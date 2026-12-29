@@ -47,7 +47,7 @@ still crossed after snapping.
 
 **Classification by sides.**  For each distinct snapped segment and each polygon X near it:
 - *right*: the winding number of X on the segment's right, found by moving the midpoint an infinitely small step to
-  the right (the symbolic perturbation of [geo_intersection_area](../operators/geo_intersection_area.md)) and
+  the right (the symbolic perturbation of [spatial.intersection_area](../operators/geo_intersection_area.md)) and
   counting X's edges that cross the ray from there, +1 going up and −1 going down;
 - *left*: right plus the net count of X's own pieces along the segment (+1 in the same direction, −1 reversed).
 
@@ -66,15 +66,15 @@ rings, then polygons with their holes.
 
 | Step | Operator | Table |
 |---|---|---|
-| segments of both layers, interior on the left | `geo_overlay_segments` | `geo_oseg` |
-| their cells on the grid of `geo-rel.spq` | `geo_overlay_cells` | `geo_ocell` |
-| hot pixels: the ends, and the crossings of segments sharing a cell | `geo_overlay_hot` | `geo_ohot` |
-| each segment cut at the hot pixels it goes through | `geo_overlay_pieces` | `geo_opiece` |
-| distinct segments, net counts | `geo_overlay_distinct`, `geo_overlay_net` | `geo_odseg`, `geo_onet` |
-| the pieces as edges, for locating points | `geo_overlay_edges \| _geo_bands`, `\| _geo_edge_boxes` | `geo_bands`, `geo_boxes` |
-| the side of each nearby polygon, per layer | `geo_overlay_sides 'a'`, `'b'` | `geo_oside` |
-| both sides of each polygon | `geo_overlay_classify` | `geo_oclass` |
-| the result's boundary | `geo_overlay_intersection`, `_difference`, `_union`, `_symdifference` | (output) |
+| segments of both layers, interior on the left | `spatial.overlay_segments` | `geo_oseg` |
+| their cells on the grid of `geo-rel.spq` | `spatial.overlay_cells` | `geo_ocell` |
+| hot pixels: the ends, and the crossings of segments sharing a cell | `spatial.overlay_hot` | `geo_ohot` |
+| each segment cut at the hot pixels it goes through | `spatial.overlay_pieces` | `geo_opiece` |
+| distinct segments, net counts | `spatial.overlay_distinct`, `spatial.overlay_net` | `geo_odseg`, `geo_onet` |
+| the pieces as edges, for locating points | `spatial.overlay_edges \| spatial._geo_bands`, `\| spatial._geo_edge_boxes` | `geo_bands`, `geo_boxes` |
+| the side of each nearby polygon, per layer | `spatial.overlay_sides 'a'`, `'b'` | `geo_oside` |
+| both sides of each polygon | `spatial.overlay_classify` | `geo_oclass` |
+| the result's boundary | `spatial.overlay_intersection`, `_difference`, `_union`, `_symdifference` | (output) |
 
 Pairs come from the grid cells (an equality join), never from a cross join, which would hold every pair of
 polygons in memory at once.
@@ -206,11 +206,11 @@ super -o ~/m.bsup -c "where name in ['Kingsbury', 'Orford', 'Stornoway'] | value
 sh ../scripts/geo-overlay.sh union ~/ap.bsup - ~/u.bsup 2> /dev/null
 super -o ~/u1.bsup -c "values {fid:1, geometry}" ~/u.bsup
 sh ../scripts/geo-overlay.sh intersection ~/m.bsup ~/u1.bsup ~/mu.bsup 2> /dev/null
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -s -c "
+super -s -c "import spatial
   from '$HOME/mu.bsup' | values {...this, side:'p'}
   | join (from '../../../../data/sda/estrie.jsonl') as {p, m} on p.a == m.fid
-  | values {name:m.name, km2:round(st_area(p.geometry) / 1e5) / 10,
-            share:round(st_area(p.geometry) / st_area(m.geometry) * 1000) / 10}
+  | values {name:m.name, km2:round(spatial.area(p.geometry) / 1e5) / 10,
+            share:round(spatial.area(p.geometry) / spatial.area(m.geometry) * 1000) / 10}
   | sort -r share"
 ```
 ```mdtest-output

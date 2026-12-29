@@ -4,8 +4,8 @@
 # zone, within 100 m of one, or farther.
 #   DATA  the repository's data/ (bdzi/maniwaki.jsonl, meq/maniwaki.jsonl, sda/maniwaki.jsonl,
 #         grhq/maniwaki-water.jsonl)
-# A school is in the MRC when one of its municipalities contains it (st_contains); it is in a flood zone when a
-# zone contains it (st_contains), near one when it is within 100 m of a zone (st_dwithin, metres on the ellipsoid).
+# A school is in the MRC when one of its municipalities contains it (spatial.contains); it is in a flood zone when a
+# zone contains it (spatial.contains), near one when it is within 100 m of a zone (spatial.dwithin, metres on the ellipsoid).
 # The summary goes to stderr: the number of schools of each class.
 set -eu
 [ $# -eq 2 ] || { echo "usage: flood-schools.sh DATA OUTPUT.svg" >&2; exit 2; }
@@ -20,11 +20,11 @@ D=$1 OUT=$2
 run -static -o "$T/schools.bsup" -c "
   SELECT s.lon, s.lat, s.level FROM '$D/meq/maniwaki.jsonl' AS s CROSS JOIN '$D/sda/maniwaki.jsonl' AS m
   WHERE m.mrc = '83' AND s.lon BETWEEN -76.03 AND -75.89 AND s.lat BETWEEN 46.35 AND 46.405
-    AND st_contains(m.geometry, st_point(s.lon, s.lat))"
+    AND spatial.contains(m.geometry, spatial.point(s.lon, s.lat))"
 run -static -o "$T/class.bsup" -c "
   SELECT s.lon, s.lat, s.level,
-         max(CASE WHEN st_contains(z.geometry, st_point(s.lon, s.lat)) THEN 1 ELSE 0 END) = 1 AS inside,
-         max(CASE WHEN st_dwithin(z.geometry, st_point(s.lon, s.lat), 100.0) THEN 1 ELSE 0 END) = 1 AS near
+         max(CASE WHEN spatial.contains(z.geometry, spatial.point(s.lon, s.lat)) THEN 1 ELSE 0 END) = 1 AS inside,
+         max(CASE WHEN spatial.dwithin(z.geometry, spatial.point(s.lon, s.lat), 100.0) THEN 1 ELSE 0 END) = 1 AS near
   FROM '$T/schools.bsup' AS s CROSS JOIN '$D/bdzi/maniwaki.jsonl' AS z
   GROUP BY s.lon, s.lat, s.level"
 run -s -c "values inside ? 'inside' : near ? 'within 100 m' : 'farther' | aggregate n:=count() by this | sort this" "$T/class.bsup" >&2
@@ -62,7 +62,7 @@ run -f line -o "$OUT" -c "
   | aggregate s:=collect(this) | values concat(
       cs_head(760, round(frame().top + frame().h + 128.0)::int64,
               'Schools and flood zones around Maniwaki',
-              'Which schools lie in a flood zone (st_contains), or within 100 m of one (st_dwithin)?',
+              'Which schools lie in a flood zone (spatial.contains), or within 100 m of one (spatial.dwithin)?',
               '.water,.lake{fill:#e1e5e8}.lake{stroke:#b9c3cb}.z20{fill:#4a90d9;fill-opacity:.55}.z100{fill:#9dc8f7;fill-opacity:.6}.in{fill:#f47230;stroke:#ffffff;stroke-width:1.2}.near{fill:#6a4ce2;stroke:#ffffff;stroke-width:1.2}.out{fill:#8c8c8c;stroke:#ffffff;stroke-width:.8}.key.lim{fill:none}',
               '.water,.lake{fill:#2b3238}.lake{stroke:#3c454d}.z20{fill:#338ced}.z100{fill:#1b64be}.in{fill:#e76624;stroke:#191919}.near{fill:#9887ef;stroke:#191919}.out{fill:#8a8a8a;stroke:#191919}'),
       cs_open(frame(), 'm1'), join([unnest s | sort o | values s], ''))"

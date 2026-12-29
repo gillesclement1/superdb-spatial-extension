@@ -1,4 +1,4 @@
-# geo_gwr, geo_gwr_bw {#geo_gwr-geo_gwr_bw}
+# spatial.gwr, spatial.gwr_bw {#spatialgwr-spatialgwr_bw}
 
 *Opérateurs*
 
@@ -8,13 +8,13 @@ les critères de choix de sa largeur de bande
 ## Synopsis {#synopsis}
 
 ```
-geo_gwr <kernel>, <bw>
-geo_gwr_bw <kernel>, <bws>
+spatial.gwr <kernel>, <bw>
+spatial.gwr_bw <kernel>, <bws>
 ```
 ```
 entrée:  {cid: any, tid: any, d: number, y: number, x1: number, x2: number}   (x2 null ou absent : une seule covariable)
-geo_gwr     sortie: {cid, beta, se, t, yhat, residual, stud_residual, local_r2, diag}   (une ligne par point de données)
-geo_gwr_bw  sortie: {bw, cv, aicc, trs, singular}                                     (une ligne par largeur de bande)
+spatial.gwr     sortie: {cid, beta, se, t, yhat, residual, stud_residual, local_r2, diag}   (une ligne par point de données)
+spatial.gwr_bw  sortie: {bw, cv, aicc, trs, singular}                                     (une ligne par largeur de bande)
 ```
 
 Bibliothèque : `geo-gw.spq` (avec `geo-types.spq`, `geo.spq`, `geo-rel.spq`, `geo-knn.spq`, `st.spq`,
@@ -28,10 +28,10 @@ que minimise `bw.gwr`. Équivalent PostGIS : aucun.
 |---|---|
 | Unités | `<bw>`, `<bws>` : les unités de `d` ; `beta` : unités de y par unité de chaque covariable ; `yhat`, `residual` : les unités de y ; `t`, `stud_residual`, `local_r2` : sans unité |
 | Hypothèse sur les coordonnées | les distances sont prises telles que l'appelant les fournit : planaires dans une projection, comme dans GWmodel, ou géodésiques |
-| Cas limites | une régression locale singulière (moins de points de pondération non nulle que de paramètres, ou covariables colinéaires) : une erreur pour chacun de ces points, et rien d'autre ; moins de 4 points de données, `x2` dans certaines lignes seulement, un `cid` sans sa propre paire, ou une valeur null ou NaN : une erreur ; dans `geo_gwr_bw`, les ajustements singuliers sont comptés dans `singular`, et `cv`, `aicc` et `trs` valent alors null |
+| Cas limites | une régression locale singulière (moins de points de pondération non nulle que de paramètres, ou covariables colinéaires) : une erreur pour chacun de ces points, et rien d'autre ; moins de 4 points de données, `x2` dans certaines lignes seulement, un `cid` sans sa propre paire, ou une valeur null ou NaN : une erreur ; dans `spatial.gwr_bw`, les ajustements singuliers sont comptés dans `singular`, et `cv`, `aicc` et `trs` valent alors null |
 | Limites | une largeur de bande fixe, une ou deux covariables ; `<bws>` contient de 1 à 200 largeurs de bande fournies par l'appelant (aucune recherche par section dorée) ; chaque paire de pondération non nulle doit figurer dans l'entrée |
 | Lire le résultat | la carte d'une pente locale montre où la relation est forte, faible ou inversée |
-| Voir aussi | [geo_gwss](geo_gwss.md), [geo_idw](geo_idw.md) pour les paires, [Modèles géographiquement pondérés](../statistiques/gw.md) |
+| Voir aussi | [spatial.gwss](geo_gwss.md), [spatial.idw](geo_idw.md) pour les paires, [Modèles géographiquement pondérés](../statistiques/gw.md) |
 
 ## Description {#description}
 
@@ -43,7 +43,7 @@ intervient avec une pondération qui diminue avec sa distance : c'est le noyau 
 montre où la relation est forte, faible ou inversée.
 
 L'entrée se compose de paires {cid, tid, d} : un point de régression, un point de données et leur distance, comme
-pour [geo_idw](geo_idw.md). Cette distance peut être planaire dans une projection, comme dans GWmodel (voir plus bas),
+pour [spatial.idw](geo_idw.md). Cette distance peut être planaire dans une projection, comme dans GWmodel (voir plus bas),
 ou géodésique. Chaque ligne porte les données de tid (y, x1, x2). Comme gwr.basic sans `regression.points`, les points
 de régression sont les points de données eux-mêmes : chaque tid est aussi un cid, avec sa paire à lui-même (d 0).
 Chaque paire de pondération non nulle doit être présente : toutes les paires pour les noyaux gaussien et
@@ -61,12 +61,12 @@ L'opérateur résout chaque régression locale avec les covariables diminuées d
 système bien conditionné (la latitude, 47 ± 1, ne se confond pas avec l'ordonnée à l'origine). Sur les municipalités
 ci-dessous, les pentes concordent avec `lm` (QR) de R à 1e-13 près, alors que gwr.basic, qui résout le système brut,
 s'en écarte jusqu'à 2e-7 sur une pente proche de 0. Une régression locale est singulière quand elle compte trop peu de
-points de pondération non nulle (moins que de paramètres) ou des covariables colinéaires. geo_gwr produit alors une
+points de pondération non nulle (moins que de paramètres) ou des covariables colinéaires. spatial.gwr produit alors une
 erreur pour chacun de ces points, et rien d'autre, alors que GWmodel produit tout de même des valeurs numériques. Moins
 de 4 points de données, x2 dans certaines lignes seulement, un cid sans sa propre paire, ou une valeur null ou NaN
 produisent une erreur.
 
-**geo_gwr_bw** donne, pour chaque largeur de bande du tableau `<bws>` (de 1 à 200), les deux critères de bw.gwr : `cv`,
+**spatial.gwr_bw** donne, pour chaque largeur de bande du tableau `<bws>` (de 1 à 200), les deux critères de bw.gwr : `cv`,
 le score de validation croisée par exclusion (*leave-one-out*) de gwr.cv, Σ (y_i - yhat_-i)², où yhat_-i est ajusté en i
 sans le point i ; et `aicc`, comme gwr.aic. bw.gwr cherche la largeur de bande par section dorée ; ici, c'est l'appelant
 qui fournit les largeurs candidates, d'abord une grille, puis une grille plus fine autour de la meilleure (les paires
@@ -74,8 +74,8 @@ doivent couvrir la plus grande largeur). Quand un ajustement local (avec ou sans
 fait le compte, et `cv`, `aicc` et `trs` valent null ; GWmodel donne alors Inf ou un score tiré de ces ajustements.
 
 Nous avons mesuré les opérateurs sur 1 051 municipalités du sud du Québec (logarithme de la densité en fonction du
-logarithme de la superficie et de la latitude, noyau bicarré de 100 km, 362 295 paires à moins de 150 km). geo_gwr
-prend 0,3 s et 220 Mo (GWmodel : 0,04 s) ; geo_gwr_bw, pour trois largeurs de bande, 1,0 s. Le score cv égale celui
+logarithme de la superficie et de la latitude, noyau bicarré de 100 km, 362 295 paires à moins de 150 km). spatial.gwr
+prend 0,3 s et 220 Mo (GWmodel : 0,04 s) ; spatial.gwr_bw, pour trois largeurs de bande, 1,0 s. Le score cv égale celui
 de gwr.cv à 1e-12 près, et les diagnostics concordent à 2e-11 près.
 
 ## Exemples {#examples}
@@ -150,7 +150,7 @@ croît d'ouest en est (y = 3 + (1 + px / 5000) x1 - 0,02 x2 + bruit). Calculons 
 premiers points :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 3 | values {cid, b0:round(beta[0] * 1e5) / 1e5, b1:round(beta[1] * 1e5) / 1e5, b2:round(beta[2] * 1e7) / 1e7, se1:round(se[1] * 1e7) / 1e7, local_r2:round(local_r2 * 1e6) / 1e6}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr 'bisquare', 4000.0 | head 3 | values {cid, b0:round(beta[0] * 1e5) / 1e5, b1:round(beta[1] * 1e5) / 1e5, b2:round(beta[2] * 1e7) / 1e7, se1:round(se[1] * 1e7) / 1e7, local_r2:round(local_r2 * 1e6) / 1e6}" ~/gw.json
 ```
 ```mdtest-output
 {cid:1,b0:1.42511,b1:1.99425,b2:-0.0164481,se1:0.1248171,local_r2:0.979811}
@@ -167,8 +167,8 @@ Examinons les diagnostics (GWmodel : AICc 179,0205, enp 21,8347, R² 0,98118), 
 (sa moyenne par tiers de px) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | head 1 | values {aicc:round(diag.aicc * 1e4) / 1e4, enp:round(diag.enp * 1e4) / 1e4, r2:round(diag.r2 * 1e6) / 1e6}" ~/gw.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "fork (values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr 'bisquare', 4000.0 | values {tid:cid, b1:beta[1]}) (values {tid, px}) | join as {G, P} on G.tid = P.tid | aggregate b1:=avg(G.b1) by third:=floor(P.px / 3334.0)::int64 | values {third, b1:round(b1 * 100) / 100} | sort third" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr 'bisquare', 4000.0 | head 1 | values {aicc:round(diag.aicc * 1e4) / 1e4, enp:round(diag.enp * 1e4) / 1e4, r2:round(diag.r2 * 1e6) / 1e6}" ~/gw.json
+super -s -c "import spatial fork (values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr 'bisquare', 4000.0 | values {tid:cid, b1:beta[1]}) (values {tid, px}) | join as {G, P} on G.tid = P.tid | aggregate b1:=avg(G.b1) by third:=floor(P.px / 3334.0)::int64 | values {third, b1:round(b1 * 100) / 100} | sort third" ~/gw.json
 ```
 ```mdtest-output
 {aicc:179.0205,enp:21.8347,r2:0.98118}
@@ -182,8 +182,8 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-
 Choisissons la largeur de bande : calculons le score de validation croisée sur une grille, puis autour du meilleur résultat (bw.gwr : 3 906 m) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3000.0, 3500.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv:cv is null ? null : round(cv * 1e3) / 1e3, singular}" ~/gw.json
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | geo_gwr_bw 'bisquare', [3800.0, 3850.0, 3900.0, 3950.0] | values {bw, cv:round(cv * 1e5) / 1e5}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr_bw 'bisquare', [3000.0, 3500.0, 4000.0, 5000.0, 6000.0, 8000.0] | values {bw, cv:cv is null ? null : round(cv * 1e3) / 1e3, singular}" ~/gw.json
+super -s -c "import spatial values {k:0, p:this} | fork (pass) (pass) | join as {A, B} on A.k = B.k | values {cid:A.p.tid, tid:B.p.tid, d:sqrt(pow(A.p.px - B.p.px, 2.0) + pow(A.p.py - B.p.py, 2.0)), y:B.p.y, x1:B.p.x1, x2:B.p.x2} | spatial.gwr_bw 'bisquare', [3800.0, 3850.0, 3900.0, 3950.0] | values {bw, cv:round(cv * 1e5) / 1e5}" ~/gw.json
 ```
 ```mdtest-output
 {bw:3000.,cv:null,singular:2}
@@ -226,7 +226,7 @@ logement mensuels médians des logements possédés. Nous y joignons les limites
 ([data/statcan](https://github.com/gillesclement1/superdb-spatial-extension/tree/main/data/statcan)). Un noyau
 bicarré fixe exige assez de voisins partout : la régression garde donc les aires qui ont les deux valeurs et au moins
 25 autres aires à moins de 4 km, soit les aires urbaines. Les distances séparent les centroïdes dans la conique
-conforme de Lambert du Québec. La largeur de bande de 4 km donne les plus petits `cv` et `aicc` de geo_gwr_bw entre
+conforme de Lambert du Québec. La largeur de bande de 4 km donne les plus petits `cv` et `aicc` de spatial.gwr_bw entre
 2,5 et 8 km. Une pente est dite significative quand sa valeur `t` locale dépasse ±1,96 (sans correction pour le
 nombre d'aires). Le script [gwr-housing.sh](../../scripts/maps/gwr-housing.sh) dessine la carte à partir des
 données, en SuperSQL seulement (`sh doc/book-spatial/src/scripts/maps/gwr-housing.sh data map.svg` à la racine du
@@ -236,15 +236,15 @@ Appliquons les mêmes étapes aux 312 aires du centre (centroïdes entre -71,32 
 46,77 et 46,85 de latitude), avec un noyau bicarré de 3 km :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -o ~/da.bsup -c "
+super -o ~/da.bsup -c "import spatial
   from '../../../../data/statcan/quebec-da.jsonl' | where income is not null and owner_cost is not null
-  | values {id:dauid, c:st_centroid(geometry).coordinates, y:owner_cost, x1:income / 1000.0}
+  | values {id:dauid, c:spatial.centroid(geometry).coordinates, y:owner_cost, x1:income / 1000.0}
   | where c[0] > -71.32 and c[0] < -71.18 and c[1] > 46.77 and c[1] < 46.85
-  | values {id, xy:st_transform(st_point(c[0], c[1]), 4326, 32198).coordinates, y, x1}"
+  | values {id, xy:spatial.transform(spatial.point(c[0], c[1]), 4326, 32198).coordinates, y, x1}"
 super -o ~/pairs.bsup -c "from '$HOME/da.bsup' | join (from '$HOME/da.bsup') as {a, b} on true
   | values {cid:a.id, tid:b.id, d:sqrt(pow(a.xy[0] - b.xy[0], 2) + pow(a.xy[1] - b.xy[1], 2)), y:b.y, x1:b.x1} | where d <= 3000.0"
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
-  geo_gwr 'bisquare', 3000.0 | values {b:beta[1], t:t[1]}
+super -s -c "import spatial
+  spatial.gwr 'bisquare', 3000.0 | values {b:beta[1], t:t[1]}
   | aggregate areas:=count(), negative:=count() filter (t <= -1.96), positive:=count() filter (t >= 1.96), b_min:=min(b), b_max:=max(b)
   | values {areas, negative, positive, b_min:round(b_min * 10) / 10, b_max:round(b_max * 10) / 10}" ~/pairs.bsup
 ```
@@ -259,7 +259,7 @@ Dans le centre seul, la pente est significative dans 68 des 312 aires, et positi
 La régression géographiquement pondérée convient quand une relation peut varier d'un lieu à l'autre : elle ajuste
 une régression par municipalité, sur ses voisines pondérées selon la distance. Lisez `beta[1]` comme la pente locale,
 et `local_r2` comme la qualité de l'ajustement du modèle local. Choisissez d'abord la largeur de bande avec
-`geo_gwr_bw` : le plus petit `aicc` l'emporte.
+`spatial.gwr_bw` : le plus petit `aicc` l'emporte.
 
 Prenons seize municipalités de la Beauce, tracées en carrés de 0,1° dans une grille de 4 × 4 (numérotées à partir
 du sud-ouest), avec une population et un nombre de terrains contaminés fictifs. Le taux de terrains pour
@@ -294,13 +294,13 @@ et `x`, une part fictive de terrains industriels (en %). Les paires de municipal
 **Choisir la largeur de bande.** Calculons l'AICc pour cinq largeurs de bande, en mètres :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
+super -s -c "import spatial
   from '$HOME/munis.json'
   | values {k:0, id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05,
             y:1000.0 * sites / pop, x:[4.0, 2.0, 3.0, 2.5, 5.0, 3.0, 2.0, 1.5, 9.0, 7.0, 3.5, 2.0, 12.0, 8.0, 4.0, 2.0][id - 1]}
   | fork (pass) (pass) | join as {A, B} on A.k = B.k
-  | values {cid:A.id, tid:B.id, d:geo_geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
-  | values {cid, tid, d, y, x1:x} | geo_gwr_bw 'bisquare', [15000.0, 20000.0, 25000.0, 35000.0, 50000.0]
+  | values {cid:A.id, tid:B.id, d:spatial.geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
+  | values {cid, tid, d, y, x1:x} | spatial.gwr_bw 'bisquare', [15000.0, 20000.0, 25000.0, 35000.0, 50000.0]
   | values {bw, aicc:round(aicc * 100) / 100}"
 ```
 ```mdtest-output
@@ -318,13 +318,13 @@ La largeur de 35 km donne le plus petit AICc.
 **Combien de terrains de plus par point de pourcentage de terrains industriels, municipalité par municipalité ?** Examinons la pente locale aux quatre coins :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I geo-knn.spq -I st.spq -I st-extra.spq -I geo-stats.spq -I geo-points.spq -I geo-gw.spq -s -c "
+super -s -c "import spatial
   from '$HOME/munis.json'
   | values {k:0, id, lon:geometry.coordinates[0][0][0] + 0.05, lat:geometry.coordinates[0][0][1] + 0.05,
             y:1000.0 * sites / pop, x:[4.0, 2.0, 3.0, 2.5, 5.0, 3.0, 2.0, 1.5, 9.0, 7.0, 3.5, 2.0, 12.0, 8.0, 4.0, 2.0][id - 1]}
   | fork (pass) (pass) | join as {A, B} on A.k = B.k
-  | values {cid:A.id, tid:B.id, d:geo_geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
-  | values {cid, tid, d, y, x1:x} | geo_gwr 'bisquare', 35000.0 | where cid in [1, 4, 13, 16]
+  | values {cid:A.id, tid:B.id, d:spatial.geodesic(A.lon, A.lat, B.lon, B.lat), x:B.x, y:B.y}
+  | values {cid, tid, d, y, x1:x} | spatial.gwr 'bisquare', 35000.0 | where cid in [1, 4, 13, 16]
   | values {cid, slope:round(beta[1] * 1000) / 1000, local_r2:round(local_r2 * 100) / 100}"
 ```
 ```mdtest-output

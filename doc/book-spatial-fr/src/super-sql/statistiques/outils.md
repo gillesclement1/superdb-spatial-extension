@@ -9,5 +9,5 @@ probabilité de dépassement) ou sur deux (test bilatéral).
 
 | Entrée | Genre | Questions traitées | R |
 |---|---|---|---|
-| [geo_norm_sf, geo_norm_cdf, geo_norm_p2, geo_chisq_sf, geo_chisq_cdf](../functions/geo_norm.md) | fonctions | la loi normale et la loi du khi-deux, pour les valeurs p | `pnorm`, `pchisq` |
-| [st_geometricmedian, geo_square_grid, st_generatepoints](../functions/st_points.md) | fonctions, opérateur | un point médian, une grille carrée, des points aléatoires | (PostGIS : `ST_GeometricMedian`, `ST_SquareGrid`, `ST_GeneratePoints`) |
+| [spatial.norm_sf, spatial.norm_cdf, spatial.norm_p2, spatial.chisq_sf, spatial.chisq_cdf](../functions/geo_norm.md) | fonctions | la loi normale et la loi du khi-deux, pour les valeurs p | `pnorm`, `pchisq` |
+| [spatial.geometricmedian, spatial.square_grid, spatial.generatepoints](../functions/st_points.md) | fonctions, opérateur | un point médian, une grille carrée, des points aléatoires | (PostGIS : `ST_GeometricMedian`, `ST_SquareGrid`, `ST_GeneratePoints`) |

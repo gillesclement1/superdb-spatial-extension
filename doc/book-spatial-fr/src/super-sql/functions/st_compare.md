@@ -12,15 +12,15 @@ chacune.
 
 | Fonction | Renvoie |
 |---|---|
-| [`st_hausdorffdistance`](#st_hausdorffdistance) | float64 |
-| [`st_maxdistance`](#st_maxdistance-st_longestline) | float64 |
-| [`st_longestline`](#st_maxdistance-st_longestline) | LineString |
+| [`spatial.hausdorffdistance`](#spatialhausdorffdistance) | float64 |
+| [`spatial.maxdistance`](#spatialmaxdistance-spatiallongestline) | float64 |
+| [`spatial.longestline`](#spatialmaxdistance-spatiallongestline) | LineString |
 | [`geo-frechet.sh`](#geo-frechetsh) (plusieurs étapes) | `{..., d}` |
 
-## st_hausdorffdistance {#st_hausdorffdistance}
+## spatial.hausdorffdistance {#spatialhausdorffdistance}
 
 ```
-st_hausdorffdistance(a geometry, b geometry) -> float64
+spatial.hausdorffdistance(a geometry, b geometry) -> float64
 ```
 
 PostGIS : `ST_HausdorffDistance(a, b)`.
@@ -32,7 +32,7 @@ d'un sommet situé à l'intérieur d'un polygone jusqu'aux anneaux de ce polygon
 la même valeur que GEOS.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values st_hausdorffdistance({type:'LineString',coordinates:[[0,0],[2,0]]}, {type:'LineString',coordinates:[[0,1],[1,2],[2,1]]})"
+super -s -c "import spatial values spatial.hausdorffdistance({type:'LineString',coordinates:[[0,0],[2,0]]}, {type:'LineString',coordinates:[[0,1],[1,2],[2,1]]})"
 ```
 ```mdtest-output
 2.
@@ -47,7 +47,7 @@ positions (comme au 1:20 000) à un tracé de 3 positions. Le résultat est en d
 pour obtenir des mètres en latitude.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values round(st_hausdorffdistance({type:'LineString',coordinates:[[-71.37,46.86],[-71.35,46.852],[-71.33,46.84],[-71.31,46.836],[-71.29,46.83],[-71.27,46.823],[-71.25,46.82],[-71.22,46.82]]}, {type:'LineString',coordinates:[[-71.37,46.86],[-71.29,46.83],[-71.22,46.82]]}) * 1e6) / 1e6"
+super -s -c "import spatial values round(spatial.hausdorffdistance({type:'LineString',coordinates:[[-71.37,46.86],[-71.35,46.852],[-71.33,46.84],[-71.31,46.836],[-71.29,46.83],[-71.27,46.823],[-71.25,46.82],[-71.22,46.82]]}, {type:'LineString',coordinates:[[-71.37,46.86],[-71.29,46.83],[-71.22,46.82]]}) * 1e6) / 1e6"
 ```
 ```mdtest-output
 0.004682
@@ -56,31 +56,31 @@ super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I ge
 L'écart atteint environ 0,005°, soit quelque 400 m : le tracé simplifié est trop grossier pour un test « à moins de
 100 m d'un cours d'eau ». Cette comparaison entre les versions d'une couche aide à choisir l'échelle appropriée.
 
-Pour un résultat en mètres, projetez d'abord les deux géométries (`st_transform(g, 4326, 32198)`). C'est de cette façon
+Pour un résultat en mètres, projetez d'abord les deux géométries (`spatial.transform(g, 4326, 32198)`). C'est de cette façon
 que la carte de [geo_simplify](../operators/geo_simplify.md#common-uses) mesure la plus grande distance entre chaque
 municipalité et son contour simplifié, à 100 m et à 500 m.
 
-## st_maxdistance, st_longestline {#st_maxdistance-st_longestline}
+## spatial.maxdistance, spatial.longestline {#spatialmaxdistance-spatiallongestline}
 
 ```
-st_maxdistance(a geometry, b geometry) -> float64
-st_longestline(a geometry, b geometry) -> LineString
+spatial.maxdistance(a geometry, b geometry) -> float64
+spatial.longestline(a geometry, b geometry) -> LineString
 ```
 
 PostGIS : `ST_MaxDistance(a, b)`, `ST_LongestLine(a, b)`.
 
-`st_maxdistance` renvoie la plus grande distance entre un point de `a` et un point de `b` ; cette distance est toujours
-atteinte entre deux sommets. `st_longestline` renvoie la ligne qui relie ces deux points, de `a` vers `b`. Sur les
+`spatial.maxdistance` renvoie la plus grande distance entre un point de `a` et un point de `b` ; cette distance est toujours
+atteinte entre deux sommets. `spatial.longestline` renvoie la ligne qui relie ces deux points, de `a` vers `b`. Sur les
 mêmes 39 paires, les deux fonctions s'accordent avec GEOS à 7e-18 degré près.
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {d:st_maxdistance(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75)), l:st_longestline(st_point(-71.2, 46.8), st_makeenvelope(-71.3, 46.7, -71.25, 46.75))}"
+super -s -c "import spatial values {d:spatial.maxdistance(spatial.point(-71.2, 46.8), spatial.makeenvelope(-71.3, 46.7, -71.25, 46.75)), l:spatial.longestline(spatial.point(-71.2, 46.8), spatial.makeenvelope(-71.3, 46.7, -71.25, 46.75))}"
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
-{d:0.14142135623730148,l:{coordinates:[[-71.2,46.8],[-71.3,46.7]]}::LineString}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.LineString"={coordinates:["spatial.Position"],bbox?:"spatial.BBox",foreign?:super(all)}
+{d:0.14142135623730148,l:{coordinates:[[-71.2,46.8],[-71.3,46.7]]}::spatial.LineString}
 ```
 
 ### Usages courants {#common-uses-1}
@@ -91,7 +91,7 @@ type LineString={coordinates:[Position],bbox?:BBox,foreign?:super(all)}
 Saint-Charles, tracé à main levée) :
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geo.spq -I geo-rel.spq -I st.spq -I st-extra.spq -I geo-compare.spq -s -c "values {type:'Polygon',coordinates:[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]} | values {line:st_astext(st_longestline(this, this)), m:round(st_length(st_longestline(this, this)))}"
+super -s -c "import spatial values {type:'Polygon',coordinates:[[[-71.39,46.90],[-71.37,46.90],[-71.36,46.93],[-71.38,46.94],[-71.39,46.90]]]} | values {line:spatial.astext(spatial.longestline(this, this)), m:round(spatial.length(spatial.longestline(this, this)))}"
 ```
 ```mdtest-output
 {line:"LINESTRING(-71.36 46.93,-71.39 46.9)",m:4043.}
@@ -166,8 +166,8 @@ super -s -c "values {pair, d:round(d * 1e4) / 1e4}" ~/tr.bsup
 
 ## Voir aussi {#see-also}
 
-- [st_distance, st_dwithin](st_measures.md) : la plus courte distance, en mètres sur l'ellipsoïde
-- [Distance sur la sphère et point le plus proche](st_closest.md) : `st_shortestline`
+- [spatial.distance, spatial.dwithin](st_measures.md) : la plus courte distance, en mètres sur l'ellipsoïde
+- [Distance sur la sphère et point le plus proche](st_closest.md) : `spatial.shortestline`
 - PostGIS : [ST_HausdorffDistance](https://postgis.net/docs/ST_HausdorffDistance.html),
   [ST_FrechetDistance](https://postgis.net/docs/ST_FrechetDistance.html),
   [ST_MaxDistance](https://postgis.net/docs/ST_MaxDistance.html), [ST_LongestLine](https://postgis.net/docs/ST_LongestLine.html)

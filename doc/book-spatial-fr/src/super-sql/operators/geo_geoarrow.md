@@ -1,4 +1,4 @@
-# geo_geoarrow_rows {#geo_geoarrow_rows}
+# spatial.geoarrow_rows {#spatialgeoarrow_rows}
 
 *Opérateur*
 
@@ -7,10 +7,10 @@ Convertit en GeoJSON les géométries GeoArrow d'un fichier GeoParquet
 ## Synopsis {#synopsis}
 
 ```
-geo_geoarrow_rows <type>, <digits>, <rewind>
+spatial.geoarrow_rows <type>, <digits>, <rewind>
 ```
 ```
-geo_geoarrow_rows  entrée:  lignes d'un fichier GeoParquet écrit par GDAL avec la géométrie en GeoArrow
+spatial.geoarrow_rows  entrée:  lignes d'un fichier GeoParquet écrit par GDAL avec la géométrie en GeoArrow
                    sortie:  {...attributs, geometry: GeoJSON}   (sans la colonne geometry_bbox de GDAL)
 ```
 
@@ -22,19 +22,19 @@ Bibliothèque : `geoarrow.spq` (avec `geo-types.spq`, depuis la 2.0). Équivale
 SuperDB lit directement le format Parquet. Quand GDAL écrit la géométrie dans l'encodage GeoArrow
 (`ogr2ogr -f Parquet -lco GEOMETRY_ENCODING=GEOARROW`), SuperDB la lit sous forme de tableaux imbriqués de records
 `{x, y}` : `{x, y}` pour un point, `[{x, y}]` pour une ligne ou un multipoint, `[[{x, y}]]` pour un polygone ou une
-multiligne, `[[[{x, y}]]]` pour un multipolygone. `geo_from_geoarrow` convertit une telle valeur en géométrie
+multiligne, `[[[{x, y}]]]` pour un multipolygone. `spatial.from_geoarrow` convertit une telle valeur en géométrie
 (typée) du type `type`, c'est-à-dire le type de la couche, que fixe `ogr2ogr -nlt`. Une valeur null reste null.
 
 - `digits` arrondit les coordonnées à ce nombre de décimales. La valeur 7 (environ 1 cm) correspond au GeoJSONSeq de
   GDAL en EPSG:4326 et à la grille de 1e-7 degré des prédicats ; -1 garde tous les chiffres.
 - `rewind` à true oriente les polygones selon le RFC 7946 (anneaux extérieurs dans le sens antihoraire, trous dans
   le sens horaire), comme le fait GeoJSONSeq. GDAL n'oriente pas les polygones GeoArrow. Aucun opérateur de
-  l'extension ne l'exige : `geo_prepare_area` oriente lui-même ses arêtes, `geo_validate` accepte tout sens de
+  l'extension ne l'exige : `spatial.prepare_area` oriente lui-même ses arêtes, `spatial.validate` accepte tout sens de
   parcours, et les superficies additionnent des valeurs absolues. Ce paramètre sert seulement à comparer le résultat
   avec un export GeoJSONSeq.
 
-`geo_geoarrow_rows <type>, <digits>, <rewind>` applique la fonction
-[geo_from_geoarrow](../functions/geo_from_geoarrow.md) à la colonne `geometry` de chaque ligne, puis retire la colonne
+`spatial.geoarrow_rows <type>, <digits>, <rewind>` applique la fonction
+[spatial.from_geoarrow](../functions/geo_from_geoarrow.md) à la colonne `geometry` de chaque ligne, puis retire la colonne
 `geometry_bbox` qu'ajoute GDAL.
 
 Une conversion complète se fait en deux étapes. GDAL écrit d'abord la source, reprojetée en EPSG:4326, en
@@ -42,7 +42,7 @@ GeoParquet avec la géométrie en GeoArrow ; SuperDB en tire ensuite un fichie
 
 ```
 ogr2ogr -f Parquet -t_srs EPSG:4326 -nlt MULTIPOLYGON -lco GEOMETRY_ENCODING=GEOARROW regions.parquet regions.shp
-super -I geo-types.spq -I geoarrow.spq -o regions.bsup -c "geo_geoarrow_rows 'MultiPolygon', 7, false" regions.parquet
+super -o regions.bsup -c "import spatial spatial.geoarrow_rows 'MultiPolygon', 7, false" regions.parquet
 ```
 
 Avec `digits` à 7, les coordonnées sont identiques à celles du GeoJSONSeq : avec GDAL 3.13, 8 000 positions
@@ -63,14 +63,14 @@ Prenons deux lignes telles que SuperDB les lit dans un fichier GeoParquet, écri
 ```
 
 ```mdtest-command dir=lib
-super -I geo-types.spq -I geoarrow.spq -s -c "geo_geoarrow_rows 'MultiPolygon', 7, false" ~/ga.sup
+super -s -c "import spatial spatial.geoarrow_rows 'MultiPolygon', 7, false" ~/ga.sup
 ```
 ```mdtest-output
-type Position=[float64]
-type BBox=[float64]
-type MultiPolygon={coordinates:[[[Position]]],bbox?:BBox,foreign?:super(all)}
-{code:"W",geometry:{coordinates:[[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]]}::MultiPolygon}
-{code:"E",geometry:{coordinates:[[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.8]]]]}::MultiPolygon}
+type "spatial.Position"=[float64]
+type "spatial.BBox"=[float64]
+type "spatial.MultiPolygon"={coordinates:[[["spatial.Position"]]],bbox?:"spatial.BBox",foreign?:super(all)}
+{code:"W",geometry:{coordinates:[[[[-71.3,46.8],[-71.3,46.9],[-71.2,46.9],[-71.2,46.8],[-71.3,46.8]]]]}::spatial.MultiPolygon}
+{code:"E",geometry:{coordinates:[[[[-71.2,46.8],[-71.1,46.8],[-71.1,46.9],[-71.2,46.8]]]]}::spatial.MultiPolygon}
 ```
 
 Dans la ligne E, -71,2000000123 devient -71,2 : l'arrondi à 7 décimales place ce sommet sur la grille de 1e-7 degré, où
@@ -82,4 +82,4 @@ profondeur (`Polygon` et `MultiLineString`) restent indiscernables.
 ## Voir aussi {#see-also}
 
 - [Pilote Parquet de GDAL](https://gdal.org/drivers/vector/parquet.html), [GeoArrow](https://geoarrow.org)
-- [geo_from_geoarrow](../functions/geo_from_geoarrow.md), [geo_utilities](geo_utilities.md), [st_astext, st_asgeojson](../functions/st_output.md)
+- [spatial.from_geoarrow](../functions/geo_from_geoarrow.md), [geo_utilities](geo_utilities.md), [spatial.astext, spatial.asgeojson](../functions/st_output.md)
