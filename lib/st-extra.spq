@@ -738,8 +738,8 @@ fn _st_wkt_gc2(wgcm): ( len([unnest wgcm | where is_error(this)]) > 0 ? [unnest 
 -- than 4326, 4269 or 4617 converts the positions to longitude/latitude with transform (a value here is always in
 -- degrees, WGS 84); an SRID that transform does not know is an error.
 -- A ring that is not closed, or of fewer than 4 positions, is an error, as in PostGIS (_st_rings_chk, st.spq).
-fn geomfromtext(wkt): ( _st_gft_n("geomfromtext", wkt) )
-fn geomfromewkt(ewkt): ( _st_gft_n("geomfromewkt", ewkt) )
+fn geomfromtext(wkt): ( _st_gft_n("spatial.geomfromtext", wkt) )
+fn geomfromewkt(ewkt): ( _st_gft_n("spatial.geomfromewkt", ewkt) )
 fn _st_gft_n(gfnn, gfnw): (
   gfnw is null ? null
     : _gt_emit(_st_rings_chk(gfnn, gfnw, _st_gft(regexp("^\\s*(?:SRID=([0-9]+)\\s*;)?(.*)$", upper(gfnw)))))
